@@ -31,7 +31,7 @@ public sealed class FoodDropDialog : Window
         body.Children.Add(new TextBlock{Text="Serving size"});
         serving=new ComboBox{ItemsSource=options,DisplayMemberPath="Label",SelectedItem=SelectedServing};body.Children.Add(serving);
         body.Children.Add(new TextBlock{Text="Quantity",Margin=new Thickness(0,8,0,0)});
-        quantity=new TextBox{Text=Quantity.ToString("0.####",CultureInfo.CurrentCulture)};body.Children.Add(quantity);
+        quantity=new TextBox{Text=Quantity.ToString("R",CultureInfo.CurrentCulture)};body.Children.Add(quantity);
         preview=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(3,12,3,4)};body.Children.Add(preview);
         advice=new TextBlock{TextWrapping=TextWrapping.Wrap,FontSize=12};
         if(healthProfile.Enabled){var details=new Expander{Header="Health guidance — review before adding",IsExpanded=true,Margin=new Thickness(0,5,0,5),Content=new ScrollViewer{Content=advice,MaxHeight=200,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}};body.Children.Add(details);}

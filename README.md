@@ -1,3 +1,21 @@
+# CalorieSoft v0.5.10 — Food categories and quick actions
+
+Double-click or right-click a food in the library to add it to any meal, manage its favorite status, or view its nutrition. Use the Menu key or **Shift+F10** to open the same menu from the keyboard. Meal actions use the serving and quantity in the food panel. When Health Advisor is enabled, review the portion before saving.
+
+Choose **Copy to My Foods** to save an editable custom food with the nutrition for one selected serving. Find it on the **Custom Foods** ribbon tab. Its menu also offers **Edit custom food**.
+
+The **Foods** library lists the main categories alphabetically. Imported folders show the category name first, followed by the source. Updated rules route categories such as non-alcoholic beer, fruit snacks, and fish sauce into more specific groups. **Other & unclassified foods** contains folders without a recognized category.
+
+## Build and run
+
+Open `CalorieSoft.sln` in Visual Studio with the .NET 10 desktop workload, or run `dotnet build CalorieSoft.sln`. The packaged Windows build uses the .NET 10 Desktop Runtime.
+
+CalorieSoft can use an existing catalog in `%LOCALAPPDATA%\NutritionDiaryRebuilt\catalog.sqlite`. For a fresh profile or catalog-based tests, place your own compatible `catalog.sqlite` in `src/NutritionDiary.Wpf/Data/` before building. The private recovery ZIP contains the catalog supplied with that copy.
+
+See [the v0.5.10 change log](docs/V0510_CHANGELOG.md) for the Windows smoke test.
+
+## Previous documentation
+
 # CalorieSoft v0.5.9 — Dark mode and color themes
 
 Select **Appearance** at the right end of the ribbon. Choose **Light**, **Dark**, or **Windows**, then select the **CalorieSoft**, **Ocean**, or **Plum** color theme. Changes preview as you choose. **Save** remembers your selection and **Cancel** restores the previous appearance.
@@ -5,12 +23,6 @@ Select **Appearance** at the right end of the ribbon. Choose **Light**, **Dark**
 Light mode with the CalorieSoft color theme is the default. Windows mode follows the system’s app color setting. Windows contrast themes take priority when enabled. Windows also draws standard file pickers and confirmation prompts using its own appearance.
 
 CalorieSoft stores these preferences in `%LOCALAPPDATA%\NutritionDiaryRebuilt\appearance.json`. The application continues to use the existing diary and food catalog in that folder.
-
-## Build and run
-
-Open `CalorieSoft.sln` in Visual Studio with the .NET 10 desktop workload, or run `dotnet build CalorieSoft.sln`. The packaged Windows build uses the .NET 10 Desktop Runtime.
-
-CalorieSoft can use an existing catalog in `%LOCALAPPDATA%\NutritionDiaryRebuilt\catalog.sqlite`. For a fresh profile or catalog-based tests, place your own compatible `catalog.sqlite` in `src/NutritionDiary.Wpf/Data/` before building. The private recovery ZIP contains the catalog supplied with that copy.
 
 See [the v0.5.9 change log](docs/V059_CHANGELOG.md) for smoke tests.
 

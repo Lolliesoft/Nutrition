@@ -47,6 +47,24 @@ try{
     Assert(CatalogUpdater.BackfillUsdaMetadata(catalog,usda,p,default)==1,"Metadata-only repair");
     Assert(Convert.ToDouble(Scalar("SELECT calories FROM foods WHERE id=10000000123"))==400,"Metadata repair leaves nutrients unchanged");
     Assert(CatalogUpdater.InstalledSources(catalog)["USDA"]=="usda.zip","Metadata repair leaves installed release unchanged");
+    foreach (var (label, source, group) in new (string, long, long)[]
+    {
+        ("Branded foods / Non-Alcoholic Beer", 90_000_000_000, 71890),
+        ("Branded foods / Root Beer", 90_000_000_000, 71890),
+        ("Branded foods / Fish Sauces", 90_000_000_000, 71892),
+        ("Branded foods / Milk Chocolate", 90_000_000_000, 71901),
+        ("Branded foods / Chocolate Milk", 90_000_000_000, 71894),
+        ("Branded foods / Fruit Snacks", 90_000_000_000, 71899),
+        ("Branded foods / Tortilla Chips", 90_000_000_000, 71899),
+        ("Branded foods / Pancake Syrup", 90_000_000_000, 71905),
+        ("SR Legacy / Dairy and Egg Products", 90_000_000_000, 71894),
+        ("Legume / Legume Products", 90_000_000_001, 71895),
+        ("Meat Alternatives", 90_000_000_002, 71897),
+        ("Ice Creams & Frozen Desserts", 90_000_000_002, 71903),
+        ("Pizza", 90_000_000_003, 71888),
+        ("Other foods", 90_000_000_001, CatalogBrowser.OtherRoot)
+    })
+        Assert(CatalogBrowser.Group(label, source) == group, $"Browse category for {label}");
     string wrong=Path.Combine(dir,"different-release.zip");File.Copy(usda,wrong);var beforeWrong=Digest();
     try{CatalogUpdater.BackfillUsdaMetadata(catalog,wrong,p,default);throw new Exception("Expected wrong-release rejection");}catch(InvalidDataException){}
     Assert(beforeWrong==Digest(),"Wrong-release repair leaves catalog untouched");
@@ -57,7 +75,9 @@ try{
         var browser=new CatalogBrowser(db);var roots=browser.Page("food",null);
         Assert(!roots.Any(x=>x.NodeId>=90000000000),"No source-specific roots");
         Assert(roots.Any(x=>x.NodeId==71895)&&roots.Any(x=>x.NodeId==CatalogBrowser.OtherRoot),"Original groups and fallback");
-        Assert(browser.Page("food",71900).Any(x=>x.NodeId==category),"Cereal mapped into original grain group");
+        Assert(roots.Any(x => x.NodeId == 71900 && x.Label == "Cereals, grains & pasta"), "Readable grain group label");
+        Assert(browser.Page("food", 71900).Any(x => x.NodeId == category && x.Label == "Cereal (USDA · Branded foods)"),
+            "Cereal folder starts with its category and retains USDA edition");
         var seen=new HashSet<long>();long cursor=long.MinValue;while(true){var page=browser.Page("food",category,cursor);Assert(page.Count<=201,"Bounded page");foreach(var x in page.Take(200))Assert(seen.Add(x.NodeId),"No page duplicates");if(page.Count<=200)break;cursor=page[199].NodeId;}
         Assert(seen.Count==1002,"All category leaves reachable");
         c.CommandText="DELETE FROM catalog_tree WHERE node_id>80000000000 AND node_id<=80000001001";c.ExecuteNonQuery();

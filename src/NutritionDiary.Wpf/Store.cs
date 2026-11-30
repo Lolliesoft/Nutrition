@@ -95,6 +95,22 @@ public sealed class Store : IDisposable
     static bool NutrientsEqual(Nutrients a,Nutrients b)=>a.Values().Zip(b.Values()).All(v=>v.First.HasValue==v.Second.HasValue&&(!v.First.HasValue||Math.Abs(v.First.Value-v.Second!.Value)<=1e-6*Math.Max(1,Math.Abs(v.First.Value))));
     public void ToggleFavorite(Food f){if(Execute(local,"DELETE FROM favorites WHERE food_id=$id AND kind=$k",("$id",f.Id),("$k",f.Kind))==0)Execute(local,"INSERT INTO favorites VALUES($id,$k)",("$id",f.Id),("$k",f.Kind));}
     public void AddCustom(string name,string unit,Nutrients n){using var cmd=Cmd(local,$"INSERT INTO custom_foods(name,unit,{Fields}) VALUES($name,$unit,{Params})",("$name",name),("$unit",unit));AddNutrition(cmd,n);cmd.ExecuteNonQuery();}
+    public void UpdateCustom(long id, string name, string unit, Nutrients nutrition)
+    {
+        using var transaction = local.BeginTransaction();
+        var assignments = string.Join(",", Fields.Split(',').Select((field, index) => $"{field}=$n{index}"));
+        using var update = Cmd(local, $"UPDATE custom_foods SET name=$name,unit=$unit,{assignments} WHERE id=$id",
+            ("$id", id), ("$name", name), ("$unit", unit));
+        update.Transaction = transaction;
+        AddNutrition(update, nutrition);
+        if (update.ExecuteNonQuery() != 1) throw new InvalidOperationException("This custom food is no longer available.");
+
+        using var recent = Cmd(local, "UPDATE recent_foods SET name=$name WHERE food_id=$id AND kind='Custom'",
+            ("$name", name), ("$id", id));
+        recent.Transaction = transaction;
+        recent.ExecuteNonQuery();
+        transaction.Commit();
+    }
     public List<DiaryEntry> Entries(string date){using var cmd=Cmd(local,$"SELECT id,day,meal,name,serving,quantity,{Fields},food_id,food_kind FROM entries WHERE day=$d ORDER BY CASE meal WHEN 'Breakfast' THEN 0 WHEN 'Morning snack' THEN 1 WHEN 'Lunch' THEN 2 WHEN 'Afternoon snack' THEN 3 WHEN 'Dinner' THEN 4 WHEN 'Evening snack' THEN 5 ELSE 6 END,id",("$d",date));using var r=cmd.ExecuteReader();var list=new List<DiaryEntry>();while(r.Read())list.Add(new(r.GetInt64(0),r.GetString(1),r.GetString(2),r.GetString(3),r.GetString(4),r.GetDouble(5),ReadNutrition(r,6)){FoodId=r.IsDBNull(16)?null:r.GetInt64(16),FoodKind=r.IsDBNull(17)?null:r.GetString(17)});return list;}
     public void AddEntry(string date,string meal,Food f,Serving s,double quantity){using var tx=local.BeginTransaction();using var cmd=Cmd(local,$"INSERT INTO entries(day,meal,name,serving,quantity,{Fields},food_id,food_kind) VALUES($d,$m,$name,$s,$q,{Params},$fid,$kind)",("$d",date),("$m",meal),("$name",f.Name),("$s",s.Label),("$q",quantity),("$fid",f.Id),("$kind",f.Kind));cmd.Transaction=tx;AddNutrition(cmd,f.Nutrition.Scale(quantity*s.Amount/f.Reference));cmd.ExecuteNonQuery();using var recent=Cmd(local,"INSERT INTO recent_foods(food_id,kind,name,used) VALUES($id,$k,$n,$t) ON CONFLICT(food_id,kind) DO UPDATE SET name=excluded.name,used=excluded.used",("$id",f.Id),("$k",f.Kind),("$n",f.Name),("$t",DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));recent.Transaction=tx;recent.ExecuteNonQuery();using var prune=Cmd(local,"DELETE FROM recent_foods WHERE rowid IN (SELECT rowid FROM recent_foods ORDER BY used DESC,rowid DESC LIMIT -1 OFFSET 500)");prune.Transaction=tx;prune.ExecuteNonQuery();tx.Commit();}
     public void ChangeEntry(DiaryServingEdit edit,string meal,Serving serving,double quantity)
