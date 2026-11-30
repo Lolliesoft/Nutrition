@@ -23,11 +23,10 @@ public partial class MainWindow : Window
     void GroupProductsChanged(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{S.SetGoals(new (string,double?)[]{("group_products",GroupProducts.IsChecked==true?1d:0d)});Search();});}
     HealthProfile healthProfile=new();
     Store? store; bool ready; List<DiaryEntry> entries=[];
-    static readonly string[] Meals=["Breakfast","Morning snack","Lunch","Afternoon snack","Dinner","Evening snack"];
+    static readonly IReadOnlyList<string> Meals = DiaryMeals.InDayOrder;
     const string FoodDragFormat="NutritionDiary.Wpf.FoodDrag";
     Point dragStart; object? dragCandidate; bool dragging;
     readonly DispatcherTimer dragScrollTimer = new(DispatcherPriority.Input) { Interval=TimeSpan.FromMilliseconds(40) };
-    Border? highlightedDropTarget;
     bool draggingExercise;
     [StructLayout(LayoutKind.Sequential)]
     struct CursorPoint { public int X; public int Y; }
@@ -35,49 +34,10 @@ public partial class MainWindow : Window
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool GetCursorPos(out CursorPoint point);
 
-    void HighlightDropTarget(Border? target)
-    {
-        if(highlightedDropTarget==target)return;
-        if(highlightedDropTarget!=null)
-        {
-            highlightedDropTarget.SetResourceReference(Border.BackgroundProperty,"Surface");
-            highlightedDropTarget.SetResourceReference(Border.BorderBrushProperty,"BorderLine");
-        }
-        highlightedDropTarget=target;
-        if(target!=null)
-        {
-            target.SetResourceReference(Border.BackgroundProperty,"DropHighlight");
-            target.SetResourceReference(Border.BorderBrushProperty,"FocusBorder");
-        }
-    }
     void StopDragScroll()
     {
         dragScrollTimer.Stop();
         HighlightDropTarget(null);
-    }
-    // Scroll continuously even if the pointer remains stationary in the OLE drag loop.
-    void DragScrollTick(object? sender, EventArgs e)
-    {
-        if(!dragging || !DiaryScroll.IsVisible || !GetCursorPos(out var cursor))return;
-        var position=DiaryScroll.PointFromScreen(new Point(cursor.X,cursor.Y));
-        double height=DiaryScroll.ViewportHeight, width=DiaryScroll.ViewportWidth;
-        if(height<=0 || width<=0 || position.X<0 || position.X>width || position.Y<0 || position.Y>height)
-        { HighlightDropTarget(null); return; }
-        double edge=Math.Min(44,height/3);
-        double delta=position.Y<edge ? -18*(1-position.Y/edge) :
-            position.Y>height-edge ? 18*(1-(height-position.Y)/edge) : 0;
-        if(delta!=0 && DiaryScroll.ScrollableHeight>0)
-            DiaryScroll.ScrollToVerticalOffset(Math.Clamp(DiaryScroll.VerticalOffset+delta,0,DiaryScroll.ScrollableHeight));
-        // Re-evaluate the visible target as the content scrolls underneath the cursor.
-        var node=DiaryScroll.InputHitTest(position) as DependencyObject;
-        Border? target=null;
-        while(node!=null && node!=DiaryScroll)
-        {
-            if(node is Border border && (draggingExercise ? border==ExerciseDropZone : border.Name=="MealDropTarget"))
-            { target=border; break; }
-            node=node is Visual or Visual3D ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
-        }
-        HighlightDropTarget(target);
     }
     HashSet<(long,string)> favoriteKeys=new();
     HashSet<long> favoriteCatalogIds=new();
@@ -123,7 +83,15 @@ public partial class MainWindow : Window
     }
     void DiaryRightClick(object sender,MouseButtonEventArgs e)
     {
-        if(!ready||sender is not ListBox list||FindAncestor<ListBoxItem>(e.OriginalSource as DependencyObject) is not ListBoxItem rowItem||rowItem.DataContext is not DiaryEntry row)return;
+        if (!ready) return;
+        var source = e.OriginalSource as DependencyObject;
+        if (FindAncestor<DataGridColumnHeader>(source) is { } header)
+        {
+            e.Handled = true;
+            OpenDiaryLayoutMenu(header, PlacementMode.MousePoint, header.Column);
+            return;
+        }
+        if (FindAncestor<DataGridRow>(source) is not { DataContext: DiaryGridRow { Entry: { } row } } rowItem) return;
         e.Handled=true;rowItem.IsSelected=true;rowItem.Focus();Run(()=>{
             var menu=new ContextMenu{PlacementTarget=rowItem,Placement=System.Windows.Controls.Primitives.PlacementMode.MousePoint};
             var food=S.ResolveDiaryFood(row);
@@ -191,33 +159,7 @@ public partial class MainWindow : Window
     }
     Food? selectedFood; Activity? selectedActivity; Exercise? selectedExercise;
     const string ActivityDragFormat="NutritionDiary.Wpf.ActivityDrag";
-    ListBox? selectedDiaryList; DiaryEntry? selectedEntry;
-    public record MealSection(string Name,List<DiaryEntry> Entries)
-    {
-        public string Summary => Entries.Count == 0 ? "" : $"{Entries.Count} food(s)  •  {F(Nutrients.Sum(Entries.Select(x=>x.Nutrition)).Calories)} Calories";
-    }
-    void RefreshMeals()
-    {
-        selectedDiaryList=null; selectedEntry=null; selectedExercise=null;
-        // Preserve v0.1 Snacks (and any other pre-existing meal labels) without guessing their time of day.
-        var names=Meals.Concat(entries.Select(x=>x.Meal).Where(m=>!Meals.Contains(m)).Distinct());
-        MealSections.ItemsSource=names.Select(m=>new MealSection(m,entries.Where(x=>x.Meal==m).ToList())).ToList();
-    }
-    void DiarySelectionChanged(object sender,SelectionChangedEventArgs e)
-    {
-        if(sender is not ListBox list)return;
-        if(list.SelectedItem is DiaryEntry row)
-        {
-            var previous=selectedDiaryList; selectedDiaryList=list; selectedEntry=row; selectedExercise=null; DiaryExercises.SelectedItem=null;
-            if(previous!=null&&previous!=list)previous.SelectedItem=null;
-        }
-        else if(selectedDiaryList==list){selectedDiaryList=null;selectedEntry=null;}
-    }
-    void DiaryDoubleClick(object sender,MouseButtonEventArgs e)
-    {
-        if(sender is ListBox list && list.SelectedItem is DiaryEntry && FindAncestor<ListBoxItem>(e.OriginalSource as DependencyObject)!=null)
-            EditEntry_Click(sender,e);
-    }
+    DiaryEntry? selectedEntry;
 
     static bool IsTypingControl(object? source)
     {
@@ -232,7 +174,14 @@ public partial class MainWindow : Window
     }
     void Window_PreviewKeyDown(object sender,KeyEventArgs e)
     {
-        if(e.Key!=Key.Delete || Keyboard.Modifiers!=ModifierKeys.None || !ready)return;
+        if (!ready) return;
+        if (e.Key == Key.P && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            PrintDiary_Click(sender, e);
+            return;
+        }
+        if(e.Key!=Key.Delete || Keyboard.Modifiers!=ModifierKeys.None)return;
         if(IsTypingControl(e.OriginalSource))return;
         if(ActiveExercise() is not null || selectedEntry is not null)
         {
@@ -342,36 +291,6 @@ public partial class MainWindow : Window
         var value=dragCandidate;dragCandidate=null;dragging=true;
         try{Run(()=>{if(!Equals(value,selectedFood)&&!Equals(value,selectedActivity))SelectLibraryItem(value);draggingExercise=value is Activity;dragScrollTimer.Start();DragDrop.DoDragDrop(LibraryTree,new DataObject(value is Food?FoodDragFormat:ActivityDragFormat,value),DragDropEffects.Copy);});}finally{StopDragScroll();dragging=false;}
     }
-    void Meal_DragOver(object sender,DragEventArgs e)
-    {
-        bool valid=ready&&e.Data.GetDataPresent(FoodDragFormat)&&e.AllowedEffects.HasFlag(DragDropEffects.Copy);
-        e.Effects=valid?DragDropEffects.Copy:DragDropEffects.None;
-        if(sender is Border border)HighlightDropTarget(valid?border:null);
-        e.Handled=true;
-    }
-    void Meal_DragLeave(object sender,DragEventArgs e)
-    {
-        if(sender is Border border && highlightedDropTarget==border)HighlightDropTarget(null);
-        e.Handled=true;
-    }
-    void Meal_Drop(object sender,DragEventArgs e)
-    {
-        StopDragScroll();
-        e.Handled=true;e.Effects=DragDropEffects.None;
-        if(sender is not Border border)return;
-        if(!ready||border.DataContext is not MealSection meal||!e.Data.GetDataPresent(FoodDragFormat)||e.Data.GetData(FoodDragFormat) is not Food food)return;
-        Run(()=>{
-            var servings=S.Servings(food);
-            if(servings.Count==0)throw new ArgumentException("No serving options for this food.");
-            var current=selectedFood is Food selected&&selected==food?ServingBox.SelectedItem as Serving:null;
-            var initial=double.TryParse(QuantityBox.Text,NumberStyles.Float,CultureInfo.CurrentCulture,out var q)&&double.IsFinite(q)&&q>0?q:1;
-            var date=DateKey;
-            var dialog=new FoodDropDialog(this,food,meal.Name,servings,current,initial,healthProfile);
-            if(dialog.ShowDialog()!=true)return;
-            SaveFoodEntry(date, meal.Name, food, dialog.SelectedServing, dialog.Quantity);
-            e.Effects=DragDropEffects.Copy;
-        });
-    }
     void SaveFoodEntry(string date, string meal, Food food, Serving serving, double quantity)
     {
         S.AddEntry(date, meal, food, serving, quantity);
@@ -385,7 +304,15 @@ public partial class MainWindow : Window
         Status.Text = $"Added {quantity:G} × {serving.Label} to {meal}.";
     }
     static readonly string[] NutrientNames=["Calories","Carbohydrate (g)","Fat (g)","Protein (g)","Fiber (g)","Saturated fat (g)","Cholesterol (mg)","Sodium (mg)","Sugar (g)","Calcium (mg)"];
-    public MainWindow(){InitializeComponent();dragScrollTimer.Tick+=DragScrollTick;releaseTimer.Tick+=ReleaseTimer_Tick;searchTimer.Tick+=SearchTimerTick;}
+    public MainWindow()
+    {
+        InitializeComponent();
+        DiaryGrid.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler(Diary_ResizeCompleted), true);
+        DiaryGrid.AddHandler(Control.MouseDoubleClickEvent, new MouseButtonEventHandler(Diary_ResizeDoubleClick), true);
+        dragScrollTimer.Tick += DragScrollTick;
+        releaseTimer.Tick += ReleaseTimer_Tick;
+        searchTimer.Tick += SearchTimerTick;
+    }
     string DateKey=>(Day.SelectedDate??DateTime.Today).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
     Store S=>store??throw new InvalidOperationException("Database unavailable");
     void Run(Action a){try{a();}catch(Exception ex){MessageBox.Show(this,ex.Message,"Nutrition Diary",MessageBoxButton.OK,MessageBoxImage.Warning);}}
@@ -394,13 +321,37 @@ public partial class MainWindow : Window
     static double? Optional(string text,string name,bool positive=false)=>string.IsNullOrWhiteSpace(text)?null:Number(text,name,positive);
     static string Combo(ComboBox c)=>(c.SelectedItem as ComboBoxItem)?.Content?.ToString()??"All";
     static string Required(string v,string label)=>string.IsNullOrWhiteSpace(v)?throw new ArgumentException($"Enter {label}."):v.Trim();
-    void Window_Loaded(object sender,RoutedEventArgs e){Run(()=>{store=new Store();LoadFavorites();foodSearch=new FoodSearch(S.CatalogPath,S.LocalPath);try{healthProfile=HealthIntegration.Load(S.LocalPath);}catch(Exception ex){MessageBox.Show(this,"Health profile could not be loaded. Guidance is disabled until you save a new profile. "+ex.Message,"CalorieSoft",MessageBoxButton.OK,MessageBoxImage.Warning);}ExerciseName.ItemsSource=S.ExerciseNames();Day.SelectedDate=DateTime.Today;FilterBox.SelectedIndex=0;MealBox.SelectedIndex=0;SearchPriority.SelectedIndex=Math.Clamp((int)(S.Goal("search_priority")??1)-1,0,3);GroupProducts.IsChecked=(S.Goal("group_products")??1)>0;ready=true;RefreshDay();Search();releaseTimer.Start();_ = CheckCatalogReleases();});}
+    void Window_Loaded(object sender, RoutedEventArgs e) => Run(() =>
+    {
+        store = new Store();
+        LoadFavorites();
+        foodSearch = new FoodSearch(S.CatalogPath, S.LocalPath);
+        try { healthProfile = HealthIntegration.Load(S.LocalPath); }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Health profile could not be loaded. Guidance is disabled until you save a new profile. " + ex.Message,
+                "CalorieSoft", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        diaryLayout = DiaryLayout.Load(S.LocalPath);
+        ApplyDiaryColumns();
+        ExerciseName.ItemsSource = S.ExerciseNames();
+        Day.SelectedDate = DateTime.Today;
+        FilterBox.SelectedIndex = 0;
+        MealBox.SelectedIndex = 0;
+        SearchPriority.SelectedIndex = Math.Clamp((int)(S.Goal("search_priority") ?? 1) - 1, 0, 3);
+        GroupProducts.IsChecked = (S.Goal("group_products") ?? 1) > 0;
+        ready = true;
+        RefreshDay();
+        Search();
+        releaseTimer.Start();
+        _ = CheckCatalogReleases();
+    });
     void Window_Closed(object? sender,EventArgs e){ready=false;searchTimer.Stop();searchCancellation?.Cancel();foodSearch?.Cancel();releaseTimer.Stop();releaseTimer.Tick-=ReleaseTimer_Tick;releaseCancellation?.Cancel();StopDragScroll();dragScrollTimer.Tick-=DragScrollTick;store?.Dispose();}
     void DayChanged(object sender,SelectionChangedEventArgs e)
     {
         if(!ready)return;
         DiaryCalendarPopup.IsOpen=false;
-        Run(()=>{RefreshDay();DiaryScroll.ScrollToTop();});
+        Run(()=>{RefreshDay();DiaryScrollViewer()?.ScrollToTop();});
     }
     void Calendar_Click(object sender,RoutedEventArgs e)
     {
@@ -420,8 +371,10 @@ public partial class MainWindow : Window
     void RefreshDay()
     {
         DiaryDateLabel.Text=(Day.SelectedDate??DateTime.Today).ToString("dddd, dd MMM yyyy",CultureInfo.GetCultureInfo("en-CA"));
-        entries=S.Entries(DateKey);RefreshMeals();var ex=S.Exercises(DateKey);ExerciseGrid.ItemsSource=ex;DiaryExercises.ItemsSource=ex;
-        ExerciseSummary.Text=ex.Count==0?"":$"{F(ex.Sum(x=>x.Minutes))} min • {F(ex.Sum(x=>x.Calories))} Calories logged";
+        entries = S.Entries(DateKey);
+        diaryExercises = S.Exercises(DateKey);
+        ExerciseGrid.ItemsSource = diaryExercises;
+        RefreshDiaryRows();
         RefreshTargets();var ck=S.CheckInFor(DateKey);WeightBox.Text=ck.Weight?.ToString(CultureInfo.CurrentCulture)??"";StepsBox.Text=ck.Steps?.ToString(CultureInfo.CurrentCulture)??"";NoteBox.Text=ck.Note;CheckInGrid.ItemsSource=S.CheckIns();
     }
     void Search()
@@ -597,10 +550,7 @@ public partial class MainWindow : Window
             string status=$"{F(value)} {g.Unit}";if(goal is double target){status=$"{F(value)} / {F(target)} {g.Unit}";if(value is double actual)status+=actual>target&&!g.Minimum?$" • {F(actual-target)} over":actual>=target&&g.Minimum?" • met":$" • {F(Math.Max(0,target-actual))} left";else status+=" • unknown";}
             var txt=new TextBlock{Text=status,FontSize=11,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,ToolTip=status};Grid.SetColumn(txt,2);grid.Children.Add(txt);TargetBars.Children.Add(grid);
         }
-        OtherTotals.Text=$"Sodium {F(n.Sodium)} mg • Sugar {F(n.Sugar)} g • Sat fat {F(n.SatFat)} g • Cholesterol {F(n.Cholesterol)} mg • Calcium {F(n.Calcium)} mg. — = unknown.";
     }
-    void Exercise_DragOver(object sender,DragEventArgs e){bool valid=ready&&e.Data.GetDataPresent(ActivityDragFormat)&&e.AllowedEffects.HasFlag(DragDropEffects.Copy);e.Effects=valid?DragDropEffects.Copy:DragDropEffects.None;HighlightDropTarget(valid?ExerciseDropZone:null);e.Handled=true;}
-    void Exercise_Drop(object sender,DragEventArgs e){StopDragScroll();e.Handled=true;e.Effects=DragDropEffects.None;if(ready&&e.Data.GetDataPresent(ActivityDragFormat)&&e.Data.GetData(ActivityDragFormat) is Activity a)Run(()=>{if(LogActivity(a))e.Effects=DragDropEffects.Copy;});}
     double? ExerciseWeight(){var current=S.CheckInFor(DateKey).Weight;if(current is >0)return current;return S.CheckIns().Where(x=>string.CompareOrdinal(x.Date,DateKey)<=0&&x.Weight is >0).Select(x=>x.Weight).FirstOrDefault();}
     bool LogActivity(Activity a,double? initialMinutes=null,double? initialCalories=null){var date=DateKey;var d=new ActivityDialog(this,a,ExerciseWeight(),initialMinutes:initialMinutes,initialCalories:initialCalories);if(d.ShowDialog()!=true)return false;S.AddExercise(date,a.Name,d.Minutes,d.Calories,d.EnergyMethod,d.EstimateWeight,d.EstimateRate,d.EstimateMet);RefreshDay();Status.Text=$"Logged {F(d.Minutes)} minutes of {a.Name}.";return true;}
     void AddActivity_Click(object sender,RoutedEventArgs e){if(ready)Run(()=>{if(selectedActivity is not Activity a)throw new ArgumentException("Select an exercise first.");LogActivity(a);});}
@@ -609,8 +559,6 @@ public partial class MainWindow : Window
     void EditActivity_Click(object sender,RoutedEventArgs e){if(ready)Run(()=>{if(selectedActivity is not Activity {IsCustom:true} a)throw new ArgumentException("Select a custom exercise first.");EditActivity(a);});}
     void EditActivity(Activity? a){var d=new InputDialog(this,a is null?"New custom exercise":"Edit custom exercise",[("name","Exercise name",a?.Name??""),("rate","Calories per minute (optional; blank = manual entry)",a?.Rate?.ToString(CultureInfo.CurrentCulture)??"")]);if(d.ShowDialog()!=true)return;var name=Required(d.Get("name"),"exercise name");S.SaveActivity(a?.Id,name,Optional(d.Get("rate"),"calories per minute"));SetLibrary(3);FavoritesOnly.IsChecked=false;SearchBox.Text=name;Search();Status.Text="Custom exercise saved.";}
     void DeleteActivity_Click(object sender,RoutedEventArgs e){if(ready)Run(()=>{if(selectedActivity is not Activity {IsCustom:true} a)throw new ArgumentException("Select a custom exercise first.");if(MessageBox.Show(this,$"Delete {a.Name} from the custom library? Existing diary entries will stay.","Confirm",MessageBoxButton.YesNo)==MessageBoxResult.Yes){S.DeleteActivity(a.Id);LoadFavorites();Search();}});}
-    void ExerciseDiarySelected(object sender,SelectionChangedEventArgs e){if(DiaryExercises.SelectedItem is Exercise x){selectedExercise=x;var prev=selectedDiaryList;selectedDiaryList=null;selectedEntry=null;if(prev!=null)prev.SelectedItem=null;}else selectedExercise=null;}
-    void ExerciseDiaryDoubleClick(object sender,MouseButtonEventArgs e){if(FindAncestor<ListBoxItem>(e.OriginalSource as DependencyObject)!=null)RibbonEdit_Click(sender,e);}
     void ExerciseGridDoubleClick(object sender,MouseButtonEventArgs e){if(FindAncestor<DataGridRow>(e.OriginalSource as DependencyObject)!=null)RibbonEdit_Click(sender,e);}
     void ExerciseReport_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{var end=Day.SelectedDate??DateTime.Today;var rows=Enumerable.Range(0,7).Select(i=>{var date=end.AddDays(i-6);var ex=S.Exercises(date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));return new ExerciseReportRow(date.ToString("ddd, dd MMM"),ex.Sum(x=>x.Minutes),ex.Sum(x=>x.Calories),ex.Sum(x=>x.ActiveCredit));}).ToList();new ExerciseReportWindow(this,rows).ShowDialog();});}
     void Charts_Click(object sender, RoutedEventArgs e) => ShowReports(ReportView.Overview);
@@ -676,7 +624,7 @@ public partial class MainWindow : Window
         new AppearanceDialog(this,appearance).ShowDialog();
     }
 
-    void Help_Click(object sender,RoutedEventArgs e)=>MessageBox.Show(this,"Choose Foods, Exercise, Custom Foods or Custom Exercises on the ribbon. Browse categories or search the selected library. Double-click or right-click a food in the library for meal, favorite, and custom-food actions. You can also drag a food or exercise to its diary section. Use Targets to set your own budgets and minimums. Exercise logging distinguishes active and total/unknown Calories. Selected activities support adult MET estimates. Targets can optionally credit active Calories. Fixed budget is the default. Open Charts & reports on the ribbon to explore or export your diary history. Use Appearance to choose a mode and color theme. Check current product labels for legacy foods.","CalorieSoft v0.5.11");
+    void Help_Click(object sender,RoutedEventArgs e)=>MessageBox.Show(this,"Choose Foods, Exercise, Custom Foods or Custom Exercises on the ribbon. Browse categories or search the selected library. Double-click or right-click a food in the library for meal, favorite, and custom-food actions. You can also drag a food or exercise to its diary section. Use Diary layout or right-click a diary column header to customize columns and snack groups. Choose Print diary or press Ctrl+P to preview, print, or save a diary PDF. Use Targets to set your own budgets and minimums. Exercise logging distinguishes active and total/unknown Calories. Selected activities support adult MET estimates. Targets can optionally credit active Calories. Fixed budget is the default. Open Charts & reports on the ribbon to explore or export your diary history. Use Appearance to choose a mode and color theme. Check current product labels for legacy foods.","CalorieSoft v0.5.12");
     static string Csv(string v){if(v.Length>0&&"=+-@\t\r".Contains(v[0]))v="'"+v;return "\""+v.Replace("\"","\"\"")+"\"";}
     void Export_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{var dialog=new SaveFileDialog{Filter="CSV file (*.csv)|*.csv",FileName=$"diary-{DateKey}.csv"};if(dialog.ShowDialog(this)!=true)return;using var w=new StreamWriter(dialog.FileName,false,new UTF8Encoding(true));w.WriteLine("Date,Meal,Food,Serving,Quantity,Calories,Carbs_g,Fat_g,Protein_g,Fiber_g,SaturatedFat_g,Cholesterol_mg,Sodium_mg,Sugar_g,Calcium_mg");foreach(var x in entries){w.WriteLine(string.Join(",",new[]{Csv(x.Date),Csv(x.Meal),Csv(x.Name),Csv(x.Serving),x.Quantity.ToString("R",CultureInfo.InvariantCulture)}.Concat(x.Nutrition.Values().Select(v=>v?.ToString("R",CultureInfo.InvariantCulture)??""))));}Status.Text="Food diary exported.";});}
 }

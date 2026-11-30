@@ -1,3 +1,21 @@
+# CalorieSoft v0.5.12 — Diary layout and printing
+
+Choose **Diary layout** or right-click a column header to change the nutrients in the food diary. Fibre is shown by default. Drag nutrient headers to reorder them and drag their edges to resize them. The food and serving column stays visible as you scroll. Meal subtotals and the daily total follow your column order.
+
+Show snacks in one group, between meals, or in time-of-day groups after the main meals. The app remembers your column and snack layout.
+
+Choose **Print diary** or press **Ctrl+P** to preview a day or date range. Select the nutrients, paper size, orientation, and optional exercise and water details, then print or save a PDF.
+
+## Build and run
+
+Open `CalorieSoft.sln` in Visual Studio with the .NET 10 desktop workload, or run `dotnet build CalorieSoft.sln`. The packaged Windows build uses the .NET 10 Desktop Runtime (x64).
+
+CalorieSoft can use an existing catalog in `%LOCALAPPDATA%\NutritionDiaryRebuilt\catalog.sqlite`. For a fresh profile or catalog-based tests, place your own compatible `catalog.sqlite` in `src/NutritionDiary.Wpf/Data/` before building. The private recovery ZIP contains the catalog supplied with that copy.
+
+See [the v0.5.12 change log](docs/V0512_CHANGELOG.md) for the diary controls, print options, and Windows smoke test.
+
+## Previous documentation
+
 # CalorieSoft v0.5.11 — Charts and reports
 
 Open **Charts & reports** on the ribbon to review nutrition, meals, exercise, steps, weight, and water. The report opens to the seven days ending on the selected diary date. Choose another period, enter custom dates, or compare with the preceding period. Point at a chart or use the arrow keys for daily values.

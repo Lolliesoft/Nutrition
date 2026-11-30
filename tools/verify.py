@@ -13,9 +13,15 @@ assert db.execute('SELECT COUNT(*) FROM foods f WHERE NOT EXISTS(SELECT 1 FROM s
 for name,serving,expected in [('Fruits, Fresh: Banana, edible portion','medium, 7" to 7-7/8" long (4.2 oz)',105.02),('Fruits, Fresh: Apples, w. skin, raw, edible portion','g',.52),('Bagels: Plain (3 oz) w. Cream Cheese (2 tablespoons)','bagel',450.0)]:
     result=db.execute('SELECT f.calories*s.amount/f.reference FROM foods f JOIN servings s ON f.id=s.food_id WHERE f.name=? AND s.label=?',(name,serving)).fetchone()
     assert result and math.isclose(result[0],expected,abs_tol=.01),(name,result)
-for f in [p/'MainWindow.xaml',p/'App.xaml',p/'CalorieSoft.Wpf.csproj']: ET.parse(f)
-code=(p/'MainWindow.xaml.cs').read_text();markup=(p/'MainWindow.xaml').read_text()
-for method in re.findall(r'\b(?:Click|Loaded|Closed|SelectedDateChanged|SelectionChanged|KeyDown|Checked|Unchecked|TextChanged|PreviewMouseLeftButtonDown|PreviewMouseRightButtonUp|PreviewMouseMove|PreviewDragOver|DragLeave|PreviewDrop|MouseDoubleClick|SelectedDatesChanged|PreviewKeyDown)="([A-Za-z_][A-Za-z_0-9]*)"',markup):assert re.search(r'\b'+method+r'\s*\(',code),method
+for f in [p/'MainWindow.xaml',p/'App.xaml',p/'CalorieSoft.Wpf.csproj',*(p/'Diary').glob('*.xaml')]: ET.parse(f)
+code=(p/'MainWindow.xaml.cs').read_text()+'\n'+(p/'Diary/MainWindow.Diary.cs').read_text()
+markup=(p/'MainWindow.xaml').read_text()
+events=r'\b(?:Click|Loaded|Closed|SelectedDateChanged|SelectionChanged|KeyDown|Checked|Unchecked|TextChanged|PreviewMouseLeftButtonDown|PreviewMouseRightButtonUp|PreviewMouseMove|PreviewDragOver|DragLeave|PreviewDrop|MouseDoubleClick|SelectedDatesChanged|PreviewKeyDown|ColumnReordered|DateValidationError)="([A-Za-z_][A-Za-z_0-9]*)"'
+for method in re.findall(events,markup): assert re.search(r'\b'+method+r'\s*\(',code),method
+for view in (p/'Diary').glob('*.xaml'):
+    handlers=view.with_suffix('.xaml.cs').read_text()
+    for method in re.findall(events,view.read_text()):
+        assert re.search(r'\b'+method+r'\s*\(',handlers),method
 # Exercise and food database source identity is recorded.
 assert db.execute("SELECT value FROM metadata WHERE key='source_date'").fetchone()==('2007-01-06',)
 # Run the actual SQLite schema statements extracted from Store.cs independently.
@@ -28,7 +34,6 @@ for meal in ['Snacks','Dinner','Morning snack','Evening snack','Afternoon snack'
     local.execute("INSERT INTO entries(day,meal,name,serving,quantity,calories) VALUES('2026-11-28',?,'Test','serving',1,10)",(meal,))
 order=re.search(r"ORDER BY CASE meal (.*?) END,id",store).group(0)
 assert [r[0] for r in local.execute('SELECT meal FROM entries '+order)]==['Breakfast','Morning snack','Lunch','Afternoon snack','Dinner','Evening snack','Snacks']
-assert 'DiaryGrid' not in code and 'DiaryGrid' not in markup
 assert 'FoodDropDialog' in code and 'AllowDrop="True"' in markup
 print('PASS: v0.2 meal ordering and legacy Snacks retention, drag/drop markup and handler names.')
 print('PASS: database integrity, keys, catalog counts, sample serving scaling, XML, event names, local SQLite schema, NULL preservation.')
@@ -54,7 +59,7 @@ local.execute("DELETE FROM favorites WHERE food_id=1 AND kind='CustomExercise'")
 local.execute('DELETE FROM custom_exercises WHERE id=1')
 assert local.execute('SELECT count(*) FROM exercises').fetchone()==(1,)
 for method in re.findall(r'\bSelectedItemChanged="([A-Za-z_][A-Za-z_0-9]*)"',markup):assert re.search(r'\b'+method+r'\s*\(',code),method
-assert 'ActivityDragFormat' in code and 'ExerciseDropZone' in markup and 'TargetBars' in markup
+assert 'ActivityDragFormat' in code and 'AcceptsExercise' in code and 'TargetBars' in markup
 assert 'FoodGrid' not in markup+code
 print('PASS: v0.3 original hierarchy parent links, root ordering, leaf coverage, additive schema, preservation of existing entries/targets, custom exercise arithmetic and event references.')
 # v0.3.1 library navigation and vector ribbon wiring.
@@ -87,16 +92,17 @@ print('PASS: v0.3.2 separate calorie budget controls, order, refresh wiring, no 
 
 # v0.3.5 date header and edge-scroll static wiring.
 controls={e.get(name):e for e in tree.iter() if e.get(name)}
-assert controls['DiaryScroll'].get('CanContentScroll')=='False'
+assert controls['DiaryGrid'].get('VirtualizingPanel.ScrollUnit')=='Pixel'
+assert controls['DiaryGrid'].get('FrozenColumnCount')=='1'
 assert controls['Day'].tag.endswith('}Calendar') and controls['Day'].get('SelectedDatesChanged')=='DayChanged'
 assert controls['DiaryCalendarPopup'].get('StaysOpen')=='False'
 assert controls['CalendarButton'].get('Click')=='Calendar_Click'
 assert 'DiaryDateLabel.Text=' in code and 'dddd, dd MMM yyyy' in code
-assert 'dragScrollTimer.Tick+=DragScrollTick' in code and 'dragScrollTimer.Start();DragDrop.DoDragDrop' in code
+assert 'dragScrollTimer.Tick += DragScrollTick' in code and 'dragScrollTimer.Start();DragDrop.DoDragDrop' in code
 assert 'finally{StopDragScroll();dragging=false;}' in code
-assert 'void Exercise_Drop(object sender,DragEventArgs e){StopDragScroll();' in code
-assert 'void Meal_Drop(object sender,DragEventArgs e)\n    {\n        StopDragScroll();' in code
-assert 'DiaryScroll.ScrollToVerticalOffset' in code and 'GetCursorPos' in code
+assert controls['DiaryGrid'].get('PreviewDrop')=='Diary_Drop'
+assert 'void Diary_Drop' in code and 'var target = DiaryDropTarget(e);\n        StopDragScroll();' in code
+assert 'scroll.ScrollToVerticalOffset' in code and 'GetCursorPos' in code
 assert 'NutritionDiaryRebuilt' in store
 print('PASS: v0.3.5 date and calendar wiring, drag timer lifecycle and scroll wiring, preserved local data path. Windows runtime not tested.')
 

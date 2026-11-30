@@ -12,21 +12,43 @@ namespace NutritionDiary.Wpf;
 
 internal static class ReportExport
 {
-    public static void Save(ReportViewData report, string format, string path)
+    public static void Save(ReportViewData report, string format, string path) => SaveFile(path, stream =>
+    {
+        switch (format)
+        {
+            case "csv": Csv(stream, report.Table()); break;
+            case "png": Encode(stream, Render(report), new PngBitmapEncoder()); break;
+            case "pdf":
+                var image = Render(report);
+                var paper = new Size(792, 612);
+                Pdf(stream, 1, paper, _ => (image, Fit(image, paper.Width, paper.Height, 24)));
+                break;
+            default: throw new ArgumentOutOfRangeException(nameof(format));
+        }
+    });
+
+    public static void SaveDocumentPdf(DocumentPaginator document, string path)
+    {
+        const double dpi = 192, pointsPerDip = 72d / 96;
+        var size = document.PageSize;
+        var paper = new Size(size.Width * pointsPerDip, size.Height * pointsPerDip);
+        SaveFile(path, stream => Pdf(stream, document.PageCount, paper, index =>
+        {
+            using var page = document.GetPage(index);
+            var image = new RenderTargetBitmap((int)Math.Ceiling(size.Width * dpi / 96), (int)Math.Ceiling(size.Height * dpi / 96),
+                dpi, dpi, PixelFormats.Pbgra32);
+            image.Render(page.Visual);
+            return (image, new Rect(paper));
+        }));
+    }
+
+    static void SaveFile(string path, Action<Stream> write)
     {
         string staging = Path.Combine(Path.GetDirectoryName(path)!, $".{Guid.NewGuid():N}.caloriesoft-report.tmp");
         try
         {
             using (var stream = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                switch (format)
-                {
-                    case "csv": Csv(stream, report.Table()); break;
-                    case "png": Encode(stream, Render(report), new PngBitmapEncoder()); break;
-                    case "pdf": Pdf(stream, Render(report)); break;
-                    default: throw new ArgumentOutOfRangeException(nameof(format));
-                }
-            }
+                write(stream);
             File.Move(staging, path, overwrite: true);
         }
         finally { File.Delete(staging); }
@@ -91,17 +113,11 @@ internal static class ReportExport
         return new Rect((width - fittedWidth) / 2, margin, fittedWidth, image.PixelHeight * scale);
     }
 
-    // A one-page PDF for the same high-resolution report used by PNG and printing.
-    static void Pdf(Stream output, BitmapSource image)
+    // Write each page separately so the export only needs one rendered image at a time.
+    static void Pdf(Stream output, int pageCount, Size paper, Func<int, (BitmapSource Image, Rect Area)> render)
     {
-        const int width = 792, height = 612;
-        using var jpeg = new MemoryStream();
-        Encode(jpeg, image, new JpegBitmapEncoder { QualityLevel = 95 });
-        var rect = Fit(image, width, height, 24);
-        string paint = FormattableString.Invariant($"q\n{rect.Width:0.###} 0 0 {rect.Height:0.###} {rect.X:0.###} {height - rect.Bottom:0.###} cm\n/Report Do\nQ\n");
-
         void Write(string value) => output.Write(Encoding.ASCII.GetBytes(value));
-        var offsets = new long[6];
+        var offsets = new long[3 + 3 * pageCount];
         void Start(int id)
         {
             offsets[id] = output.Position;
@@ -113,18 +129,30 @@ internal static class ReportExport
         Start(1);
         Write("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
         Start(2);
-        Write("<< /Type /Pages /Count 1 /Kids [3 0 R] >>\nendobj\n");
-        Start(3);
-        Write(FormattableString.Invariant($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Resources << /XObject << /Report 4 0 R >> >> /Contents 5 0 R >>\nendobj\n"));
-        Start(4);
-        Write(FormattableString.Invariant($"<< /Type /XObject /Subtype /Image /Width {image.PixelWidth} /Height {image.PixelHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {jpeg.Length} >>\nstream\n"));
-        jpeg.WriteTo(output);
-        Write("\nendstream\nendobj\n");
-        Start(5);
-        Write(FormattableString.Invariant($"<< /Length {paint.Length} >>\nstream\n{paint}endstream\nendobj\n"));
+        Write(FormattableString.Invariant($"<< /Type /Pages /Count {pageCount} /Kids ["));
+        for (int i = 0; i < pageCount; i++) Write(FormattableString.Invariant($"{3 + 3 * i} 0 R "));
+        Write("] >>\nendobj\n");
+
+        for (int i = 0; i < pageCount; i++)
+        {
+            int id = 3 + 3 * i;
+            var (image, rect) = render(i);
+            using var jpeg = new MemoryStream();
+            Encode(jpeg, image, new JpegBitmapEncoder { QualityLevel = 95 });
+            var paint = FormattableString.Invariant($"q\n{rect.Width:0.###} 0 0 {rect.Height:0.###} {rect.X:0.###} {paper.Height - rect.Bottom:0.###} cm\n/Report Do\nQ\n");
+
+            Start(id);
+            Write(FormattableString.Invariant($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {paper.Width:0.###} {paper.Height:0.###}] /Resources << /XObject << /Report {id + 1} 0 R >> >> /Contents {id + 2} 0 R >>\nendobj\n"));
+            Start(id + 1);
+            Write(FormattableString.Invariant($"<< /Type /XObject /Subtype /Image /Width {image.PixelWidth} /Height {image.PixelHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {jpeg.Length} >>\nstream\n"));
+            jpeg.WriteTo(output);
+            Write("\nendstream\nendobj\n");
+            Start(id + 2);
+            Write(FormattableString.Invariant($"<< /Length {paint.Length} >>\nstream\n{paint}endstream\nendobj\n"));
+        }
         long xref = output.Position;
-        Write("xref\n0 6\n0000000000 65535 f \n");
+        Write(FormattableString.Invariant($"xref\n0 {offsets.Length}\n0000000000 65535 f \n"));
         for (int i = 1; i < offsets.Length; i++) Write(FormattableString.Invariant($"{offsets[i]:0000000000} 00000 n \n"));
-        Write(FormattableString.Invariant($"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"));
+        Write(FormattableString.Invariant($"trailer\n<< /Size {offsets.Length} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"));
     }
 }

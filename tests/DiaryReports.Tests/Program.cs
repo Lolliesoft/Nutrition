@@ -113,3 +113,68 @@ Equal(false, trend.ContainsKey(2), "Moving average does not create an unrecorded
 Equal(3, Build(ReportView.Weight).Trend!.Series[0].Points.Count, "All weigh-ins in current period");
 
 Console.WriteLine("Diary report range, totals, null/zero, history, and comparison checks passed.");
+
+var defaultLayout = DiaryLayout.Default;
+Equal(true, defaultLayout.Columns.Single(column => column.Key == "fiber").Visible, "Fibre appears by default");
+Equal(10, defaultLayout.Columns.Count, "All tracked nutrients can be displayed");
+Equal("0", DiaryNutrient.Format(0), "Recorded zero is displayed");
+Equal("—", DiaryNutrient.Format(null), "Unrecorded values are displayed as dashes");
+Equal(4, DiaryNutrient.All.Single(nutrient => nutrient.Key == "fiber").Index, "Fibre uses the stored fibre value");
+
+DiaryEntry Food(long id, string meal, double? fibre) =>
+    new(id, ReportRange.Key(end), meal, $"Food {id}", "1 serving", 1, new(50, 1, 2, 3, fibre, 0, 0, 0, 0, 0));
+DiaryEntry[] food =
+[
+    Food(1, "Breakfast", 0), Food(2, "Morning snack", 3.5), Food(3, "Afternoon snack", null),
+    Food(4, "Evening snack", 1), Food(5, "Snacks", 0), Food(6, "Imported meal", 0)
+];
+
+foreach (var (mode, expected) in new (SnackLayout, string)[]
+{
+    (SnackLayout.BetweenMeals, "Breakfast,Morning snack,Lunch,Afternoon snack,Dinner,Evening snack,Snacks,Imported meal"),
+    (SnackLayout.Together, "Breakfast,Lunch,Dinner,Snacks,Imported meal"),
+    (SnackLayout.AfterMeals, "Breakfast,Lunch,Dinner,Morning snack,Afternoon snack,Evening snack,Snacks,Imported meal")
+})
+{
+    var groups = DiaryMeals.Group(food, mode);
+    Equal(expected, string.Join(",", groups.Select(group => group.Name)), $"{mode} section order");
+    Equal("1,2,3,4,5,6", string.Join(",", groups.SelectMany(group => group.Entries).Select(entry => entry.Id).Order()),
+        $"{mode} keeps each entry");
+    Equal(300d, Nutrients.Sum(groups.SelectMany(group => group.Entries).Select(entry => entry.Nutrition)).Calories,
+        $"{mode} preserves daily totals");
+    Equal(0d, groups[0].Total?.Fiber, $"{mode} preserves an explicit zero subtotal");
+    var snacks = groups.Single(group => group.Name == "Snacks");
+    Equal(mode == SnackLayout.Together ? 4 : 1, snacks.Entries.Count, $"{mode} groups untimed snacks");
+    Equal<double?>(mode == SnackLayout.Together ? null : 0, snacks.Total?.Fiber, $"{mode} preserves unknown subtotals");
+    Equal("Snacks", snacks.Entries[^1].Meal, $"{mode} keeps the original legacy label");
+}
+
+var preferenceDir = Directory.CreateTempSubdirectory("caloriesoft-layout-");
+try
+{
+    var diaryPath = Path.Combine(preferenceDir.FullName, "diary.sqlite");
+    Equal(defaultLayout, DiaryLayout.Load(diaryPath), "Older profiles use defaults");
+    var customized = new DiaryLayout(
+        [new("fiber", true, 97), new("protein", false, 77), new("fiber", false), new("future", true)],
+        SnackLayout.AfterMeals, 265);
+    customized.Save(diaryPath);
+    var loaded = DiaryLayout.Load(diaryPath);
+    Equal(new DiaryColumnPreference("fiber", true, 97), loaded.Columns[0], "Column visibility, order, and width persist");
+    Equal(new DiaryColumnPreference("protein", false, 77), loaded.Columns[1], "Hidden column width persists");
+    Equal(10, loaded.Columns.Count, "Duplicate and unknown keys are dropped and missing preferences filled");
+    Equal(SnackLayout.AfterMeals, loaded.Snacks, "Snack layout persists");
+    Equal(265d, loaded.FoodWidth, "Pinned food width persists");
+    var fitted = loaded.FitColumns();
+    Equal(true, fitted.Columns.All(column => column.Width is null), "Auto-fit resets manual nutrient widths");
+    Equal<double?>(null, fitted.FoodWidth, "Auto-fit resets the food width");
+    Equal(loaded.Snacks, fitted.Snacks, "Auto-fit preserves the snack layout");
+
+    var noNutrients = loaded with { Columns = loaded.Columns.Select(column => column with { Visible = false }).ToArray() };
+    noNutrients.Save(diaryPath);
+    Equal(false, DiaryLayout.Load(diaryPath).Columns.Any(column => column.Visible), "A food-only layout persists");
+    File.WriteAllText(Path.Combine(preferenceDir.FullName, "diary-layout.json"), "{");
+    Equal(defaultLayout, DiaryLayout.Load(diaryPath), "Unreadable preferences use defaults");
+}
+finally { preferenceDir.Delete(recursive: true); }
+
+Console.WriteLine("Diary layout persistence, fibre, snack grouping, and totals checks passed.");

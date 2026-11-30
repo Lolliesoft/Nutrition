@@ -12,21 +12,37 @@ public sealed class FoodDropDialog : Window
     readonly TextBlock preview, error, advice;
     readonly HealthProfile healthProfile;
     readonly Button add;
+    public string SelectedMeal { get; private set; }
     public Serving SelectedServing { get; private set; }
     public double Quantity { get; private set; }
 
-    public FoodDropDialog(Window owner, Food food, string meal, List<Serving> options, Serving? initialServing, double initialQuantity, HealthProfile? profile=null)
+    public FoodDropDialog(Window owner, Food food, string meal, List<Serving> options, Serving? initialServing,
+        double initialQuantity, HealthProfile? profile = null, IReadOnlyList<string>? mealOptions = null)
     {
         SetResourceReference(StyleProperty,"AppWindow");
         this.food=food;healthProfile=profile??new();
+        SelectedMeal = meal;
         SelectedServing=initialServing is not null&&options.Contains(initialServing)?initialServing:options[0];
         Quantity=initialQuantity;
         Owner=owner;Title=$"Add food to {meal}";Width=480;SizeToContent=SizeToContent.Height;
         ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterOwner;ShowInTaskbar=false;
         var body=new StackPanel{Margin=new Thickness(18)};
-        var mealLabel=new TextBlock{Text=meal,FontSize=13};
+        var mealLabel=new TextBlock{Text=mealOptions == null ? meal : "Meal",FontSize=13};
         mealLabel.SetResourceReference(TextBlock.ForegroundProperty,"InfoText");
         body.Children.Add(mealLabel);
+        ComboBox? mealPicker = null;
+        if (mealOptions != null)
+        {
+            mealPicker = new ComboBox();
+            System.Windows.Automation.AutomationProperties.SetName(mealPicker, "Meal");
+            foreach (string option in mealOptions)
+            {
+                var item = new ComboBoxItem { Content = option == DiaryMeals.LegacySnacks ? "Snacks (no time)" : option, Tag = option };
+                mealPicker.Items.Add(item);
+                if (option == meal) mealPicker.SelectedItem = item;
+            }
+        }
+        if (mealPicker != null) body.Children.Add(mealPicker);
         body.Children.Add(new TextBlock{Text=food.Name,FontSize=18,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,14)});
         body.Children.Add(new TextBlock{Text="Serving size"});
         serving=new ComboBox{ItemsSource=options,DisplayMemberPath="Label",SelectedItem=SelectedServing};body.Children.Add(serving);
@@ -41,6 +57,13 @@ public sealed class FoodDropDialog : Window
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,8,0,0)};
         buttons.Children.Add(new Button{Content="Cancel",IsCancel=true});
         add=new Button{Content=$"Add to {meal}",IsDefault=true};add.SetResourceReference(StyleProperty,"Primary");buttons.Children.Add(add);body.Children.Add(buttons);
+        if (mealPicker != null)
+            mealPicker.SelectionChanged += (_, _) =>
+            {
+                if (mealPicker.SelectedItem is not ComboBoxItem { Tag: string value }) return;
+                SelectedMeal = value;
+                add.Content = $"Add to {value}";
+            };
         MaxHeight=SystemParameters.WorkArea.Height;Content=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         serving.SelectionChanged+=(_,_)=>UpdatePreview();quantity.TextChanged+=(_,_)=>UpdatePreview();
         add.Click+=(_,_)=>{if(UpdatePreview())DialogResult=true;};

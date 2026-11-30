@@ -9,6 +9,7 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
     <ProjectReference Include="../../src/CalorieSoft.Core/CalorieSoft.Core.csproj" />
     <Compile Include="../../src/NutritionDiary.Wpf/Models.cs" Link="Models.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryLayout.cs" Link="DiaryLayout.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Reports/DiaryReport.cs" Link="DiaryReport.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Reports/ReportViews.cs" Link="ReportViews.cs" />
   </ItemGroup>

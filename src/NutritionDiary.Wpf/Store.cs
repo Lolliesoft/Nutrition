@@ -4,6 +4,8 @@ namespace NutritionDiary.Wpf;
 public sealed class Store : IDisposable
 {
     const string Fields="calories,carbs,fat,protein,fiber,satfat,cholesterol,sodium,sugar,calcium";
+    const string EntryFields = "id,day,meal,name,serving,quantity," + Fields + ",food_id,food_kind";
+    const string ExerciseFields = "id,name,minutes,calories,energy_method,estimate_weight,estimate_rate,estimate_met";
     const string Defs="calories REAL,carbs REAL,fat REAL,protein REAL,fiber REAL,satfat REAL,cholesterol REAL,sodium REAL,sugar REAL,calcium REAL";
     const string Params="$n0,$n1,$n2,$n3,$n4,$n5,$n6,$n7,$n8,$n9";
     readonly SqliteConnection local, catalog;
@@ -49,6 +51,19 @@ public sealed class Store : IDisposable
     static SqliteCommand Cmd(SqliteConnection c,string sql,params (string,object?)[] args){var cmd=c.CreateCommand();cmd.CommandText=sql;foreach(var (k,v) in args)cmd.Parameters.AddWithValue(k,v??DBNull.Value);return cmd;}
     static int Execute(SqliteConnection c,string sql,params (string,object?)[] args){using var cmd=Cmd(c,sql,args);return cmd.ExecuteNonQuery();}
     static Nutrients ReadNutrition(SqliteDataReader r,int start)=>Nutrients.From(Enumerable.Range(start,10).Select(i=>r.IsDBNull(i)?(double?)null:r.GetDouble(i)).ToArray());
+    static DiaryEntry ReadEntry(SqliteDataReader row) =>
+        new(row.GetInt64(0), row.GetString(1), row.GetString(2), row.GetString(3), row.GetString(4), row.GetDouble(5), ReadNutrition(row, 6))
+        {
+            FoodId = row.IsDBNull(16) ? null : row.GetInt64(16),
+            FoodKind = row.IsDBNull(17) ? null : row.GetString(17)
+        };
+
+    static Exercise ReadExercise(SqliteDataReader row) =>
+        new(row.GetInt64(0), row.GetString(1), row.GetDouble(2), row.GetDouble(3))
+        {
+            Method = row.GetString(4), Weight = row.IsDBNull(5) ? null : row.GetDouble(5),
+            Rate = row.IsDBNull(6) ? null : row.GetDouble(6), Met = row.IsDBNull(7) ? null : row.GetDouble(7)
+        };
     static void AddNutrition(SqliteCommand cmd,Nutrients n){var v=n.Values();for(int i=0;i<v.Length;i++)cmd.Parameters.AddWithValue("$n"+i,(object?)v[i]??DBNull.Value);}
     public List<string> ExerciseNames(){using var c=Cmd(catalog,"SELECT DISTINCT name FROM exercises ORDER BY name COLLATE NOCASE");using var r=c.ExecuteReader();var result=new List<string>();while(r.Read())result.Add(r.GetString(0));return result;}
     public long CountCatalog(){using var cmd=Cmd(catalog,"SELECT count(*) FROM foods");return Convert.ToInt64(cmd.ExecuteScalar());}
@@ -113,8 +128,40 @@ public sealed class Store : IDisposable
         recent.ExecuteNonQuery();
         transaction.Commit();
     }
-    public List<DiaryEntry> Entries(string date){using var cmd=Cmd(local,$"SELECT id,day,meal,name,serving,quantity,{Fields},food_id,food_kind FROM entries WHERE day=$d ORDER BY CASE meal WHEN 'Breakfast' THEN 0 WHEN 'Morning snack' THEN 1 WHEN 'Lunch' THEN 2 WHEN 'Afternoon snack' THEN 3 WHEN 'Dinner' THEN 4 WHEN 'Evening snack' THEN 5 ELSE 6 END,id",("$d",date));using var r=cmd.ExecuteReader();var list=new List<DiaryEntry>();while(r.Read())list.Add(new(r.GetInt64(0),r.GetString(1),r.GetString(2),r.GetString(3),r.GetString(4),r.GetDouble(5),ReadNutrition(r,6)){FoodId=r.IsDBNull(16)?null:r.GetInt64(16),FoodKind=r.IsDBNull(17)?null:r.GetString(17)});return list;}
+    public List<DiaryEntry> Entries(string date){using var cmd=Cmd(local,$"SELECT {EntryFields} FROM entries WHERE day=$d ORDER BY CASE meal WHEN 'Breakfast' THEN 0 WHEN 'Morning snack' THEN 1 WHEN 'Lunch' THEN 2 WHEN 'Afternoon snack' THEN 3 WHEN 'Dinner' THEN 4 WHEN 'Evening snack' THEN 5 ELSE 6 END,id",("$d",date));using var r=cmd.ExecuteReader();var list=new List<DiaryEntry>();while(r.Read())list.Add(ReadEntry(r));return list;}
     internal DiaryReport ReadReport(ReportRange range) => DiaryReport.Read(local, range, Fields);
+
+    internal IReadOnlyList<DiaryPrintDay> ReadDiaryForPrint(ReportRange range)
+    {
+        using var transaction = local.BeginTransaction(deferred: true);
+        var days = new SortedDictionary<string, DiaryPrintDay>(StringComparer.Ordinal);
+        Read($"SELECT {EntryFields} FROM entries WHERE day BETWEEN $start AND $end ORDER BY day,id",
+            row => Day(row.GetString(1)).Entries.Add(ReadEntry(row)));
+        Read($"SELECT {ExerciseFields},day FROM exercises WHERE day BETWEEN $start AND $end ORDER BY day,id",
+            row => Day(row.GetString(8)).Exercises.Add(ReadExercise(row)));
+        Read("SELECT day,water FROM daily WHERE day BETWEEN $start AND $end",
+            row => Day(row.GetString(0)).Water = row.GetInt32(1));
+        transaction.Commit();
+        return days.Values.ToArray();
+
+        DiaryPrintDay Day(string key)
+        {
+            if (!days.TryGetValue(key, out var day))
+            {
+                day = new(DateOnly.ParseExact(key, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+                days.Add(key, day);
+            }
+            return day;
+        }
+
+        void Read(string sql, Action<SqliteDataReader> consume)
+        {
+            using var command = Cmd(local, sql, ("$start", ReportRange.Key(range.Start)), ("$end", ReportRange.Key(range.End)));
+            command.Transaction = transaction;
+            using var rows = command.ExecuteReader();
+            while (rows.Read()) consume(rows);
+        }
+    }
     public void AddEntry(string date,string meal,Food f,Serving s,double quantity){using var tx=local.BeginTransaction();using var cmd=Cmd(local,$"INSERT INTO entries(day,meal,name,serving,quantity,{Fields},food_id,food_kind) VALUES($d,$m,$name,$s,$q,{Params},$fid,$kind)",("$d",date),("$m",meal),("$name",f.Name),("$s",s.Label),("$q",quantity),("$fid",f.Id),("$kind",f.Kind));cmd.Transaction=tx;AddNutrition(cmd,f.Nutrition.Scale(quantity*s.Amount/f.Reference));cmd.ExecuteNonQuery();using var recent=Cmd(local,"INSERT INTO recent_foods(food_id,kind,name,used) VALUES($id,$k,$n,$t) ON CONFLICT(food_id,kind) DO UPDATE SET name=excluded.name,used=excluded.used",("$id",f.Id),("$k",f.Kind),("$n",f.Name),("$t",DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));recent.Transaction=tx;recent.ExecuteNonQuery();using var prune=Cmd(local,"DELETE FROM recent_foods WHERE rowid IN (SELECT rowid FROM recent_foods ORDER BY used DESC,rowid DESC LIMIT -1 OFFSET 500)");prune.Transaction=tx;prune.ExecuteNonQuery();tx.Commit();}
     public void ChangeEntry(DiaryServingEdit edit,string meal,Serving serving,double quantity)
     {
@@ -124,7 +171,7 @@ public sealed class Store : IDisposable
     }
     public void RemoveEntry(long id)=>Execute(local,"DELETE FROM entries WHERE id=$id",("$id",id));
     public void CopyDay(string from,string to)=>Execute(local,$"INSERT INTO entries(day,meal,name,serving,quantity,{Fields},food_id,food_kind) SELECT $to,meal,name,serving,quantity,{Fields},food_id,food_kind FROM entries WHERE day=$from",("$from",from),("$to",to));
-    public List<Exercise> Exercises(string d){using var c=Cmd(local,"SELECT id,name,minutes,calories,energy_method,estimate_weight,estimate_rate,estimate_met FROM exercises WHERE day=$d ORDER BY id",("$d",d));using var r=c.ExecuteReader();var list=new List<Exercise>();while(r.Read())list.Add(new Exercise(r.GetInt64(0),r.GetString(1),r.GetDouble(2),r.GetDouble(3)){Method=r.GetString(4),Weight=r.IsDBNull(5)?null:r.GetDouble(5),Rate=r.IsDBNull(6)?null:r.GetDouble(6),Met=r.IsDBNull(7)?null:r.GetDouble(7)});return list;}
+    public List<Exercise> Exercises(string d){using var c=Cmd(local,$"SELECT {ExerciseFields} FROM exercises WHERE day=$d ORDER BY id",("$d",d));using var r=c.ExecuteReader();var list=new List<Exercise>();while(r.Read())list.Add(ReadExercise(r));return list;}
     public void AddExercise(string d,string name,double min,double cal,string method="unspecified",double? weight=null,double? rate=null,double? met=null)=>Execute(local,"INSERT INTO exercises(day,name,minutes,calories,energy_method,estimate_weight,estimate_rate,estimate_met) VALUES($d,$n,$m,$c,$method,$w,$r,$met)",("$d",d),("$n",name),("$m",min),("$c",cal),("$method",method),("$w",weight),("$r",rate),("$met",met));
     public void RemoveExercise(long id)=>Execute(local,"DELETE FROM exercises WHERE id=$id",("$id",id));
     public int Water(string d){using var c=Cmd(local,"SELECT water FROM daily WHERE day=$d",("$d",d));return Convert.ToInt32(c.ExecuteScalar()??0);}
