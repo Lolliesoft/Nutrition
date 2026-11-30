@@ -1,0 +1,8 @@
+.vs/
+**/bin/
+**/obj/
+publish/
+*.user
+__pycache__/
+/CalorieSoft_*.zip
+/src/NutritionDiary.Wpf/Data/
