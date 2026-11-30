@@ -1,0 +1,132 @@
+[
+  {
+    "table": "exer_diary",
+    "root_page": 19,
+    "root_appears_empty": true
+  },
+  {
+    "table": "metrics_startStats",
+    "root_page": 4,
+    "root_appears_empty": true
+  },
+  {
+    "table": "userdata_meta",
+    "root_page": 6,
+    "root_appears_empty": false
+  },
+  {
+    "table": "custom_exercises",
+    "root_page": 7,
+    "root_appears_empty": true
+  },
+  {
+    "table": "custom_exercise_cats",
+    "root_page": 8,
+    "root_appears_empty": true
+  },
+  {
+    "table": "custom_food_cats",
+    "root_page": 13,
+    "root_appears_empty": true
+  },
+  {
+    "table": "food_diary",
+    "root_page": 14,
+    "root_appears_empty": true
+  },
+  {
+    "table": "group_diary",
+    "root_page": 16,
+    "root_appears_empty": true
+  },
+  {
+    "table": "food_mealplan",
+    "root_page": 17,
+    "root_appears_empty": true
+  },
+  {
+    "table": "exer_mealplan",
+    "root_page": 21,
+    "root_appears_empty": true
+  },
+  {
+    "table": "water_diary",
+    "root_page": 22,
+    "root_appears_empty": true
+  },
+  {
+    "table": "user_checkins",
+    "root_page": 31,
+    "root_appears_empty": true
+  },
+  {
+    "table": "user_misc",
+    "root_page": 32,
+    "root_appears_empty": true
+  },
+  {
+    "table": "user_target",
+    "root_page": 33,
+    "root_appears_empty": true
+  },
+  {
+    "table": "userdata_sync_tables",
+    "root_page": 40,
+    "root_appears_empty": false
+  },
+  {
+    "table": "user_checkins_sync",
+    "root_page": 42,
+    "root_appears_empty": true
+  },
+  {
+    "table": "water_diary_sync",
+    "root_page": 44,
+    "root_appears_empty": true
+  },
+  {
+    "table": "food_diary_sync",
+    "root_page": 46,
+    "root_appears_empty": true
+  },
+  {
+    "table": "exer_diary_sync",
+    "root_page": 51,
+    "root_appears_empty": true
+  },
+  {
+    "table": "group_diary_sync",
+    "root_page": 53,
+    "root_appears_empty": true
+  },
+  {
+    "table": "custom_foods",
+    "root_page": 9,
+    "root_appears_empty": true
+  },
+  {
+    "table": "user_users",
+    "root_page": 28,
+    "root_appears_empty": true
+  },
+  {
+    "table": "userdata_sync_devices",
+    "root_page": 39,
+    "root_appears_empty": false
+  },
+  {
+    "table": "metrics_startStats_sync",
+    "root_page": 48,
+    "root_appears_empty": true
+  },
+  {
+    "table": "user_firsttime_tips",
+    "root_page": 63,
+    "root_appears_empty": true
+  },
+  {
+    "table": "favorites",
+    "root_page": 65,
+    "root_appears_empty": true
+  }
+]

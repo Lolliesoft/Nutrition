@@ -1,0 +1,134 @@
+using Microsoft.Data.Sqlite;
+using System.IO;
+namespace NutritionDiary.Wpf;
+public sealed class Store : IDisposable
+{
+    const string Fields="calories,carbs,fat,protein,fiber,satfat,cholesterol,sodium,sugar,calcium";
+    const string Defs="calories REAL,carbs REAL,fat REAL,protein REAL,fiber REAL,satfat REAL,cholesterol REAL,sodium REAL,sugar REAL,calcium REAL";
+    const string Params="$n0,$n1,$n2,$n3,$n4,$n5,$n6,$n7,$n8,$n9";
+    readonly SqliteConnection local, catalog;
+    readonly CatalogBrowser browser;
+    public string LocalPath {get;}
+    public string CatalogPath {get;}
+    public Store()
+    {
+        string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NutritionDiaryRebuilt"); Directory.CreateDirectory(dir);
+        LocalPath=Path.Combine(dir,"diary.sqlite");
+        local=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=LocalPath}.ToString());local.Open();
+        string seed=Path.Combine(AppContext.BaseDirectory,"Data","catalog.sqlite");
+        CatalogPath=Path.Combine(dir,"catalog.sqlite");
+        if(!File.Exists(CatalogPath)){
+            if(!File.Exists(seed))throw new FileNotFoundException("Recovered catalog is missing.",seed);
+            string staging=CatalogPath+"."+Guid.NewGuid().ToString("N")+".seed";
+            try{File.Copy(seed,staging);try{File.Move(staging,CatalogPath);}catch(IOException) when(File.Exists(CatalogPath)){} }finally{if(File.Exists(staging))File.Delete(staging);}
+        }
+        catalog=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=CatalogPath,Mode=SqliteOpenMode.ReadOnly,Pooling=false}.ToString());catalog.Open();browser=new CatalogBrowser(catalog);
+        Execute(local,$"""
+        CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY,day TEXT NOT NULL,meal TEXT NOT NULL,name TEXT NOT NULL,serving TEXT NOT NULL,quantity REAL NOT NULL CHECK(quantity>0),{Defs});
+        CREATE INDEX IF NOT EXISTS idx_entries_day ON entries(day);
+        CREATE TABLE IF NOT EXISTS custom_foods(id INTEGER PRIMARY KEY,name TEXT NOT NULL,unit TEXT NOT NULL,{Defs});
+        CREATE TABLE IF NOT EXISTS exercises(id INTEGER PRIMARY KEY,day TEXT NOT NULL,name TEXT NOT NULL,minutes REAL NOT NULL,calories REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS custom_exercises(id INTEGER PRIMARY KEY,name TEXT NOT NULL,rate REAL);
+        CREATE TABLE IF NOT EXISTS daily(day TEXT PRIMARY KEY,water INTEGER NOT NULL DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS checkins(day TEXT PRIMARY KEY,weight REAL,steps INTEGER,note TEXT NOT NULL DEFAULT '');
+        CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS favorites(food_id INTEGER NOT NULL,kind TEXT NOT NULL,PRIMARY KEY(food_id,kind));
+        CREATE TABLE IF NOT EXISTS recent_foods(food_id INTEGER NOT NULL,kind TEXT NOT NULL,name TEXT NOT NULL,used INTEGER NOT NULL,PRIMARY KEY(food_id,kind));
+        """);
+        // Additive migration: old diary snapshots remain untouched.
+        var columns=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using(var c=Cmd(local,"PRAGMA table_info(entries)"))using(var r=c.ExecuteReader())while(r.Read())columns.Add(r.GetString(1));
+        if(!columns.Contains("food_id"))Execute(local,"ALTER TABLE entries ADD COLUMN food_id INTEGER");
+        if(!columns.Contains("food_kind"))Execute(local,"ALTER TABLE entries ADD COLUMN food_kind TEXT");
+        columns.Clear();using(var c=Cmd(local,"PRAGMA table_info(exercises)"))using(var r=c.ExecuteReader())while(r.Read())columns.Add(r.GetString(1));
+        foreach(var (name,definition) in new (string,string)[]{("energy_method","TEXT NOT NULL DEFAULT 'unspecified'"),("estimate_weight","REAL"),("estimate_rate","REAL"),("estimate_met","REAL")})
+            if(!columns.Contains(name))Execute(local,$"ALTER TABLE exercises ADD COLUMN {name} {definition}");
+    }
+    static SqliteCommand Cmd(SqliteConnection c,string sql,params (string,object?)[] args){var cmd=c.CreateCommand();cmd.CommandText=sql;foreach(var (k,v) in args)cmd.Parameters.AddWithValue(k,v??DBNull.Value);return cmd;}
+    static int Execute(SqliteConnection c,string sql,params (string,object?)[] args){using var cmd=Cmd(c,sql,args);return cmd.ExecuteNonQuery();}
+    static Nutrients ReadNutrition(SqliteDataReader r,int start)=>Nutrients.From(Enumerable.Range(start,10).Select(i=>r.IsDBNull(i)?(double?)null:r.GetDouble(i)).ToArray());
+    static void AddNutrition(SqliteCommand cmd,Nutrients n){var v=n.Values();for(int i=0;i<v.Length;i++)cmd.Parameters.AddWithValue("$n"+i,(object?)v[i]??DBNull.Value);}
+    public List<string> ExerciseNames(){using var c=Cmd(catalog,"SELECT DISTINCT name FROM exercises ORDER BY name COLLATE NOCASE");using var r=c.ExecuteReader();var result=new List<string>();while(r.Read())result.Add(r.GetString(0));return result;}
+    public long CountCatalog(){using var cmd=Cmd(catalog,"SELECT count(*) FROM foods");return Convert.ToInt64(cmd.ExecuteScalar());}
+    public List<Food> Search(string query,string filter,bool onlyFavorites)
+    {
+        var list=new List<Food>();var favorites=new HashSet<(long,string)>();
+        if(onlyFavorites){using var c=Cmd(local,"SELECT food_id,kind FROM favorites");using var r=c.ExecuteReader();while(r.Read())favorites.Add((r.GetInt64(0),r.GetString(1)));}
+        var words=query.Split(' ',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Take(8).ToArray();
+        var conditions=words.Select((w,i)=>$"instr(lower(name),lower($w{i}))>0").ToList();
+        var args=words.Select((w,i)=>($"$w{i}",(object?)w)).ToArray();
+        string clause=conditions.Count==0?"1=1":string.Join(" AND ",conditions);
+        void Read(SqliteConnection conn,string sql){using var cmd=Cmd(conn,sql,args);using var r=cmd.ExecuteReader();while(r.Read()){var food=new Food(r.GetInt64(0),r.GetString(1),r.GetString(2),r.GetString(3),r.GetDouble(4),ReadNutrition(r,5));if(!onlyFavorites||favorites.Contains((food.Id,food.Kind)))list.Add(food);}}
+        if(filter is "All" or "Custom")Read(local,$"SELECT id,name,'Custom',unit,1,{Fields} FROM custom_foods WHERE {clause} ORDER BY name COLLATE NOCASE");
+        if(filter!="Custom"){
+            string kind=filter=="Generic"?" AND kind='Generic'":filter=="Branded"?" AND kind='Branded'":filter=="USDA"?" AND id>=10000000000 AND id<20000000000":filter=="Health Canada"?" AND id>=20000000000 AND id<30000000000":filter=="Open Food Facts"?" AND id>=100000000000000 AND id<1000000000000000":filter=="Restaurants"?" AND id>=1000000000000000":filter=="Legacy"?" AND id<10000000000":"";
+            Read(catalog,$"SELECT id,name,kind,unit,reference,{Fields} FROM foods WHERE {clause}{kind} ORDER BY CASE WHEN id>=10000000000 THEN 0 ELSE 1 END, CASE kind WHEN 'Generic' THEN 0 ELSE 1 END,name COLLATE NOCASE{(onlyFavorites?"":" LIMIT 500")}");
+        }
+        return list.Take(500).ToList();
+    }
+    public List<Serving> Servings(Food f){if(f.Kind=="Custom")return [new(f.Unit,1)];using var cmd=Cmd(catalog,"SELECT label,amount FROM servings WHERE food_id=$id ORDER BY ordinal",("$id",f.Id));using var r=cmd.ExecuteReader();var list=new List<Serving>();while(r.Read())list.Add(new(r.GetString(0),r.GetDouble(1)));return list;}
+    public HashSet<(long,string)> FavoriteKeys(){using var c=Cmd(local,"SELECT food_id,kind FROM favorites");using var r=c.ExecuteReader();var keys=new HashSet<(long,string)>();while(r.Read())keys.Add((r.GetInt64(0),r.GetString(1)));return keys;}
+    public void SetFavorite(long id,string kind,bool favorite){if(favorite)Execute(local,"INSERT OR IGNORE INTO favorites(food_id,kind) VALUES($id,$k)",("$id",id),("$k",kind));else Execute(local,"DELETE FROM favorites WHERE food_id=$id AND kind=$k",("$id",id),("$k",kind));}
+    public void LinkEntry(DiaryEntry row,Food food)=>Execute(local,"UPDATE entries SET food_id=$f,food_kind=$k WHERE id=$id",("$f",food.Id),("$k",food.Kind),("$id",row.Id));
+    public Food? ResolveDiaryFood(DiaryEntry row)
+    {
+        if(row.FoodId is long id && row.FoodKind is string kind){
+            Food? linked;
+            if(kind=="Custom"){
+                using var c=Cmd(local,$"SELECT id,name,'Custom',unit,1,{Fields} FROM custom_foods WHERE id=$id",("$id",id));using var r=c.ExecuteReader();linked=r.Read()?new Food(r.GetInt64(0),r.GetString(1),r.GetString(2),r.GetString(3),r.GetDouble(4),ReadNutrition(r,5)):null;
+            }else linked=CatalogFood(id);
+            return linked!=null&&linked.Kind==kind&&linked.Name.Equals(row.Name,StringComparison.OrdinalIgnoreCase)?linked:null;
+        }
+        // Historical entries have no ID. Resolve only one exact name, serving and nutrient snapshot match.
+        var candidates=new List<Food>();
+        void Read(SqliteConnection db,string sql){using var c=Cmd(db,sql,("$name",row.Name));using var r=c.ExecuteReader();while(r.Read())candidates.Add(new(r.GetInt64(0),r.GetString(1),r.GetString(2),r.GetString(3),r.GetDouble(4),ReadNutrition(r,5)));}
+        Read(local,$"SELECT id,name,'Custom',unit,1,{Fields} FROM custom_foods WHERE name=$name COLLATE NOCASE LIMIT 501");
+        Read(catalog,$"SELECT id,name,kind,unit,reference,{Fields} FROM foods WHERE name=$name COLLATE NOCASE LIMIT 501");
+        if(candidates.Count>500)return null;
+        Food? match=null;
+        foreach(var f in candidates){if(f.Reference<=0)continue;
+            bool matches=Servings(f).Any(s=>s.Label==row.Serving&&NutrientsEqual(f.Nutrition.Scale(row.Quantity*s.Amount/f.Reference),row.Nutrition));
+            if(!matches)continue;if(match!=null)return null;match=f;
+        }
+        return match;
+    }
+    static bool NutrientsEqual(Nutrients a,Nutrients b)=>a.Values().Zip(b.Values()).All(v=>v.First.HasValue==v.Second.HasValue&&(!v.First.HasValue||Math.Abs(v.First.Value-v.Second!.Value)<=1e-6*Math.Max(1,Math.Abs(v.First.Value))));
+    public void ToggleFavorite(Food f){if(Execute(local,"DELETE FROM favorites WHERE food_id=$id AND kind=$k",("$id",f.Id),("$k",f.Kind))==0)Execute(local,"INSERT INTO favorites VALUES($id,$k)",("$id",f.Id),("$k",f.Kind));}
+    public void AddCustom(string name,string unit,Nutrients n){using var cmd=Cmd(local,$"INSERT INTO custom_foods(name,unit,{Fields}) VALUES($name,$unit,{Params})",("$name",name),("$unit",unit));AddNutrition(cmd,n);cmd.ExecuteNonQuery();}
+    public List<DiaryEntry> Entries(string date){using var cmd=Cmd(local,$"SELECT id,day,meal,name,serving,quantity,{Fields},food_id,food_kind FROM entries WHERE day=$d ORDER BY CASE meal WHEN 'Breakfast' THEN 0 WHEN 'Morning snack' THEN 1 WHEN 'Lunch' THEN 2 WHEN 'Afternoon snack' THEN 3 WHEN 'Dinner' THEN 4 WHEN 'Evening snack' THEN 5 ELSE 6 END,id",("$d",date));using var r=cmd.ExecuteReader();var list=new List<DiaryEntry>();while(r.Read())list.Add(new(r.GetInt64(0),r.GetString(1),r.GetString(2),r.GetString(3),r.GetString(4),r.GetDouble(5),ReadNutrition(r,6)){FoodId=r.IsDBNull(16)?null:r.GetInt64(16),FoodKind=r.IsDBNull(17)?null:r.GetString(17)});return list;}
+    public void AddEntry(string date,string meal,Food f,Serving s,double quantity){using var tx=local.BeginTransaction();using var cmd=Cmd(local,$"INSERT INTO entries(day,meal,name,serving,quantity,{Fields},food_id,food_kind) VALUES($d,$m,$name,$s,$q,{Params},$fid,$kind)",("$d",date),("$m",meal),("$name",f.Name),("$s",s.Label),("$q",quantity),("$fid",f.Id),("$kind",f.Kind));cmd.Transaction=tx;AddNutrition(cmd,f.Nutrition.Scale(quantity*s.Amount/f.Reference));cmd.ExecuteNonQuery();using var recent=Cmd(local,"INSERT INTO recent_foods(food_id,kind,name,used) VALUES($id,$k,$n,$t) ON CONFLICT(food_id,kind) DO UPDATE SET name=excluded.name,used=excluded.used",("$id",f.Id),("$k",f.Kind),("$n",f.Name),("$t",DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));recent.Transaction=tx;recent.ExecuteNonQuery();using var prune=Cmd(local,"DELETE FROM recent_foods WHERE rowid IN (SELECT rowid FROM recent_foods ORDER BY used DESC,rowid DESC LIMIT -1 OFFSET 500)");prune.Transaction=tx;prune.ExecuteNonQuery();tx.Commit();}
+    public void ChangeEntry(DiaryServingEdit edit,string meal,Serving serving,double quantity)
+    {
+        var row=edit.Original;var nutrition=edit.Calculate(serving,quantity);
+        using var cmd=Cmd(local,"UPDATE entries SET meal=$m,serving=$s,quantity=$q,food_id=$fid,food_kind=$kind,"+string.Join(",",Fields.Split(',').Select((f,i)=>f+"=$n"+i))+" WHERE id=$id AND day=$d",("$id",row.Id),("$d",row.Date),("$m",meal),("$s",serving.Label),("$q",quantity),("$fid",edit.VerifiedFood?.Id??row.FoodId),("$kind",edit.VerifiedFood?.Kind??row.FoodKind));
+        AddNutrition(cmd,nutrition);if(cmd.ExecuteNonQuery()!=1)throw new InvalidOperationException("The diary entry could not be updated.");
+    }
+    public void RemoveEntry(long id)=>Execute(local,"DELETE FROM entries WHERE id=$id",("$id",id));
+    public void CopyDay(string from,string to)=>Execute(local,$"INSERT INTO entries(day,meal,name,serving,quantity,{Fields},food_id,food_kind) SELECT $to,meal,name,serving,quantity,{Fields},food_id,food_kind FROM entries WHERE day=$from",("$from",from),("$to",to));
+    public List<Exercise> Exercises(string d){using var c=Cmd(local,"SELECT id,name,minutes,calories,energy_method,estimate_weight,estimate_rate,estimate_met FROM exercises WHERE day=$d ORDER BY id",("$d",d));using var r=c.ExecuteReader();var list=new List<Exercise>();while(r.Read())list.Add(new Exercise(r.GetInt64(0),r.GetString(1),r.GetDouble(2),r.GetDouble(3)){Method=r.GetString(4),Weight=r.IsDBNull(5)?null:r.GetDouble(5),Rate=r.IsDBNull(6)?null:r.GetDouble(6),Met=r.IsDBNull(7)?null:r.GetDouble(7)});return list;}
+    public void AddExercise(string d,string name,double min,double cal,string method="unspecified",double? weight=null,double? rate=null,double? met=null)=>Execute(local,"INSERT INTO exercises(day,name,minutes,calories,energy_method,estimate_weight,estimate_rate,estimate_met) VALUES($d,$n,$m,$c,$method,$w,$r,$met)",("$d",d),("$n",name),("$m",min),("$c",cal),("$method",method),("$w",weight),("$r",rate),("$met",met));
+    public void RemoveExercise(long id)=>Execute(local,"DELETE FROM exercises WHERE id=$id",("$id",id));
+    public int Water(string d){using var c=Cmd(local,"SELECT water FROM daily WHERE day=$d",("$d",d));return Convert.ToInt32(c.ExecuteScalar()??0);}
+    public void SetWater(string d,int cups)=>Execute(local,"INSERT INTO daily VALUES($d,$w) ON CONFLICT(day) DO UPDATE SET water=excluded.water",("$d",d),("$w",cups));
+    public CheckIn CheckInFor(string d){using var c=Cmd(local,"SELECT day,weight,steps,note FROM checkins WHERE day=$d",("$d",d));using var r=c.ExecuteReader();return r.Read()?new(r.GetString(0),r.IsDBNull(1)?null:r.GetDouble(1),r.IsDBNull(2)?null:r.GetInt32(2),r.GetString(3)):new(d,null,null,"");}
+    public List<CheckIn> CheckIns(){using var c=Cmd(local,"SELECT day,weight,steps,note FROM checkins ORDER BY day DESC");using var r=c.ExecuteReader();var list=new List<CheckIn>();while(r.Read())list.Add(new(r.GetString(0),r.IsDBNull(1)?null:r.GetDouble(1),r.IsDBNull(2)?null:r.GetInt32(2),r.GetString(3)));return list;}
+    public void SaveCheckIn(CheckIn x)=>Execute(local,"INSERT INTO checkins VALUES($d,$w,$s,$n) ON CONFLICT(day) DO UPDATE SET weight=excluded.weight,steps=excluded.steps,note=excluded.note",("$d",x.Date),("$w",x.Weight),("$s",x.Steps),("$n",x.Note));
+    public double? Target(){using var c=Cmd(local,"SELECT value FROM settings WHERE key='calorie_target'");var result=c.ExecuteScalar();return result==null?null:Convert.ToDouble(result);}
+    public void SetTarget(double? target){if(target is null)Execute(local,"DELETE FROM settings WHERE key='calorie_target'");else Execute(local,"INSERT INTO settings VALUES('calorie_target',$v) ON CONFLICT(key) DO UPDATE SET value=excluded.value",("$v",target));}
+    public List<CatalogNode> Children(string library,long? parent,long after=long.MinValue)=>browser.Page(library,parent,after);
+    public Food? CatalogFood(long id){using var c=Cmd(catalog,$"SELECT id,name,kind,unit,reference,{Fields} FROM foods WHERE id=$id",("$id",id));using var r=c.ExecuteReader();if(!r.Read())return null;var food=new Food(r.GetInt64(0),r.GetString(1),r.GetString(2),r.GetString(3),r.GetDouble(4),ReadNutrition(r,5));r.Close();return ProductIdentity.WithMetadata(food,catalog);}
+    public List<Activity> Activities(bool custom,string query="",bool favoritesOnly=false){
+        using var c=Cmd(custom?local:catalog,custom?"SELECT id,name,rate FROM custom_exercises ORDER BY name COLLATE NOCASE":"SELECT id,name,raw_rate FROM exercises ORDER BY name COLLATE NOCASE");
+        using var r=c.ExecuteReader();var list=new List<Activity>();while(r.Read())list.Add(new(r.GetInt64(0),r.GetString(1),custom,r.IsDBNull(2)?null:r.GetDouble(2)));
+        var words=query.Split(' ',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);return list.Where(a=>words.All(w=>a.Name.Contains(w,StringComparison.OrdinalIgnoreCase))&&(!favoritesOnly||IsFavorite(a.Id,custom?"CustomExercise":"Exercise"))).ToList();
+    }
+    public Activity? CatalogActivity(long id){using var c=Cmd(catalog,"SELECT id,name,raw_rate FROM exercises WHERE id=$id",("$id",id));using var r=c.ExecuteReader();return r.Read()?new(r.GetInt64(0),r.GetString(1),false,r.GetDouble(2)):null;}
+    public bool IsFavorite(long id,string kind){using var c=Cmd(local,"SELECT 1 FROM favorites WHERE food_id=$id AND kind=$k",("$id",id),("$k",kind));return c.ExecuteScalar()!=null;}
+    public void ToggleActivityFavorite(Activity a){string k=a.IsCustom?"CustomExercise":"Exercise";if(Execute(local,"DELETE FROM favorites WHERE food_id=$id AND kind=$k",("$id",a.Id),("$k",k))==0)Execute(local,"INSERT INTO favorites VALUES($id,$k)",("$id",a.Id),("$k",k));}
+    public void SaveActivity(long? id,string name,double? rate){if(id is null)Execute(local,"INSERT INTO custom_exercises(name,rate) VALUES($n,$r)",("$n",name),("$r",rate));else Execute(local,"UPDATE custom_exercises SET name=$n,rate=$r WHERE id=$id",("$n",name),("$r",rate),("$id",id));}
+    public void DeleteActivity(long id){using var t=local.BeginTransaction();using var c=Cmd(local,"DELETE FROM favorites WHERE food_id=$id AND kind='CustomExercise'; DELETE FROM custom_exercises WHERE id=$id",("$id",id));c.Transaction=t;c.ExecuteNonQuery();t.Commit();}
+    public void ChangeExercise(long id,double minutes,double calories,string method,double? weight,double? rate,double? met)=>Execute(local,"UPDATE exercises SET minutes=$m,calories=$c,energy_method=$method,estimate_weight=$w,estimate_rate=$r,estimate_met=$met WHERE id=$id",("$m",minutes),("$c",calories),("$id",id),("$method",method),("$w",weight),("$r",rate),("$met",met));
+    public double? Goal(string key){using var c=Cmd(local,"SELECT value FROM settings WHERE key=$k",("$k",key));var v=c.ExecuteScalar();return v is null?null:Convert.ToDouble(v);}
+    public void SetGoals(IEnumerable<(string Key,double? Value)> goals){using var t=local.BeginTransaction();foreach(var (key,value) in goals){using var c=Cmd(local,value is null?"DELETE FROM settings WHERE key=$k":"INSERT INTO settings VALUES($k,$v) ON CONFLICT(key) DO UPDATE SET value=excluded.value",value is null?new (string,object?)[]{("$k",key)}:new (string,object?)[]{("$k",key),("$v",value)});c.Transaction=t;c.ExecuteNonQuery();}t.Commit();}
+    public void Dispose(){catalog.Dispose();local.Dispose();}
+}

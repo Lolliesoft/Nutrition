@@ -1,0 +1,17 @@
+PASS: v0.2 meal ordering and legacy Snacks retention, drag/drop markup and handler names.
+PASS: database integrity, keys, catalog counts, sample serving scaling, XML, event names, local SQLite schema, NULL preservation.
+NOT RUN: C# compilation, NuGet restore, Windows/WPF runtime, original executable parity.
+PASS: v0.3 original hierarchy parent links, root ordering, leaf coverage, additive schema, preservation of existing entries/targets, custom exercise arithmetic and event references.
+PASS: v0.3.1 ribbon icons, four exclusive library selectors, no library tabs, navigation/event references, left diary tabs retained.
+PASS: v0.3.2 separate calorie budget controls, order, refresh wiring, no kcal UI labels. Runtime behavior not tested.
+PASS: v0.3.5 date and calendar wiring, drag timer lifecycle and scroll wiring, preserved local data path. Windows runtime not tested.
+PASS: v0.3.7 logo sizing, position, removed subtitle and code reference, version metadata.
+PASS: v0.4.1 updater button, persistent catalog path, connection lifecycle and XML wiring.
+PASS: v0.4.2 static native updater wiring, no packaged Python runtime scripts, progress/cancel and staged catalog replacement. Native code execution NOT tested.
+PASS: additive migration, repeated migration, legacy nutrient snapshot, new ID, copy identity, idempotent favorites, custom ID collision, indexed favorites list.
+PASS: seed integrity/count, metadata merge/idempotence, orphan exclusion, nutrient preservation, indexed exact GTIN query, FTS/fallback/recent/favorites joins, project XML.
+Barcode query plan: [(5, 0, 0, 'SEARCH m USING COVERING INDEX product_gtin (gtin=?)'), (11, 0, 0, 'SEARCH f USING INTEGER PRIMARY KEY (rowid=?)'), (58, 0, 0, 'USE TEMP B-TREE FOR LAST TERM OF ORDER BY')]
+62,263 names indexed in 0.13s; 6.0 MiB
+Substring: 64 rows, 13.7 ms
+FTS5: 64 rows, 0.6 ms
+Catalog hash unchanged; FTS query and integrity check passed.

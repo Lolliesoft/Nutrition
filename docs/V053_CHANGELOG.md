@@ -1,0 +1,2 @@
+# v0.5.3
+Native C# release manager; no new dependencies. USDA/CNF webpage-only release checks, saved automatic-check preference and per-source status, schedule while open, ribbon availability indicator, guarded manual refresh, explicit download confirmation. OFF remains manual and unchecked. No same-name revision detection, delta imports, or live Windows testing. Prior catalog/diary schema unchanged.

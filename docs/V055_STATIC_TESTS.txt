@@ -1,0 +1,2 @@
+PASS: seed integrity/count, metadata merge/idempotence, orphan exclusion, nutrient preservation, indexed exact GTIN query, FTS/fallback/recent/favorites joins, project XML.
+Barcode query plan: [(5, 0, 0, 'SEARCH m USING COVERING INDEX product_gtin (gtin=?)'), (11, 0, 0, 'SEARCH f USING INTEGER PRIMARY KEY (rowid=?)'), (58, 0, 0, 'USE TEMP B-TREE FOR LAST TERM OF ORDER BY')]

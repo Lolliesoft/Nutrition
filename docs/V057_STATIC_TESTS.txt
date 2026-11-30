@@ -1,0 +1,2 @@
+PASS: exact UPDATE SQL; half portion 260→130 Calories, all nutrients scaled, unknowns preserved, totals, serving + meal change, identity/favorites and other entries intact; seed catalog integrity.
+PASS: additive migration, repeated migration, legacy nutrient snapshot, new ID, copy identity, idempotent favorites, custom ID collision, indexed favorites list.

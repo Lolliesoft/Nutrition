@@ -1,0 +1,428 @@
+# CalorieSoft v0.5.9 — Dark mode and color themes
+
+Select **Appearance** at the right end of the ribbon. Choose **Light**, **Dark**, or **Windows**, then select the **CalorieSoft**, **Ocean**, or **Plum** color theme. Changes preview as you choose. **Save** remembers your selection and **Cancel** restores the previous appearance.
+
+Light mode with the CalorieSoft color theme is the default. Windows mode follows the system’s app color setting. Windows contrast themes take priority when enabled. Windows also draws standard file pickers and confirmation prompts using its own appearance.
+
+CalorieSoft stores these preferences in `%LOCALAPPDATA%\NutritionDiaryRebuilt\appearance.json`. The application continues to use the existing diary and food catalog in that folder.
+
+## Build and run
+
+Open `CalorieSoft.sln` in Visual Studio with the .NET 10 desktop workload, or run `dotnet build CalorieSoft.sln`. The packaged Windows build uses the .NET 10 Desktop Runtime.
+
+CalorieSoft can use an existing catalog in `%LOCALAPPDATA%\NutritionDiaryRebuilt\catalog.sqlite`. For a fresh profile or catalog-based tests, place your own compatible `catalog.sqlite` in `src/NutritionDiary.Wpf/Data/` before building. The private recovery ZIP contains the catalog supplied with that copy.
+
+See [the v0.5.9 change log](docs/V059_CHANGELOG.md) for smoke tests.
+
+## Previous documentation
+
+# CalorieSoft v0.5.8 — Exercise and energy management
+
+Open `CalorieSoft.sln` using Visual Studio with .NET 10 desktop development. Close the old app and back up `%LOCALAPPDATA%\NutritionDiaryRebuilt\diary.sqlite` (and the catalog if practical) before upgrading. The four new exercise columns are additive and existing exercise values are preserved. No food download, catalog modification, reindex or Python runtime is needed.
+
+## Energy accounting
+- Food Calories always mean actual logged food intake; exercise never reduces food or other nutrient totals.
+- Net logged Calories = food Calories minus all logged exercise Calories. This is NOT total energy balance or a measured calorie deficit. If food Calories are unknown, net is unknown.
+- Targets > Exercise budget adjustment % defaults to 0 (fixed). Set 50 for partial credit, 100 for full active-energy credit, or any percentage between 0 and 100. Base target + eligible active Calories × percentage = effective food budget. No target is assigned automatically. Avoid double-counting activity already included in the target.
+- Existing exercise entries are preserved with an unspecified energy basis. They are included in logged exercise and net logged Calories, but receive no budget credit until edited and explicitly classified as active. The same applies to new total/unknown-basis values.
+
+## Exercise editor
+Drag an activity into the diary, click Add in the library, or use the Exercise & water tab. Choose the source/basis: manual active, device-reported active, total/unknown, adult MET estimate (where mapped), or confirmed custom active rate (where available). Enter positive duration and a nonnegative energy value. Double-click either exercise list to edit. Manual modes let you override estimates; device values are reported by the user, not independently verified. Avoid logging the same activity twice.
+
+For mapped activities, the latest check-in weight on or before the selected diary date is offered in pounds, and can be confirmed or changed. No weight is assumed. MET estimates use `(MET - 1) × 3.5 × weight_kg / 200 × minutes`, subtracting approximate resting energy. The app stores the estimate basis, weight, MET or custom rate alongside each log. The 2024 Adult Compendium values are population estimates, not individually measured or exercise prescriptions. The mappings cover 15 exact recovered activity names for walking, cycling, Pilates and Hatha yoga; unmatched activities remain manual, and unverified legacy rates are not used. Treadmill mappings assume zero incline; outdoor walking assumes level firm surfaces. The source code and editor show the reference codes and assumptions. See https://pacompendium.com/adult-compendium/, https://pacompendium.com/walking/, https://pacompendium.com/bicycling/, https://pacompendium.com/conditioning-exercise/ and https://pacompendium.com/ for MET units.
+
+Exercise & water > 7-day report shows daily and aggregate duration, logged Calories and active Calories for the seven days ending on the selected diary date.
+
+## Windows smoke test
+1. Log 1,600 food Calories; set 2,000 as a base target. Add an exercise with 300 manual active Calories. Food = 1,600, exercise = 300, net logged = 1,300; remaining fixed budget = 400.
+2. Set adjustment to 50%, then 100%; effective budget = 2,150 and 2,300 respectively; food Calories remain 1,600. Set it back to 0; restart and check persistence.
+3. Edit an old exercise: its duration and Calories must be intact and its basis must be total/unknown. It does not receive budget credit. Choose active only if the reported figure really excludes resting energy.
+4. Select outdoor walking at 3 mph, enter weight (e.g. 154.3235835 lb ≈ 70 kg), 30 minutes and MET estimate; expected ~102.9 active Calories. Double duration; estimate doubles. Save, reopen, edit, cancel and check totals. Try an unmapped activity and custom rate. Check device override, invalid inputs and zero exercise Calories.
+5. Open the 7-day report and verify logged and active values. Test previous food editor, favorites, search and Database Manager.
+
+## Validation and limitations
+Executed SQLite migration, repeated migration, insert/edit and old-row/favorite preservation tests; earlier diary portion and favorites SQL regression tests; XML and event-handler checks; unchanged bundled catalog checksum and integrity (62,263 foods). The C# calculation regression suite is included (`dotnet run --project tests/EnergyBalance.Tests`) but not executed because the .NET SDK is not installed here. WPF build/runtime, actual installed catalog and visual sizing remain untested. Watch connectivity and further activity mappings are not included.
+
+## Previous documentation
+
+# CalorieSoft v0.5.7 — Edit logged food portions
+
+Open `CalorieSoft.sln` in Visual Studio with .NET 10 desktop development. Close earlier versions and back up `%LOCALAPPDATA%\NutritionDiaryRebuilt\diary.sqlite` and `catalog.sqlite` before upgrading. No database re-download or search-index rebuild is required for this release.
+
+## What's new
+- Double-click a food in the left diary, right-click > Edit diary entry, or select it and click Edit on the ribbon / Edit selected. The new dialog opens with its current serving and exact quantity, a meal dropdown, and a live preview of all ten stored nutrient fields. Apply saves the existing row in place and refreshes meal and daily targets; Cancel makes no change.
+- Fractional servings work (0.5 = half). As in the demonstration video, 260 Calories per container becomes 130 Calories for half; 36 g carbohydrate becomes 18 g, 7 g fat becomes 3.5 g, and 13.5 g protein becomes 6.75 g. Unknown nutrients remain unknown.
+- Serving dropdown offers catalog serving options when the original food, serving amount and saved nutrient snapshot can be verified. Quantity and alternate serving calculations scale the logged snapshot, not a newer formulation. If the original match or serving is ambiguous, absent or changed, the dialog retains the original serving and allows quantity changes only. Custom foods with one serving definition also support fractional quantity editing. No arbitrary gram-to-millilitre conversions.
+- If health guidance is enabled, the existing Health Advisor is available in a collapsible updated-portion panel. No changes to clinical rules. No schema changes, no catalog writes, no Python runtime.
+
+## Windows smoke tests
+1. Log a food, double-click its diary row, change quantity from 1 to 0.5, and confirm the preview halves. Apply and verify the meal subtotal, diary nutrients and daily targets update. Reopen to confirm saved values.
+2. Choose another available serving, such as grams rather than a container, and verify the calculation. Reopen the entry and change back. Move a food to a different meal with the dropdown.
+3. Try right-click > Edit diary entry and the ribbon Edit button. Test Cancel, Escape, zero, negative and invalid quantities. Confirm a cancelled edit leaves the entry unchanged.
+4. Edit a custom food and an older diary entry. If the catalog match cannot be verified, the original serving remains selected and only quantity changes are allowed. Verify favorites, copying days, and search continue to work.
+
+## Validation
+Independent SQLite tests executed the exact new UPDATE statement and checked the half-portion example, unknown nutrient values, totals, serving/meal changes, unchanged food identity and favorites, and other diary records. Previous favorites SQL tests, project/XAML XML parsing, and the seed catalog integrity/checksum checks passed. The search engine, catalog updater, product grouping, and browser source files are byte-identical to v0.5.6. The new native calculation regression fixture can be run with `dotnet run --project tests/DiaryServingEdit.Tests`. The .NET SDK is not installed here, so the native fixture, WPF compilation and visual runtime testing remain outstanding. The user's live diary and imported catalog were not accessed.
+
+## Previous documentation
+
+# CalorieSoft v0.5.6 — Favorites and calendar navigation
+
+Open `CalorieSoft.sln` in Visual Studio with the .NET 10 desktop workload. Back up `%LOCALAPPDATA%\NutritionDiaryRebuilt\diary.sqlite` and `catalog.sqlite` before upgrading. No re-download of USDA or Health Canada is needed; the existing catalog and FTS index format are unchanged.
+
+## New in v0.5.6
+- Food and exercise details show **☆ Add to favorites** or **★ Remove from favorites** according to the selected item's state. Gold stars appear beside saved items in loaded categories, search results and duplicate-group children.
+- The **Favorites** ribbon shortcut opens the food library with Favorites only enabled and clears the search/source filters. Clear the Favorites only checkbox to return to browsing. Favorites remain keyed by the exact food ID and kind; adding/removing one does not affect diary entries. The empty-query favorites list uses the saved IDs to retrieve catalog records.
+- Right-click an individual food in the diary or the library to add/remove its favorite status. The diary menu also supports Edit diary entry and Remove from diary. Right-click targets the clicked row, not a previously selected row. Removing a favorite does not remove a logged food.
+- Diary entries now retain food_id and food_kind. Two nullable columns are added to existing diary databases; prior diary snapshots, values and favorites are not replaced. Copying a day preserves these IDs. For pre-v0.5.6 entries, the program attempts to match the original name, serving and all stored nutrient values; it only links a unique match. If no unique match can be established, the menu offers Find food in library instead. It never silently selects a different product or formulation.
+- Copy from date / Copy day opens a native calendar DatePicker with the previous diary day selected by default. Choose another date or type a valid date. Copy appends food entries to the selected destination day, rejects copying from the same day, and does not copy exercise or water logs.
+- Barcode search, product grouping, FTS5, Database Manager and Health Advisor remain in place. Open Food Facts is still deferred. Broader categorization changes are not part of this release.
+
+## Windows smoke test
+1. Select a food in the library and add it to favorites. Verify the label changes and a gold star appears. Remove it and verify both revert.
+2. Use Favorites on the ribbon, select a saved food, and drag it into a meal. Right-click the logged row and remove from favorites. Confirm the diary entry remains and the Favorites list refreshes. Right-click it again and add it back.
+3. Right-click a different row than the previously selected one. Verify the clicked food is the target. Try an older diary entry; if ambiguous, use Find food in library and manually choose the correct version.
+4. Click Copy from date or Copy day, select a previous day using the calendar, and copy. Verify source entries remain intact, destination entries append, and copied linked entries can be favorited. Test cancel and same-day rejection.
+5. Restart and confirm favorites persist. Check live search and Database Manager. No Python runtime required.
+
+## Validation
+Independent SQLite checks covered migration twice, old snapshots, new IDs, copy behavior, idempotent favorite writes, ID-kind collisions and indexed favorite lookup. Seed catalog integrity, search and product SQL checks and markup/event-reference checks passed. C# compilation and WPF runtime testing remain outstanding; the actual installed two-million-food catalog was not available here.
+
+## Previous release documentation
+
+# CalorieSoft v0.5.5 — Product matching and barcode search
+
+Open `CalorieSoft.sln` using Visual Studio with .NET 10 desktop development. Close older instances and back up `%LOCALAPPDATA%\NutritionDiaryRebuilt\catalog.sqlite` and `diary.sqlite` first. No Python runtime or compulsory food database re-download is required.
+
+## What's new
+- Group matching products (on by default, saved locally) groups branded records in the bounded search results. A valid shared GTIN groups product versions; without GTIN, only identical normalized names, units, reference amounts and all stored nutrient values are considered possible duplicates, with calories, carbs, fat and protein required. Unknown values are not converted to zero. Generic and custom foods are not grouped. Expand the group to inspect and select/drag each exact record; uncheck the option to see ungrouped results. Favorites and recent records remain intact. No global deduplication or merging; results are still limited to 500 before grouping.
+- Product versions within a group are ordered by known publication date, newest first. This date is the USDA record publication date, not a guarantee of the current product formulation. Compare the label and values before logging.
+- Type a full valid UPC/EAN/GTIN-8/12/13/14 in food search; leading zeros are preserved via canonical GTIN-14 padding, and check digits validated. Equivalent UPC/EAN forms match the same code; UPC-E expansion and camera scanning are not implemented. An invalid checksum falls back to ordinary name search. Barcode lookups use an indexed product_metadata table independently of FTS5.
+- Food details display GTIN and publication date when available. Previously installed USDA records do not have these metadata because older importers discarded them. Existing generic/legacy foods typically have no barcodes.
+- Future USDA refreshes automatically retain gtin_upc and publication_date. To backfill without reimporting nutrient CSVs, open Food Database Manager > Import USDA product metadata from ZIP and choose the saved original USDA full CSV ZIP with the same filename as the installed release (for the reported installation: FoodData_Central_csv_2026-10-29.zip). The metadata-only import matches existing branded food IDs, reads branded_food.csv and food.csv, and makes an atomic staged catalog replacement after integrity checks. It requires temporary disk space and can be cancelled. It does not change the installed release marker or food nutrient values. A different release filename is rejected. If you do not have the ZIP, either keep using normal search and grouping, obtain the matching archive manually, or wait until your next approved USDA refresh. No archive is downloaded automatically.
+- Open Food Facts remains deferred; barcode metadata integration here is for USDA, not a new OFF import. The existing database update checks and Health Advisor remain unchanged.
+- The FTS cache can rebuild once after metadata import because the source catalog changes. Merely upgrading with no import does not require a new index version.
+
+## Windows test checklist
+1. Build/run the new solution; search for a branded food e.g. cereal or peanut butter. Toggle Group matching products and expand groups where available. Select an actual child record and drag it into a meal. Verify different formulations are retained.
+2. Check normal live search, favorites, Recently used, source preference, clear/search and Database Manager.
+3. Optional: import the matching saved USDA archive via the new button, then search for a barcode from a product label. Check alternate versions and source filters. A known valid sample code for testing format is 036000291452, but the live catalog may not contain it.
+4. Restart and verify grouping preference persists. No need to reimport Health Canada or USDA to use name/nutrient grouping.
+
+## Validation and limitations
+SQLite-level tests passed for the bundled catalog, idempotent metadata merge, orphan exclusion, unchanged nutrient values, barcode index query plan, FTS and basic search, recent and favorite joins. The bundled 62,263-record index test returned 64 matching results for tuna fish in both indexed and fallback queries. Project XML and XAML event references passed. The original seed catalog matches v0.5.4.1 byte for byte. Added native C# regression fixtures for GTIN validation, publication ordering, grouping and metadata-only repair. The .NET SDK is unavailable here: C# tests, WPF compile and Windows runtime testing are pending. The actual installed two-million-record catalog and full USDA metadata archive were not available for tests. No claim of whole-catalog duplicate counts or verified current labels.
+
+---
+
+Previous release notes follow for reference.
+
+# CalorieSoft v0.5.4.1 — Search index hotfix
+
+Open `CalorieSoft.sln` in Visual Studio with .NET 10. No food archive re-download, reimport or Python runtime needed.
+
+- Fixed SQLite Error 14 caused by URI-style ATTACH filenames on installations where SQLite URI filename handling is disabled. The index, catalog and diary attachments now use native absolute filesystem paths with parameter binding and an existence check.
+- The disposable FTS cache version is incremented from v1 to v2. It rebuilds automatically on first indexed search. The original catalog and diary are unchanged by the migration. The index builder only selects from the attached source catalog; search queries use a read-only main connection and query-only mode.
+- If index creation or indexed SQL fails with a SQLite or filesystem error, try slower literal substring search in the background, maintaining the selected source/favorites filter and result cap. The UI displays Basic search and the diagnostic. Next search can retry the index. Basic search may differ from token-prefix results. If the original database itself is inaccessible the fallback may also fail.
+- Regression fixture includes a path with spaces and Unicode characters and a forced index destination failure. Native .NET tests are not executed here because the SDK is unavailable.
+
+## Test on Windows
+Close all CalorieSoft instances, extract the new ZIP to a separate folder, open `CalorieSoft.sln`, build and run. Type `tuna fish` and let indexing finish. Do not clear or delete the catalog. If a Basic search message appears, send the exact status message. Verify Health Canada, USDA, favorites and Recently used. If necessary, close CalorieSoft and delete only `catalog.sqlite.fts5.sqlite` in `%LOCALAPPDATA%\NutritionDiaryRebuilt` (not catalog.sqlite or diary.sqlite), then reopen and search again.
+
+## Validation
+Native Linux SQLite C API with URI handling disabled reproduced error 14 for the former file URI attachment. Native paths with spaces, Unicode, # and & attached correctly; indexed and fallback SQL executed, catalog bytes unchanged. The bundled 62,263-food SQLite test built the index and returned 64 matching rows for tuna fish using both queries; integrity and source checksum checks passed. This does not replace Windows/.NET testing. The bundled SQL benchmark script uses native attachment paths. No change to updater or food/diary schema.
+
+---
+
+# CalorieSoft v0.5.4 — Search and performance
+
+Open `CalorieSoft.sln` with Visual Studio and .NET 10 desktop development. No reimport or Python runtime required. Back up your existing `%LOCALAPPDATA%\NutritionDiaryRebuilt\catalog.sqlite` and `diary.sqlite` before upgrading.
+
+- Type food names to search automatically after 350 ms of inactivity; Enter/Search still works. Clear restores category browsing when All is selected.
+- On the first nonempty catalog search, CalorieSoft creates a local FTS5 index (`catalog.sqlite.fts5.sqlite`) beside the existing catalog. The UI remains responsive while it indexes names. No food archive downloads. Additional disk space is required, and a temporary second index is required during rebuilding. The cache is rebuilt automatically if the catalog file size or modification timestamp changes. Delete the sidecar while CalorieSoft is closed to force a rebuild.
+- Search uses up to eight Unicode word prefixes joined with AND, so `tun fis` matches `tuna fish`; arbitrary mid-word substring matching is no longer used for catalog foods. Punctuation is treated as a separator. Custom/recent food name filtering still uses literal substrings.
+- Exact names and names starting with the query are prioritized within the bounded FTS candidate set (up to 2,000 catalog candidates; max 500 results displayed). Ranking preference is saved locally. `Prefer Health Canada` prioritizes CNF records, not verified Canadian retail products. `Prefer newer sources` favors imported sources over the legacy catalog, not publication dates for individual products. Source labels remain visible on results and selected food details. No deduplication or barcode metadata changes.
+- Choose Recently used from the food source filter to see the last 100 matching foods logged since this version (history stores up to 500 distinct identities). Earlier diary entries lack stable food IDs and are not backfilled; copying a day does not add recency. Existing diary entries remain untouched. This creates a small local `recent_foods` table and a search-ranking setting in the existing diary database.
+- Search is performed on a background worker; superseded results are discarded. Catalog updates wait for the active worker to finish its current SQLite operation and cancel indexing before replacing the database. Individual synchronous SQLite statements are not forcibly interrupted.
+- USDA/CNF release detection and updater behavior remain as in v0.5.3.2. OFF remains optional and unchecked.
+
+## Testing on Windows
+1. Launch with your existing catalog. Search `tuna fish` and wait for initial index creation. Then search `chicken breast`, `oatmeal` and `tun fis`; clear to return to the tree.
+2. Type rapidly; confirm only the latest query results appear. Switch to exercise or custom foods while searching. Try USDA, Health Canada and favorites filters.
+3. Change ranking preferences and restart to verify persistence. Log a food with drag and drop, then select Recently used and verify it appears. Existing diary entries should remain intact.
+4. Open Database Manager during index creation; confirm it cancels/drains the worker and retains installed databases. After reopening or a successful catalog update, search again.
+5. If indexing fails, check free disk space and the status message. FTS5 is supplied by the existing SQLite provider; if unavailable, catalog browsing still works but indexed search reports an error.
+
+## Validation
+`python tools/verify_search_sql.py` and `python tools/verify_search_sql.py 1954195` exercise the SQL on the bundled catalog and synthetic catalog, respectively. These were executed successfully. In the synthetic benchmark, 1,954,195 names indexed in 7.37 seconds; 174.6 MiB cache; substring query 376.5 ms (500 results) vs FTS5 11.9 ms (1,936 candidates). These database-only timings are environment-specific, not a Windows end-to-end benchmark. Actual USDA/CNF data was not available here. Source SHA-256 unchanged and index integrity passed. Native regression fixtures: `dotnet run --project tests/FoodSearch.Tests/FoodSearch.Tests.csproj`. .NET SDK and Windows WPF runtime are unavailable here; neither the native tests nor application were compiled or run.
+
+---
+
+# CalorieSoft v0.5.3.2 — Canadian release discovery
+
+Open `CalorieSoft.sln` in Visual Studio with .NET 10. No reimport needed. Click Check for updates. See `docs/V0532_CHANGELOG.md` for behavior and limitations.
+
+# CalorieSoft v0.5.3.1 — Health Canada release check hotfix
+
+- Health Canada release checks first use the official Open Government CKAN metadata search; if unavailable or incomplete, fall back to the official HTML discovery path. No archive is fetched by a release check.
+- API timeout 40 seconds; each fallback page 45 seconds. User cancellation stops further requests. USDA timeout remains 25 seconds. A failure is not interpreted as an up-to-date release.
+- Installed sources remain locked on a failed check. The status explains that existing foods remain available. Failed checks continue to retry on the existing next-day schedule while the app is open; manual Check for updates is always available when idle.
+- No changes to food import schemas, persistent catalog, diary or Open Food Facts handling. Open `CalorieSoft.sln` and build with .NET 10. Click Check for updates; no need to reimport USDA/CNF.
+- Regression fixtures added for metadata parsing, timeout fallback, cancellation and total failure. They have not been executed: no .NET SDK/Windows runtime in packaging environment. Official API documentation and dataset listing verified; live API endpoint could not be retrieved here. Named release detection only, no same-filename corrections.
+
+## Previous release notes
+
+# CalorieSoft v0.5.3 — Food Database Manager
+
+Open `CalorieSoft.sln` in Visual Studio with .NET 10 desktop development. No Python required.
+
+- The manager reads existing success markers and counts current source records. Nothing is downloaded until you select a source, choose Install selected sources and confirm.
+- Check for updates retrieves only USDA and Health Canada official release webpages. It compares the published archive name (USDA date / CNF year) with the installed archive marker. No personal health or diary information is sent.
+- Auto checks run at startup if due, and on an hourly timer while the program is open: USDA weekly, CNF monthly, failed checks retried after one day. The preference and latest check results are stored in `catalog-release-settings.json` beside the local catalog. Turn the checkbox off to disable automatic checks. No Windows background service is installed.
+- Current/unknown installed sources remain locked unless manual refresh is enabled. A confirmed newer release is unlocked but not selected automatically. The ribbon label indicates the number of installed sources with newer releases. Offline or provider errors show Check failed, not Up to date. The latest result is cached between sessions.
+- Open Food Facts stays optional, unchecked and excluded from release checks for now. Its integration/licensing approach is deferred. No changes to import logic or existing OFF data.
+- Health Canada discovery follows the current CNF download link on Canada.ca and the official portal archive. If website structure changes or the server blocks the request, it fails explicitly; no automatic fallback or downgrade. Same-name archive corrections cannot be detected; use manual refresh if needed. No incremental downloads yet.
+- Existing catalog and diary paths and schemas are unchanged. Back up `%LOCALAPPDATA%\NutritionDiaryRebuilt\catalog.sqlite` and `diary.sqlite` before upgrading.
+
+## Local verification
+1. Launch the new version with your existing USDA and CNF catalog. Open Update database: both should show installed releases and counts; OFF unchecked.
+2. Click Check for updates. Confirm the installed release and published release match (if unchanged). No archive download should appear. If a provider check fails, send the log.
+3. Confirm installed sources cannot be selected unless a newer release is detected or manual refresh is enabled. Turn the override off again; no download should occur.
+4. Toggle automatic checks off, close/reopen; the preference should persist. Re-enable if desired.
+5. Test a release check with network disconnected: Check failed, never Up to date. Cancel a slow check. Do not reinstall databases unless wanted.
+6. Run `dotnet run --project tests/CatalogUpdater.Tests` for offline fixture checks. No .NET SDK or WPF runtime available in the packaging environment; tests not executed there.
+
+## Previous release notes
+
+# CalorieSoft v0.5.2 — Installed database protection
+
+- USDA, Health Canada and Open Food Facts are locked and unchecked if the persistent catalog contains their successful-import marker. The checkbox labels show Installed. Existing v0.4.x/v0.5.1 markers are reused; no catalog migration or download is needed.
+- To intentionally refresh an installed source, enable **Allow refreshing already installed databases**, then select that source. The override resets when an update ends, and successful markers are reread. Failed new sources remain eligible for retry. If status cannot be read, the update button is disabled with an explanation.
+- The Health Canada energy validation log now uses a plain-language success message. Actual nutrient mapping is unchanged from v0.5.1.
+- Open CalorieSoft.sln and build using .NET 10 WPF. Back up persistent catalog.sqlite and diary.sqlite with the application closed. The source package does not contain the live imported databases; your local copies are reused.
+- Static checks only in this environment; Windows build and UI checks are outstanding. Run the included CatalogUpdater.Tests console project for regression tests. Confirm that installed sources are unchecked/disabled, refresh enables them without selecting them, and a successful import locks its checkbox immediately. Do not re-download USDA simply to test the UI.
+
+---
+
+# CalorieSoft v0.5.1 — Integrated catalog and CNF compatibility
+
+Open `CalorieSoft.sln` and build with .NET 10 WPF. This release is based on v0.5.0 and retains the Health Advisor.
+
+- In Foods / All, the original 18 categories now also show mapped imported subcategories, without separate USDA/CNF/OFF source roots. Source labels remain on the subcategories and individual food details. Ambiguous source categories are under Other & unclassified foods. Mapping is heuristic and not a nutritional classification or cross-source deduplication.
+- Expand a category to load 200 children. Expand “Show next 200 items…” to append another page. This is an indexed keyset query; large groups are not loaded all at once. Source filters and search remain available (500 search results). Search itself has not been optimized in this release.
+- The CNF importer recognizes documented kcal and kJ energy definitions, explicit unit aliases and symbols when units are blank. Prefers kcal, converts kJ by dividing by 4.184. Unrecognized energy definitions are logged rather than guessed. The actual 2026 archive was inaccessible from the development environment; this fix is provisional pending a successful live import.
+- The existing persistent catalog is reused; no need to download USDA again. USDA is unchecked by default if successful-update metadata exists. In Update database select only Health Canada to retry. The prior 0.4.2 import already remains in `%LOCALAPPDATA%\NutritionDiaryRebuilt\catalog.sqlite`. Back up this and `diary.sqlite` with CalorieSoft closed before upgrading. Do not overwrite the persistent database with the seed in the ZIP.
+- Native C# only; no Python required. This is source code, not a tested executable. See `docs/V051_CATALOG.md` for validation and limitations.
+
+---
+
+# CalorieSoft v0.5.0 — Health Advisor foundation
+
+Open `CalorieSoft.sln`. The new **Health Advisor** ribbon button opens a local optional health profile and daily nutrition guidance. See `docs/V050_HEALTH_AND_MOBILE.md` for implementation, limitations, sources and tests. This release adds a portable C# class library, not an Android/iOS build. No Python needed to run the application.
+
+---
+
+# CalorieSoft v0.4.2 — Native C# food database updater
+
+## Quick start
+1. Extract the ZIP and open `CalorieSoft.sln` with Visual Studio and the .NET 10 desktop development workload. Restore NuGet packages, build and press F5.
+2. Click **Update database**. Select USDA, Health Canada, and optionally Open Food Facts or a restaurant CSV. Click **Update selected sources**.
+3. Watch the per-download progress bar and import row counters. Imports and database checks show an indeterminate bar, not a fabricated percentage. Click Cancel update to request cancellation. The current source is staged and only installed after integrity checks; completed sources are retained. Cancellation may wait for a long SQLite operation or final atomic replacement.
+4. Close the updater to reload the catalog. Close other CalorieSoft instances before starting updates. Allow at least 10 GB free for USDA and considerably more for Open Food Facts.
+
+**Python is not required for the application or updater.** The old scripts in `tools/` are historical developer utilities only, not packaged into the executable output. The new updater is C# with .NET HTTP, ZIP/GZip, CSV parsing and the existing Microsoft.Data.Sqlite package.
+
+## Source coverage and limits
+- USDA FoodData Central: discovers the newest full CSV archive on https://fdc.nal.usda.gov/download-datasets/; imports supported branded, Foundation, SR Legacy and survey records with usable energy. USDA source IDs are preserved. Download size is approximately 463 MB for October 2026, with large temporary staging files. Only known mass servings are used. 
+- Health Canada Canadian Nutrient File: downloads the official 2026 archive, https://open.canada.ca/data/en/dataset/1b6139bd-ed7e-4043-bc28-ff00e10f3109. Uses nutrient units and amounts per 100 g. The 2026 URL is fixed until a later CNF release is supported; only gram serving options are supplied for now. Attribution: contains information licensed under the Open Government Licence – Canada, https://open.canada.ca/en/open-government-licence-canada.
+- Open Food Facts: optional global compressed TSV download from https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz, importing qualifying products tagged Canada or United States. Data from Open Food Facts, https://world.openfoodfacts.org, ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/. This combined catalog is for private use; review attribution and share-alike obligations before distributing or publicly using a derived database. Excludes recognizable volume-based foods and rows lacking usable energy; other volume-based label ambiguities may remain. Community records may contain errors or be outdated. No images are imported. Gram servings only.
+- Restaurant nutrition: optional import of a prepared CSV of official restaurant label information. No universal restaurant download API, no automatic website scraping. Use `tools/restaurant_template.csv` with one row per serving, source URL and measured serving grams. All nutrient values are for that serving; Calories, carbs/fat/protein/fiber/satfat/sugar in g, cholesterol/sodium/calcium in mg. Blank means unknown. Only import data that you are permitted to use. `source_id` should be a stable unique menu item identifier within each restaurant. Calories required.
+- CalorieKing: legacy records remain available; current licensed API/export not integrated. See https://www.calorieking.com/us/en/developers/food-api/ and licensing terms.
+- Updates are additive/upserts by source ID, not a cross-source deduplication or removal of discontinued items. Source filters distinguish USDA, Health Canada, Open Food Facts, Restaurants, and Legacy. Search results are limited to 500. Full archives and Windows performance have not been tested. Verify values against labels.
+
+## Storage and recovery
+Both files are under `%LOCALAPPDATA%\NutritionDiaryRebuilt\`: `diary.sqlite` (existing personal data, unchanged) and `catalog.sqlite` (persistent updated food catalog). On first launch, the app copies the shipped catalog into this location; if you previously imported USDA into the shipped catalog, use that file as the seed before the first launch. Subsequent app builds do not replace the persistent catalog. A first-update backup `catalog.before-update.sqlite` is kept. With all CalorieSoft instances closed, back up both files periodically; restore the backup by copying it over `catalog.sqlite` if needed. Close other instances before updating. Updates do not send personal diary information to any source. Download archives are temporary.
+
+## Optional self-contained Windows x64 distribution
+From the solution directory, publish with:
+
+```powershell
+dotnet publish src/NutritionDiary.Wpf/CalorieSoft.Wpf.csproj -p:PublishProfile=Windows-x64
+```
+
+Distribute the entire publish folder, not just the EXE. It includes the .NET runtime, SQLite libraries, and seed catalog; no installed Python or .NET desktop runtime is needed on the target Windows x64 machine. This is a publish configuration, not a prebuilt installer; publishing has not been tested here.
+
+## Verification and developer tests
+Static checks of the packaged seed catalog, database compatibility and WPF markup are available via `tools/verify.py` (optional developer utility). Run the new actual C# fixture suite from the solution folder with:
+
+```powershell
+dotnet run --project tests/CatalogUpdater.Tests/CatalogUpdater.Tests.csproj
+```
+
+This exercises synthetic USDA, CNF, OFF and restaurant data, stable repeat imports, unit conversion, nulls, backup, cancellation and rollback. **The native test suite has not been executed here because no .NET SDK is installed.** Full provider downloads and Windows/WPF runtime are also untested. The shipped seed is unchanged; modern foods are downloaded on your computer. Historical documentation below describes earlier versions only.
+
+---
+# CalorieSoft v0.4.0 — USDA catalog import
+
+The supplied catalog still contains the original foods. To add modern records, close CalorieSoft, install Python 3 if needed, and download the official **CSV** archives from https://fdc.nal.usda.gov/download-datasets/ (not JSON). Start with Foundation Foods and Branded Foods. The branded archive is large; allow several GB of free disk space. From the extracted solution directory run in PowerShell:
+
+```powershell
+py -3 tools/import_usda.py "$env:USERPROFILE\Downloads\FoodData_Central_foundation_food_csv_2026-10-29.zip" "$env:USERPROFILE\Downloads\FoodData_Central_branded_food_csv_2026-10-29.zip"
+```
+
+Adjust filenames to the actual downloads. The importer changes only the source project's `Data/catalog.sqlite`, keeps `catalog.before-usda.sqlite` as a backup and reports imported counts. Rebuild `CalorieSoft.sln` in Visual Studio (Clean/Rebuild if necessary) to copy the new catalog into the app output. In Foods, select USDA for imported foods or All for mixed results; expand the USDA FoodData Central category to browse. Source labels distinguish USDA, legacy and custom foods. Existing diary data stays at `%LOCALAPPDATA%\NutritionDiaryRebuilt\diary.sqlite`. Back up this file before upgrading. The importer uses public-domain USDA FoodData Central data (https://fdc.nal.usda.gov/api-guide/); the supplied legacy database remains unchanged until you import. For future releases, repeat using the newer official CSV files. Old FDC IDs are retained, so different versions of branded products may coexist. The importer supports mass-based servings only. It does not scrape CalorieKing or import Health Canada data yet. Full dataset import and Windows execution have not been tested; a synthetic CSV test is included (`py -3 tools/test_import_usda.py`, before importing official files).
+
+---
+
+# CalorieSoft v0.3.7 — Compact ribbon branding
+
+Open `CalorieSoft.sln`, build and press F5. The ribbon logo is enlarged from 28 to 48 device-independent pixels and vertically centered after Help. The catalog subtitle is removed; the historical-data warning remains in the status area. No database or data-path changes. Windows visual/runtime testing is still required.
+
+## Previous release notes
+
+# CalorieSoft Rebuild
+
+This package contains **CalorieSoft v0.3.6**.
+
+## What changed in v0.3.6
+- Removed the separate top branding strip to reclaim vertical space.
+- Integrated the **CalorieSoft** logo and catalog-status text directly into the ribbon area.
+- Kept the diary date header and drag-scrolling behavior from v0.3.5.
+
+## Open in Visual Studio
+Open `CalorieSoft.sln`.
+
+# CalorieSoft v0.3.5 — Diary navigation
+
+Open `CalorieSoft.sln` in Visual Studio with the .NET desktop development workload and .NET 10 SDK. Build and press F5. Back up `%LOCALAPPDATA%\NutritionDiaryRebuilt\diary.sqlite` first; this release does not change the data path or schema.
+
+- Drag a food or exercise to the bottom or top edge of the diary's scrollable list and hold it there. The list scrolls continuously; move toward the middle to stop, then drop on a meal or the Exercises section.
+- The blue diary header displays the selected weekday and date, with Calendar, Previous, Today and Next buttons. Export remains on the ribbon.
+- Windows build and runtime tests are still required. See `docs/V035_CHANGELOG.md` for the smoke test.
+
+## Historical release notes
+
+# CalorieSoft Rebuild
+
+This package contains **CalorieSoft v0.3.4**, the current rebuilt desktop nutrition diary application.
+
+## Open in Visual Studio
+Open `CalorieSoft.sln`. The main WPF project file is `src/NutritionDiary.Wpf/CalorieSoft.Wpf.csproj`.
+
+## What changed in v0.3.4
+- Embedded **CalorieSoft** application icon (`.ico`) for the executable and window.
+- Added project-level branding metadata: product, company, title, and assembly name.
+- Added a **CalorieSoft** solution and project entry point so the Visual Studio handoff matches the new brand.
+- Retained keyboard **Delete** support for removing selected diary foods and logged exercises.
+
+# Nutrition Diary / CalorieSoft Rebuild
+
+This package contains Version 0.3.3 of the rebuilt desktop nutrition diary application.
+
+## What changed in v0.3.3
+- Added keyboard Delete support for removing the selected diary food or logged exercise.
+- Rebranded the header and window title to **CalorieSoft**.
+- Added a packaged **CalorieSoft** logo asset for the desktop app header.
+
+# Nutrition Diary — Rebuilt v0.3.2 (Calorie budget)
+
+Open `NutritionDiary.sln` with .NET 10 and Visual Studio's .NET desktop development workload. Close the previous build, back up `%LOCALAPPDATA%\NutritionDiaryRebuilt\diary.sqlite`, build and press F5.
+
+- Dedicated full-width Calories budget with consumed/target, larger progress bar and remaining/over-budget message above other targets.
+- Food diary columns, searches, food serving previews, exercise displays, target dialog and custom food/exercise dialogs use Calories instead of kcal. A dietary Calorie equals one kilocalorie, so no numeric conversion or database migration is needed.
+- Calorie budget still measures food intake, not intake minus exercise; net energy remains separately displayed.
+- Ribbon, drag/drop, catalog and local storage are unchanged.
+
+Static checks passed. Windows compilation and runtime testing remain to be done. See [v0.3.2 smoke tests](docs/V032_CHANGELOG.md).
+
+## Historical v0.3.1 notes
+
+# Nutrition Diary — Rebuilt v0.3.1 (Ribbon refinement)
+
+Open `NutritionDiary.sln` with .NET 10 and the Visual Studio .NET desktop development workload, build, and press F5. Back up `%LOCALAPPDATA%\NutritionDiaryRebuilt\diary.sqlite` before replacing your current build. This release changes only the interface/navigation; no database changes from v0.3.
+
+- Foods, Exercise, Custom Foods, Custom Exercises are now large icon buttons on the top ribbon, replacing the right-side tabs.
+- The active library is highlighted; selecting a library opens the food diary workspace (including the exercise drop zone). Search/filter state resets only on a library change.
+- All ribbon actions now use vector icons above their labels, with hover, pressed, keyboard focus and selection states. Scroll horizontally on narrow windows.
+- Existing custom creation actions, drag/drop, nutrition totals and saved entries remain unchanged.
+
+See [v0.3.1 changes and Windows smoke test](docs/V031_CHANGELOG.md). Static checks passed; Windows compilation/runtime testing is still required.
+
+## Historical v0.3 notes
+
+# Nutrition Diary — Rebuilt v0.3
+
+Open `NutritionDiary.sln` in Visual Studio with .NET 10 SDK and the .NET desktop development workload. Restore NuGet packages, build and press F5. The recovered catalog is bundled in the project and automatically copied to the output folder. Close v0.2 first and back up `%LOCALAPPDATA%\NutritionDiaryRebuilt\diary.sqlite`; the new version uses that same diary database and adds tables/settings without deleting existing records.
+
+**What's new:** original expandable food and exercise trees, four library tabs, custom exercise creation/edit/delete, food and exercise drag-and-drop, exercise confirmation dialog, ribbon-style toolbar, configurable nutrient/exercise/fluid targets. See [v0.3 changes](docs/V03_CHANGELOG.md) and [Windows smoke test](docs/SMOKE_TEST.md). Built-in exercise calorie rates are not validated, so manual calorie entry is required. Custom exercises can use an optional user-defined kcal/min rate. Saved meals, recipes and reports remain pending.
+
+**Build status:** static XML, event references, SQLite catalog and hierarchy, and schema tests were performed; .NET compilation and WPF runtime testing have not been performed in this environment. Original food values date to 2007, and recovered nutrient/serving mappings are experimental.
+
+## Earlier project notes (v0.2 and v0.1)
+The following text describes the earlier releases for historical reference; v0.3 supersedes their UI and feature descriptions.
+
+# Nutrition Diary — Rebuilt v0.2
+
+A new, independent C# / WPF implementation inspired by the supplied 2007–2008 CalorieKing Nutrition and Exercise Manager. This is a source-code project, not a decompiled copy of the original C++ source, not an official CalorieKing release, and not a complete feature-for-feature replacement.
+
+## Quick start (Windows 10/11)
+
+1. Extract this entire ZIP to a normal folder (not inside the ZIP viewer).
+2. Install the .NET 10 SDK and a Visual Studio version supporting .NET 10 with the **.NET desktop development** workload. Visual Studio 2026 is the intended IDE. Alternatively use the SDK command line.
+3. Open `NutritionDiary.sln`. Restore NuGet packages (Microsoft.Data.Sqlite 10.0.0); select `NutritionDiary.Wpf` as the startup project if required. Build, then press F5.
+4. The application reads `Data/catalog.sqlite` from its output directory. The project automatically copies it there. No original EXE, DLL, or online registration is required by this new project.
+
+Command line in PowerShell from the extracted solution folder:
+
+```powershell
+dotnet restore NutritionDiary.sln
+dotnet build NutritionDiary.sln -c Debug
+dotnet run --project src/NutritionDiary.Wpf/NutritionDiary.Wpf.csproj
+```
+
+Optional local Windows x64 deployment (creates a directory, not an installer):
+
+```powershell
+dotnet publish src/NutritionDiary.Wpf/NutritionDiary.Wpf.csproj -c Release -r win-x64 --self-contained true -o publish
+```
+
+Run `publish/NutritionDiary.Wpf.exe` and keep the whole publish directory including `Data/catalog.sqlite`.
+
+## Upgrade from v0.1
+
+Close the old application, and optionally back up `%LOCALAPPDATA%\NutritionDiaryRebuilt\diary.sqlite`. Extract this ZIP to a new folder and build the solution as before. The local database path and schema have not changed; the new build reads existing entries without migration or deletion. Do not delete the AppData folder. The new UI uses the same recovered catalog and nutrient mappings as v0.1.
+
+## Implemented in source
+
+- Drag food rows from the library into six always-visible meal sections: Breakfast, Morning snack, Lunch, Afternoon snack, Dinner and Evening snack. Choose serving and quantity in the drop dialog, inspect nutrient preview, then confirm or cancel. The existing Add to diary button is retained. Existing legacy Snacks entries appear in a separate section only when present.
+- Date-based diary with per-meal totals, sodium column, double-click editing; food quantity edit, deletion, copy food entries from another day, CSV export.
+- Search all/generic/branded/custom foods by name or brand, favorite toggle/filter, nutrient preview and multiple serving choices. Search displays up to 500 matches; use more specific terms to narrow results.
+- Daily energy and macronutrient totals, six additional nutrients, optional manual calorie target. A dash means some source nutrition is unknown, not zero.
+- Custom foods with user-supplied per-serving data.
+- Exercise name selector from 116 recovered activities, or type your own; manually enter duration and calories burned. Water cups; weight (lb), steps and journal check-ins.
+- Separate local SQLite 3 database at `%LOCALAPPDATA%\NutritionDiaryRebuilt\diary.sqlite`. Catalog opened read-only. To back up diary data, close the application and copy the local database. No telemetry or account login implemented.
+
+## Recovered data
+
+`src/NutritionDiary.Wpf/Data/catalog.sqlite` is derived directly from your supplied `static.db`, dated January 6, 2007. It has 62,263 distinct food IDs (2,860 generic and 59,403 branded), 128,303 serving options (including generated 1 g/mL options), 116 exercise records, and original binary record offsets. Original duplicate-looking brand/food names have not been deduplicated. All food record boundaries and exercise block lengths matched the decoded structure. Nutrient positions, units and scaling are inferred from the binary and representative records, not verified by running the original application. For example, a 118 g banana is 105.02 kcal using its recovered 89 kcal/100 g. The historic database is not current; always verify values against current labels. Do not use unverified values to make medical decisions. Missing fields are stored as NULL. The 116 exercise rates are stored raw but not used for automatic expenditure estimates, because their units and original calculation have not been validated. One item has two named serving variants with the same -1 marker; both are treated as equivalent reference servings pending validation.
+
+The supplied `userdata.db` is a SQLite 2.1 installation template. The root pages of the identifiable user, diary, check-in, custom food, and favorite tables are empty. This specific upload has no personal diary entries identified for migration. The application does not yet import other SQLite 2 files with personal data. See `docs/userdata_audit.json`.
+
+The original product and catalog remain subject to their respective rights and license terms. The package is for private recovery of the supplied copy; do not redistribute the legacy data without checking authorization. No original executable, registration code, brand artwork, or password data is included.
+
+## Reproduce the catalog conversion
+
+Python 3.10+; standard library only. Extract `static.db` from the original ZIP. The decoder is intentionally restricted to the observed 2007-01-06 format and refuses to overwrite existing output.
+
+```powershell
+python tools/recover_catalog.py 'C:\path\to\static.db' 'catalog-recovered.sqlite'
+python tools/verify.py
+python tools/audit_userdata.py 'C:\path\to\userdata.db'
+```
+
+If rebuilding with a regenerated catalog, replace the bundled `Data/catalog.sqlite` while the app is closed, then rebuild. Do not confuse the read-only catalog with the local diary database.
+
+## Validation status and next steps
+
+The Python database conversion and checks ran successfully in the development container. SQLite integrity, counts, referential integrity, sample arithmetic, XAML XML well-formedness, named event handlers, and local SQL schema were checked. **The C# project has not been compiled or run:** no .NET SDK / Windows WPF runtime was available in this environment. Visual Studio build and interactive tests are required before treating this as a stable release.
+
+See `docs/RECOVERY.md` for binary layout, implementation choices, and limitations. See `docs/SMOKE_TEST.md` for the Windows verification checklist. Future work: confirm all nutrient mappings against the old executable, implement hierarchical categories, saved meals/recipes, multi-user profiles and legacy personal database migration, nutrient charts, weight charts and automatic exercise rate/target calculations. The current design uses a modern split-pane interface rather than a pixel-identical recreation.

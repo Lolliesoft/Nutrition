@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Version>0.5.9</Version>
+    <AssemblyName>CalorieSoft</AssemblyName>
+    <Product>CalorieSoft</Product>
+    <Company>CalorieSoft</Company>
+    <Title>CalorieSoft</Title>
+    <ApplicationIcon>Assets\caloriesoft.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CalorieSoft.Core\CalorieSoft.Core.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
+    <None Update="Data\catalog.sqlite" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Resource Include="Assets\caloriesoft-logo.png" />
+    <Resource Include="Assets\caloriesoft.ico" />
+  </ItemGroup>
+</Project>

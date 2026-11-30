@@ -1,0 +1,115 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using Microsoft.Data.Sqlite;
+using NutritionDiary.Wpf;
+
+// Offline tests of the actual C# importer; no personal files or network needed.
+var dir=Path.Combine(Path.GetTempPath(),"caloriesoft-tests-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(dir);
+try{
+    var catalog=Path.Combine(dir,"catalog.sqlite");File.Copy(Path.Combine(AppContext.BaseDirectory,"catalog.sqlite"),catalog);
+    void Assert(bool condition,string message){if(!condition)throw new Exception(message);}
+    void Zip(string path,params (string Name,string Content)[] entries){using var z=ZipFile.Open(path,ZipArchiveMode.Create);foreach(var e in entries){using var w=new StreamWriter(z.CreateEntry(e.Name).Open());w.Write(e.Content);}}
+    object? Scalar(string sql){using var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=catalog,Mode=SqliteOpenMode.ReadOnly,Pooling=false}.ToString());db.Open();using var c=db.CreateCommand();c.CommandText=sql;return c.ExecuteScalar();}
+    string Digest()=>Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(catalog)));
+    Assert(CatalogUpdater.InstalledSources(catalog).Count==0,"Fresh seed has no installed update markers");
+    Assert(!CatalogUpdater.CanSelectSource(true,false,false),"Installed source is locked by default");
+    Assert(CatalogUpdater.CanSelectSource(true,true,false),"Explicit refresh unlocks installed source");
+    Assert(CatalogUpdater.CanSelectSource(false,false,false),"New source can be selected");
+    Assert(!CatalogUpdater.CanSelectSource(false,true,true),"Running update disables selection");
+    var p=new InlineProgress(_=>{});
+    var usda=Path.Combine(dir,"usda.zip");Zip(usda,
+        ("nested/food.csv","fdc_id,data_type,description,food_category_id,publication_date\n123,branded_food,\"Test, cereal\",1,2026-10-29\n124,foundation_food,Test fruit,1,2026-10-29\n125,foundation_food,No energy,1,2026-10-29\n"),
+        ("nested/food_category.csv","id,description\n1,Fruit\n"),
+        ("nested/branded_food.csv","fdc_id,brand_name,brand_owner,branded_food_category,serving_size,serving_size_unit,household_serving_fulltext,gtin_upc\n123,Test Brand,,Cereal,30,g,1 cup,036000291452\n"),
+        ("nested/food_nutrient.csv","fdc_id,nutrient_id,amount\n123,1008,400\n123,1003,10\n123,1093,250\n124,2048,90\n124,1005,22\n125,1003,1\n"));
+    var cnf=Path.Combine(dir,"cnf.zip");Zip(cnf,
+        ("food_name.csv","Food_Code,Food_Description_EN,CNF_Food_Group_Code\n123,Test Canadian food,1\n"),
+        ("cnf_food_group.csv","CNF_Food_Group_Code,CNF_Food_Group_Description_EN\n1,Test group\n"),
+        ("nutrient_name.csv","Nutrient_Code,Nutrient_Unit,Nutrient_Symbol,Nutrient_Name_EN\n208,Kilocalories,KCAL,Energy (kilocalories)\n268,kJ,KJ,Energy (kJ)\n307,mg,NA,Sodium\n203,g,PROT,Protein\n"),
+        ("nutrient_amount.csv","Food_Code,Nutrient_Code,Nutrient_Amount\n123,268,500\n123,208,89\n123,307,10\n123,203,2\n"));
+    var off=Path.Combine(dir,"off.gz");using(var f=File.Create(off))using(var gz=new GZipStream(f,CompressionMode.Compress))using(var w=new StreamWriter(gz))w.Write("code\tproduct_name\tcountries_tags\tenergy-kcal_100g\tsodium_100g\tserving_size\n0012345\tTest snack\ten:canada\t300\t0.25\t30 g\n0012346\tTest drink\ten:canada\t40\t0.1\t250 ml\n0012347\tFrance only\ten:france\t100\t0.1\t30 g\n");
+    var rest=Path.Combine(dir,"rest.csv");File.WriteAllText(rest,"source_id,restaurant,name,source_url,serving_g,calories,carbs,fat,protein,fiber,satfat,cholesterol,sodium,sugar,calcium\ntest,Test restaurant,Test meal,https://example.org/label,200,500,50,20,30,5,2,50,500,3,30\n");
+    for(int i=0;i<2;i++){
+        Assert(CatalogUpdater.ImportFile(catalog,"USDA",usda,p,default)==2,"USDA count");Assert(CatalogUpdater.ImportFile(catalog,"Health Canada",cnf,p,default)==1,"CNF count");Assert(CatalogUpdater.ImportFile(catalog,"Open Food Facts",off,p,default)==1,"OFF filter");Assert(CatalogUpdater.ImportFile(catalog,"Restaurant",rest,p,default)==1,"restaurant count");
+    }
+    var installed=CatalogUpdater.InstalledSources(catalog);
+    Assert(installed.Count==3&&installed["USDA"]=="usda.zip"&&installed["Health Canada"]=="cnf.zip"&&installed["Open Food Facts"]=="off.gz","Successful imports recorded, restaurant excluded");
+    Assert(Convert.ToInt64(Scalar("SELECT count(*) FROM foods"))==62268,"Stable repeat imports");
+    Assert(Convert.ToDouble(Scalar("SELECT f.calories*s.amount/f.reference FROM foods f JOIN servings s ON f.id=s.food_id WHERE f.id=10000000123 AND s.ordinal=0"))==120,"USDA serving");
+    Assert(Convert.ToDouble(Scalar("SELECT calories FROM foods WHERE id=10000000124"))==90,"Energy fallback");
+    Assert(Scalar("SELECT sugar FROM foods WHERE id=10000000123")==DBNull.Value,"Missing nutrient must stay null");
+    Assert(Convert.ToDouble(Scalar("SELECT sodium FROM foods WHERE id=100000000012345"))==250,"OFF grams to mg");
+    Assert(Convert.ToDouble(Scalar("SELECT calories FROM foods WHERE id>=1000000000000000"))==250,"Restaurant normalization");
+    Assert(Convert.ToDouble(Scalar("SELECT protein FROM foods WHERE id=20000000123"))==2,"CNF nutrient mapping");
+    Assert(Convert.ToDouble(Scalar("SELECT calories FROM foods WHERE id=20000000123"))==89,"Prefer kcal over kJ");
+    Assert(Equals(Scalar("SELECT gtin FROM product_metadata WHERE food_id=10000000123"),"00036000291452"),"Imported USDA GTIN");
+    Assert(Equals(Scalar("SELECT published FROM product_metadata WHERE food_id=10000000123"),"2026-10-29"),"Imported publication date");
+    Assert(CatalogUpdater.BackfillUsdaMetadata(catalog,usda,p,default)==1,"Metadata-only repair");
+    Assert(Convert.ToDouble(Scalar("SELECT calories FROM foods WHERE id=10000000123"))==400,"Metadata repair leaves nutrients unchanged");
+    Assert(CatalogUpdater.InstalledSources(catalog)["USDA"]=="usda.zip","Metadata repair leaves installed release unchanged");
+    string wrong=Path.Combine(dir,"different-release.zip");File.Copy(usda,wrong);var beforeWrong=Digest();
+    try{CatalogUpdater.BackfillUsdaMetadata(catalog,wrong,p,default);throw new Exception("Expected wrong-release rejection");}catch(InvalidDataException){}
+    Assert(beforeWrong==Digest(),"Wrong-release repair leaves catalog untouched");
+    // Simulate a large source category without re-importing a live archive.
+    using(var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=catalog,Pooling=false}.ToString())){
+        db.Open();using var c=db.CreateCommand();c.CommandText="SELECT parent_id FROM catalog_tree WHERE library='food' AND item_id=10000000123";long category=Convert.ToInt64(c.ExecuteScalar());
+        c.CommandText=$"WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<1001) INSERT INTO catalog_tree SELECT 'food',80000000000+x,{category},'Page test '||x,80000000000+x FROM n";c.ExecuteNonQuery();
+        var browser=new CatalogBrowser(db);var roots=browser.Page("food",null);
+        Assert(!roots.Any(x=>x.NodeId>=90000000000),"No source-specific roots");
+        Assert(roots.Any(x=>x.NodeId==71895)&&roots.Any(x=>x.NodeId==CatalogBrowser.OtherRoot),"Original groups and fallback");
+        Assert(browser.Page("food",71900).Any(x=>x.NodeId==category),"Cereal mapped into original grain group");
+        var seen=new HashSet<long>();long cursor=long.MinValue;while(true){var page=browser.Page("food",category,cursor);Assert(page.Count<=201,"Bounded page");foreach(var x in page.Take(200))Assert(seen.Add(x.NodeId),"No page duplicates");if(page.Count<=200)break;cursor=page[199].NodeId;}
+        Assert(seen.Count==1002,"All category leaves reachable");
+        c.CommandText="DELETE FROM catalog_tree WHERE node_id>80000000000 AND node_id<=80000001001";c.ExecuteNonQuery();
+    }
+    Assert(Equals(Scalar("PRAGMA integrity_check"),"ok"),"Integrity");
+    Assert(File.Exists(Path.ChangeExtension(catalog,".before-update.sqlite")),"Backup");
+    var before=Digest();using var cancel=new CancellationTokenSource();
+    try{CatalogUpdater.ImportFile(catalog,"USDA",usda,new InlineProgress(v=>{if(v.Message.Contains("reading nutrient"))cancel.Cancel();}),cancel.Token);throw new Exception("Expected cancellation");}catch(OperationCanceledException){}
+    Assert(before==Digest(),"Cancellation must preserve catalog");
+    File.WriteAllText(rest,"bad,header\na,b\n");try{CatalogUpdater.ImportFile(catalog,"Restaurant",rest,p,default);throw new Exception("Expected failure");}catch(InvalidDataException){}
+    Assert(before==Digest(),"Failed source must preserve catalog");
+    Assert(CatalogUpdater.DiscoverUsdaUrl("<a href='/fdc-datasets/FoodData_Central_csv_2026-04-30.zip'>a</a><a href='/fdc-datasets/FoodData_Central_csv_2026-10-29.zip'>b</a>").EndsWith("2026-10-29.zip"),"Latest USDA archive discovery");
+    // Release checks use only official links, with no live HTTP or archive downloads in these tests.
+    string current="FoodData_Central_csv_2026-10-29.zip", older="FoodData_Central_csv_2026-04-30.zip";
+    Assert(CatalogReleaseManager.Compare("USDA",older,current)=="Update available","New USDA release");
+    Assert(CatalogReleaseManager.Compare("USDA",current,current)=="Up to date","Same USDA release");
+    Assert(CatalogReleaseManager.Compare("USDA",current,older)=="Installed release newer","No downgrade");
+    Assert(CatalogReleaseManager.Compare("USDA","unknown.zip",current)=="Unknown","Unknown marker not assumed current");
+    Assert(CatalogReleaseManager.Compare("Health Canada","cnf_fcen_all-files-data_2026.zip","cnf_fcen_all-files-data_2027.zip")=="Update available","New CNF year");
+    var dataset="https://open.canada.ca/data/en/dataset/1b6139bd-ed7e-4043-bc28-ff00e10f3109";
+    Assert(CatalogReleaseManager.DiscoverCnfDataset($"<a href='{dataset}'>2026 Canadian Nutrient File</a><a href='https://example.com/'>2027 Canadian Nutrient File</a>")==dataset,"Official CNF landing link");
+    Assert(CatalogReleaseManager.DiscoverCnfArchive("<a href='/data/dataset/1b6139bd-ed7e-4043-bc28-ff00e10f3109/resource/019f2a90-e3a9-489d-b6e1-f74f4ba1d006/download/cnf_fcen_all-files-data_2026.zip'>All Resource Data</a>",dataset).EndsWith("2026.zip"),"CNF archive discovery");
+    string cnf2026=dataset+"/resource/019f2a90-e3a9-489d-b6e1-f74f4ba1d006/download/cnf_fcen_all-files-data_2026.zip";
+    string cnf2027=cnf2026.Replace("2026.zip","2027.zip");
+    string ApiFixture(int count=2)=>System.Text.Json.JsonSerializer.Serialize(new { success=true,result=new {count,results=new[]{new {title="Canadian Nutrient File, 2026",resources=new[]{new {url=cnf2026}}},new {title="Canadian Nutrient File, 2027",resources=new[]{new {url=cnf2027},new {url=cnf2027.Replace("open.canada.ca","example.com")}}}}}});
+    Assert(CatalogReleaseManager.DiscoverCnfApiArchive(ApiFixture())==cnf2027,"API chooses newest official archive");
+    try{CatalogReleaseManager.DiscoverCnfApiArchive(ApiFixture(101));throw new Exception("Expected incomplete metadata rejection");}catch(InvalidDataException){}
+    var requested=new List<string>();
+    var apiUrl=await CatalogReleaseManager.LatestCnfUrl((url,_,ct)=>{requested.Add(url);return Task.FromResult(ApiFixture());},default);
+    Assert(apiUrl==cnf2027&&requested.Count==1&&requested[0].Contains("package_search"),"API success needs one metadata request only");
+    // Direct record response (package_show), with a bilingual or year-first title.
+    string DirectFixture()=>System.Text.Json.JsonSerializer.Serialize(new {success=true,result=new {title="2026 Canadian Nutrient File / Fichier canadien",resources=new[]{new {url=cnf2026}}}});
+    Assert(CatalogReleaseManager.DiscoverCnfApiArchive(DirectFixture())==cnf2026,"Direct record and year-first title");
+    requested.Clear();
+    var partial=await CatalogReleaseManager.ProbeCnf((url,_,ct)=>{requested.Add(url);if(url.Contains("package_search"))throw new TimeoutException("fixture timeout");return Task.FromResult(DirectFixture());},default);
+    Assert(partial.Url==cnf2026&&!partial.LatestVerified&&requested.Count==2&&requested[1].Contains("package_show"),"Direct record confirms edition only");
+    requested.Clear();
+    var pageProbe=await CatalogReleaseManager.ProbeCnf((url,_,ct)=>{requested.Add(url);if(url.Contains("/api/"))throw new TimeoutException("fixture timeout");return Task.FromResult($"<a href='{cnf2026}'>All Resource Data</a>");},default);
+    Assert(pageProbe.Url==cnf2026&&!pageProbe.LatestVerified&&requested.Count==3&&requested.All(x=>!x.EndsWith(".zip"))&&requested[2]==dataset,"Direct official listing, no archive downloaded");
+    try{await CatalogReleaseManager.LatestCnfUrl((url,_,ct)=>url.Contains("package_search")?Task.FromResult("{\"success\":false}"):Task.FromResult(DirectFixture()),default);throw new Exception("Expected unverified latest rejection");}catch(IOException){}
+    using(var stop=new CancellationTokenSource()){requested.Clear();try{await CatalogReleaseManager.ProbeCnf((url,_,ct)=>{requested.Add(url);stop.Cancel();ct.ThrowIfCancellationRequested();return Task.FromResult("");},stop.Token);throw new Exception("Expected cancelled metadata check");}catch(OperationCanceledException){}Assert(requested.Count==1,"Cancellation prevents fallback");}
+    try{await CatalogReleaseManager.ProbeCnf((url,_,ct)=>throw new TimeoutException("offline fixture"),default);throw new Exception("Expected total metadata failure");}catch(IOException ex){Assert(ex.Message.Contains("Search")&&ex.Message.Contains("Dataset API")&&ex.Message.Contains("Dataset page"),"All failures explained");}
+    var now=DateTimeOffset.UtcNow;var settings=new ReleaseSettings();
+    Assert(CatalogReleaseManager.IsDue("USDA",current,settings,now),"First check due");
+    settings.Results["USDA"]=new("USDA",current,current,"Up to date",now.AddDays(-6),"");
+    Assert(!CatalogReleaseManager.IsDue("USDA",current,settings,now),"Weekly interval");
+    Assert(CatalogReleaseManager.IsDue("USDA",current,settings,now.AddDays(2)),"Weekly check due");
+    settings.Results["Health Canada"]=new("Health Canada","cnf.zip","cnf.zip","Published edition verified",now.AddDays(-2),"");
+    Assert(CatalogReleaseManager.IsDue("Health Canada","cnf.zip",settings,now),"Partial verification retries next day");
+    settings.Automatic=false;Assert(!CatalogReleaseManager.IsDue("USDA",current,settings,now.AddDays(30)),"Auto check off");
+    CatalogReleaseManager.Save(catalog,settings);var restored=CatalogReleaseManager.Load(catalog);
+    Assert(!restored.Automatic&&restored.Results["USDA"].Installed==current,"Release preferences roundtrip");
+    Console.WriteLine("PASS: native C# source fixtures, repeated imports, nutrition conversions, backup, cancellation, failure rollback, USDA discovery.");
+}finally{Directory.Delete(dir,true);}
+sealed class InlineProgress(Action<UpdateProgress> report):IProgress<UpdateProgress>{public void Report(UpdateProgress value)=>report(value);}

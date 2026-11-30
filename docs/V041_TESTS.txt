@@ -1,0 +1,19 @@
+PASS: v0.2 meal ordering and legacy Snacks retention, drag/drop markup and handler names.
+PASS: database integrity, keys, catalog counts, sample serving scaling, XML, event names, local SQLite schema, NULL preservation.
+NOT RUN: C# compilation, NuGet restore, Windows/WPF runtime, original executable parity.
+PASS: v0.3 original hierarchy parent links, root ordering, leaf coverage, additive schema, preservation of existing entries/targets, custom exercise arithmetic and event references.
+PASS: v0.3.1 ribbon icons, four exclusive library selectors, no library tabs, navigation/event references, left diary tabs retained.
+PASS: v0.3.2 separate calorie budget controls, order, refresh wiring, no kcal UI labels. Runtime behavior not tested.
+PASS: v0.3.5 date and calendar wiring, drag timer lifecycle and scroll wiring, preserved local data path. Windows runtime not tested.
+PASS: v0.3.7 logo sizing, position, removed subtitle and code reference, version metadata.
+PASS: v0.4.1 updater button, persistent catalog path, connection lifecycle and XML wiring.
+fixture.zip: 2 foods imported or refreshed
+fixture.zip: 2 foods imported or refreshed
+PASS: synthetic USDA CSV import, repeat import, missing nutrients, energy fallback, serving conversion, legacy data and tree integrity.
+CNF: saved successfully (1 records)
+OFF: saved successfully (1 records)
+Restaurant: saved successfully (1 records)
+CNF: saved successfully (1 records)
+OFF: saved successfully (1 records)
+Restaurant: saved successfully (1 records)
+PASS: synthetic multi-source imports, stable IDs, repeat imports, source filtering, sodium conversion, serving scaling, atomic failure, backup, USDA link discovery.
