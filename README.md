@@ -1,3 +1,19 @@
+# CalorieSoft v0.5.11 — Charts and reports
+
+Open **Charts & reports** on the ribbon to review nutrition, meals, exercise, steps, weight, and water. The report opens to the seven days ending on the selected diary date. Choose another period, enter custom dates, or compare with the preceding period. Point at a chart or use the arrow keys for daily values.
+
+Choose **PDF** or **PNG** for a shareable report, **CSV** for its data, or **Print** for a paper copy. The reports use the data recorded in your diary. A missing value appears as a gap or dash, and a recorded zero appears as zero.
+
+## Build and run
+
+Open `CalorieSoft.sln` in Visual Studio with the .NET 10 desktop workload, or run `dotnet build CalorieSoft.sln`. The packaged Windows build uses the .NET 10 Desktop Runtime (x64).
+
+CalorieSoft can use an existing catalog in `%LOCALAPPDATA%\NutritionDiaryRebuilt\catalog.sqlite`. For a fresh profile or catalog-based tests, place your own compatible `catalog.sqlite` in `src/NutritionDiary.Wpf/Data/` before building. The private recovery ZIP contains the catalog supplied with that copy.
+
+See [the v0.5.11 change log](docs/V0511_CHANGELOG.md) for report details and the Windows smoke test.
+
+## Previous documentation
+
 # CalorieSoft v0.5.10 — Food categories and quick actions
 
 Double-click or right-click a food in the library to add it to any meal, manage its favorite status, or view its nutrition. Use the Menu key or **Shift+F10** to open the same menu from the keyboard. Meal actions use the serving and quantity in the food panel. When Health Advisor is enabled, review the portion before saving.
