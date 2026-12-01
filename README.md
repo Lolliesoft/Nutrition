@@ -1,3 +1,71 @@
+# CalorieSoft v0.5.19 — Matching Nutrition Facts widths
+
+The Nutrition Facts label in **View food details…** matches the 409-pixel label in **Edit diary entry** at 100% Windows display scaling.
+
+## Previous documentation
+
+# CalorieSoft v0.5.18 — Nutrition Facts typography
+
+The Nutrition Facts label uses italics for the word *Trans*.
+
+## Previous documentation
+
+# CalorieSoft v0.5.17 — Nutrition Facts type and footnotes
+
+The Nutrition Facts label is up to 409 pixels wide at 100% Windows display scaling, with larger type. **% Daily Value\*** points to the FDA sample's explanation in the gray footer alongside the note about unavailable amounts.
+
+See [the v0.5.17 change log](docs/V0517_CHANGELOG.md) for the Windows smoke test.
+
+## Previous documentation
+
+# CalorieSoft v0.5.16 — Nutrition Facts sizing
+
+**View food details…** opens a narrower dialog. The **% Daily Value** heading and nutrient column share a right edge, with a slimmer column alongside the nutrient rows.
+
+See [the v0.5.16 change log](docs/V0516_CHANGELOG.md) for the Windows smoke test.
+
+## Previous documentation
+
+# CalorieSoft v0.5.15 — Nutrition Facts
+
+Right-click a food in the diary and choose **Edit diary entry** to see its Nutrition Facts. The label updates with the serving and quantity you enter. The previously logged Calories appear above the label.
+
+Right-click a food in the library and choose **View food details…** to see the label for one selected serving. The dialog for adding food to the diary also previews Nutrition Facts for the entered quantity.
+
+The **% Daily Value** column is blank for current foods. A dash marks a nutrient amount that is unavailable. A recorded zero appears with its unit.
+
+See [the v0.5.15 change log](docs/V0515_CHANGELOG.md) for the Windows smoke test.
+
+## Previous documentation
+
+# CalorieSoft v0.5.14 — Saved meal quick actions
+
+Right-click a meal in **Saved Meals** to select it and open the menu. Choose any meal or snack to add one saved portion to the selected diary date. Each food is added as its own editable entry.
+
+Use **Add to diary…** to choose a different number of portions. With a saved meal selected, the Menu key or **Shift+F10** opens the same quick actions.
+
+See [the v0.5.14 change log](docs/V0514_CHANGELOG.md) for the Windows smoke test.
+
+## Previous documentation
+
+# CalorieSoft v0.5.13 — Saved meals
+
+Open **Saved Meals** on the ribbon and choose **Save from diary** to name a meal or snack on the selected day. You can also right-click its diary heading. Each saved meal keeps the foods, serving sizes, quantities, and recorded nutrition together.
+
+To reuse it, select the date you want, choose a saved meal, and click **Add to diary** or drag it onto a diary meal. Choose the destination meal and the number of portions. Each food is added as its own editable diary entry.
+
+The **Print diary** ribbon label has room for its full text. Press **Ctrl+P** or click the button to open print preview.
+
+## Build and run
+
+Open `CalorieSoft.sln` in Visual Studio with the .NET 10 desktop workload, or run `dotnet build CalorieSoft.sln`. The packaged Windows build uses the .NET 10 Desktop Runtime (x64).
+
+CalorieSoft can use an existing catalog in `%LOCALAPPDATA%\NutritionDiaryRebuilt\catalog.sqlite`. For a fresh profile or catalog-based tests, place your own compatible `catalog.sqlite` in `src/NutritionDiary.Wpf/Data/` before building. The private recovery ZIP contains the catalog supplied with that copy.
+
+See [the v0.5.13 change log](docs/V0513_CHANGELOG.md) for saved meal details and the Windows smoke test.
+
+## Previous documentation
+
 # CalorieSoft v0.5.12 — Diary layout and printing
 
 Choose **Diary layout** or right-click a column header to change the nutrients in the food diary. Fibre is shown by default. Drag nutrient headers to reorder them and drag their edges to resize them. The food and serving column stays visible as you scroll. Meal subtotals and the daily total follow your column order.

@@ -9,7 +9,8 @@ public sealed class FoodDropDialog : Window
     readonly Food food;
     readonly ComboBox serving;
     readonly TextBox quantity;
-    readonly TextBlock preview, error, advice;
+    readonly NutritionFactsView nutritionFacts;
+    readonly TextBlock error, advice;
     readonly HealthProfile healthProfile;
     readonly Button add;
     public string SelectedMeal { get; private set; }
@@ -26,7 +27,7 @@ public sealed class FoodDropDialog : Window
         Quantity=initialQuantity;
         Owner=owner;Title=$"Add food to {meal}";Width=480;SizeToContent=SizeToContent.Height;
         ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterOwner;ShowInTaskbar=false;
-        var body=new StackPanel{Margin=new Thickness(18)};
+        var body = new StackPanel();
         var mealLabel=new TextBlock{Text=mealOptions == null ? meal : "Meal",FontSize=13};
         mealLabel.SetResourceReference(TextBlock.ForegroundProperty,"InfoText");
         body.Children.Add(mealLabel);
@@ -37,7 +38,7 @@ public sealed class FoodDropDialog : Window
             System.Windows.Automation.AutomationProperties.SetName(mealPicker, "Meal");
             foreach (string option in mealOptions)
             {
-                var item = new ComboBoxItem { Content = option == DiaryMeals.LegacySnacks ? "Snacks (no time)" : option, Tag = option };
+                var item = new ComboBoxItem { Content = DiaryMeals.DisplayName(option), Tag = option };
                 mealPicker.Items.Add(item);
                 if (option == meal) mealPicker.SelectedItem = item;
             }
@@ -48,15 +49,25 @@ public sealed class FoodDropDialog : Window
         serving=new ComboBox{ItemsSource=options,DisplayMemberPath="Label",SelectedItem=SelectedServing};body.Children.Add(serving);
         body.Children.Add(new TextBlock{Text="Quantity",Margin=new Thickness(0,8,0,0)});
         quantity=new TextBox{Text=Quantity.ToString("R",CultureInfo.CurrentCulture)};body.Children.Add(quantity);
-        preview=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(3,12,3,4)};body.Children.Add(preview);
         advice=new TextBlock{TextWrapping=TextWrapping.Wrap,FontSize=12};
         if(healthProfile.Enabled){var details=new Expander{Header="Health guidance — review before adding",IsExpanded=true,Margin=new Thickness(0,5,0,5),Content=new ScrollViewer{Content=advice,MaxHeight=200,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}};body.Children.Add(details);}
+        nutritionFacts = new NutritionFactsView { Margin = new Thickness(0, 8, 0, 0) };
+        body.Children.Add(nutritionFacts);
+
+        var layout = new Grid { Margin = new Thickness(18, 14, 18, 14) };
+        layout.RowDefinitions.Add(new RowDefinition());
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        layout.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        var footer = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
         error=new TextBlock{TextWrapping=TextWrapping.Wrap};
         error.SetResourceReference(TextBlock.ForegroundProperty,"DangerText");
-        body.Children.Add(error);
-        var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,8,0,0)};
+        footer.Children.Add(error);
+        var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
         buttons.Children.Add(new Button{Content="Cancel",IsCancel=true});
-        add=new Button{Content=$"Add to {meal}",IsDefault=true};add.SetResourceReference(StyleProperty,"Primary");buttons.Children.Add(add);body.Children.Add(buttons);
+        add=new Button{Content=$"Add to {meal}",IsDefault=true};add.SetResourceReference(StyleProperty,"Primary");buttons.Children.Add(add);
+        footer.Children.Add(buttons);
+        Grid.SetRow(footer, 1);
+        layout.Children.Add(footer);
         if (mealPicker != null)
             mealPicker.SelectionChanged += (_, _) =>
             {
@@ -64,23 +75,42 @@ public sealed class FoodDropDialog : Window
                 SelectedMeal = value;
                 add.Content = $"Add to {value}";
             };
-        MaxHeight=SystemParameters.WorkArea.Height;Content=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        MaxHeight = SystemParameters.WorkArea.Height;
+        Content = layout;
         serving.SelectionChanged+=(_,_)=>UpdatePreview();quantity.TextChanged+=(_,_)=>UpdatePreview();
         add.Click+=(_,_)=>{if(UpdatePreview())DialogResult=true;};
         Loaded+=(_,_)=>{quantity.Focus();quantity.SelectAll();};UpdatePreview();
     }
-    static string F(double? n)=>n?.ToString("0.##",CultureInfo.CurrentCulture)??"—";
     bool UpdatePreview()
     {
-        bool valid=double.TryParse(quantity.Text,NumberStyles.Float,CultureInfo.CurrentCulture,out var q)&&double.IsFinite(q)&&q>0;
-        if(!valid||serving.SelectedItem is not Serving s||!double.IsFinite(q*s.Amount/food.Reference)||food.Reference<=0)
-        {error.Text="Choose a serving and enter a positive quantity.";preview.Text="";advice.Text="";add.IsEnabled=false;return false;}
-        var n=food.Nutrition.Scale(q*s.Amount/food.Reference);
-        if(n.Values().Any(v=>v.HasValue&&!double.IsFinite(v.Value)))
-        {error.Text="Quantity is too large.";preview.Text="";advice.Text="";add.IsEnabled=false;return false;}
-        SelectedServing=s;Quantity=q;error.Text="";add.IsEnabled=true;
-        preview.Text=$"{F(n.Calories)} Calories  •  Protein {F(n.Protein)} g  •  Carbs {F(n.Carbs)} g\nFat {F(n.Fat)} g  •  Fiber {F(n.Fiber)} g  •  Sodium {F(n.Sodium)} mg";
-        if(healthProfile.Enabled)advice.Text=HealthAdvisor.Format(HealthAdvisor.Evaluate(healthProfile,HealthIntegration.Convert(n),foodName:food.Name))+"\n\n"+HealthAdvisor.Disclaimer;
+        var selected = serving.SelectedItem as Serving;
+        if (!double.TryParse(quantity.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var count) ||
+            !double.IsFinite(count) || count <= 0 || selected is null ||
+            food.Reference <= 0 || !double.IsFinite(count * selected.Amount / food.Reference))
+            return Invalid("Choose a serving and enter a positive quantity.");
+
+        var nutrition = food.Nutrition.Scale(count * selected.Amount / food.Reference);
+        if (nutrition.Values().Any(value => value.HasValue && !double.IsFinite(value.Value)))
+            return Invalid("Quantity is too large.");
+
+        SelectedServing = selected;
+        Quantity = count;
+        error.Visibility = Visibility.Collapsed;
+        add.IsEnabled = true;
+        nutritionFacts.SetNutrition(selected.Label, nutrition, count);
+        if (healthProfile.Enabled)
+            advice.Text = HealthAdvisor.Format(HealthAdvisor.Evaluate(healthProfile, HealthIntegration.Convert(nutrition), foodName: food.Name))
+                + "\n\n" + HealthAdvisor.Disclaimer;
         return true;
+
+        bool Invalid(string message)
+        {
+            error.Text = message;
+            error.Visibility = Visibility.Visible;
+            nutritionFacts.SetNutrition(selected?.Label, null, quantity: null);
+            advice.Text = "";
+            add.IsEnabled = false;
+            return false;
+        }
     }
 }

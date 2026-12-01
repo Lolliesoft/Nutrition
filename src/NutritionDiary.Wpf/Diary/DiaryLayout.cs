@@ -117,6 +117,8 @@ internal static class DiaryMeals
     public static IReadOnlyList<string> InDayOrder { get; } =
         MainMeals.Zip(TimedSnacks, (meal, snack) => new[] { meal, snack }).SelectMany(pair => pair).ToArray();
 
+    public static string DisplayName(string meal) => meal == LegacySnacks ? "Snacks (no time)" : meal;
+
     public static IReadOnlyList<DiaryMealSection> Group(IReadOnlyList<DiaryEntry> entries, SnackLayout layout)
     {
         var byMeal = entries.ToLookup(entry => entry.Meal, StringComparer.Ordinal);

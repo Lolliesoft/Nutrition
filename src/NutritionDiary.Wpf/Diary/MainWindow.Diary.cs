@@ -290,7 +290,8 @@ public partial class MainWindow
         if (!ready || !e.AllowedEffects.HasFlag(DragDropEffects.Copy)) return null;
         var row = FindAncestor<DataGridRow>(DiaryGrid.InputHitTest(e.GetPosition(DiaryGrid)) as DependencyObject);
         bool exercise = e.Data.GetDataPresent(ActivityDragFormat);
-        return (exercise || e.Data.GetDataPresent(FoodDragFormat)) && AcceptsDrop(row, exercise) ? row : null;
+        return (exercise || e.Data.GetDataPresent(FoodDragFormat) || e.Data.GetDataPresent(SavedMealDragFormat)) &&
+            AcceptsDrop(row, exercise) ? row : null;
     }
 
     void Diary_DragOver(object sender, DragEventArgs e)
@@ -313,7 +314,11 @@ public partial class MainWindow
 
         Run(() =>
         {
-            if (row.Section is { } section && e.Data.GetData(FoodDragFormat) is Food food)
+            if (row.Section is not null && e.Data.GetData(SavedMealDragFormat) is SavedMeal mealToReuse)
+            {
+                if (AddSavedMealToDiary(mealToReuse, row)) e.Effects = DragDropEffects.Copy;
+            }
+            else if (row.Section is { } section && e.Data.GetData(FoodDragFormat) is Food food)
             {
                 var servings = S.Servings(food);
                 if (servings.Count == 0) throw new ArgumentException("No serving options for this food.");

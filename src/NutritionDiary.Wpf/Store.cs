@@ -1,7 +1,7 @@
 using Microsoft.Data.Sqlite;
 using System.IO;
 namespace NutritionDiary.Wpf;
-public sealed class Store : IDisposable
+public sealed partial class Store : IDisposable
 {
     const string Fields="calories,carbs,fat,protein,fiber,satfat,cholesterol,sodium,sugar,calcium";
     const string EntryFields = "id,day,meal,name,serving,quantity," + Fields + ",food_id,food_kind";
@@ -18,7 +18,7 @@ public sealed class Store : IDisposable
     {
         Directory.CreateDirectory(dir);
         LocalPath=Path.Combine(dir,"diary.sqlite");
-        local=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=LocalPath}.ToString());local.Open();
+        local=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=LocalPath,ForeignKeys=true}.ToString());local.Open();
         string seed=Path.Combine(AppContext.BaseDirectory,"Data","catalog.sqlite");
         CatalogPath=Path.Combine(dir,"catalog.sqlite");
         if(!File.Exists(CatalogPath)){
@@ -39,6 +39,7 @@ public sealed class Store : IDisposable
         CREATE TABLE IF NOT EXISTS favorites(food_id INTEGER NOT NULL,kind TEXT NOT NULL,PRIMARY KEY(food_id,kind));
         CREATE TABLE IF NOT EXISTS recent_foods(food_id INTEGER NOT NULL,kind TEXT NOT NULL,name TEXT NOT NULL,used INTEGER NOT NULL,PRIMARY KEY(food_id,kind));
         """);
+        CreateSavedMealTables();
         // Additive migration: old diary snapshots remain untouched.
         var columns=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using(var c=Cmd(local,"PRAGMA table_info(entries)"))using(var r=c.ExecuteReader())while(r.Read())columns.Add(r.GetString(1));
@@ -162,7 +163,39 @@ public sealed class Store : IDisposable
             while (rows.Read()) consume(rows);
         }
     }
-    public void AddEntry(string date,string meal,Food f,Serving s,double quantity){using var tx=local.BeginTransaction();using var cmd=Cmd(local,$"INSERT INTO entries(day,meal,name,serving,quantity,{Fields},food_id,food_kind) VALUES($d,$m,$name,$s,$q,{Params},$fid,$kind)",("$d",date),("$m",meal),("$name",f.Name),("$s",s.Label),("$q",quantity),("$fid",f.Id),("$kind",f.Kind));cmd.Transaction=tx;AddNutrition(cmd,f.Nutrition.Scale(quantity*s.Amount/f.Reference));cmd.ExecuteNonQuery();using var recent=Cmd(local,"INSERT INTO recent_foods(food_id,kind,name,used) VALUES($id,$k,$n,$t) ON CONFLICT(food_id,kind) DO UPDATE SET name=excluded.name,used=excluded.used",("$id",f.Id),("$k",f.Kind),("$n",f.Name),("$t",DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));recent.Transaction=tx;recent.ExecuteNonQuery();using var prune=Cmd(local,"DELETE FROM recent_foods WHERE rowid IN (SELECT rowid FROM recent_foods ORDER BY used DESC,rowid DESC LIMIT -1 OFFSET 500)");prune.Transaction=tx;prune.ExecuteNonQuery();tx.Commit();}
+    public void AddEntry(string date, string meal, Food food, Serving serving, double quantity)
+    {
+        using var transaction = local.BeginTransaction();
+        InsertEntry(transaction, new(0, date, meal, food.Name, serving.Label, quantity,
+            food.Nutrition.Scale(quantity * serving.Amount / food.Reference))
+        {
+            FoodId = food.Id,
+            FoodKind = food.Kind
+        });
+
+        using var recent = Cmd(local, """
+            INSERT INTO recent_foods(food_id,kind,name,used) VALUES($id,$kind,$name,$time)
+            ON CONFLICT(food_id,kind) DO UPDATE SET name=excluded.name,used=excluded.used
+            """, ("$id", food.Id), ("$kind", food.Kind), ("$name", food.Name),
+            ("$time", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+        recent.Transaction = transaction;
+        recent.ExecuteNonQuery();
+        using var prune = Cmd(local, "DELETE FROM recent_foods WHERE rowid IN (SELECT rowid FROM recent_foods ORDER BY used DESC,rowid DESC LIMIT -1 OFFSET 500)");
+        prune.Transaction = transaction;
+        prune.ExecuteNonQuery();
+        transaction.Commit();
+    }
+
+    void InsertEntry(SqliteTransaction transaction, DiaryEntry entry)
+    {
+        using var command = Cmd(local,
+            $"INSERT INTO entries(day,meal,name,serving,quantity,{Fields},food_id,food_kind) VALUES($d,$m,$name,$s,$q,{Params},$fid,$kind)",
+            ("$d", entry.Date), ("$m", entry.Meal), ("$name", entry.Name), ("$s", entry.Serving),
+            ("$q", entry.Quantity), ("$fid", entry.FoodId), ("$kind", entry.FoodKind));
+        command.Transaction = transaction;
+        AddNutrition(command, entry.Nutrition);
+        command.ExecuteNonQuery();
+    }
     public void ChangeEntry(DiaryServingEdit edit,string meal,Serving serving,double quantity)
     {
         var row=edit.Original;var nutrition=edit.Calculate(serving,quantity);

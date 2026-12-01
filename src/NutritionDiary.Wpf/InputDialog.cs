@@ -12,4 +12,10 @@ public sealed class InputDialog : Window
         var body=new StackPanel();foreach(var (key,label,value) in inputs){body.Children.Add(new TextBlock{Text=label,Margin=new Thickness(3,6,3,0)});var tb=new TextBox{Text=value};fields.Add(key,tb);body.Children.Add(tb);}outer.Children.Add(new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});Content=outer;
     }
     public string Get(string key)=>fields[key].Text.Trim();
+
+    internal void FocusFieldOnLoad(string key)
+    {
+        var field = fields[key];
+        Loaded += (_, _) => { field.Focus(); field.SelectAll(); };
+    }
 }

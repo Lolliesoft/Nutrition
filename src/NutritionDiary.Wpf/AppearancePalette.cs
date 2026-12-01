@@ -48,6 +48,14 @@ internal static class AppearancePalette
         Add("DetailBackground", colors.Detail, colors.Detail, window);
         Add("FocusBorder", colors.Accent, colors.Accent, highlight);
 
+        Add("NutritionFactsInk", 0x111111, 0xF2F3F6, text);
+        Add("NutritionFactsRule", 0x776F69, 0x91877F, text);
+        Add("NutritionFactsServing", 0xD9EFFB, 0x263D4B, window);
+        Add("NutritionFactsCalories", 0xF7C6DC, 0x493041, window);
+        Add("NutritionFactsAmounts", 0xFDE8BE, 0x372F23, window);
+        Add("NutritionFactsDailyValue", 0xE7D9EC, 0x3E334B, window);
+        Add("NutritionFactsNotes", 0xDCDDDF, 0x34373B, window);
+
         uint endpoint = dark ? 0xFFFFFFu : 0u;
         resources["AccentHover"] = highContrast ? highlight : Mix(colors.Accent, endpoint, 0.10);
         resources["AccentPressed"] = highContrast ? highlight : Mix(colors.Accent, endpoint, 0.20);

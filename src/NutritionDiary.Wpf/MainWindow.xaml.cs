@@ -91,16 +91,57 @@ public partial class MainWindow : Window
             OpenDiaryLayoutMenu(header, PlacementMode.MousePoint, header.Column);
             return;
         }
-        if (FindAncestor<DataGridRow>(source) is not { DataContext: DiaryGridRow { Entry: { } row } } rowItem) return;
-        e.Handled=true;rowItem.IsSelected=true;rowItem.Focus();Run(()=>{
-            var menu=new ContextMenu{PlacementTarget=rowItem,Placement=System.Windows.Controls.Primitives.PlacementMode.MousePoint};
-            var food=S.ResolveDiaryFood(row);
-            if(food!=null)menu.Items.Add(FavoriteMenu(food.Id,food.Kind,food.Name,()=>S.LinkEntry(row,food)));
-            else {var unavailable=new MenuItem{Header="Favorite unavailable — food match not unique",IsEnabled=false};menu.Items.Add(unavailable);
-                var find=new MenuItem{Header="Find food in library…"};find.Click+=(_,_)=>Run(()=>{SetLibrary(0);switchingLibrary=true;try{FilterBox.SelectedIndex=0;FavoritesOnly.IsChecked=false;SearchBox.Text=row.Name;}finally{switchingLibrary=false;}Search();});menu.Items.Add(find);}
-            menu.Items.Add(new Separator());var edit=new MenuItem{Header="Edit diary entry"};edit.Click+=(_,_)=>EditEntry_Click(this,new RoutedEventArgs());menu.Items.Add(edit);
-            var remove=new MenuItem{Header="Remove from diary"};remove.Click+=(_,_)=>RemoveEntry_Click(this,new RoutedEventArgs());menu.Items.Add(remove);menu.IsOpen=true;
+        if (FindAncestor<DataGridRow>(source) is { DataContext: DiaryGridRow row } rowItem)
+            e.Handled = OpenDiaryRowMenu(rowItem, row, PlacementMode.MousePoint);
+    }
+    void DiaryMenuKeyDown(object sender, KeyEventArgs e)
+    {
+        if (!ready || !IsContextMenuKey(e) || DiaryGrid.SelectedItem is not DiaryGridRow row ||
+            DiaryGrid.ItemContainerGenerator.ContainerFromItem(row) is not DataGridRow rowItem) return;
+
+        e.Handled = OpenDiaryRowMenu(rowItem, row, PlacementMode.Bottom);
+    }
+    bool OpenDiaryRowMenu(DataGridRow rowItem, DiaryGridRow row, PlacementMode placement)
+    {
+        if (row.Section is not { Entries.Count: > 0 } section) return false;
+        rowItem.IsSelected = true;
+        rowItem.Focus();
+        Run(() =>
+        {
+            var menu = new ContextMenu { PlacementTarget = rowItem, Placement = placement };
+            if (row.Entry is { } entry)
+            {
+                var food = S.ResolveDiaryFood(entry);
+                if (food != null)
+                    menu.Items.Add(FavoriteMenu(food.Id, food.Kind, food.Name, () => S.LinkEntry(entry, food)));
+                else
+                {
+                    menu.Items.Add(new MenuItem { Header = "Favorite unavailable — food match not unique", IsEnabled = false });
+                    AddAction("Find food in library…", (_, _) => Run(() =>
+                    {
+                        SetLibrary(0);
+                        switchingLibrary = true;
+                        try { FilterBox.SelectedIndex = 0; FavoritesOnly.IsChecked = false; SearchBox.Text = entry.Name; }
+                        finally { switchingLibrary = false; }
+                        Search();
+                    }));
+                }
+                menu.Items.Add(new Separator());
+                AddAction("Edit diary entry", EditEntry_Click);
+                AddAction("Remove from diary", RemoveEntry_Click);
+                menu.Items.Add(new Separator());
+            }
+            AddMealSaveItems(menu, row.Entry is { } foodRow ? [foodRow.Meal] : section.Entries.Select(item => item.Meal).Distinct());
+            menu.IsOpen = true;
+
+            void AddAction(string label, RoutedEventHandler handler)
+            {
+                var item = new MenuItem { Header = label };
+                item.Click += handler;
+                menu.Items.Add(item);
+            }
         });
+        return true;
     }
     void LibraryRightClick(object sender,MouseButtonEventArgs e)
     {
@@ -109,13 +150,17 @@ public partial class MainWindow : Window
     }
     void LibraryKeyDown(object sender, KeyEventArgs e)
     {
-        var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        if (!ready || (key != Key.Apps && (key != Key.F10 || Keyboard.Modifiers != ModifierKeys.Shift))
-            || LibraryTree.SelectedItem is not TreeViewItem item)
+        if (!ready || !IsContextMenuKey(e) || LibraryTree.SelectedItem is not TreeViewItem item)
             return;
 
         Run(() => e.Handled = OpenLibraryMenu(item, Resolve(item), PlacementMode.Bottom));
     }
+    static bool IsContextMenuKey(KeyEventArgs e)
+    {
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        return key == Key.Apps || (key == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift);
+    }
+
     bool OpenLibraryMenu(TreeViewItem item, object? value, PlacementMode placement)
     {
         if (value is not (Food or Activity)) return false;
@@ -128,19 +173,15 @@ public partial class MainWindow : Window
             menu.SetResourceReference(StyleProperty, "FoodActionMenu");
             var serving = ServingBox.SelectedItem as Serving;
             var quantity = QuantityBox.Text;
-            foreach (var meal in Meals)
-            {
-                AddAction($"Add to {meal.ToLowerInvariant()}",
-                    () => AddFoodToMeal(food, meal, serving, quantity), serving is not null);
-            }
+            AddMealDestinationActions(menu, meal => AddFoodToMeal(food, meal, serving, quantity), serving is not null);
 
             menu.Items.Add(new Separator());
-            AddAction("Copy to My Foods…",
+            AddLibraryMenuAction(menu, "Copy to My Foods…",
                 () => EditCustomFood("Copy to My Foods", food.Name, serving?.Label ?? food.Basis, NutritionPerServing(food, serving)));
             if (food.Kind == "Custom")
-                AddAction("Edit custom food…", () => EditCustomFood("Edit custom food", food.Name, food.Unit, food.Nutrition, food.Id));
+                AddLibraryMenuAction(menu, "Edit custom food…", () => EditCustomFood("Edit custom food", food.Name, food.Unit, food.Nutrition, food.Id));
             menu.Items.Add(FavoriteMenu(food.Id, food.Kind, food.Name));
-            AddAction("View food details…", () => ShowFoodDetails(food, serving));
+            AddLibraryMenuAction(menu, "View food details…", () => ShowFoodDetails(food, serving));
         }
         else if (value is Activity activity)
         {
@@ -149,13 +190,19 @@ public partial class MainWindow : Window
 
         menu.IsOpen = true;
         return true;
+    }
 
-        void AddAction(string header, Action action, bool enabled = true)
-        {
-            var actionItem = new MenuItem { Header = header, IsEnabled = enabled };
-            actionItem.Click += (_, _) => Run(action);
-            menu.Items.Add(actionItem);
-        }
+    void AddMealDestinationActions(ContextMenu menu, Action<string> add, bool enabled = true)
+    {
+        foreach (var meal in Meals)
+            AddLibraryMenuAction(menu, $"Add to {meal.ToLowerInvariant()}", () => add(meal), enabled);
+    }
+
+    void AddLibraryMenuAction(ContextMenu menu, string header, Action action, bool enabled = true)
+    {
+        var item = new MenuItem { Header = header, IsEnabled = enabled };
+        item.Click += (_, _) => Run(action);
+        menu.Items.Add(item);
     }
     Food? selectedFood; Activity? selectedActivity; Exercise? selectedExercise;
     const string ActivityDragFormat="NutritionDiary.Wpf.ActivityDrag";
@@ -183,6 +230,12 @@ public partial class MainWindow : Window
         }
         if(e.Key!=Key.Delete || Keyboard.Modifiers!=ModifierKeys.None)return;
         if(IsTypingControl(e.OriginalSource))return;
+        if (SavedMealsPane.IsKeyboardFocusWithin)
+        {
+            if (SavedMealsList.IsKeyboardFocusWithin) DeleteSavedMeal_Click(sender, e);
+            e.Handled = true;
+            return;
+        }
         if(ActiveExercise() is not null || selectedEntry is not null)
         {
             RibbonDelete_Click(sender,new RoutedEventArgs());
@@ -202,7 +255,7 @@ public partial class MainWindow : Window
     bool switchingLibrary;
     string Library => libraryMode is 1 or 3 ? "exercise" : "food";
     bool CustomLibrary => libraryMode is 2 or 3;
-    static readonly string[] LibraryNames=["Foods","Exercise","Custom Foods","Custom Exercises"];
+    static readonly string[] LibraryNames=["Foods","Exercise","Custom Foods","Custom Exercises","Saved Meals"];
     void LibraryRibbon_Click(object sender,RoutedEventArgs e)
     {
         if(!ready || sender is not RadioButton button || !int.TryParse(button.Tag?.ToString(),out int mode))return;
@@ -219,13 +272,19 @@ public partial class MainWindow : Window
         if(mode<0 || mode>=LibraryNames.Length)throw new ArgumentOutOfRangeException(nameof(mode));
         bool changed=libraryMode!=mode;
         libraryMode=mode;
-        RadioButton[] buttons=[RibbonFoods,RibbonExercise,RibbonCustomFoods,RibbonCustomExercises];
+        RadioButton[] buttons=[RibbonFoods,RibbonExercise,RibbonCustomFoods,RibbonCustomExercises,RibbonSavedMeals];
         buttons[mode].IsChecked=true;
         LibraryHeading.Text=LibraryNames[mode];
+        bool savedMeals = mode == SavedMealsLibrary;
+        CatalogLibraryPane.Visibility = savedMeals ? Visibility.Collapsed : Visibility.Visible;
+        SavedMealsPane.Visibility = savedMeals ? Visibility.Visible : Visibility.Collapsed;
         if(!changed)return; // Clicking the active library retains the current search/tree.
-        switchingLibrary=true;
-        try{SearchBox.Clear();FilterBox.SelectedIndex=0;FavoritesOnly.IsChecked=false;}
-        finally{switchingLibrary=false;}
+        if (!savedMeals)
+        {
+            switchingLibrary=true;
+            try{SearchBox.Clear();FilterBox.SelectedIndex=0;FavoritesOnly.IsChecked=false;}
+            finally{switchingLibrary=false;}
+        }
         Search();
     }
     void ClearSearch_Click(object sender,RoutedEventArgs e){if(ready)Run(()=>{SearchBox.Clear();Search();});}
@@ -282,14 +341,33 @@ public partial class MainWindow : Window
                 dragCandidate = value;
         });
     }
-    void TreeDragMove(object sender,MouseEventArgs e)
+    void LibraryDragMove(object sender, MouseEventArgs e)
     {
-        if(e.LeftButton!=MouseButtonState.Pressed){dragCandidate=null;return;}
-        if(!ready||dragging||dragCandidate is null)return;
-        var point=e.GetPosition(LibraryTree);
-        if(Math.Abs(point.X-dragStart.X)<SystemParameters.MinimumHorizontalDragDistance&&Math.Abs(point.Y-dragStart.Y)<SystemParameters.MinimumVerticalDragDistance)return;
-        var value=dragCandidate;dragCandidate=null;dragging=true;
-        try{Run(()=>{if(!Equals(value,selectedFood)&&!Equals(value,selectedActivity))SelectLibraryItem(value);draggingExercise=value is Activity;dragScrollTimer.Start();DragDrop.DoDragDrop(LibraryTree,new DataObject(value is Food?FoodDragFormat:ActivityDragFormat,value),DragDropEffects.Copy);});}finally{StopDragScroll();dragging=false;}
+        if (e.LeftButton != MouseButtonState.Pressed) { dragCandidate = null; return; }
+        if (!ready || dragging || dragCandidate is not { } value || sender is not FrameworkElement source) return;
+        var point = e.GetPosition(source);
+        if (Math.Abs(point.X - dragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(point.Y - dragStart.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+
+        dragCandidate = null;
+        dragging = true;
+        try
+        {
+            Run(() =>
+            {
+                if (value is not SavedMeal && !Equals(value, selectedFood) && !Equals(value, selectedActivity))
+                    SelectLibraryItem(value);
+                draggingExercise = value is Activity;
+                var format = value switch { SavedMeal => SavedMealDragFormat, Food => FoodDragFormat, _ => ActivityDragFormat };
+                dragScrollTimer.Start();
+                DragDrop.DoDragDrop(source, new DataObject(format, value), DragDropEffects.Copy);
+            });
+        }
+        finally
+        {
+            StopDragScroll();
+            dragging = false;
+        }
     }
     void SaveFoodEntry(string date, string meal, Food food, Serving serving, double quantity)
     {
@@ -372,6 +450,7 @@ public partial class MainWindow : Window
     {
         DiaryDateLabel.Text=(Day.SelectedDate??DateTime.Today).ToString("dddd, dd MMM yyyy",CultureInfo.GetCultureInfo("en-CA"));
         entries = S.Entries(DateKey);
+        SaveDiaryMealButton.IsEnabled = entries.Count > 0;
         diaryExercises = S.Exercises(DateKey);
         ExerciseGrid.ItemsSource = diaryExercises;
         RefreshDiaryRows();
@@ -380,6 +459,11 @@ public partial class MainWindow : Window
     void Search()
     {
         searchTimer.Stop();searchCancellation?.Cancel();searchCancellation=null;
+        if (libraryMode == SavedMealsLibrary)
+        {
+            RefreshSavedMeals();
+            return;
+        }
         LibraryTree.Items.Clear();SelectLibraryItem(null);bool food=Library=="food",custom=CustomLibrary;bool fav=FavoritesOnly.IsChecked==true;string query=SearchBox.Text.Trim();
         FoodDetails.Visibility=food?Visibility.Visible:Visibility.Collapsed;ActivityDetails.Visibility=food?Visibility.Collapsed:Visibility.Visible;
         GroupProducts.Visibility=food&&!custom?Visibility.Visible:Visibility.Collapsed;FilterBox.Visibility=food&&!custom?Visibility.Visible:Visibility.Collapsed;SearchPriority.Visibility=food&&!custom?Visibility.Visible:Visibility.Collapsed;ActivityTools.Visibility=!food&&custom?Visibility.Visible:Visibility.Collapsed;NewCustomFoodButton.Visibility=food&&custom?Visibility.Visible:Visibility.Collapsed;
@@ -491,8 +575,7 @@ public partial class MainWindow : Window
     }
     void ShowFoodDetails(Food food, Serving? serving)
     {
-        var values = NutrientNames.Zip(NutritionPerServing(food, serving).Values(), (label, value) => (label, F(value)));
-        new FoodDetailsDialog(this, food, serving?.Label ?? food.Basis, values).ShowDialog();
+        new FoodDetailsDialog(this, food, serving?.Label ?? food.Basis, NutritionPerServing(food, serving)).ShowDialog();
     }
     static Nutrients NutritionPerServing(Food food, Serving? serving) =>
         serving is null ? food.Nutrition : food.Nutrition.Scale(serving.Amount / food.Reference);
@@ -624,7 +707,7 @@ public partial class MainWindow : Window
         new AppearanceDialog(this,appearance).ShowDialog();
     }
 
-    void Help_Click(object sender,RoutedEventArgs e)=>MessageBox.Show(this,"Choose Foods, Exercise, Custom Foods or Custom Exercises on the ribbon. Browse categories or search the selected library. Double-click or right-click a food in the library for meal, favorite, and custom-food actions. You can also drag a food or exercise to its diary section. Use Diary layout or right-click a diary column header to customize columns and snack groups. Choose Print diary or press Ctrl+P to preview, print, or save a diary PDF. Use Targets to set your own budgets and minimums. Exercise logging distinguishes active and total/unknown Calories. Selected activities support adult MET estimates. Targets can optionally credit active Calories. Fixed budget is the default. Open Charts & reports on the ribbon to explore or export your diary history. Use Appearance to choose a mode and color theme. Check current product labels for legacy foods.","CalorieSoft v0.5.12");
+    void Help_Click(object sender,RoutedEventArgs e)=>MessageBox.Show(this,"Choose Foods, Exercise, Custom Foods or Custom Exercises on the ribbon. Browse categories or search the selected library. Double-click or right-click a food in the library for meal, favorite, and custom-food actions. You can also drag a food or exercise to its diary section. Open Saved Meals and choose Save from diary to name a meal from the selected day. To reuse it, go to the date you want, right-click the saved meal, and choose a meal or snack. Choose Add to diary to change the number of portions, or drag the saved meal to a diary section. Use Diary layout or right-click a diary column header to customize columns and snack groups. Choose Print diary or press Ctrl+P to preview, print, or save a diary PDF. Use Targets to set your own budgets and minimums. Exercise logging distinguishes active and total/unknown Calories. Selected activities support adult MET estimates. Targets can optionally credit active Calories. Fixed budget is the default. Open Charts & reports on the ribbon to explore or export your diary history. Use Appearance to choose a mode and color theme. Check current product labels for legacy foods.","CalorieSoft v0.5.19");
     static string Csv(string v){if(v.Length>0&&"=+-@\t\r".Contains(v[0]))v="'"+v;return "\""+v.Replace("\"","\"\"")+"\"";}
     void Export_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{var dialog=new SaveFileDialog{Filter="CSV file (*.csv)|*.csv",FileName=$"diary-{DateKey}.csv"};if(dialog.ShowDialog(this)!=true)return;using var w=new StreamWriter(dialog.FileName,false,new UTF8Encoding(true));w.WriteLine("Date,Meal,Food,Serving,Quantity,Calories,Carbs_g,Fat_g,Protein_g,Fiber_g,SaturatedFat_g,Cholesterol_mg,Sodium_mg,Sugar_g,Calcium_mg");foreach(var x in entries){w.WriteLine(string.Join(",",new[]{Csv(x.Date),Csv(x.Meal),Csv(x.Name),Csv(x.Serving),x.Quantity.ToString("R",CultureInfo.InvariantCulture)}.Concat(x.Nutrition.Values().Select(v=>v?.ToString("R",CultureInfo.InvariantCulture)??""))));}Status.Text="Food diary exported.";});}
 }

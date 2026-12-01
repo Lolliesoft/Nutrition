@@ -1,0 +1,65 @@
+<UserControl x:Class="NutritionDiary.Wpf.NutritionFactsView"
+             x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MaxWidth="409" FontFamily="Arial" FontSize="20" Foreground="{DynamicResource NutritionFactsInk}"
+             UseLayoutRounding="True" AutomationProperties.Name="Nutrition Facts">
+    <UserControl.Resources>
+        <Style x:Key="SectionRule" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource NutritionFactsInk}"/>
+        </Style>
+    </UserControl.Resources>
+    <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource NutritionFactsInk}" BorderThickness="1">
+        <StackPanel Grid.IsSharedSizeScope="True">
+            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="8,3,8,3">
+                <TextBlock Text="Nutrition Facts" FontFamily="Arial Black" FontSize="48"/>
+            </Viewbox>
+            <Border Background="{DynamicResource NutritionFactsServing}" BorderBrush="{DynamicResource NutritionFactsRule}"
+                    BorderThickness="0,1,0,0" Padding="10,5">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Serving size" FontSize="24" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="ServingSize" Grid.Column="1" FontSize="22" FontWeight="Bold"
+                               Margin="8,0,0,0" TextAlignment="Right" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource SectionRule}" Height="10"/>
+            <StackPanel Background="{DynamicResource NutritionFactsCalories}">
+                <TextBlock x:Name="AmountHeading" Margin="10,6,10,0" FontSize="16"
+                           FontWeight="Bold" TextWrapping="Wrap"/>
+                <Grid Margin="10,0,10,3">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Calories" FontFamily="Arial Black" FontSize="37"
+                               Margin="0,0,0,2" VerticalAlignment="Bottom"/>
+                    <TextBlock x:Name="CaloriesAmount" Grid.Column="1" FontFamily="Arial Black" FontSize="50"
+                               Margin="12,0,0,0" TextAlignment="Right" TextWrapping="Wrap"/>
+                </Grid>
+            </StackPanel>
+            <Border Style="{StaticResource SectionRule}" Height="6"/>
+            <Border MinWidth="132" HorizontalAlignment="Right" Padding="4,4,10,4"
+                    Background="{DynamicResource NutritionFactsDailyValue}">
+                <TextBlock Text="% Daily Value*" TextAlignment="Right" FontSize="16" FontWeight="Bold"/>
+            </Border>
+            <StackPanel x:Name="MainRows" Background="{DynamicResource NutritionFactsAmounts}"/>
+            <Border Style="{StaticResource SectionRule}" Height="9"/>
+            <StackPanel x:Name="VitaminAndMineralRows" Background="{DynamicResource NutritionFactsAmounts}"/>
+            <Border Style="{StaticResource SectionRule}" Height="5"/>
+            <Border Background="{DynamicResource NutritionFactsNotes}" Padding="8,6">
+                <StackPanel TextElement.FontSize="14">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="*" Margin="0,0,4,0"/>
+                        <TextBlock TextWrapping="Wrap"
+                                   Text="The % Daily Value (DV) tells you how much a nutrient in a serving of food contributes to a daily diet. 2,000 calories a day is used for general nutrition advice."/>
+                    </DockPanel>
+                    <TextBlock Text="— indicates an unavailable amount." Margin="0,5,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </Border>
+</UserControl>

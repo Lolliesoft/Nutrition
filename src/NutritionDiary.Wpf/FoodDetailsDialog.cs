@@ -5,23 +5,27 @@ namespace NutritionDiary.Wpf;
 
 internal sealed class FoodDetailsDialog : Window
 {
-    public FoodDetailsDialog(Window owner, Food food, string serving, IEnumerable<(string Label, string Value)> nutrients)
+    public FoodDetailsDialog(Window owner, Food food, string serving, Nutrients nutrition)
     {
         SetResourceReference(StyleProperty, "AppWindow");
         Owner = owner;
         Title = "Food details";
-        Width = 430;
+        Width = 480;
         SizeToContent = SizeToContent.Height;
         MaxHeight = SystemParameters.WorkArea.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
-        var layout = new DockPanel { Margin = new Thickness(18) };
-        var close = new Button { Content = "Close", IsCancel = true, IsDefault = true, HorizontalAlignment = HorizontalAlignment.Right };
+        var layout = new Grid { Margin = new Thickness(16, 14, 16, 14) };
+        layout.RowDefinitions.Add(new RowDefinition());
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var close = new Button
+        {
+            Content = "Close", IsCancel = true, IsDefault = true, HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(3, 9, 3, 3)
+        };
         close.Click += (_, _) => Close();
-        DockPanel.SetDock(close, Dock.Bottom);
-        layout.Children.Add(close);
 
         var body = new StackPanel();
         body.Children.Add(new TextBlock
@@ -32,26 +36,17 @@ internal sealed class FoodDetailsDialog : Window
         source.SetResourceReference(TextBlock.ForegroundProperty, "MutedText");
         body.Children.Add(source);
         if (food.Barcode is not null)
-            body.Children.Add(new TextBlock { Text = $"GTIN {food.Barcode}" });
+            body.Children.Add(new TextBlock { Text = $"GTIN {food.Barcode}", TextWrapping = TextWrapping.Wrap });
         if (food.Published is not null)
-            body.Children.Add(new TextBlock { Text = $"Published {food.Published}" });
+            body.Children.Add(new TextBlock { Text = $"Published {food.Published}", TextWrapping = TextWrapping.Wrap });
 
-        body.Children.Add(new TextBlock
-        {
-            Text = $"Nutrition per serving ({serving})", FontWeight = FontWeights.SemiBold,
-            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 5)
-        });
-        foreach (var (label, value) in nutrients)
-        {
-            var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
-            var amount = new TextBlock { Text = value, Margin = new Thickness(12, 0, 0, 0) };
-            DockPanel.SetDock(amount, Dock.Right);
-            row.Children.Add(amount);
-            row.Children.Add(new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap });
-            body.Children.Add(row);
-        }
+        var nutritionFacts = new NutritionFactsView { Margin = new Thickness(0, 10, 0, 0) };
+        nutritionFacts.SetNutrition(serving, nutrition);
+        body.Children.Add(nutritionFacts);
 
         layout.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        Grid.SetRow(close, 1);
+        layout.Children.Add(close);
         Content = layout;
     }
 }
