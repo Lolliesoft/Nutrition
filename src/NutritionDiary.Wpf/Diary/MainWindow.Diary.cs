@@ -137,9 +137,21 @@ public partial class MainWindow
         if (ready) OpenDiaryLayoutMenu(DiaryLayoutButton, PlacementMode.Bottom);
     }
 
+    void ViewMenu_SubmenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (ready && e.Source == sender) PopulateDiaryLayoutMenu(DiaryLayoutMenu.Items);
+    }
+
     void OpenDiaryLayoutMenu(FrameworkElement target, PlacementMode placement, DataGridColumn? column = null)
     {
         var menu = new ContextMenu { PlacementTarget = target, Placement = placement };
+        PopulateDiaryLayoutMenu(menu.Items, column);
+        menu.IsOpen = true;
+    }
+
+    void PopulateDiaryLayoutMenu(ItemCollection items, DataGridColumn? column = null)
+    {
+        items.Clear();
         Add("Customize columns…", () =>
         {
             var dialog = new DiaryColumnsDialog(this, diaryLayout.Columns);
@@ -161,30 +173,28 @@ public partial class MainWindow
                 var replace = new MenuItem { Header = $"Replace {nutrient.Name} with" };
                 foreach (var option in hidden)
                     Add(option.Nutrient.Label, () => ReplaceDiaryColumn(nutrient.Key, option.Key), replace.Items);
-                menu.Items.Add(replace);
+                items.Add(replace);
             }
         }
 
         Add("Fit columns to pane", () => ChangeDiaryLayout(diaryLayout.FitColumns(), rebuildColumns: true));
         Add("Restore default columns", () => ChangeDiaryLayout(
             DiaryLayout.Default with { Snacks = diaryLayout.Snacks }, rebuildColumns: true));
-        menu.Items.Add(new Separator());
+        items.Add(new Separator());
         foreach (var (mode, label) in SnackChoices)
         {
             var item = Add(label, () => ChangeDiaryLayout(diaryLayout with { Snacks = mode }));
             item.IsCheckable = true;
             item.IsChecked = diaryLayout.Snacks == mode;
         }
-        menu.Items.Add(new Separator());
+        items.Add(new Separator());
         var print = Add("Print diary…", () => PrintDiary_Click(this, new RoutedEventArgs()));
         print.InputGestureText = "Ctrl+P";
-        menu.IsOpen = true;
-
-        MenuItem Add(string label, Action action, ItemCollection? items = null)
+        MenuItem Add(string label, Action action, ItemCollection? submenu = null)
         {
             var item = new MenuItem { Header = label };
             item.Click += (_, _) => Run(action);
-            (items ?? menu.Items).Add(item);
+            (submenu ?? items).Add(item);
             return item;
         }
     }

@@ -1,7 +1,78 @@
-<Window x:Class="NutritionDiary.Wpf.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:NutritionDiary.Wpf" Title="CalorieSoft — Nutrition Diary v0.5.19" Style="{StaticResource AppWindow}" Icon="Assets/caloriesoft.ico" PreviewKeyDown="Window_PreviewKeyDown" Width="1380" Height="850" MinWidth="1020" MinHeight="740" WindowStartupLocation="CenterScreen" Loaded="Window_Loaded" Closed="Window_Closed">
+<Window x:Class="NutritionDiary.Wpf.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:NutritionDiary.Wpf" Title="CalorieSoft — Nutrition Diary v0.5.20" Style="{StaticResource AppWindow}" Icon="Assets/caloriesoft.ico" PreviewKeyDown="Window_PreviewKeyDown" Width="1380" Height="850" MinWidth="1020" MinHeight="740" WindowStartupLocation="CenterScreen" Loaded="Window_Loaded" Closed="Window_Closed">
  <Grid Margin="10">
-  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-<Border Grid.Row="0" Background="{DynamicResource RibbonBackground}" BorderBrush="{DynamicResource BorderLine}" BorderThickness="1" CornerRadius="5" Margin="0,0,0,8" Padding="5">
+  <Grid.RowDefinitions>
+   <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <Menu Grid.Row="0" x:Name="MainMenu" AutomationProperties.Name="Main menu"
+        Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource Ink}"
+        FontSize="13" MinHeight="0" Padding="0" Margin="0,0,0,3">
+   <Menu.ItemContainerStyle>
+    <Style TargetType="MenuItem">
+     <Setter Property="MinHeight" Value="24"/>
+     <Setter Property="Padding" Value="8,2"/>
+     <Setter Property="Template">
+      <Setter.Value>
+       <ControlTemplate TargetType="MenuItem">
+        <Grid>
+         <Border x:Name="MenuHeading" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                 CornerRadius="4" Padding="{TemplateBinding Padding}">
+          <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
+         </Border>
+         <Popup x:Name="PART_Popup" Placement="Bottom" Focusable="False" AllowsTransparency="True"
+                PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+                IsOpen="{TemplateBinding IsSubmenuOpen}">
+          <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderLine}"
+                  BorderThickness="1" CornerRadius="5" Padding="4">
+           <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle"/>
+          </Border>
+         </Popup>
+        </Grid>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsHighlighted" Value="True">
+          <Setter TargetName="MenuHeading" Property="Background" Value="{DynamicResource RibbonHover}"/>
+         </Trigger>
+         <Trigger Property="IsKeyboardFocused" Value="True">
+          <Setter TargetName="MenuHeading" Property="BorderBrush" Value="{DynamicResource FocusBorder}"/>
+         </Trigger>
+         <Trigger Property="IsSubmenuOpen" Value="True">
+          <Setter TargetName="MenuHeading" Property="Background" Value="{DynamicResource RibbonSelected}"/>
+         </Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate>
+      </Setter.Value>
+     </Setter>
+    </Style>
+   </Menu.ItemContainerStyle>
+   <MenuItem Header="_File">
+    <MenuItem Header="_Print diary…" InputGestureText="Ctrl+P" Click="PrintDiary_Click"/>
+    <MenuItem Header="_Export diary as CSV…" Click="Export_Click"/>
+    <Separator/>
+    <MenuItem Header="E_xit" Click="Exit_Click"/>
+   </MenuItem>
+   <MenuItem Header="_Edit" SubmenuOpened="EditMenu_SubmenuOpened">
+    <MenuItem x:Name="EditSelectedEntryMenu" Header="_Edit selected entry…" Click="RibbonEdit_Click"/>
+    <MenuItem x:Name="RemoveSelectedEntryMenu" Header="_Remove selected entry…" Click="RibbonDelete_Click"/>
+    <Separator/>
+    <MenuItem Header="_Copy from date…" Click="CopyDay_Click"/>
+   </MenuItem>
+   <MenuItem Header="_View" SubmenuOpened="ViewMenu_SubmenuOpened">
+    <MenuItem Header="_Food diary" Click="ShowDiary_Click"/>
+    <MenuItem Header="_Saved Meals" Click="ShowSavedMeals_Click"/>
+    <Separator/>
+    <MenuItem x:Name="DiaryLayoutMenu" Header="Diary _layout"/>
+    <MenuItem Header="_Charts &amp; reports…" Click="Charts_Click"/>
+    <MenuItem Header="_Appearance…" Click="Appearance_Click"/>
+   </MenuItem>
+   <MenuItem Header="_Tools">
+    <MenuItem Header="Set daily _targets…" Click="Target_Click"/>
+    <MenuItem Header="_Health Advisor…" Click="HealthAdvisor_Click"/>
+    <MenuItem Header="_Update database…" Click="UpdateCatalog_Click"/>
+   </MenuItem>
+   <MenuItem Header="_Help">
+    <MenuItem Header="CalorieSoft _help" Click="Help_Click"/>
+   </MenuItem>
+  </Menu>
+<Border Grid.Row="1" Background="{DynamicResource RibbonBackground}" BorderBrush="{DynamicResource BorderLine}" BorderThickness="1" CornerRadius="5" Margin="0,0,0,8" Padding="5">
    <DockPanel>
     <Button DockPanel.Dock="Right" x:Name="AppearanceButton" Style="{StaticResource RibbonAction}"
             Click="Appearance_Click" Width="82" VerticalAlignment="Top"
@@ -60,7 +131,7 @@
    </StackPanel></ScrollViewer>
    </DockPanel>
   </Border>
-  <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
    <Border Grid.Column="0" Style="{StaticResource Panel}">
     <DockPanel LastChildFill="True">
      <Border DockPanel.Dock="Top" Background="{DynamicResource HeadingBackground}" BorderBrush="{DynamicResource BorderLine}" BorderThickness="1" CornerRadius="4" Padding="7,3" Margin="0,0,0,5">
@@ -81,20 +152,25 @@
      </Border>
      <TabControl x:Name="DiaryTabs">
       <TabItem Header="Food diary"><Grid Margin="6"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-       <DataGrid x:Name="DiaryGrid" HeadersVisibility="Column" FrozenColumnCount="1" ColumnHeaderHeight="34"
-                 MinRowHeight="28" AlternationCount="0" CanUserSortColumns="False" SelectionUnit="FullRow"
+       <DataGrid x:Name="DiaryGrid" HeadersVisibility="Column" FrozenColumnCount="1" FontSize="13" ColumnHeaderHeight="31"
+                 MinRowHeight="24" AlternationCount="0" CanUserSortColumns="False" SelectionUnit="FullRow"
                  ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"
                  VirtualizingPanel.ScrollUnit="Pixel" AllowDrop="True" PreviewDragOver="Diary_DragOver"
                  DragLeave="Diary_DragLeave" PreviewDrop="Diary_Drop" PreviewMouseRightButtonUp="DiaryRightClick"
                  SelectionChanged="DiarySelectionChanged" MouseDoubleClick="DiaryDoubleClick" PreviewKeyDown="DiaryMenuKeyDown"
                  ColumnReordered="Diary_ColumnReordered" AutomationProperties.Name="Food diary and nutrient totals"
                  Background="{DynamicResource Surface}">
+        <DataGrid.CellStyle>
+         <Style TargetType="DataGridCell" BasedOn="{StaticResource DefaultDataGridCellStyle}">
+          <Setter Property="MinHeight" Value="24"/>
+         </Style>
+        </DataGrid.CellStyle>
         <DataGrid.RowStyle>
          <Style TargetType="DataGridRow">
           <Setter Property="FontWeight" Value="Normal"/>
           <Style.Triggers>
            <DataTrigger Binding="{Binding Kind}" Value="{x:Static local:DiaryRowKind.Meal}">
-            <Setter Property="Background" Value="{DynamicResource AlternateSurface}"/>
+            <Setter Property="Background" Value="{DynamicResource HeadingBackground}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
            </DataTrigger>
            <DataTrigger Binding="{Binding Kind}" Value="{x:Static local:DiaryRowKind.Total}">
@@ -112,7 +188,17 @@
          <DataGridTemplateColumn x:Name="DiaryFoodColumn" Header="Food / serving" CanUserReorder="False">
           <DataGridTemplateColumn.CellTemplate>
            <DataTemplate>
-            <StackPanel Margin="7,4" VerticalAlignment="Center">
+            <StackPanel VerticalAlignment="Center">
+             <StackPanel.Style>
+              <Style TargetType="StackPanel">
+               <Setter Property="Margin" Value="7,1"/>
+               <Style.Triggers>
+                <DataTrigger Binding="{Binding Kind}" Value="{x:Static local:DiaryRowKind.Food}">
+                 <Setter Property="Margin" Value="27,1,7,1"/>
+                </DataTrigger>
+               </Style.Triggers>
+              </Style>
+             </StackPanel.Style>
              <TextBlock Text="{Binding Label}" ToolTip="{Binding Label}" TextTrimming="CharacterEllipsis"/>
              <TextBlock Text="{Binding Detail}" ToolTip="{Binding Detail}" FontSize="11" FontWeight="Normal"
                         TextTrimming="CharacterEllipsis">
@@ -134,7 +220,7 @@
          </DataGridTemplateColumn>
         </DataGrid.Columns>
        </DataGrid>
-       <WrapPanel Grid.Row="1" Margin="0,8,0,0"><Button Content="Edit selected" Click="RibbonEdit_Click"/><Button Content="Remove selected" Click="RibbonDelete_Click"/><Button Content="Copy from date…" Click="CopyDay_Click"/><Button x:Name="DiaryLayoutButton" Content="Diary layout ▾" Click="DiaryLayout_Click" Style="{StaticResource DiaryDialogButton}" AutomationProperties.Name="Diary layout"/></WrapPanel>
+       <WrapPanel Grid.Row="1" Margin="0,4,0,0"><Button Content="Edit selected" Click="RibbonEdit_Click"/><Button Content="Remove selected" Click="RibbonDelete_Click"/><Button Content="Copy from date…" Click="CopyDay_Click"/><Button x:Name="DiaryLayoutButton" Content="Diary layout ▾" Click="DiaryLayout_Click" Style="{StaticResource DiaryDialogButton}" AutomationProperties.Name="Diary layout"/></WrapPanel>
        <StackPanel Grid.Row="2" Margin="0,4,0,0">
         <Border Background="{DynamicResource DetailBackground}" BorderBrush="{DynamicResource BorderLine}" BorderThickness="1" CornerRadius="5" Padding="8,6" Margin="0,0,0,5">
          <StackPanel>
@@ -142,7 +228,7 @@
            <TextBlock DockPanel.Dock="Right" x:Name="CalorieBudgetAmount" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource Ink}" VerticalAlignment="Center"/>
            <TextBlock Text="Food Calories" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource Ink}" VerticalAlignment="Center"/>
           </DockPanel>
-          <ProgressBar x:Name="CalorieBudgetBar" Height="15" Minimum="0" Maximum="100" Foreground="{DynamicResource Accent}" Background="{DynamicResource ProgressTrack}" Margin="0,5,0,4" AutomationProperties.Name="Daily calorie budget"/>
+          <ProgressBar x:Name="CalorieBudgetBar" Height="15" Minimum="0" Maximum="100" Foreground="{DynamicResource Accent}" Background="{DynamicResource ProgressTrack}" Margin="0,3,0,3" AutomationProperties.Name="Daily calorie budget"/>
           <TextBlock x:Name="CalorieBudgetStatus" FontSize="12" Foreground="{DynamicResource MutedText}" TextWrapping="Wrap"/>
           <TextBlock x:Name="EnergySummary" FontSize="12" FontWeight="SemiBold" Margin="0,5,0,0" TextWrapping="Wrap"/>
           <TextBlock x:Name="EnergyBasis" FontSize="11" Foreground="{DynamicResource MutedText}" TextWrapping="Wrap"/>
@@ -251,6 +337,6 @@
      </Grid>
     </Grid></Border>
   </Grid>
-  <TextBlock Grid.Row="2" x:Name="Status" Margin="2,9,0,0" Foreground="{DynamicResource MutedText}" TextWrapping="Wrap" Text="Use Update database to refresh food sources. Verify nutrition against current labels."/>
+  <TextBlock Grid.Row="3" x:Name="Status" Margin="2,9,0,0" Foreground="{DynamicResource MutedText}" TextWrapping="Wrap" Text="Use Update database to refresh food sources. Verify nutrition against current labels."/>
  </Grid>
 </Window>

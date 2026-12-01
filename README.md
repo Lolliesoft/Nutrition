@@ -1,3 +1,13 @@
+# CalorieSoft v0.5.20 — Compact diary and application menu
+
+The food diary uses tighter rows and indents foods and servings below tinted meal headings. Foods added from Saved Meals use the same indentation.
+
+Use the **File**, **Edit**, **View**, **Tools**, and **Help** menus above the ribbon to open common commands. Press **Alt+F** for File or **Ctrl+P** for Print diary.
+
+See [the v0.5.20 change log](docs/V0520_CHANGELOG.md) for the Windows smoke test.
+
+## Previous documentation
+
 # CalorieSoft v0.5.19 — Matching Nutrition Facts widths
 
 The Nutrition Facts label in **View food details…** matches the 409-pixel label in **Edit diary entry** at 100% Windows display scaling.

@@ -653,9 +653,21 @@ public partial class MainWindow : Window
         Run(() => new ReportWindow(this, S, Day.SelectedDate ?? DateTime.Today, Meals, view).ShowDialog());
     }
     Exercise? ActiveExercise()=>DiaryTabs.SelectedIndex==1?ExerciseGrid.SelectedItem as Exercise:selectedExercise;
+    void EditMenu_SubmenuOpened(object sender, RoutedEventArgs e)
+    {
+        bool hasEntry = ready && (ActiveExercise() is not null || (DiaryTabs.SelectedIndex == 0 && selectedEntry is not null));
+        EditSelectedEntryMenu.IsEnabled = hasEntry;
+        RemoveSelectedEntryMenu.IsEnabled = hasEntry;
+    }
+
     void RibbonEdit_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{if(ActiveExercise() is Exercise x){var a=S.Activities(false).FirstOrDefault(activity=>activity.Name==x.Name)??new Activity(x.Id,x.Name,true,x.Rate);var d=new ActivityDialog(this,a,ExerciseWeight(),x);if(d.ShowDialog()==true){S.ChangeExercise(x.Id,d.Minutes,d.Calories,d.EnergyMethod,d.EstimateWeight,d.EstimateRate,d.EstimateMet);RefreshDay();}}else if(DiaryTabs.SelectedIndex==0)EditEntry_Click(sender,e);else throw new ArgumentException("Select an exercise or food diary entry first.");});}
     void RibbonDelete_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{if(ActiveExercise() is Exercise x){if(MessageBox.Show(this,"Remove selected exercise?","Confirm",MessageBoxButton.YesNo)==MessageBoxResult.Yes){S.RemoveExercise(x.Id);RefreshDay();}}else if(DiaryTabs.SelectedIndex==0)RemoveEntry_Click(sender,e);});}
     void ShowDiary_Click(object sender,RoutedEventArgs e)=>DiaryTabs.SelectedIndex=0;
+    void ShowSavedMeals_Click(object sender, RoutedEventArgs e)
+    {
+        if (ready) Run(() => SetLibrary(SavedMealsLibrary));
+    }
+
     void ShowCheckIn_Click(object sender,RoutedEventArgs e)=>DiaryTabs.SelectedIndex=2;
     void ShowExerciseLog_Click(object sender,RoutedEventArgs e){if(ready)Run(()=>{DiaryTabs.SelectedIndex=1;SetLibrary(1);});}
     readonly DispatcherTimer releaseTimer=new(){Interval=TimeSpan.FromHours(1)};
@@ -707,7 +719,9 @@ public partial class MainWindow : Window
         new AppearanceDialog(this,appearance).ShowDialog();
     }
 
-    void Help_Click(object sender,RoutedEventArgs e)=>MessageBox.Show(this,"Choose Foods, Exercise, Custom Foods or Custom Exercises on the ribbon. Browse categories or search the selected library. Double-click or right-click a food in the library for meal, favorite, and custom-food actions. You can also drag a food or exercise to its diary section. Open Saved Meals and choose Save from diary to name a meal from the selected day. To reuse it, go to the date you want, right-click the saved meal, and choose a meal or snack. Choose Add to diary to change the number of portions, or drag the saved meal to a diary section. Use Diary layout or right-click a diary column header to customize columns and snack groups. Choose Print diary or press Ctrl+P to preview, print, or save a diary PDF. Use Targets to set your own budgets and minimums. Exercise logging distinguishes active and total/unknown Calories. Selected activities support adult MET estimates. Targets can optionally credit active Calories. Fixed budget is the default. Open Charts & reports on the ribbon to explore or export your diary history. Use Appearance to choose a mode and color theme. Check current product labels for legacy foods.","CalorieSoft v0.5.19");
+    void Exit_Click(object sender, RoutedEventArgs e) => Close();
+
+    void Help_Click(object sender,RoutedEventArgs e)=>MessageBox.Show(this,"Use the menu bar or ribbon to open diary tools, reports, and preferences. Choose Foods, Exercise, Custom Foods or Custom Exercises on the ribbon. Browse categories or search the selected library. Double-click or right-click a food in the library for meal, favorite, and custom-food actions. You can also drag a food or exercise to its diary section. Open Saved Meals and choose Save from diary to name a meal from the selected day. To reuse it, go to the date you want, right-click the saved meal, and choose a meal or snack. Choose Add to diary to change the number of portions, or drag the saved meal to a diary section. Use Diary layout or right-click a diary column header to customize columns and snack groups. Choose Print diary or press Ctrl+P to preview, print, or save a diary PDF. Use Targets to set your own budgets and minimums. Exercise logging distinguishes active and total/unknown Calories. Selected activities support adult MET estimates. Targets can optionally credit active Calories. Fixed budget is the default. Open Charts & reports to explore or export your diary history. Use Appearance to choose a mode and color theme. Check current product labels for legacy foods.","CalorieSoft v0.5.20");
     static string Csv(string v){if(v.Length>0&&"=+-@\t\r".Contains(v[0]))v="'"+v;return "\""+v.Replace("\"","\"\"")+"\"";}
     void Export_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{var dialog=new SaveFileDialog{Filter="CSV file (*.csv)|*.csv",FileName=$"diary-{DateKey}.csv"};if(dialog.ShowDialog(this)!=true)return;using var w=new StreamWriter(dialog.FileName,false,new UTF8Encoding(true));w.WriteLine("Date,Meal,Food,Serving,Quantity,Calories,Carbs_g,Fat_g,Protein_g,Fiber_g,SaturatedFat_g,Cholesterol_mg,Sodium_mg,Sugar_g,Calcium_mg");foreach(var x in entries){w.WriteLine(string.Join(",",new[]{Csv(x.Date),Csv(x.Meal),Csv(x.Name),Csv(x.Serving),x.Quantity.ToString("R",CultureInfo.InvariantCulture)}.Concat(x.Nutrition.Values().Select(v=>v?.ToString("R",CultureInfo.InvariantCulture)??""))));}Status.Text="Food diary exported.";});}
 }
