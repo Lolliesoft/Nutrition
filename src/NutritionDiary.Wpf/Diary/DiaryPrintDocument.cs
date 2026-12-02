@@ -49,7 +49,8 @@ internal sealed class DiaryPrintDocument : DocumentPaginator
     static readonly Brush Muted = Gray(78), Rule = Gray(190), Tint = Gray(241);
 
     enum LineKind { Total, Section, Item, Detail }
-    sealed record Line(LineKind Kind, string Label, string Detail, Nutrients? Values = null, string? Group = null);
+    sealed record Line(LineKind Kind, string Label, string Detail, Nutrients? Values = null, string? Group = null,
+        DiaryFibreTotal? Fibre = null);
     sealed record PageSpan(int Start, DateOnly Date, bool Continued = false, IReadOnlyList<Line>? Lines = null);
 
     readonly DiaryPrintOptions options;
@@ -130,13 +131,14 @@ internal sealed class DiaryPrintDocument : DocumentPaginator
     {
         var entries = day?.Entries ?? [];
         var total = entries.Count > 0 ? Nutrients.Sum(entries.Select(entry => entry.Nutrition)) : null;
-        var lines = new List<Line> { new(LineKind.Total, "Daily total", entries.Count == 0 ? "No food entries" : "", total) };
+        var lines = new List<Line> { new(LineKind.Total, "Daily total", entries.Count == 0 ? "No food entries" : "", total,
+            Fibre: total is null ? null : DiaryFibreTotal.From(entries)) };
 
         if (!options.SummaryOnly)
         {
             foreach (var section in DiaryMeals.Group(entries, options.Snacks).Where(section => section.Entries.Count > 0))
             {
-                lines.Add(new(LineKind.Section, section.Name, "", section.Total));
+                lines.Add(new(LineKind.Section, section.Name, "", section.Total, Fibre: section.Fibre));
                 foreach (var entry in section.Entries)
                 {
                     string portion = $"{DiaryNutrient.Format(entry.Quantity)} × {entry.Serving}";
@@ -198,7 +200,8 @@ internal sealed class DiaryPrintDocument : DocumentPaginator
 
         var body = new StackPanel { ClipToBounds = true };
         Grid.SetRow(body, 2);
-        foreach (var line in span.Lines ?? DayLines(null)) body.Children.Add(RenderLine(line));
+        var lines = span.Lines ?? DayLines(null);
+        foreach (var line in lines) body.Children.Add(RenderLine(line));
         content.Children.Add(body);
 
         var footer = new DockPanel { LastChildFill = true };
@@ -206,6 +209,8 @@ internal sealed class DiaryPrintDocument : DocumentPaginator
         DockPanel.SetDock(counter, Dock.Right);
         footer.Children.Add(counter);
         string legend = options.Columns.Count > 0 || options.Water || options.Exercise ? "—  Value unavailable" : "";
+        if (options.Columns.Any(column => column.Index == DiaryNutrient.FibreIndex) && lines.Any(line => line.Fibre?.IsPartial == true))
+            legend += "   * Partial fibre subtotal";
         footer.Children.Add(Text(legend, 10, FontWeights.Normal, Muted));
         var rule = new Border
         {
@@ -268,9 +273,14 @@ internal sealed class DiaryPrintDocument : DocumentPaginator
         grid.Children.Add(label);
         if (line.Values != null || line.Kind == LineKind.Total)
         {
-            var values = line.Values?.Values();
+            var values = line.Values?.DiaryValues();
             for (int i = 0; i < options.Columns.Count; i++)
-                AddNumber(grid, i + 1, DiaryNutrient.Format(values?[options.Columns[i].Index]), 11, weight);
+            {
+                int index = options.Columns[i].Index;
+                string amount = index == DiaryNutrient.FibreIndex && line.Fibre is { } fibre
+                    ? fibre.Display : DiaryNutrient.Format(values?[index]);
+                AddNumber(grid, i + 1, amount, 11, weight);
+            }
         }
         else Grid.SetColumnSpan(label, grid.ColumnDefinitions.Count);
 

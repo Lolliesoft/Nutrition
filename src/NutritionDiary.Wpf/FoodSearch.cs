@@ -74,15 +74,33 @@ public sealed class FoodSearch(string catalogPath,string localPath)
     }
     public async Task StopAsync(){lifetime.Cancel();await gate.WaitAsync().ConfigureAwait(false);gate.Release();}
     public void Cancel()=>lifetime.Cancel();
-    static Food Read(SqliteDataReader r)=>new Food(r.GetInt64(0),r.GetString(1),r.GetString(2),r.GetString(3),r.GetDouble(4),Nutrients.From(Enumerable.Range(5,10).Select(i=>r.IsDBNull(i)?(double?)null:r.GetDouble(i)).ToArray())) {Barcode=r.FieldCount>15&&!r.IsDBNull(15)?r.GetString(15):null,Published=r.FieldCount>16&&!r.IsDBNull(16)?r.GetString(16):null};
-    static string SourceFilter(string f)=>f switch{"Generic"=>" AND f.kind='Generic'","Branded"=>" AND f.kind='Branded'","USDA"=>" AND f.id>=10000000000 AND f.id<20000000000","Health Canada"=>" AND f.id>=20000000000 AND f.id<30000000000","Open Food Facts"=>" AND f.id>=100000000000000 AND f.id<1000000000000000","Restaurants"=>" AND f.id>=1000000000000000","Legacy"=>" AND f.id<10000000000",_=>""};
+    static Food Read(SqliteDataReader row)
+    {
+        var nutrition = Nutrients.From(Enumerable.Range(5, 10).Select(i => row.IsDBNull(i) ? (double?)null : row.GetDouble(i)).ToArray());
+        var food = new Food(row.GetInt64(0), row.GetString(1), row.GetString(2), row.GetString(3), row.GetDouble(4), nutrition);
+        return row.FieldCount > 15 ? ProductIdentity.ReadMetadata(food, row, 15) : food;
+    }
+    internal static string SourceFilter(string filter, string prefix = "f.") => filter switch
+    {
+        "Generic" => $" AND {prefix}kind='Generic'",
+        "Branded" => $" AND {prefix}kind='Branded'",
+        "USDA" => $" AND {prefix}id>=10000000000 AND {prefix}id<20000000000",
+        "Health Canada" => $" AND {prefix}id>=20000000000 AND {prefix}id<30000000000",
+        "UK CoFID" => $" AND {prefix}id>={Food.CofidIdBase} AND {prefix}id<{Food.CofidIdLimit}",
+        "Open Food Facts" => $" AND {prefix}id>=100000000000000 AND {prefix}id<1000000000000000",
+        "Restaurants" => $" AND {prefix}id>=1000000000000000",
+        "Legacy" => $" AND {prefix}id<10000000000",
+        _ => ""
+    };
     List<Food> BarcodeSearch(string code,string filter,bool favorites,CancellationToken ct)
     {
-        using var c=Open(catalogPath,SqliteOpenMode.ReadOnly);if(!ProductIdentity.HasMetadata(c))return [];
+        using var c = Open(catalogPath, SqliteOpenMode.ReadOnly);
+        var metadata = ProductIdentity.MetadataProjection(c, "m.");
+        if (metadata is null) return [];
         Exec(c,"PRAGMA query_only=ON");if(favorites||filter=="Recently used")Attach(c,localPath,"diary");
         var where=SourceFilter(filter)+(favorites?" AND EXISTS (SELECT 1 FROM diary.favorites a WHERE a.food_id=f.id AND a.kind=f.kind)":"")+(filter=="Recently used"?" AND EXISTS (SELECT 1 FROM diary.recent_foods h WHERE h.food_id=f.id AND h.kind=f.kind AND h.name=f.name)":"");
         var fields=string.Join(",",Fields.Split(',').Select(f=>"f."+f));
-        using var q=Cmd(c,$"SELECT f.id,f.name,f.kind,f.unit,f.reference,{fields},m.gtin,m.published FROM product_metadata m JOIN foods f ON f.id=m.food_id WHERE m.gtin=$code{where} ORDER BY {(filter=="Recently used"?"(SELECT h.used FROM diary.recent_foods h WHERE h.food_id=f.id AND h.kind=f.kind) DESC,":"")}m.published DESC,f.id DESC LIMIT {(filter=="Recently used"?100:500)}",("$code",code));
+        using var q=Cmd(c,$"SELECT f.id,f.name,f.kind,f.unit,f.reference,{fields},{metadata} FROM product_metadata m JOIN foods f ON f.id=m.food_id WHERE m.gtin=$code{where} ORDER BY {(filter=="Recently used"?"(SELECT h.used FROM diary.recent_foods h WHERE h.food_id=f.id AND h.kind=f.kind) DESC,":"")}m.published DESC,f.id DESC LIMIT {(filter=="Recently used"?100:500)}",("$code",code));
         using var r=q.ExecuteReader();var result=new List<Food>();while(r.Read()){ct.ThrowIfCancellationRequested();result.Add(Read(r));}return result;
     }
     List<Food> Search(string query,string match,string filter,bool favorites,string priority,CancellationToken ct,bool indexed)
@@ -108,9 +126,9 @@ public sealed class FoodSearch(string catalogPath,string localPath)
             if(favorites||filter=="Recently used")Attach(c,localPath,"diary");
             var fav=favorites?" AND EXISTS (SELECT 1 FROM diary.favorites a WHERE a.food_id=f.id AND a.kind=f.kind)":"";
             var where=SourceFilter(filter)+fav;
-            bool metadata=ProductIdentity.HasMetadata(c);
-            string join=metadata?" LEFT JOIN product_metadata m ON m.food_id=f.id":"";
-            string select=$"SELECT f.id,f.name,f.kind,f.unit,f.reference,{Columns("f")}"+(metadata?",m.gtin,m.published":"");
+            var metadata = ProductIdentity.MetadataProjection(c, "m.");
+            string join = metadata is null ? "" : " LEFT JOIN product_metadata m ON m.food_id=f.id";
+            string select = $"SELECT f.id,f.name,f.kind,f.unit,f.reference,{Columns("f")}" + (metadata is null ? "" : "," + metadata);
             if(filter=="Recently used")ReadRows(c,$"{select} FROM diary.recent_foods h JOIN foods f ON f.id=h.food_id AND f.kind=h.kind AND f.name=h.name{join} WHERE 1=1{contains}{fav} ORDER BY h.used DESC LIMIT 500",args);
             else if(match.Length==0&&favorites)ReadRows(c,$"{select} FROM diary.favorites a CROSS JOIN foods f{join} WHERE f.id=a.food_id AND f.kind=a.kind{SourceFilter(filter)} ORDER BY f.name COLLATE NOCASE LIMIT 500");
             else if(match.Length==0)ReadRows(c,$"{select} FROM foods f{join} WHERE 1=1{where} ORDER BY f.id LIMIT 500");

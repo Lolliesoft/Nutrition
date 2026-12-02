@@ -11,7 +11,10 @@ using Microsoft.VisualBasic.FileIO;
 
 namespace NutritionDiary.Wpf;
 
-public record UpdateOptions(bool Usda, bool Cnf, bool Off, string? Restaurant);
+public record UpdateOptions(bool Usda, bool Cnf, bool Off, string? Restaurant)
+{
+    public bool Cofid { get; init; }
+}
 public record UpdateProgress(string Message, double? Percent = null, bool Log = true);
 public record UpdateResult(int Succeeded, int Failed, bool Cancelled)
 {
@@ -19,12 +22,24 @@ public record UpdateResult(int Succeeded, int Failed, bool Cancelled)
 }
 
 // All IO is local to the catalog, never the personal diary. No external process is launched.
-public static class CatalogUpdater
+public static partial class CatalogUpdater
 {
     const string UsdaPage = "https://fdc.nal.usda.gov/download-datasets/";
     const string OffUrl = "https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz";
     static readonly string[] Fields = "calories carbs fat protein fiber satfat cholesterol sodium sugar calcium".Split(' ');
-    const long UsdaBase=10_000_000_000, CnfBase=20_000_000_000, OffBase=100_000_000_000_000, RestBase=1_000_000_000_000_000;
+    const long UsdaBase = Food.UsdaIdBase;
+    const long CnfBase=Food.CnfIdBase, OffBase=100_000_000_000_000, RestBase=1_000_000_000_000_000;
+    internal const string CnfDatasetUrl = "https://open.canada.ca/data/en/dataset/1b6139bd-ed7e-4043-bc28-ff00e10f3109";
+    static readonly Dictionary<string, string> UsdaTypes = new()
+    {
+        ["foundation_food"] = "Foundation foods", ["sr_legacy_food"] = "SR Legacy",
+        ["survey_fndds_food"] = "Survey foods", ["branded_food"] = "Branded foods"
+    };
+    // FoodData Central food_nutrient.csv amounts are per 100 g, in g for sugars and mg for minerals.
+    static readonly Dictionary<long, string> UsdaSupplementalNutrients = new()
+    {
+        [1235] = "added_sugars", [1092] = "potassium", [1091] = "phosphorus"
+    };
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     static readonly HttpClient Http = MakeHttp();
     static HttpClient MakeHttp(){var h=new HttpClient{Timeout=TimeSpan.FromMinutes(5)};h.DefaultRequestHeaders.UserAgent.ParseAdd("CalorieSoft/0.5.5 (desktop nutrition catalog updater)");return h;}
@@ -39,7 +54,7 @@ public static class CatalogUpdater
     public static Dictionary<string,string> InstalledSources(string catalog)
     {
         using var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=catalog,Mode=SqliteOpenMode.ReadOnly,Pooling=false}.ToString());db.Open();
-        using var c=db.CreateCommand();c.CommandText="SELECT key,value FROM metadata WHERE key IN ('last_update_USDA','last_update_Health Canada','last_update_Open Food Facts')";
+        using var c=db.CreateCommand();c.CommandText="SELECT key,value FROM metadata WHERE key IN ('last_update_USDA','last_update_Health Canada','last_update_Open Food Facts','last_update_UK CoFID')";
         using var r=c.ExecuteReader();var result=new Dictionary<string,string>(StringComparer.Ordinal);
         while(r.Read())if(!r.IsDBNull(1)&&!string.IsNullOrWhiteSpace(r.GetString(1)))result[r.GetString(0)["last_update_".Length..]]=r.GetString(1);
         return result;
@@ -77,6 +92,7 @@ public static class CatalogUpdater
         int ok=0,failed=0;bool cancelled=false;
         var jobs=new List<(string Name,string? Url,string? Local)>();
         if(o.Usda)jobs.Add(("USDA",null,null));if(o.Cnf)jobs.Add(("Health Canada",null,null));if(o.Off)jobs.Add(("Open Food Facts",OffUrl,null));if(o.Restaurant!=null)jobs.Add(("Restaurant",null,o.Restaurant));
+        if (o.Cofid) jobs.Add(("UK CoFID", CofidWorkbookUrl, null));
         foreach(var job in jobs){string dir=Path.Combine(parent,"caloriesoft-update-"+Guid.NewGuid().ToString("N"));
             try{ct.ThrowIfCancellationRequested();Directory.CreateDirectory(dir);Report(p,"Starting "+job.Name);
                 var url=job.Url;if(job.Name is "USDA" or "Health Canada")url=await CatalogReleaseManager.LatestUrl(job.Name,ct,InstalledSources(catalog).GetValueOrDefault(job.Name)).ConfigureAwait(false);
@@ -97,9 +113,11 @@ public static class CatalogUpdater
             using(var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=stage,Mode=SqliteOpenMode.ReadWrite,Pooling=false}.ToString())){
                 db.Open();using(var cmd=db.CreateCommand()){cmd.CommandText="PRAGMA foreign_keys=ON; PRAGMA temp_store=FILE; PRAGMA journal_mode=DELETE;";cmd.ExecuteNonQuery();}
                 using(var tx=db.BeginTransaction())using(var w=new Writer(db,tx,ct,p)){
-                    count=source switch{"USDA"=>ImportUsda(w,archive),"USDA product metadata"=>ImportUsdaMetadata(w,archive,true),"Health Canada"=>ImportCnf(w,archive),"Open Food Facts"=>ImportOff(w,archive),"Restaurant"=>ImportRestaurant(w,archive),_=>throw new ArgumentException("Unknown source")};
-                    if(count==0)throw new InvalidDataException("No usable foods; previous catalog retained.");
-                    if(source!="USDA product metadata")w.Meta("last_update_"+source,Path.GetFileName(archive));ct.ThrowIfCancellationRequested();tx.Commit();
+                    count=source switch{"USDA"=>ImportUsda(w,archive),"USDA product metadata"=>ImportUsdaMetadata(w,archive,true),"USDA nutrient values"=>ImportUsdaNutrientValues(w,archive),"Health Canada"=>ImportCnf(w,archive),"UK CoFID"=>ImportCofid(w,archive),"Open Food Facts"=>ImportOff(w,archive),"Restaurant"=>ImportRestaurant(w,archive),_=>throw new ArgumentException("Unknown source")};
+                    if(count==0)throw new InvalidDataException(source == "USDA nutrient values"
+                        ? "No installed USDA records matched reported nutrient values in this archive."
+                        : "No usable foods; previous catalog retained.");
+                    if(source is not ("USDA product metadata" or "USDA nutrient values"))w.Meta("last_update_"+source,source == "UK CoFID" ? "2021" : Path.GetFileName(archive));ct.ThrowIfCancellationRequested();tx.Commit();
                 }
                 Report(p,"Checking database integrity (this may take a while)");ct.ThrowIfCancellationRequested();
                 using var check=db.CreateCommand();check.CommandText="PRAGMA integrity_check";if(!Equals(check.ExecuteScalar(),"ok"))throw new InvalidDataException("SQLite integrity check failed.");check.CommandText="PRAGMA foreign_key_check";using var r=check.ExecuteReader();if(r.Read())throw new InvalidDataException("SQLite foreign-key check failed.");
@@ -128,7 +146,29 @@ public static class CatalogUpdater
         public void Exec(string sql,params object?[] values){Ct.ThrowIfCancellationRequested();if(!commands.TryGetValue(sql,out var cmd)){cmd=Command(sql);for(int i=0;i<values.Length;i++)cmd.Parameters.AddWithValue("$p"+i,DBNull.Value);commands.Add(sql,cmd);}for(int i=0;i<values.Length;i++)cmd.Parameters[i].Value=values[i]??DBNull.Value;cmd.ExecuteNonQuery();}
         public void Meta(string k,string v)=>Exec("INSERT OR REPLACE INTO metadata VALUES($p0,$p1)",k,v);
         public void Tick(string label,int n){if(n%10000==0)Report(P,$"{label}: {n:N0} rows processed",null,false);}
-        public void Put(long root,string source,long categoryBase,string category,long fid,string name,string kind,double?[] vals,double? serving=null,string? label=null)
+        public void PrepareReportedNutrients() => Exec("""
+            CREATE TABLE IF NOT EXISTS catalog_nutrient_values (
+                food_id INTEGER PRIMARY KEY REFERENCES foods(id) ON DELETE CASCADE,
+                added_sugars REAL, potassium REAL, phosphorus REAL, source_title TEXT NOT NULL, source_url TEXT NOT NULL
+            );
+            """);
+
+        public void PutReportedNutrients(long id, double? potassium, double? phosphorus, string title, string url)
+        {
+            if (potassium is null && phosphorus is null)
+            {
+                Exec("DELETE FROM catalog_nutrient_values WHERE food_id=$p0", id);
+                return;
+            }
+            Exec("""
+                INSERT INTO catalog_nutrient_values(food_id,potassium,phosphorus,source_title,source_url)
+                VALUES($p0,$p1,$p2,$p3,$p4)
+                ON CONFLICT(food_id) DO UPDATE SET potassium=excluded.potassium,phosphorus=excluded.phosphorus,
+                    source_title=excluded.source_title,source_url=excluded.source_url
+                """, id, potassium, phosphorus, title, url);
+        }
+
+        public void Put(long root,string source,long categoryBase,string category,long fid,string name,string kind,double?[] vals,double? serving=null,string? label=null,string unit="g")
         {
             category=string.IsNullOrWhiteSpace(category)?"Other foods":category.Trim();long node=categoryBase+Hash(category,4);
             if(!categories.TryGetValue(node,out var known)){
@@ -136,11 +176,11 @@ public static class CatalogUpdater
                 Exec("INSERT OR IGNORE INTO catalog_tree VALUES('food',$p0,$p1,$p2,NULL)",node,root,category);
                 using var c=Command("SELECT label,parent_id FROM catalog_tree WHERE library='food' AND node_id=$node");c.Parameters.AddWithValue("$node",node);using var r=c.ExecuteReader();if(!r.Read()||r.GetString(0)!=category||r.GetInt64(1)!=root)throw new InvalidDataException("Category ID collision.");categories.Add(node,(category,root));
             }else if(known!=(category,root))throw new InvalidDataException("Category ID collision.");
-            var args=new object?[]{fid,name,kind,node}.Concat(vals.Select(v=>(object?)v)).ToArray();
-            Exec($"INSERT INTO foods(id,name,kind,category_id,unit,reference,{string.Join(",",Fields)},source_offset) VALUES($p0,$p1,$p2,$p3,'g',100,{string.Join(",",Enumerable.Range(4,10).Select(i=>"$p"+i))},NULL) ON CONFLICT(id) DO UPDATE SET name=excluded.name,kind=excluded.kind,category_id=excluded.category_id,unit=excluded.unit,reference=excluded.reference,{string.Join(",",Fields.Select(f=>f+"=excluded."+f))}",args);
+            var args=new object?[]{fid,name,kind,node,unit}.Concat(vals.Select(v=>(object?)v)).ToArray();
+            Exec($"INSERT INTO foods(id,name,kind,category_id,unit,reference,{string.Join(",",Fields)},source_offset) VALUES($p0,$p1,$p2,$p3,$p4,100,{string.Join(",",Enumerable.Range(5,Fields.Length).Select(i=>"$p"+i))},NULL) ON CONFLICT(id) DO UPDATE SET name=excluded.name,kind=excluded.kind,category_id=excluded.category_id,unit=excluded.unit,reference=excluded.reference,{string.Join(",",Fields.Select(f=>f+"=excluded."+f))}",args);
             Exec("DELETE FROM servings WHERE food_id=$p0",fid);int i=0;
-            if(serving is double g&&g>0)Exec("INSERT INTO servings VALUES($p0,$p1,$p2,$p3)",fid,i++,label??$"Serving ({G(g)} g)",g);
-            Exec("INSERT INTO servings VALUES($p0,$p1,$p2,$p3)",fid,i++,"100 g",100);Exec("INSERT INTO servings VALUES($p0,$p1,$p2,$p3)",fid,i,"g",1);
+            if(serving is double size&&size>0)Exec("INSERT INTO servings VALUES($p0,$p1,$p2,$p3)",fid,i++,label??$"Serving ({G(size)} {unit})",size);
+            Exec("INSERT INTO servings VALUES($p0,$p1,$p2,$p3)",fid,i++,$"100 {unit}",100);Exec("INSERT INTO servings VALUES($p0,$p1,$p2,$p3)",fid,i,unit,1);
             Exec("INSERT INTO catalog_tree VALUES('food',$p0,$p1,$p2,$p0) ON CONFLICT(library,node_id) DO UPDATE SET parent_id=excluded.parent_id,label=excluded.label,item_id=excluded.item_id",fid,node,name);
         }
         public void Dispose(){foreach(var c in commands.Values)c.Dispose();}
@@ -149,25 +189,27 @@ public static class CatalogUpdater
     {
         using var z=ZipFile.OpenRead(path);var ct=w.Ct;
         var categories=ZipRows(z,"food_category.csv",true,ct,"id","description").ToDictionary(r=>r["id"],r=>r["description"]);
-        var types=new Dictionary<string,string>{{"foundation_food","Foundation foods"},{"sr_legacy_food","SR Legacy"},{"survey_fndds_food","Survey foods"},{"branded_food","Branded foods"}};
-        var nutrients=new Dictionary<long,string>{{1008,"calories"},{2048,"energy_specific"},{2047,"energy_general"},{1005,"carbs"},{1004,"fat"},{1003,"protein"},{1079,"fiber"},{1258,"satfat"},{1253,"cholesterol"},{1093,"sodium"},{2000,"sugar"},{1087,"calcium"}};
-        w.Exec("CREATE TEMP TABLE stage(id INTEGER PRIMARY KEY,name TEXT,kind TEXT,category TEXT,brand TEXT,serving REAL,servinglabel TEXT); CREATE TEMP TABLE nutr(id INTEGER,key TEXT,val REAL,PRIMARY KEY(id,key));");
+        var nutrients = new Dictionary<long, string>(UsdaSupplementalNutrients)
+        {
+            [1008] = "calories", [2048] = "energy_specific", [2047] = "energy_general", [1005] = "carbs",
+            [1004] = "fat", [1003] = "protein", [1079] = "fiber", [1258] = "satfat", [1253] = "cholesterol",
+            [1093] = "sodium", [2000] = "sugar", [1087] = "calcium"
+        };
+        w.Exec("CREATE TEMP TABLE stage(id INTEGER PRIMARY KEY,name TEXT,kind TEXT,category TEXT,brand TEXT,serving REAL,servinglabel TEXT,published TEXT);");
         Report(w.P,"USDA: reading food descriptions");int n=0;
         foreach(var r in ZipRows(z,"food.csv",false,ct,"fdc_id","data_type","description")){
-            var fid=Id(r["fdc_id"]);var name=r["description"].Trim();if(fid<=0||fid>=UsdaBase||name.Length==0||!types.TryGetValue(r["data_type"],out var typ))continue;
-            var cat=categories.GetValueOrDefault(Value(r,"food_category_id"),"Other foods");w.Exec("INSERT INTO stage(id,name,kind,category) VALUES($p0,$p1,$p2,$p3)",fid,name,r["data_type"]=="branded_food"?"Branded":"Generic",typ+" / "+cat);w.Tick("USDA foods",++n);
+            var fid=Id(r["fdc_id"]);var name=r["description"].Trim();if(fid<=0||fid>=UsdaBase||name.Length==0||!UsdaTypes.TryGetValue(r["data_type"],out var typ))continue;
+            var cat=categories.GetValueOrDefault(Value(r,"food_category_id"),"Other foods");
+            w.Exec("INSERT INTO stage(id,name,kind,category,published) VALUES($p0,$p1,$p2,$p3,$p4)",fid,name,r["data_type"]=="branded_food"?"Branded":"Generic",typ+" / "+cat,ProductIdentity.Publication(Value(r,"publication_date")));w.Tick("USDA foods",++n);
         }
         Report(w.P,"USDA: reading brands and servings");n=0;
         foreach(var r in ZipRows(z,"branded_food.csv",true,ct,"fdc_id")){
             var brand=Value(r,"brand_name").Trim();if(brand.Length==0)brand=Value(r,"brand_owner").Trim();var cat=Value(r,"branded_food_category").Trim();if(cat.Length==0)cat="Other products";
             var size=Number(Value(r,"serving_size"));if(Value(r,"serving_size_unit").Trim().ToLowerInvariant() is not ("g" or "gram" or "grams")||size<=0)size=null;
             var label=Value(r,"household_serving_fulltext").Trim();if(size is double g)label=(label.Length==0?"Serving":label)+$" ({G(g)} g)";
-            w.Exec("UPDATE stage SET brand=$p0,category=$p1,serving=$p2,servinglabel=$p3 WHERE id=$p4",brand,"Branded foods / "+cat,size,label,Id(r["fdc_id"]));w.Tick("USDA brands",++n);
+            w.Exec("UPDATE stage SET brand=$p0,category=$p1,serving=$p2,servinglabel=$p3 WHERE id=$p4 AND kind='Branded'",brand,"Branded foods / "+cat,size,label,Id(r["fdc_id"]));w.Tick("USDA brands",++n);
         }
-        Report(w.P,"USDA: reading nutrient rows (large archive)");n=0;
-        foreach(var r in ZipRows(z,"food_nutrient.csv",false,ct,"fdc_id","nutrient_id","amount")){
-            if(nutrients.TryGetValue(Id(r["nutrient_id"]),out var key)&&Number(r["amount"]) is double val)w.Exec("INSERT OR IGNORE INTO nutr VALUES($p0,$p1,$p2)",Id(r["fdc_id"]),key,val);w.Tick("USDA nutrients",++n);
-        }
+        StageUsdaNutrients(w, z, nutrients);
         Report(w.P,"USDA: merging foods into the offline catalog");
         var pivot=string.Join(",",Fields.Concat(new[]{"energy_specific","energy_general"}).Select(f=>$"MAX(CASE WHEN key='{f}' THEN val END) AS {f}"));
         using var c=w.Command($"SELECT s.id,s.name,s.kind,s.category,s.brand,s.serving,s.servinglabel,COALESCE(n.calories,n.energy_specific,n.energy_general),{string.Join(",",Fields.Skip(1).Select(f=>"n."+f))} FROM stage s JOIN (SELECT id,{pivot} FROM nutr GROUP BY id) n ON s.id=n.id WHERE COALESCE(n.calories,n.energy_specific,n.energy_general) IS NOT NULL ORDER BY s.id");
@@ -176,7 +218,72 @@ public static class CatalogUpdater
             var values=Enumerable.Range(7,10).Select(i=>reader.IsDBNull(i)?(double?)null:reader.GetDouble(i)).ToArray();
             w.Put(90_000_000_000,"USDA FoodData Central",30_000_000_000,reader.GetString(3),UsdaBase+reader.GetInt64(0),name,reader.GetString(2),values,reader.IsDBNull(5)?null:reader.GetDouble(5),reader.IsDBNull(6)?null:reader.GetString(6));w.Tick("USDA catalog",++count);
         }
-        reader.Close();ImportUsdaMetadata(w,path,false);w.Meta("usda_import_"+Path.GetFileName(path),count.ToString(Inv));return count;
+        reader.Close();
+        MergeUsdaNutrientValues(w);
+        ImportUsdaMetadata(w,path,false);w.Meta("usda_import_"+Path.GetFileName(path),count.ToString(Inv));return count;
+    }
+
+    public static int BackfillUsdaNutrientValues(string catalog, string archive, IProgress<UpdateProgress> p, CancellationToken ct)
+    {
+        using var updateLock = new FileStream(catalog + ".update.lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        return ImportFile(catalog, "USDA nutrient values", archive, p, ct);
+    }
+
+    static int ImportUsdaNutrientValues(Writer w, string path)
+    {
+        using var archive = ZipFile.OpenRead(path);
+        w.Exec("CREATE TEMP TABLE stage(id INTEGER PRIMARY KEY, kind TEXT, published TEXT);");
+        Report(w.P, "USDA: matching FoodData Central records");
+        foreach (var row in ZipRows(archive, "food.csv", false, w.Ct, "fdc_id", "data_type"))
+        {
+            var id = Id(row["fdc_id"]);
+            var type = row["data_type"];
+            if (id <= 0 || id >= UsdaBase || !UsdaTypes.ContainsKey(type)) continue;
+            w.Exec("INSERT INTO stage VALUES($p0,$p1,$p2)", id, type == "branded_food" ? "Branded" : "Generic",
+                ProductIdentity.Publication(Value(row, "publication_date")));
+        }
+        StageUsdaNutrients(w, archive, UsdaSupplementalNutrients);
+        return MergeUsdaNutrientValues(w);
+    }
+
+    static void StageUsdaNutrients(Writer w, ZipArchive archive, Dictionary<long, string> map)
+    {
+        w.Exec("CREATE TEMP TABLE nutr(id INTEGER,key TEXT,val REAL,PRIMARY KEY(id,key));");
+        Report(w.P, "USDA: reading nutrient rows (large archive)");
+        int count = 0;
+        foreach (var row in ZipRows(archive, "food_nutrient.csv", false, w.Ct, "fdc_id", "nutrient_id", "amount"))
+        {
+            if (map.TryGetValue(Id(row["nutrient_id"]), out var key) && Number(row["amount"]) is double amount)
+                w.Exec("INSERT OR IGNORE INTO nutr VALUES($p0,$p1,$p2)", Id(row["fdc_id"]), key, amount);
+            w.Tick("USDA nutrients", ++count);
+        }
+    }
+
+    static int MergeUsdaNutrientValues(Writer w)
+    {
+        Report(w.P, "USDA: updating reported potassium, phosphorus and added sugars");
+        w.Exec("""
+            CREATE TABLE IF NOT EXISTS usda_nutrient_values(
+                food_id INTEGER PRIMARY KEY REFERENCES foods(id) ON DELETE CASCADE,
+                added_sugars REAL, potassium REAL, phosphorus REAL, published TEXT
+            );
+            """);
+        w.Exec("""
+            DELETE FROM usda_nutrient_values WHERE food_id IN (
+                SELECT f.id FROM stage s JOIN foods f ON f.id=$p0+s.id AND f.kind=s.kind AND f.unit='g' AND f.reference=100
+            );
+            """, UsdaBase);
+        using var insert = w.Command("""
+            INSERT INTO usda_nutrient_values(food_id,added_sugars,potassium,phosphorus,published)
+            SELECT f.id,MAX(CASE WHEN n.key='added_sugars' THEN n.val END),
+                MAX(CASE WHEN n.key='potassium' THEN n.val END),MAX(CASE WHEN n.key='phosphorus' THEN n.val END),s.published
+            FROM stage s JOIN foods f ON f.id=$base+s.id AND f.kind=s.kind AND f.unit='g' AND f.reference=100
+            JOIN nutr n ON n.id=s.id AND n.key IN ('added_sugars','potassium','phosphorus')
+            GROUP BY f.id
+            """);
+        insert.Parameters.AddWithValue("$base", UsdaBase);
+        w.Ct.ThrowIfCancellationRequested();
+        return insert.ExecuteNonQuery();
     }
     // Metadata-only repair reads the matching local release archive, not nutrient CSVs.
     public static int BackfillUsdaMetadata(string catalog,string archive,IProgress<UpdateProgress> p,CancellationToken ct)
@@ -187,24 +294,61 @@ public static class CatalogUpdater
     static int ImportUsdaMetadata(Writer w,string path,bool repair)
     {
         if(repair){using var installed=w.Command("SELECT value FROM metadata WHERE key='last_update_USDA'");if(installed.ExecuteScalar() is not string release||!string.Equals(release,Path.GetFileName(path),StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Choose the original USDA ZIP matching your installed release filename. A different release requires a normal catalog refresh.");}
-        w.Exec("CREATE TABLE IF NOT EXISTS product_metadata(food_id INTEGER PRIMARY KEY REFERENCES foods(id),gtin TEXT,published TEXT); CREATE INDEX IF NOT EXISTS product_gtin ON product_metadata(gtin,published DESC); CREATE TEMP TABLE product_stage(food_id INTEGER PRIMARY KEY,gtin TEXT,published TEXT);");
-        Report(w.P,"USDA: reading product barcodes and publication dates");using var z=ZipFile.OpenRead(path);int n=0;
-        foreach(var r in ZipRows(z,"branded_food.csv",!repair,w.Ct,"fdc_id")){
-            if(!long.TryParse(r["fdc_id"],out var id)||id<=0||id>=UsdaBase)continue;
-            w.Exec("INSERT OR REPLACE INTO product_stage VALUES($p0,$p1,$p2)",UsdaBase+id,ProductIdentity.Gtin(Value(r,"gtin_upc")),null);w.Tick("USDA product metadata",++n);
+        w.Exec("""
+            CREATE TABLE IF NOT EXISTS product_metadata(
+                food_id INTEGER PRIMARY KEY REFERENCES foods(id), gtin TEXT, published TEXT, ingredients TEXT, market_country TEXT
+            );
+            CREATE INDEX IF NOT EXISTS product_gtin ON product_metadata(gtin,published DESC);
+            CREATE TEMP TABLE product_stage(food_id INTEGER PRIMARY KEY, gtin TEXT, published TEXT, ingredients TEXT, market_country TEXT);
+            """);
+        var columns = ProductIdentity.MetadataColumns(w.Db, w.Tx);
+        foreach (var column in new[] { "ingredients", "market_country" })
+            if (!columns.Contains(column)) w.Exec($"ALTER TABLE product_metadata ADD COLUMN {column} TEXT");
+
+        Report(w.P, "Reading USDA ingredient lists, markets, barcodes and publication dates");
+        using var z = ZipFile.OpenRead(path);
+        int n = 0;
+        foreach (var r in ZipRows(z, "branded_food.csv", !repair, w.Ct, "fdc_id"))
+        {
+            if (!long.TryParse(r["fdc_id"], out var id) || id <= 0 || id >= UsdaBase) continue;
+            w.Exec("INSERT OR REPLACE INTO product_stage(food_id,gtin,ingredients,market_country) VALUES($p0,$p1,$p2,$p3)",
+                UsdaBase + id, ProductIdentity.Gtin(Value(r, "gtin_upc")), OptionalText(r, "ingredients"), OptionalText(r, "market_country"));
+            w.Tick("USDA product metadata", ++n);
         }
         foreach(var r in ZipRows(z,"food.csv",false,w.Ct,"fdc_id")){
             if(!long.TryParse(r["fdc_id"],out var id)||id<=0||id>=UsdaBase||Value(r,"data_type")!="branded_food")continue;
             var date=ProductIdentity.Publication(Value(r,"publication_date"));if(date!=null)w.Exec("UPDATE product_stage SET published=$p0 WHERE food_id=$p1",date,UsdaBase+id);
         }
-        w.Exec("INSERT INTO product_metadata(food_id,gtin,published) SELECT s.food_id,s.gtin,s.published FROM product_stage s JOIN foods f ON f.id=s.food_id WHERE f.kind='Branded' ON CONFLICT(food_id) DO UPDATE SET gtin=excluded.gtin,published=excluded.published;");
-        using var q=w.Command("SELECT count(*) FROM product_stage s JOIN foods f ON f.id=s.food_id WHERE f.kind='Branded' AND (s.gtin IS NOT NULL OR s.published IS NOT NULL)");int count=Convert.ToInt32(q.ExecuteScalar());
-        Report(w.P,$"USDA: {count:N0} matching products with barcode or publication metadata.");return count;
+        w.Exec("""
+            INSERT INTO product_metadata(food_id,gtin,published,ingredients,market_country)
+            SELECT s.food_id,s.gtin,s.published,s.ingredients,s.market_country
+            FROM product_stage s JOIN foods f ON f.id=s.food_id WHERE f.kind='Branded'
+            ON CONFLICT(food_id) DO UPDATE SET gtin=excluded.gtin,published=excluded.published,
+                ingredients=coalesce(excluded.ingredients,product_metadata.ingredients),
+                market_country=coalesce(excluded.market_country,product_metadata.market_country);
+            """);
+        using var stats = w.Command("""
+            SELECT count(*),count(s.ingredients) FROM product_stage s JOIN foods f ON f.id=s.food_id
+            WHERE f.kind='Branded' AND (s.gtin IS NOT NULL OR s.published IS NOT NULL OR s.ingredients IS NOT NULL OR s.market_country IS NOT NULL)
+            """);
+        using var counts = stats.ExecuteReader();
+        counts.Read();
+        int count = counts.GetInt32(0);
+        Report(w.P, $"USDA product details imported for {count:N0} matches, including {counts.GetInt32(1):N0} ingredient lists.");
+        return count;
+
+        static string? OptionalText(Dictionary<string, string> row, string key)
+        {
+            var value = Value(row, key).Trim();
+            return value.Length == 0 ? null : value;
+        }
     }
     static int ImportCnf(Writer w,string path)
     {
         using var z=ZipFile.OpenRead(path);var ct=w.Ct;Report(w.P,"Health Canada: checking nutrient definitions and units");
-        var mapping=new Dictionary<long,(int Index,string Unit)>{{208,(0,"kcal")},{205,(1,"g")},{204,(2,"g")},{203,(3,"g")},{291,(4,"g")},{606,(5,"g")},{601,(6,"mg")},{307,(7,"mg")},{269,(8,"g")},{301,(9,"mg")}};
+        int potassiumIndex = Fields.Length, phosphorusIndex = Fields.Length + 1;
+        var mapping=new Dictionary<long,(int Index,string Unit)>{{208,(0,"kcal")},{205,(1,"g")},{204,(2,"g")},{203,(3,"g")},{291,(4,"g")},{606,(5,"g")},{601,(6,"mg")},{307,(7,"mg")},{269,(8,"g")},{301,(9,"mg")},
+            {306,(potassiumIndex,"mg")},{305,(phosphorusIndex,"mg")}};
         var defs=ZipRows(z,"nutrient_name.csv",false,ct,"Nutrient_Code","Nutrient_Unit").ToList();
         // Only convert explicitly identified energy units. Do not interpret an unknown unit as kcal.
         static string Unit(string raw){
@@ -233,13 +377,17 @@ public static class CatalogUpdater
         var data=new Dictionary<string,double?[]>();var energyPriority=new Dictionary<string,int>();int n=0;
         foreach(var r in ZipRows(z,"nutrient_amount.csv",false,ct,"Food_Code","Nutrient_Code","Nutrient_Amount")){
             if(valid.TryGetValue(Id(r["Nutrient_Code"].Trim()),out var m)&&Number(r["Nutrient_Amount"]) is double v){
-                var key=r["Food_Code"].Trim();if(!data.TryGetValue(key,out var vals))data[key]=vals=new double?[10];
+                var key=r["Food_Code"].Trim();if(!data.TryGetValue(key,out var vals))data[key]=vals=new double?[Fields.Length + 2];
                 if(m.Index!=0||m.Priority>energyPriority.GetValueOrDefault(key)){vals[m.Index]=v*m.Scale;if(m.Index==0)energyPriority[key]=m.Priority;}
             }w.Tick("CNF nutrients",++n);
         }
+        w.PrepareReportedNutrients();
         int count=0;foreach(var r in ZipRows(z,"food_name.csv",false,ct,"Food_Code","Food_Description_EN","CNF_Food_Group_Code")){
             var code=r["Food_Code"].Trim();var name=r["Food_Description_EN"].Trim();var id=Id(code);if(id<=0||id>=10_000_000_000||name.Length==0||!data.TryGetValue(code,out var vals)||vals[0]==null)continue;
-            w.Put(90_000_000_001,"Health Canada — Canadian Nutrient File 2026",40_000_000_000,groups.GetValueOrDefault(r["CNF_Food_Group_Code"].Trim(),"Other foods"),CnfBase+id,name,"Generic",vals);w.Tick("CNF foods",++count);
+            long foodId = CnfBase + id;
+            w.Put(90_000_000_001,"Health Canada — Canadian Nutrient File 2026",40_000_000_000,groups.GetValueOrDefault(r["CNF_Food_Group_Code"].Trim(),"Other foods"),foodId,name,"Generic",vals[..Fields.Length]);
+            w.PutReportedNutrients(foodId, vals[potassiumIndex], vals[phosphorusIndex], $"Health Canada · Canadian Nutrient File 2026 · Food code {code}", CnfDatasetUrl);
+            w.Tick("CNF foods",++count);
         }return count;
     }
     static int ImportOff(Writer w,string path)

@@ -1,4 +1,5 @@
 using System.Globalization;
+using CalorieSoft.Core;
 using Microsoft.Data.Sqlite;
 using NutritionDiary.Wpf;
 
@@ -116,13 +117,41 @@ Console.WriteLine("Diary report range, totals, null/zero, history, and compariso
 
 var defaultLayout = DiaryLayout.Default;
 Equal(true, defaultLayout.Columns.Single(column => column.Key == "fiber").Visible, "Fibre appears by default");
-Equal(10, defaultLayout.Columns.Count, "All tracked nutrients can be displayed");
+Equal(14, defaultLayout.Columns.Count, "All tracked nutrients can be displayed");
+Equal(false, defaultLayout.Columns.Single(column => column.Key == "potassium").Visible, "Potassium is an optional diary column");
+Equal(false, defaultLayout.Columns.Single(column => column.Key == "phosphorus").Visible, "Phosphorus is an optional diary column");
 Equal("0", DiaryNutrient.Format(0), "Recorded zero is displayed");
 Equal("—", DiaryNutrient.Format(null), "Unrecorded values are displayed as dashes");
 Equal(4, DiaryNutrient.All.Single(nutrient => nutrient.Key == "fiber").Index, "Fibre uses the stored fibre value");
+var updatedNutrition = new Nutrients(100, 18, 2, 2, 1, 0, 0, 40, 4, 4)
+{ AddedSugars = 0, Oxalate = 12, Potassium = 120, Phosphorus = 0 };
+Equal<double?>(0, updatedNutrition.DiaryValues()[DiaryNutrient.All.Single(nutrient => nutrient.Key == "added-sugars").Index], "Added sugar column can show a known zero");
+Equal<double?>(12, updatedNutrition.DiaryValues()[DiaryNutrient.All.Single(nutrient => nutrient.Key == "oxalate").Index], "Oxalate column uses the stored estimate");
+Equal<double?>(null, Nutrients.Sum([updatedNutrition, updatedNutrition with { Oxalate = null }]).Oxalate, "An incomplete estimate is unknown in diary totals");
+Equal<double?>(120, updatedNutrition.DiaryValues()[DiaryNutrient.All.Single(nutrient => nutrient.Key == "potassium").Index], "Potassium column uses the recorded amount");
+Equal<double?>(0, Nutrients.Sum([updatedNutrition, updatedNutrition]).Phosphorus, "A known zero remains zero in diary totals");
+Equal<double?>(null, Nutrients.Sum([updatedNutrition, updatedNutrition with { Potassium = null }]).Potassium, "A missing mineral makes the diary total unknown");
 
 DiaryEntry Food(long id, string meal, double? fibre) =>
     new(id, ReportRange.Key(end), meal, $"Food {id}", "1 serving", 1, new(50, 1, 2, 3, fibre, 0, 0, 0, 0, 0));
+
+DiaryEntry[] mixedFibreDay =
+[
+    Food(101, "Breakfast", 2.03), Food(102, "Morning snack", 0), Food(103, "Afternoon snack", null),
+    Food(104, "Afternoon snack", 1.01), Food(105, "Dinner", null), Food(106, "Evening snack", 1)
+];
+var fibreDay = DiaryFibreTotal.From(mixedFibreDay);
+Equal("4.04*", fibreDay.Display, "Daily fibre adds recorded values from every meal");
+Equal("Partial fibre subtotal from 4 of 6 foods.", fibreDay.CoverageNote, "The daily subtotal includes coverage and counts a recorded zero");
+var fibreSections = DiaryMeals.Group(mixedFibreDay, SnackLayout.BetweenMeals);
+Equal("1.01*", fibreSections.Single(section => section.Name == "Afternoon snack").Fibre.Display, "A missing drink value does not hide the snack's recorded fibre");
+Equal("—", fibreSections.Single(section => section.Name == "Dinner").Fibre.Display, "A meal with only missing fibre values stays unavailable");
+Equal("0", fibreSections.Single(section => section.Name == "Morning snack").Fibre.Display, "An explicit zero is shown without a partial marker");
+Equal("2.01*", DiaryMeals.Group(mixedFibreDay, SnackLayout.Together).Single(section => section.Combined).Fibre.Display,
+    "Combined snacks add their recorded fibre across meal groups");
+Equal("0*", DiaryFibreTotal.From([Food(107, "Lunch", 0), Food(108, "Lunch", null)]).Display, "A subtotal of zero remains partial when another food is missing fibre");
+Equal<double?>(null, Nutrients.Sum(mixedFibreDay.Select(entry => entry.Nutrition)).Fiber, "Existing consumers still receive an unknown full total when coverage is incomplete");
+
 DiaryEntry[] food =
 [
     Food(1, "Breakfast", 0), Food(2, "Morning snack", 3.5), Food(3, "Afternoon snack", null),
@@ -161,7 +190,7 @@ try
     var loaded = DiaryLayout.Load(diaryPath);
     Equal(new DiaryColumnPreference("fiber", true, 97), loaded.Columns[0], "Column visibility, order, and width persist");
     Equal(new DiaryColumnPreference("protein", false, 77), loaded.Columns[1], "Hidden column width persists");
-    Equal(10, loaded.Columns.Count, "Duplicate and unknown keys are dropped and missing preferences filled");
+    Equal(14, loaded.Columns.Count, "Duplicate and unknown keys are dropped and missing preferences filled");
     Equal(SnackLayout.AfterMeals, loaded.Snacks, "Snack layout persists");
     Equal(265d, loaded.FoodWidth, "Pinned food width persists");
     var fitted = loaded.FitColumns();
@@ -178,3 +207,58 @@ try
 finally { preferenceDir.Delete(recursive: true); }
 
 Console.WriteLine("Diary layout persistence, fibre, snack grouping, and totals checks passed.");
+
+Equal(0, HealthDashboard.Conditions(new(), null, null).Length, "Health trends require opt-in");
+var tracked = HealthDashboard.Conditions(new HealthProfile(Stones: true, Digestive: true, SodiumBudget: 1000, CalciumTarget: 900)
+{
+    HighBloodPressure = true
+}, waterGoal: 6, fiberGoal: 25);
+Equal("Kidney stones,High blood pressure,Digestive tolerance", string.Join(',', tracked.Select(condition => condition.Label)),
+    "Only selected conditions are available on the dashboard");
+var healthSodium = tracked[0].Metrics.Single(metric => metric.Label == "Sodium");
+var oxalateMetric = tracked[0].Metrics.Single(metric => metric.Label == "Estimated oxalate");
+var waterMetric = tracked[0].Metrics.Single(metric => metric.Label == "Water");
+var problemMetric = tracked[2].Metrics.Single(metric => metric.Label == "Problem Foods");
+var blankNutrition = new Nutrients(null, null, null, null, null, null, null, null, null, null);
+var partialHealth = new HealthDiaryDay { Water = 0 };
+partialHealth.Foods.Add(new(blankNutrition with { Sodium = 2000, Oxalate = 82.4 }, Linked: true, Marked: true));
+partialHealth.Foods.Add(new(blankNutrition, Linked: false, Marked: false));
+var completeHealth = new HealthDiaryDay();
+completeHealth.Foods.Add(new(blankNutrition with { Sodium = 1000, Oxalate = 0 }, Linked: true, Marked: false));
+var overBudget = new HealthDiaryDay();
+overBudget.Foods.Add(new(blankNutrition with { Sodium = 1001 }, Linked: true, Marked: false));
+Equal(HealthDayStatus.Partial, healthSodium.Status(healthSodium.Measure(partialHealth)), "Partial nutrient data retains a subtotal and coverage");
+Equal(HealthDayStatus.WithinBudget, healthSodium.Status(healthSodium.Measure(completeHealth)), "A value at the budget is within target");
+Equal(HealthDayStatus.WithinBudget, (healthSodium with { Goal = 0.3 }).Status(new(0.1 + 0.2, 1, 1)), "The exact target is stable under decimal rounding");
+Equal(HealthDayStatus.OverBudget, healthSodium.Status(healthSodium.Measure(overBudget)), "Complete totals compare with today's personal budget");
+Equal(HealthDayStatus.BelowMinimum, waterMetric.Status(waterMetric.Measure(partialHealth)), "An explicit zero water log is below the minimum");
+Equal(HealthDayStatus.Unlogged, waterMetric.Status(waterMetric.Measure(completeHealth)), "An absent water log stays unknown");
+Equal(new HealthDayValue(1, 1, 2), problemMetric.Measure(partialHealth), "Only linked entries can be compared with current marks");
+Equal(new HealthDayValue(0, 1, 1), problemMetric.Measure(completeHealth), "A linked day with no problem foods has a known zero count");
+Equal(new HealthDayValue(82.4, 1, 2), oxalateMetric.Measure(partialHealth), "An oxalate subtotal reflects only stored estimates");
+var healthRange = ReportRange.EndingOn(new(2026, 11, 30), 4);
+var healthTrend = HealthDashboard.Trend(oxalateMetric, healthRange,
+    [oxalateMetric.Measure(null), oxalateMetric.Measure(partialHealth), oxalateMetric.Measure(overBudget), oxalateMetric.Measure(completeHealth)]);
+Equal(0d, healthTrend.Series[0].Points[3], "A recorded zero is plotted");
+Equal(1, healthTrend.Series[0].Points.Count, "Missing estimates and unlogged days leave gaps");
+Equal(PlotStyle.Points, healthTrend.Series[1].Style, "Partial subtotals appear as individual points");
+Equal(82.4, healthTrend.Series[1].Points[1], "The partial point retains the subtotal");
+var sodiumTrend = HealthDashboard.Trend(healthSodium, healthRange,
+    [healthSodium.Measure(null), healthSodium.Measure(partialHealth), healthSodium.Measure(overBudget), healthSodium.Measure(completeHealth)]);
+Equal(1000d, sodiumTrend.Series[^1].Level, "The budget guide uses the configured target");
+var expandedConditions = HealthDashboard.Conditions(new HealthProfile
+{
+    ChronicKidneyDisease = true, KidneyPotassiumBudget = 950, KidneyPhosphorusBudget = 750,
+    Hyperlipidemia = true, Ibs = true, Ibd = true
+}, null, null);
+Equal(4, expandedConditions.Length, "The dashboard includes newly selected clinical and digestive conditions");
+var ckd = expandedConditions.Single(condition => condition.Label == "Chronic kidney disease (CKD)");
+var potassiumMetric = ckd.Metrics.Single(metric => metric.Label == "Potassium");
+var phosphorusMetric = ckd.Metrics.Single(metric => metric.Label == "Phosphorus");
+var mixedMinerals = new HealthDiaryDay();
+mixedMinerals.Foods.Add(new(blankNutrition with { Potassium = 1100, Phosphorus = 0 }, true, false));
+mixedMinerals.Foods.Add(new(blankNutrition with { Phosphorus = 175 }, true, false));
+Equal(new HealthDayValue(1100, 1, 2), potassiumMetric.Measure(mixedMinerals), "CKD retains the mineral subtotal and coverage");
+Equal(HealthDayStatus.Partial, potassiumMetric.Status(potassiumMetric.Measure(mixedMinerals)), "A partial subtotal receives a coverage status");
+Equal(HealthDayStatus.WithinBudget, phosphorusMetric.Status(phosphorusMetric.Measure(mixedMinerals)), "A reported zero contributes to complete mineral coverage");
+Console.WriteLine("Health dashboard opt-in, daily coverage, problem-food identity, and target trend checks passed.");

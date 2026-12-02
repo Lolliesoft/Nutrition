@@ -11,7 +11,7 @@ public sealed class CatalogBrowser(SqliteConnection db)
     const long Restaurants = 71888, Alcohol = 71889, Drinks = 71890, Fats = 71891, Sauces = 71892, Meat = 71893,
         Dairy = 71894, Produce = 71895, Bread = 71896, Prepared = 71897, Baking = 71898, Snacks = 71899,
         Grains = 71900, Candy = 71901, PoultryAndSeafood = 71902, FrozenDesserts = 71903, Desserts = 71904, Sweeteners = 71905;
-    static readonly long[] SourceRoots = [UsdaRoot, CanadaRoot, OpenFoodFactsRoot, RestaurantRoot];
+    static readonly long[] SourceRoots = [UsdaRoot, CanadaRoot, OpenFoodFactsRoot, RestaurantRoot, CatalogUpdater.CofidRoot];
     static readonly Dictionary<long, string> RootLabels = new()
     {
         [Restaurants] = "Restaurants & takeout",
@@ -104,6 +104,7 @@ public sealed class CatalogBrowser(SqliteConnection db)
                     UsdaRoot => "USDA",
                     CanadaRoot => "Health Canada",
                     OpenFoodFactsRoot => "Open Food Facts",
+                    CatalogUpdater.CofidRoot => "UK CoFID",
                     _ => "Restaurant"
                 };
                 var attribution = edition is null ? sourceName : $"{sourceName} · {edition}";

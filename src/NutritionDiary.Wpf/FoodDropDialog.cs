@@ -10,18 +10,29 @@ public sealed class FoodDropDialog : Window
     readonly ComboBox serving;
     readonly TextBox quantity;
     readonly NutritionFactsView nutritionFacts;
-    readonly TextBlock error, advice;
-    readonly HealthProfile healthProfile;
+    readonly TextBlock error;
+    readonly FoodHealthChecksView? healthChecks;
     readonly Button add;
+    readonly FoodHealthEvidence? evidence;
+    internal Nutrients ReferenceNutrition { get; }
     public string SelectedMeal { get; private set; }
     public Serving SelectedServing { get; private set; }
     public double Quantity { get; private set; }
 
     public FoodDropDialog(Window owner, Food food, string meal, List<Serving> options, Serving? initialServing,
         double initialQuantity, HealthProfile? profile = null, IReadOnlyList<string>? mealOptions = null)
+        : this(owner, food, meal, options, initialServing, initialQuantity,
+            new FoodHealthContext(profile ?? new(), null, null, false, null, FoodHealthFacts.For(food, null)), mealOptions)
+    {
+    }
+
+    internal FoodDropDialog(Window owner, Food food, string meal, List<Serving> options, Serving? initialServing,
+        double initialQuantity, FoodHealthContext? health, IReadOnlyList<string>? mealOptions = null)
     {
         SetResourceReference(StyleProperty,"AppWindow");
-        this.food=food;healthProfile=profile??new();
+        this.food=food;
+        ReferenceNutrition = health?.Facts.Nutrition ?? food.Nutrition;
+        evidence = health?.Facts.Evidence;
         SelectedMeal = meal;
         SelectedServing=initialServing is not null&&options.Contains(initialServing)?initialServing:options[0];
         Quantity=initialQuantity;
@@ -49,8 +60,11 @@ public sealed class FoodDropDialog : Window
         serving=new ComboBox{ItemsSource=options,DisplayMemberPath="Label",SelectedItem=SelectedServing};body.Children.Add(serving);
         body.Children.Add(new TextBlock{Text="Quantity",Margin=new Thickness(0,8,0,0)});
         quantity=new TextBox{Text=Quantity.ToString("R",CultureInfo.CurrentCulture)};body.Children.Add(quantity);
-        advice=new TextBlock{TextWrapping=TextWrapping.Wrap,FontSize=12};
-        if(healthProfile.Enabled){var details=new Expander{Header="Health guidance — review before adding",IsExpanded=true,Margin=new Thickness(0,5,0,5),Content=new ScrollViewer{Content=advice,MaxHeight=200,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}};body.Children.Add(details);}
+        if (health is not null)
+        {
+            healthChecks = new FoodHealthChecksView(health, food);
+            body.Children.Add(healthChecks);
+        }
         nutritionFacts = new NutritionFactsView { Margin = new Thickness(0, 8, 0, 0) };
         body.Children.Add(nutritionFacts);
 
@@ -74,6 +88,7 @@ public sealed class FoodDropDialog : Window
                 if (mealPicker.SelectedItem is not ComboBoxItem { Tag: string value }) return;
                 SelectedMeal = value;
                 add.Content = $"Add to {value}";
+                UpdatePreview();
             };
         MaxHeight = SystemParameters.WorkArea.Height;
         Content = layout;
@@ -85,12 +100,15 @@ public sealed class FoodDropDialog : Window
     {
         var selected = serving.SelectedItem as Serving;
         if (!double.TryParse(quantity.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var count) ||
-            !double.IsFinite(count) || count <= 0 || selected is null ||
-            food.Reference <= 0 || !double.IsFinite(count * selected.Amount / food.Reference))
+            !double.IsFinite(count) || count <= 0 || selected is null)
             return Invalid("Choose a serving and enter a positive quantity.");
 
-        var nutrition = food.Nutrition.Scale(count * selected.Amount / food.Reference);
-        if (nutrition.Values().Any(value => value.HasValue && !double.IsFinite(value.Value)))
+        double factor = count * selected.Amount / food.Reference;
+        if (!double.IsFinite(food.Reference) || food.Reference <= 0 || !double.IsFinite(factor) || factor <= 0)
+            return Invalid("This serving or quantity is outside the supported range.");
+
+        var nutrition = ReferenceNutrition.Scale(factor);
+        if (!nutrition.IsFinite)
             return Invalid("Quantity is too large.");
 
         SelectedServing = selected;
@@ -98,9 +116,7 @@ public sealed class FoodDropDialog : Window
         error.Visibility = Visibility.Collapsed;
         add.IsEnabled = true;
         nutritionFacts.SetNutrition(selected.Label, nutrition, count);
-        if (healthProfile.Enabled)
-            advice.Text = HealthAdvisor.Format(HealthAdvisor.Evaluate(healthProfile, HealthIntegration.Convert(nutrition), foodName: food.Name))
-                + "\n\n" + HealthAdvisor.Disclaimer;
+        healthChecks?.SetPortion(HealthIntegration.Convert(nutrition, evidence), SelectedMeal);
         return true;
 
         bool Invalid(string message)
@@ -108,7 +124,7 @@ public sealed class FoodDropDialog : Window
             error.Text = message;
             error.Visibility = Visibility.Visible;
             nutritionFacts.SetNutrition(selected?.Label, null, quantity: null);
-            advice.Text = "";
+            healthChecks?.SetPortion(null, SelectedMeal);
             add.IsEnabled = false;
             return false;
         }

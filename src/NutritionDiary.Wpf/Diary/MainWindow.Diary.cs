@@ -16,6 +16,8 @@ internal sealed record DiaryGridRow(
     DiaryMealSection? Section = null, DiaryEntry? Entry = null, Exercise? Exercise = null)
 {
     public bool AcceptsExercise => Kind is DiaryRowKind.ExerciseGroup or DiaryRowKind.Exercise;
+    public string? FibreCoverage { get; init; }
+    public string FibreToolTip => FibreCoverage ?? Values[DiaryNutrient.FibreIndex];
 }
 
 public partial class MainWindow
@@ -55,6 +57,10 @@ public partial class MainWindow
         numberStyle.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(6, 0, 6, 0)));
         numberStyle.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis));
         numberStyle.Setters.Add(new Setter(FrameworkElement.ToolTipProperty, new Binding("Text") { RelativeSource = RelativeSource.Self }));
+        var fibreStyle = new Style(typeof(TextBlock), numberStyle);
+        fibreStyle.Setters.Add(new Setter(FrameworkElement.ToolTipProperty, new Binding(nameof(DiaryGridRow.FibreToolTip))));
+        fibreStyle.Setters.Add(new Setter(AutomationProperties.HelpTextProperty,
+            new Binding(nameof(DiaryGridRow.FibreCoverage)) { TargetNullValue = "" }));
 
         foreach (var preference in diaryLayout.Columns.Where(column => column.Visible))
         {
@@ -67,7 +73,8 @@ public partial class MainWindow
             AutomationProperties.SetName(heading, nutrient.Label);
             var column = new DataGridTextColumn
             {
-                Header = heading, Binding = new Binding($"Values[{nutrient.Index}]"), ElementStyle = numberStyle,
+                Header = heading, Binding = new Binding($"Values[{nutrient.Index}]"),
+                ElementStyle = nutrient.Index == DiaryNutrient.FibreIndex ? fibreStyle : numberStyle,
                 MinWidth = nutrient.MinimumWidth, MaxWidth = DiaryLayout.MaximumNutrientWidth,
                 Width = GetWidth(preference.Width, nutrient.MinimumWidth / 60d)
             };
@@ -86,9 +93,12 @@ public partial class MainWindow
         var rows = new List<DiaryGridRow>();
         foreach (var section in DiaryMeals.Group(entries, diaryLayout.Snacks))
         {
+            var fibre = section.Fibre;
+            var total = section.Total;
             rows.Add(new(DiaryRowKind.Meal, section.Name,
                 section.Entries.Count == 0 ? "Drag a food here" : "",
-                section.Total?.Values().Select(DiaryNutrient.Format).ToArray() ?? EmptyDiaryValues, section));
+                total is null ? EmptyDiaryValues : DisplayValues(total, fibre), section)
+            { FibreCoverage = fibre.CoverageNote });
 
             foreach (var entry in section.Entries)
             {
@@ -98,8 +108,12 @@ public partial class MainWindow
             }
         }
 
-        rows.Add(new(DiaryRowKind.Total, "Daily total", "", DisplayValues(
-            entries.Count == 0 ? null : Nutrients.Sum(entries.Select(entry => entry.Nutrition)))));
+        var dayFibre = DiaryFibreTotal.From(entries);
+        string dayDetail = dayFibre.CoverageNote is string note && diaryLayout.Columns.Any(column => column.Key == "fiber" && column.Visible)
+            ? $"* {note}" : "";
+        rows.Add(new(DiaryRowKind.Total, "Daily total", dayDetail, DisplayValues(
+            entries.Count == 0 ? null : Nutrients.Sum(entries.Select(entry => entry.Nutrition)), dayFibre))
+        { FibreCoverage = dayFibre.CoverageNote });
         rows.Add(new(DiaryRowKind.ExerciseGroup, "Exercises",
             diaryExercises.Count == 0 ? "Drag an exercise here" :
             $"{F(diaryExercises.Sum(exercise => exercise.Minutes))} min  ·  {F(diaryExercises.Sum(exercise => exercise.Calories))} Calories logged",
@@ -114,8 +128,13 @@ public partial class MainWindow
             (previousEntry.HasValue && row.Entry?.Id == previousEntry) ||
             (previousExercise.HasValue && row.Exercise?.Id == previousExercise));
 
-        static string[] DisplayValues(Nutrients? nutrients) =>
-            nutrients?.Values().Select(DiaryNutrient.Format).ToArray() ?? UnknownDiaryValues;
+        static string[] DisplayValues(Nutrients? nutrients, DiaryFibreTotal? fibre = null)
+        {
+            if (nutrients is null) return UnknownDiaryValues;
+            var values = nutrients.DiaryValues().Select(DiaryNutrient.Format).ToArray();
+            if (fibre is { } total) values[DiaryNutrient.FibreIndex] = total.Display;
+            return values;
+        }
     }
 
     void DiarySelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -338,10 +357,10 @@ public partial class MainWindow
                 var date = DateKey;
                 var preferred = row.Entry?.Meal ?? Combo(MealBox);
                 var meal = section.Combined && section.Meals.Contains(preferred) ? preferred : section.Name;
-                var dialog = new FoodDropDialog(this, food, meal, servings, serving, quantity, healthProfile,
+                var dialog = new FoodDropDialog(this, food, meal, servings, serving, quantity, FoodHealthFor(date, food),
                     section.Combined ? section.Meals : null);
                 if (dialog.ShowDialog() != true) return;
-                SaveFoodEntry(date, dialog.SelectedMeal, food, dialog.SelectedServing, dialog.Quantity);
+                SaveFoodEntry(date, dialog.SelectedMeal, food, dialog.SelectedServing, dialog.Quantity, dialog.ReferenceNutrition);
                 e.Effects = DragDropEffects.Copy;
             }
             else if (row.AcceptsExercise && e.Data.GetData(ActivityDragFormat) is Activity activity && LogActivity(activity))

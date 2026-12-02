@@ -13,8 +13,8 @@ with tempfile.TemporaryDirectory() as tmp:
     with zipfile.ZipFile(cnf,'w') as z:
         z.writestr('food_name.csv','Food_Code,Food_Description_EN,CNF_Food_Group_Code\n123,Test Canadian food,1\n')
         z.writestr('cnf_food_group.csv','CNF_Food_Group_Code,CNF_Food_Group_Description_EN\n1,Test group\n')
-        z.writestr('nutrient_name.csv','Nutrient_Code,Nutrient_Unit\n208,kcal\n307,mg\n203,g\n')
-        z.writestr('nutrient_amount.csv','Food_Code,Nutrient_Code,Nutrient_Amount\n123,208,89\n123,307,10\n123,203,2\n')
+        z.writestr('nutrient_name.csv','Nutrient_Code,Nutrient_Unit\n208,Calorie\n307,mg\n203,Gram\n306,Milligram\n305,Milligram\n')
+        z.writestr('nutrient_amount.csv','Food_Code,Nutrient_Code,Nutrient_Amount\n123,208,89\n123,307,10\n123,203,2\n123,306,0\n123,305,42\n')
     off=d/'off.csv.gz'
     with gzip.open(off,'wt',encoding='utf-8') as f:f.write('code\tproduct_name\tcountries_tags\tenergy-kcal_100g\tsodium_100g\tserving_size\n0012345\tTest snack\ten:canada\t300\t0.25\t30 g\n0012346\tTest drink\ten:canada\t40\t0.1\t250 ml\n0012347\tFrance only\ten:france\t100\t0.1\t30 g\n')
     rest=d/'rest.csv'
@@ -25,6 +25,7 @@ with tempfile.TemporaryDirectory() as tmp:
     with closing(sqlite3.connect(cat)) as db:
         assert db.execute('select count(*) from foods').fetchone()==(62266,)
         assert db.execute('select calories,sodium,protein,sugar from foods where id=?',(CNF_BASE+123,)).fetchone()==(89,10,2,None)
+        assert db.execute('select potassium,phosphorus from catalog_nutrient_values where food_id=?',(CNF_BASE+123,)).fetchone()==(0,42)
         assert db.execute('select calories,sodium from foods where id=?',(OFF_BASE+12345,)).fetchone()==(300,250)
         assert db.execute('select calories,sodium from foods where id>=?',(REST_BASE,)).fetchone()==(250,250)
         assert db.execute('PRAGMA integrity_check').fetchone()==('ok',)

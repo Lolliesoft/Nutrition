@@ -1,0 +1,242 @@
+<Window x:Class="NutritionDiary.Wpf.HealthAdvisorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NutritionDiary.Wpf"
+        xmlns:core="clr-namespace:CalorieSoft.Core;assembly=CalorieSoft.Core"
+        x:ClassModifier="internal" Style="{StaticResource AppWindow}" Title="CalorieSoft — Health Advisor"
+        Width="760" Height="650" MinWidth="540" MinHeight="420" WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+    <Window.Resources>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="3,7,0,0"/>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TabControl x:Name="AdvisorTabs" AutomationProperties.Name="Health Advisor sections">
+            <TabItem Header="Profile" x:Name="ProfileTab">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid Margin="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource Panel}" Margin="0,0,6,0" VerticalAlignment="Top">
+                            <StackPanel>
+                                <TextBlock Text="Conditions" Style="{StaticResource Section}" AutomationProperties.HeadingLevel="Level1"/>
+                                <TextBlock Text="Choose which conditions you want guidance for. Your profile is stored on this device."
+                                           Foreground="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                <CheckBox x:Name="LiverCheck" Content="Fatty liver (MASLD / NAFLD)" Margin="0,4"/>
+                                <CheckBox x:Name="StonesCheck" Content="Kidney stones" Margin="0,4"/>
+                                <TextBlock x:Name="StoneLabel" Text="Stone type, if known" Style="{StaticResource FieldLabel}" Margin="23,0,0,0"/>
+                                <ComboBox x:Name="StoneBox" Margin="23,2,3,5" AutomationProperties.LabeledBy="{Binding ElementName=StoneLabel}"
+                                          IsEnabled="{Binding IsChecked, ElementName=StonesCheck}">
+                                    <ComboBoxItem Content="Unknown" Tag="{x:Static core:StoneType.Unknown}"/>
+                                    <ComboBoxItem Content="Calcium oxalate" Tag="{x:Static core:StoneType.CalciumOxalate}"/>
+                                    <ComboBoxItem Content="Calcium phosphate" Tag="{x:Static core:StoneType.CalciumPhosphate}"/>
+                                    <ComboBoxItem Content="Uric acid" Tag="{x:Static core:StoneType.UricAcid}"/>
+                                    <ComboBoxItem Content="Cystine" Tag="{x:Static core:StoneType.Cystine}"/>
+                                    <ComboBoxItem Content="Other" Tag="{x:Static core:StoneType.Other}"/>
+                                </ComboBox>
+                                <CheckBox x:Name="HeartCheck" Margin="0,4" AutomationProperties.Name="Cardiovascular health and cholesterol">
+                                    <TextBlock Text="Cardiovascular health and cholesterol" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <CheckBox x:Name="DiabetesCheck" Content="Diabetes and blood sugar" Margin="0,4"/>
+                                <ComboBox x:Name="DiabetesTypeBox" Margin="23,2,3,5" AutomationProperties.Name="Diabetes type"
+                                          IsEnabled="{Binding IsChecked, ElementName=DiabetesCheck}">
+                                    <ComboBoxItem Content="Type unspecified" Tag="{x:Static core:DiabetesKind.Unspecified}"/>
+                                    <ComboBoxItem Content="Type 1" Tag="{x:Static core:DiabetesKind.Type1}"/>
+                                    <ComboBoxItem Content="Type 2" Tag="{x:Static core:DiabetesKind.Type2}"/>
+                                    <ComboBoxItem Content="Prediabetes" Tag="{x:Static core:DiabetesKind.Prediabetes}"/>
+                                </ComboBox>
+                                <CheckBox x:Name="DigestiveCheck" Content="Digestive tolerance" Margin="0,4"/>
+                                <CheckBox x:Name="BloodPressureCheck" Content="High blood pressure" Margin="0,4"/>
+                                <CheckBox x:Name="RefluxCheck" Content="Acid reflux (GERD)" Margin="0,4"/>
+                                <CheckBox x:Name="LactoseCheck" Content="Lactose intolerance" Margin="0,4"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource Panel}" Margin="6,0,0,0" VerticalAlignment="Top">
+                            <StackPanel>
+                                <TextBlock Text="Personal daily targets" Style="{StaticResource Section}" AutomationProperties.HeadingLevel="Level1"/>
+                                <TextBlock Text="Use targets agreed with your care team. Leave a field blank to skip its comparison."
+                                           Foreground="{DynamicResource MutedText}" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="SodiumLabel" Text="Sodium budget (mg)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="SodiumBox" AutomationProperties.LabeledBy="{Binding ElementName=SodiumLabel}"/>
+                                <TextBlock x:Name="FatLabel" Text="Saturated fat budget (g)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="FatBox" AutomationProperties.LabeledBy="{Binding ElementName=FatLabel}"/>
+                                <TextBlock x:Name="CalciumLabel" Text="Dietary calcium target (mg)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="CalciumBox" AutomationProperties.LabeledBy="{Binding ElementName=CalciumLabel}"/>
+                                <TextBlock x:Name="CarbLabel" Text="Total carbohydrate budget (g)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="CarbBox" AutomationProperties.LabeledBy="{Binding ElementName=CarbLabel}"/>
+                                <TextBlock x:Name="MealCarbLabel" Text="Carbohydrate budget per meal or snack (g)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="MealCarbBox" AutomationProperties.LabeledBy="{Binding ElementName=MealCarbLabel}"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Care plans">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid Margin="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource Panel}" VerticalAlignment="Top">
+                            <StackPanel>
+                                <TextBlock Text="Conditions" Style="{StaticResource Section}" AutomationProperties.HeadingLevel="Level1"/>
+                                <CheckBox x:Name="LipidsCheck" Content="High cholesterol or triglycerides" Margin="0,4"/>
+                                <CheckBox x:Name="GoutCheck" Content="Gout" Margin="0,4"/>
+                                <CheckBox x:Name="IbsCheck" Content="Irritable bowel syndrome (IBS)" Margin="0,4"/>
+                                <CheckBox x:Name="IbdCheck" Content="Inflammatory bowel disease (IBD)" Margin="0,4"/>
+                                <CheckBox x:Name="CkdCheck" Content="Chronic kidney disease (CKD)" Margin="0,4"/>
+                                <TextBlock x:Name="ProteinLabel" Text="Daily protein maximum if prescribed (g)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="KidneyProteinBox" AutomationProperties.LabeledBy="{Binding ElementName=ProteinLabel}"/>
+                                <TextBlock x:Name="PotassiumLabel" Text="Daily potassium maximum if prescribed (mg)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="KidneyPotassiumBox" AutomationProperties.LabeledBy="{Binding ElementName=PotassiumLabel}"/>
+                                <TextBlock x:Name="PhosphorusLabel" Text="Daily phosphorus maximum if prescribed (mg)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="KidneyPhosphorusBox" AutomationProperties.LabeledBy="{Binding ElementName=PhosphorusLabel}"/>
+                                <CheckBox x:Name="PkuCheck" Content="Phenylketonuria (PKU)" Margin="0,8,0,4"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Style="{StaticResource Panel}" VerticalAlignment="Top">
+                            <StackPanel>
+                                <TextBlock Text="Swallowing" Style="{StaticResource Section}" AutomationProperties.HeadingLevel="Level1"/>
+                                <CheckBox x:Name="DysphagiaCheck" Content="Dysphagia" Margin="0,4"/>
+                                <TextBlock Text="Enter the levels prescribed by your swallowing clinician." Foreground="{DynamicResource MutedText}" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="FoodLevelLabel" Text="IDDSI food level (3–7)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="FoodLevelBox" AutomationProperties.LabeledBy="{Binding ElementName=FoodLevelLabel}" MaxLength="1"/>
+                                <TextBlock x:Name="DrinkLevelLabel" Text="IDDSI drink level (0–4)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="DrinkLevelBox" AutomationProperties.LabeledBy="{Binding ElementName=DrinkLevelLabel}" MaxLength="1"/>
+                                <TextBlock x:Name="SwallowNotesLabel" Text="Preparation or texture instructions" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="SwallowNotesBox" AutomationProperties.LabeledBy="{Binding ElementName=SwallowNotesLabel}"
+                                         TextWrapping="Wrap" AcceptsReturn="True" Height="54" MaxLength="400" VerticalScrollBarVisibility="Auto"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Allergies">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Border Margin="10" Style="{StaticResource Panel}" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Text="Food allergy label checks" Style="{StaticResource Section}" AutomationProperties.HeadingLevel="Level1"/>
+                            <TextBlock Text="Choose the allergens you need to check. Always verify the current package and preparation for your selected allergens."
+                                       Foreground="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <UniformGrid Columns="2">
+                                <CheckBox x:Name="MilkAllergyCheck" Content="Milk" Margin="0,4"/>
+                                <CheckBox x:Name="EggAllergyCheck" Content="Egg" Margin="0,4"/>
+                                <CheckBox x:Name="FishAllergyCheck" Content="Fish" Margin="0,4"/>
+                                <CheckBox x:Name="ShellfishAllergyCheck" Content="Crustacean shellfish" Margin="0,4"/>
+                                <CheckBox x:Name="TreeNutAllergyCheck" Content="Tree nuts" Margin="0,4"/>
+                                <CheckBox x:Name="PeanutAllergyCheck" Content="Peanut" Margin="0,4"/>
+                                <CheckBox x:Name="WheatAllergyCheck" Content="Wheat" Margin="0,4"/>
+                                <CheckBox x:Name="SoyAllergyCheck" Content="Soy" Margin="0,4"/>
+                                <CheckBox x:Name="SesameAllergyCheck" Content="Sesame" Margin="0,4"/>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Food safety" x:Name="FoodSafetyTab">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid Margin="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <Border Style="{StaticResource Panel}">
+                                <StackPanel>
+                                    <TextBlock Text="Food safety alerts" Style="{StaticResource Section}" AutomationProperties.HeadingLevel="Level1"/>
+                                    <CheckBox x:Name="AlcoholAlertsCheck" Content="Alcoholic beverages" Margin="0,4"/>
+                                    <CheckBox x:Name="ProcessedMeatAlertsCheck" Content="Processed meat" Margin="0,4"/>
+                                    <CheckBox x:Name="FdaNoticesCheck" Margin="0,4" AutomationProperties.Name="U.S. FDA additive notices for Red 3 and BVO">
+                                        <TextBlock Text="U.S. FDA additive notices for Red 3 and BVO" TextWrapping="Wrap"/>
+                                    </CheckBox>
+                                    <CheckBox x:Name="TransFatCheck" Content="Partially hydrogenated oils" Margin="0,4"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Panel}" Margin="0,8,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Dietary checks" Style="{StaticResource Section}" AutomationProperties.HeadingLevel="Level1"/>
+                                    <CheckBox x:Name="CeliacCheck" Content="Celiac disease · Gluten label checks" Margin="0,4"/>
+                                    <CheckBox x:Name="CaffeineCheck" Content="Caffeine and sleep" Margin="0,4"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                        <Border Grid.Column="2" Style="{StaticResource Panel}" VerticalAlignment="Top">
+                            <StackPanel>
+                                <TextBlock Text="Ingredient watch list" Style="{StaticResource Section}" AutomationProperties.HeadingLevel="Level1"/>
+                                <TextBlock Text="Choose ingredients to highlight in Add Food. Check the current package to confirm the product formula."
+                                           Foreground="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,5"/>
+                                <CheckBox x:Name="Red40Check" Content="Red 40 (Allura Red AC)" Margin="0,4"/>
+                                <CheckBox x:Name="HfcsCheck" Margin="0,4" AutomationProperties.Name="High-fructose corn syrup when added sugars are reported">
+                                    <TextBlock Text="High-fructose corn syrup when added sugars are reported" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <CheckBox x:Name="AspartameCheck" Content="Aspartame" Margin="0,4"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="DiaryTab" Header="Diary summary">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="10">
+                        <TextBlock x:Name="DiaryDate" Style="{StaticResource Section}" AutomationProperties.HeadingLevel="Level1"/>
+                        <TextBlock x:Name="WaterSummary" Foreground="{DynamicResource MutedText}" Margin="0,0,0,10"/>
+                        <TextBlock x:Name="OxalateSummary" Foreground="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,10" Visibility="Collapsed"/>
+                        <TextBlock x:Name="DiaryEmpty" Text="No foods logged for this date." Foreground="{DynamicResource MutedText}"
+                                   TextWrapping="Wrap" Margin="0,0,0,10"/>
+                        <local:HealthGuidanceView x:Name="DiaryGuidance"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="PortionTab" Header="Food portion">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="10">
+                        <TextBlock x:Name="PortionName" Style="{StaticResource Section}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1"/>
+                        <TextBlock x:Name="PortionAmount" Foreground="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                        <local:HealthGuidanceView x:Name="PortionGuidance"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="References">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="10">
+                        <Border Style="{StaticResource Panel}">
+                            <StackPanel x:Name="ReferenceList">
+                                <TextBlock Text="Guidance sources" Style="{StaticResource Section}" AutomationProperties.HeadingLevel="Level1"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Panel}" Margin="0,8,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Reading your diary figures" Style="{StaticResource Section}" AutomationProperties.HeadingLevel="Level1"/>
+                                <TextBlock TextWrapping="Wrap" Text="A daily nutrient total is unknown if any logged food is missing that value. The oxalate subtotal shows how many entries have an estimate. Use Food label to enter added sugars or ingredients from packaging."/>
+                                <TextBlock TextWrapping="Wrap" Margin="0,7,0,0" Text="In Add Food, a serving at 20% of the FDA Daily Value or higher shows a warning for sodium, saturated fat or added sugar. The personal check uses the remaining target for the selected date."/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+        <StackPanel Grid.Row="1" Margin="0,8,0,0">
+            <TextBlock x:Name="ProfileError" Foreground="{DynamicResource DangerText}" TextWrapping="Wrap"
+                       Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" Margin="0,0,0,4"/>
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
+                    <Button x:Name="SaveProfileButton" Content="Save profile" Style="{StaticResource Primary}" IsDefault="True"/>
+                    <Button Content="Cancel" IsCancel="True"/>
+                </StackPanel>
+                <TextBlock Text="{x:Static core:HealthAdvisor.Disclaimer}" Foreground="{DynamicResource MutedText}"
+                           FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </DockPanel>
+        </StackPanel>
+    </Grid>
+</Window>

@@ -5,6 +5,7 @@ import argparse, csv, gzip, hashlib, pathlib, re, shutil, sqlite3, tempfile, url
 from import_usda import import_zip, FIELDS, number, rows
 USDA_PAGE='https://fdc.nal.usda.gov/download-datasets/'
 CNF_URL='https://open.canada.ca/data/dataset/1b6139bd-ed7e-4043-bc28-ff00e10f3109/resource/019f2a90-e3a9-489d-b6e1-f74f4ba1d006/download/cnf_fcen_all-files-data_2026.zip'
+CNF_DATASET='https://open.canada.ca/data/en/dataset/1b6139bd-ed7e-4043-bc28-ff00e10f3109'
 OFF_URL='https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz'
 UA='CalorieSoft/0.4.1 (private desktop nutrition catalog updater)'
 CNF_ROOT=90_000_000_001; OFF_ROOT=90_000_000_002; REST_ROOT=90_000_000_003
@@ -49,9 +50,12 @@ def put(db,root,source,category,fid,name,kind,values,opts,categorybase):
 
 def import_cnf(db,path):
     # Official CNF 2026 fields; nutrient codes checked against declared units.
-    mapping={208:('calories','kcal'),205:('carbs','g'),204:('fat','g'),203:('protein','g'),291:('fiber','g'),606:('satfat','g'),601:('cholesterol','mg'),307:('sodium','mg'),269:('sugar','g'),301:('calcium','mg')}
+    mapping={208:('calories','kcal'),205:('carbs','g'),204:('fat','g'),203:('protein','g'),291:('fiber','g'),606:('satfat','g'),601:('cholesterol','mg'),307:('sodium','mg'),269:('sugar','g'),301:('calcium','mg'),306:('potassium','mg'),305:('phosphorus','mg')}
+    unit_names = {'calorie': 'kcal', 'calories': 'kcal', 'kilocalorie': 'kcal', 'kilocalories': 'kcal',
+                  'gram': 'g', 'grams': 'g', 'milligram': 'mg', 'milligrams': 'mg'}
     with zipfile.ZipFile(path) as z:
-        defs={int(r['Nutrient_Code']):r['Nutrient_Unit'].strip().lower() for r in rows(z,'nutrient_name.csv')}
+        defs={int(r['Nutrient_Code']):unit_names.get(unit, unit) for r in rows(z,'nutrient_name.csv')
+              for unit in [r['Nutrient_Unit'].strip().lower()]}
         valid={k:v[0] for k,v in mapping.items() if defs.get(k)==v[1]}
         if valid.get(208)!='calories':raise ValueError('CNF energy code/unit not recognized')
         groups={r['CNF_Food_Group_Code']:r['CNF_Food_Group_Description_EN'] for r in rows(z,'cnf_food_group.csv')}
@@ -59,11 +63,25 @@ def import_cnf(db,path):
         for r in rows(z,'nutrient_amount.csv'):
             key=valid.get(int(r['Nutrient_Code'])); val=number(r['Nutrient_Amount'])
             if key and val is not None:data[r['Food_Code']][key]=val
+        db.execute('''CREATE TABLE IF NOT EXISTS catalog_nutrient_values (
+            food_id INTEGER PRIMARY KEY REFERENCES foods(id) ON DELETE CASCADE,
+            added_sugars REAL, potassium REAL, phosphorus REAL, source_title TEXT NOT NULL, source_url TEXT NOT NULL
+        )''')
         count=0
         for r in rows(z,'food_name.csv'):
             code=r['Food_Code']; n=data[code]; name=r['Food_Description_EN'].strip()
             if 'calories' not in n or not name:continue
-            put(db,CNF_ROOT,'Health Canada — Canadian Nutrient File 2026',groups.get(r['CNF_Food_Group_Code'],'Other foods'),CNF_BASE+int(code),name,'Generic',[n.get(f) for f in FIELDS],[],40_000_000_000);count+=1
+            food_id = CNF_BASE + int(code)
+            put(db,CNF_ROOT,'Health Canada — Canadian Nutrient File 2026',groups.get(r['CNF_Food_Group_Code'],'Other foods'),food_id,name,'Generic',[n.get(f) for f in FIELDS],[],40_000_000_000)
+            potassium, phosphorus = n.get('potassium'), n.get('phosphorus')
+            if potassium is None and phosphorus is None:
+                db.execute('DELETE FROM catalog_nutrient_values WHERE food_id=?', (food_id,))
+            else:
+                db.execute('''INSERT INTO catalog_nutrient_values(food_id,potassium,phosphorus,source_title,source_url)
+                    VALUES(?,?,?,?,?) ON CONFLICT(food_id) DO UPDATE SET potassium=excluded.potassium,
+                        phosphorus=excluded.phosphorus,source_title=excluded.source_title,source_url=excluded.source_url''',
+                    (food_id, potassium, phosphorus, f'Health Canada · Canadian Nutrient File 2026 · Food code {code}', CNF_DATASET))
+            count+=1
     return count
 
 def import_off(db,path):

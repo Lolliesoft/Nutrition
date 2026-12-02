@@ -126,13 +126,18 @@ internal static class ReportLayout
         return grid;
     }
 
-    static FrameworkElement Swatch(string label, string brushKey, PlotStyle style)
+    internal static FrameworkElement Swatch(string label, string brushKey, PlotStyle style)
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 1, 14, 1) };
         Shape mark;
         if (style == PlotStyle.Bar)
         {
             mark = new Rectangle { Width = 12, Height = 10, RadiusX = 2, RadiusY = 2 };
+            mark.SetResourceReference(Shape.FillProperty, brushKey);
+        }
+        else if (style == PlotStyle.Points)
+        {
+            mark = new Ellipse { Width = 7, Height = 7 };
             mark.SetResourceReference(Shape.FillProperty, brushKey);
         }
         else

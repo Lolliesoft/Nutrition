@@ -1,17 +1,71 @@
 namespace NutritionDiary.Wpf;
 public record Nutrients(double? Calories, double? Carbs, double? Fat, double? Protein, double? Fiber, double? SatFat, double? Cholesterol, double? Sodium, double? Sugar, double? Calcium)
 {
+    public double? AddedSugars { get; init; }
+    public double? Oxalate { get; init; }
+    public double? Potassium { get; init; }
+    public double? Phosphorus { get; init; }
+    public CalorieSoft.Core.NutrientSources? Sources { get; init; }
+
     public double?[] Values() => [Calories, Carbs, Fat, Protein, Fiber, SatFat, Cholesterol, Sodium, Sugar, Calcium];
+    public double?[] DiaryValues() => [.. Values(), AddedSugars, Oxalate, Potassium, Phosphorus];
     public static Nutrients From(double?[] a) => new(a[0],a[1],a[2],a[3],a[4],a[5],a[6],a[7],a[8],a[9]);
-    public Nutrients Scale(double factor) => From(Values().Select(x=>x*factor).ToArray());
-    public static Nutrients Sum(IEnumerable<Nutrients> items) { var rows=items.Select(x=>x.Values()).ToArray(); return From(Enumerable.Range(0,10).Select(i=>rows.Any(r=>r[i] is null)?(double?)null:rows.Sum(r=>r[i]??0)).ToArray()); }
+    public Nutrients Scale(double factor) => From(Values().Select(value => value * factor).ToArray()) with
+    {
+        AddedSugars = AddedSugars * factor, Oxalate = Oxalate * factor,
+        Potassium = Potassium * factor, Phosphorus = Phosphorus * factor, Sources = Sources
+    };
+
+    public bool IsFinite => DiaryValues().All(IsFiniteAmount);
+
+    public static Nutrients Sum(IEnumerable<Nutrients> items)
+    {
+        var nutrition = items.ToArray();
+        var rows = nutrition.Select(item => item.Values()).ToArray();
+        return From(Enumerable.Range(0, 10).Select(i => SumKnown(rows.Select(row => row[i]))).ToArray()) with
+        {
+            AddedSugars = SumKnown(nutrition.Select(item => item.AddedSugars)),
+            Oxalate = SumKnown(nutrition.Select(item => item.Oxalate)),
+            Potassium = SumKnown(nutrition.Select(item => item.Potassium)),
+            Phosphorus = SumKnown(nutrition.Select(item => item.Phosphorus))
+        };
+    }
+
+    private static bool IsFiniteAmount(double? value) => value is null || double.IsFinite(value.Value);
+
+    private static double? SumKnown(IEnumerable<double?> values)
+    {
+        double sum = 0;
+        foreach (var value in values)
+        {
+            if (value is not double amount) return null;
+            sum += amount;
+        }
+        return sum;
+    }
 }
 public record Food(long Id,string Name,string Kind,string Unit,double Reference,Nutrients Nutrition)
 {
+    internal const long UsdaIdBase = 10_000_000_000;
+    internal const long CnfIdBase = 20_000_000_000;
+    internal const long CofidIdBase = 70_000_000_000;
+    internal const long CofidIdLimit = 80_000_000_000;
+    internal long? FdcId => Kind != "Custom" && Id > UsdaIdBase && Id < 2 * UsdaIdBase ? Id - UsdaIdBase : null;
     public string? Barcode {get;init;}
     public string? Published {get;init;}
+    public string? Ingredients { get; init; }
+    public string? MarketCountry { get; init; }
     public double? Calories => Nutrition.Calories;
-    public string Source => Kind=="Custom"?"Custom food":Id>=1000000000000000?"Restaurant label":Id>=100000000000000?"Open Food Facts (ODbL)":Id>=20000000000?"Health Canada CNF":Id>=10000000000?"USDA FoodData Central":"Legacy 2007";
+    public string Source => (Kind, Id) switch
+    {
+        ("Custom", _) => "Custom food",
+        (_, >= 1_000_000_000_000_000) => "Restaurant label",
+        (_, >= 100_000_000_000_000) => "Open Food Facts (ODbL)",
+        (_, >= CofidIdBase and < CofidIdLimit) => "UK CoFID",
+        (_, >= CnfIdBase) => "Health Canada CNF",
+        (_, >= UsdaIdBase) => "USDA FoodData Central",
+        _ => "Legacy 2007"
+    };
     public string Basis => $"{Reference:0.##} {Unit}";
 }
 public record Serving(string Label,double Amount);
@@ -30,7 +84,13 @@ public record Exercise(long Id,string Name,double Minutes,double Calories)
     public string SourceLabel => Method switch { "met"=>"MET estimate", "custom-active"=>"Custom estimate", "device-active"=>"Device active", "manual-active"=>"Manual active", _=>"Total / unknown" };
     public double ActiveCredit => CalorieSoft.Core.EnergyBalance.IsActive(Method)?Calories:0;
 }
-public record CheckIn(string Date,double? Weight,int? Steps,string Note);
+public enum SymptomLevel { None, Mild, Moderate, Severe }
+
+public record CheckIn(string Date, double? Weight, int? Steps, string Note)
+{
+    public SymptomLevel? Fatigue { get; init; }
+    public SymptomLevel? JointSymptoms { get; init; }
+}
 
 public record CatalogNode(long NodeId,string Label,long? ItemId);
 public record Activity(long Id,string Name,bool IsCustom,double? Rate);

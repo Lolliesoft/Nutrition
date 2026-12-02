@@ -39,7 +39,7 @@ public sealed partial class Store
     internal List<SavedMealItem> SavedMealItems(long mealId, SqliteTransaction? transaction = null)
     {
         using var command = Cmd(local, $"""
-            SELECT name,serving,quantity,{Fields},food_id,food_kind
+            SELECT name,serving,quantity,{Fields},food_id,food_kind,{HealthSnapshotFields}
             FROM saved_meal_items WHERE meal_id=$mealId ORDER BY position
             """, ("$mealId", mealId));
         command.Transaction = transaction;
@@ -47,7 +47,7 @@ public sealed partial class Store
         var items = new List<SavedMealItem>();
         while (rows.Read())
         {
-            items.Add(new(rows.GetString(0), rows.GetString(1), rows.GetDouble(2), ReadNutrition(rows, 3),
+            items.Add(new(rows.GetString(0), rows.GetString(1), rows.GetDouble(2), ReadNutritionSnapshot(rows, 3, 15),
                 rows.IsDBNull(13) ? null : rows.GetInt64(13), rows.IsDBNull(14) ? null : rows.GetString(14)));
         }
         return items;
@@ -65,8 +65,8 @@ public sealed partial class Store
             throw new InvalidOperationException("A saved meal already has that name.");
 
         using var snapshot = Cmd(local, $"""
-            INSERT INTO saved_meal_items(meal_id,position,name,serving,quantity,{Fields},food_id,food_kind)
-            SELECT $id,id,name,serving,quantity,{Fields},food_id,food_kind
+            INSERT INTO saved_meal_items(meal_id,position,name,serving,quantity,{Fields},food_id,food_kind,{HealthSnapshotFields})
+            SELECT $id,id,name,serving,quantity,{Fields},food_id,food_kind,{HealthSnapshotFields}
             FROM entries WHERE day=$day AND meal=$meal
             """, ("$id", id), ("$day", day), ("$meal", meal));
         snapshot.Transaction = transaction;
@@ -89,7 +89,7 @@ public sealed partial class Store
             var quantity = item.Quantity * portions;
             var nutrition = item.Nutrition.Scale(portions);
             if (!double.IsFinite(quantity) || quantity <= 0 ||
-                nutrition.Values().Any(value => value is double amount && !double.IsFinite(amount)))
+                !nutrition.IsFinite)
                 throw new ArgumentException("Enter a number of portions that keeps all food quantities and nutrients in range.");
 
             InsertEntry(transaction, new(0, day, destination, item.Name, item.Serving, quantity, nutrition)

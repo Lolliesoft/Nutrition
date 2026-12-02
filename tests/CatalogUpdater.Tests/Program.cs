@@ -1,5 +1,7 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
 using Microsoft.Data.Sqlite;
 using NutritionDiary.Wpf;
 
@@ -20,13 +22,13 @@ try{
     var usda=Path.Combine(dir,"usda.zip");Zip(usda,
         ("nested/food.csv","fdc_id,data_type,description,food_category_id,publication_date\n123,branded_food,\"Test, cereal\",1,2026-10-29\n124,foundation_food,Test fruit,1,2026-10-29\n125,foundation_food,No energy,1,2026-10-29\n"),
         ("nested/food_category.csv","id,description\n1,Fruit\n"),
-        ("nested/branded_food.csv","fdc_id,brand_name,brand_owner,branded_food_category,serving_size,serving_size_unit,household_serving_fulltext,gtin_upc\n123,Test Brand,,Cereal,30,g,1 cup,036000291452\n"),
-        ("nested/food_nutrient.csv","fdc_id,nutrient_id,amount\n123,1008,400\n123,1003,10\n123,1093,250\n124,2048,90\n124,1005,22\n125,1003,1\n"));
+        ("nested/branded_food.csv","fdc_id,brand_name,brand_owner,branded_food_category,serving_size,serving_size_unit,household_serving_fulltext,gtin_upc,ingredients,market_country\n123,Test Brand,,Cereal,30,g,1 cup,036000291452,\"Milk, oats, \"\"crème\"\"\",United States\n124,,,,,,,,Wrong generic label,United States\n999,,,,,,,,Unmatched label,Canada\n"),
+        ("nested/food_nutrient.csv","fdc_id,nutrient_id,amount\n123,1008,400\n123,1003,10\n123,1093,250\n123,1235,36\n123,1092,0\n123,1091,-2\n124,2048,90\n124,1005,22\n124,1092,285\n124,1091,18\n124,2000,12\n125,1003,1\n125,1092,50\n"));
     var cnf=Path.Combine(dir,"cnf.zip");Zip(cnf,
         ("food_name.csv","Food_Code,Food_Description_EN,CNF_Food_Group_Code\n123,Test Canadian food,1\n"),
         ("cnf_food_group.csv","CNF_Food_Group_Code,CNF_Food_Group_Description_EN\n1,Test group\n"),
-        ("nutrient_name.csv","Nutrient_Code,Nutrient_Unit,Nutrient_Symbol,Nutrient_Name_EN\n208,Kilocalories,KCAL,Energy (kilocalories)\n268,kJ,KJ,Energy (kJ)\n307,mg,NA,Sodium\n203,g,PROT,Protein\n"),
-        ("nutrient_amount.csv","Food_Code,Nutrient_Code,Nutrient_Amount\n123,268,500\n123,208,89\n123,307,10\n123,203,2\n"));
+        ("nutrient_name.csv","Nutrient_Code,Nutrient_Unit,Nutrient_Symbol,Nutrient_Name_EN\n208,Kilocalories,KCAL,Energy (kilocalories)\n268,kJ,KJ,Energy (kJ)\n307,mg,NA,Sodium\n203,g,PROT,Protein\n306,Milligram,K,Potassium\n305,Milligram,P,Phosphorus\n"),
+        ("nutrient_amount.csv","Food_Code,Nutrient_Code,Nutrient_Amount\n123,268,500\n123,208,89\n123,307,10\n123,203,2\n123,306,0\n123,305,42\n"));
     var off=Path.Combine(dir,"off.gz");using(var f=File.Create(off))using(var gz=new GZipStream(f,CompressionMode.Compress))using(var w=new StreamWriter(gz))w.Write("code\tproduct_name\tcountries_tags\tenergy-kcal_100g\tsodium_100g\tserving_size\n0012345\tTest snack\ten:canada\t300\t0.25\t30 g\n0012346\tTest drink\ten:canada\t40\t0.1\t250 ml\n0012347\tFrance only\ten:france\t100\t0.1\t30 g\n");
     var rest=Path.Combine(dir,"rest.csv");File.WriteAllText(rest,"source_id,restaurant,name,source_url,serving_g,calories,carbs,fat,protein,fiber,satfat,cholesterol,sodium,sugar,calcium\ntest,Test restaurant,Test meal,https://example.org/label,200,500,50,20,30,5,2,50,500,3,30\n");
     for(int i=0;i<2;i++){
@@ -42,11 +44,55 @@ try{
     Assert(Convert.ToDouble(Scalar("SELECT calories FROM foods WHERE id>=1000000000000000"))==250,"Restaurant normalization");
     Assert(Convert.ToDouble(Scalar("SELECT protein FROM foods WHERE id=20000000123"))==2,"CNF nutrient mapping");
     Assert(Convert.ToDouble(Scalar("SELECT calories FROM foods WHERE id=20000000123"))==89,"Prefer kcal over kJ");
+    Assert(Convert.ToDouble(Scalar("SELECT potassium FROM catalog_nutrient_values WHERE food_id=20000000123")) == 0 &&
+        Convert.ToDouble(Scalar("SELECT phosphorus FROM catalog_nutrient_values WHERE food_id=20000000123")) == 42 &&
+        ((string)Scalar("SELECT source_title FROM catalog_nutrient_values WHERE food_id=20000000123")!).EndsWith("Food code 123"),
+        "Canadian minerals use official units and preserve zero and source");
     Assert(Equals(Scalar("SELECT gtin FROM product_metadata WHERE food_id=10000000123"),"00036000291452"),"Imported USDA GTIN");
     Assert(Equals(Scalar("SELECT published FROM product_metadata WHERE food_id=10000000123"),"2026-10-29"),"Imported publication date");
+    const string ingredients = "Milk, oats, \"crème\"";
+    Assert(Equals(Scalar("SELECT ingredients FROM product_metadata WHERE food_id=10000000123"), ingredients), "Quoted USDA ingredients survive a repeat import");
+    Assert(Equals(Scalar("SELECT market_country FROM product_metadata WHERE food_id=10000000123"), "United States"), "Imported market country");
+    Assert(Convert.ToInt32(Scalar("SELECT count(*) FROM product_metadata")) == 1, "Only an exact installed branded ID receives a label");
+    using (var database = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = catalog, Pooling = false }.ToString()))
+    {
+        database.Open();
+        using var command = database.CreateCommand();
+        command.CommandText = "ALTER TABLE product_metadata DROP COLUMN ingredients; ALTER TABLE product_metadata DROP COLUMN market_country;";
+        command.ExecuteNonQuery();
+    }
     Assert(CatalogUpdater.BackfillUsdaMetadata(catalog,usda,p,default)==1,"Metadata-only repair");
+    Assert(Equals(Scalar("SELECT ingredients FROM product_metadata WHERE food_id=10000000123"), ingredients), "Metadata repair upgrades the old schema and imports ingredients");
     Assert(Convert.ToDouble(Scalar("SELECT calories FROM foods WHERE id=10000000123"))==400,"Metadata repair leaves nutrients unchanged");
     Assert(CatalogUpdater.InstalledSources(catalog)["USDA"]=="usda.zip","Metadata repair leaves installed release unchanged");
+    Assert(Convert.ToDouble(Scalar("SELECT added_sugars FROM usda_nutrient_values WHERE food_id=10000000123")) == 36 &&
+        Convert.ToDouble(Scalar("SELECT potassium FROM usda_nutrient_values WHERE food_id=10000000123")) == 0 &&
+        Scalar("SELECT phosphorus FROM usda_nutrient_values WHERE food_id=10000000123") == DBNull.Value &&
+        Scalar("SELECT added_sugars FROM usda_nutrient_values WHERE food_id=10000000124") == DBNull.Value,
+        "Reported amounts, missing values, explicit zero and total sugar remain distinct");
+    Assert(Equals(Scalar("SELECT published FROM usda_nutrient_values WHERE food_id=10000000124"), "2026-10-29"),
+        "Generic USDA nutrient rows retain the FDC publication date");
+    var nutrientRepair = Path.Combine(dir, "nutrient-only.zip");
+    Zip(nutrientRepair,
+        ("food.csv", "fdc_id,data_type,publication_date\n123,branded_food,2026-10-29\n124,branded_food,2026-10-29\n125,foundation_food,2026-10-29\n"),
+        ("food_nutrient.csv", "fdc_id,nutrient_id,amount\n123,1235,36\n123,1092,0\n123,1091,70\n124,1091,500\n125,1091,135\n"));
+    Assert(CatalogUpdater.BackfillUsdaNutrientValues(catalog, nutrientRepair, p, default) == 1 &&
+        Convert.ToDouble(Scalar("SELECT phosphorus FROM usda_nutrient_values WHERE food_id=10000000123")) == 70 &&
+        Convert.ToDouble(Scalar("SELECT phosphorus FROM usda_nutrient_values WHERE food_id=10000000124")) == 18 &&
+        Convert.ToInt32(Scalar("SELECT count(*) FROM usda_nutrient_values")) == 2 &&
+        CatalogUpdater.InstalledSources(catalog)["USDA"] == "usda.zip",
+        "Nutrient-only refresh matches installed FDC versions and preserves the installed release and other data");
+    var noMatch = Path.Combine(dir, "wrong-version.zip");
+    Zip(noMatch, ("food.csv", "fdc_id,data_type\n126,branded_food\n"),
+        ("food_nutrient.csv", "fdc_id,nutrient_id,amount\n126,1235,45\n"));
+    var beforeNoMatch = Digest();
+    try
+    {
+        CatalogUpdater.BackfillUsdaNutrientValues(catalog, noMatch, p, default);
+        throw new Exception("Expected an unmatched archive to fail");
+    }
+    catch (InvalidDataException) { }
+    Assert(beforeNoMatch == Digest(), "An unmatched archive leaves the original catalog available");
     foreach (var (label, source, group) in new (string, long, long)[]
     {
         ("Branded foods / Non-Alcoholic Beer", 90_000_000_000, 71890),
@@ -130,6 +176,64 @@ try{
     settings.Automatic=false;Assert(!CatalogReleaseManager.IsDue("USDA",current,settings,now.AddDays(30)),"Auto check off");
     CatalogReleaseManager.Save(catalog,settings);var restored=CatalogReleaseManager.Load(catalog);
     Assert(!restored.Automatic&&restored.Results["USDA"].Installed==current,"Release preferences roundtrip");
-    Console.WriteLine("PASS: native C# source fixtures, repeated imports, nutrition conversions, backup, cancellation, failure rollback, USDA discovery.");
+    var cofid = Path.Combine(dir, "cofid.xlsx");
+    using (var document = SpreadsheetDocument.Create(cofid, DocumentFormat.OpenXml.SpreadsheetDocumentType.Workbook))
+    {
+        var workbook = document.AddWorkbookPart();
+        var sheets = new Sheets();
+        workbook.Workbook = new Workbook(sheets);
+        AddSheet("1.3 Proximates", 1,
+            ["Food Code", "Food Name", "Description", "Group", "Energy (kcal) (kcal)", "Fat (g)", "Protein (g)", "AOAC fibre (g)", "Satd FA /100g fd (g)", "Cholesterol (mg)", "Carbohydrate (g)", "Total sugars (g)"],
+            ["13-669", "Watercress, fixture", "", "DG", "12", "0.1", "2.4", "0.4", "0", "0", "3", "1"],
+            ["13-669", "Aubergine, fixture", "", "DG", "70", "3.2", "1.8", "2.9", "0.2", "0", "10", "3"],
+            ["17-123", "Wine, fixture", "", "QE", "82", "0", "Tr", "N", "0", "0", "8", "7"]);
+        AddSheet("1.4 Inorganics", 2,
+            ["", "Food Name", "Sodium (mg)", "Potassium (mg)", "Calcium (mg)", "Phosphorus (mg)"],
+            ["13-669", "Aubergine, fixture", "Tr", "0", "25", "N"],
+            ["17-123", "Wine, fixture", "14", "100", "0", "14"],
+            ["13-669", "Watercress, fixture", "42", "330", "170", "20"]);
+
+        void AddSheet(string name, uint number, params string[][] rows)
+        {
+            var part = workbook.AddNewPart<WorksheetPart>();
+            var sheetData = new SheetData();
+            for (int r = 0; r < rows.Length; r++)
+            {
+                var row = new Row { RowIndex = (uint)(r + 1) };
+                for (int c = 0; c < rows[r].Length; c++)
+                    row.Append(new Cell { CellReference = $"{(char)('A' + c)}{r + 1}", DataType = CellValues.InlineString,
+                        InlineString = new InlineString(new Text(rows[r][c])) });
+                sheetData.Append(row);
+            }
+            part.Worksheet = new Worksheet(sheetData);
+            sheets.Append(new Sheet { Name = name, SheetId = number, Id = workbook.GetIdOfPart(part) });
+        }
+    }
+    Assert(CatalogUpdater.ImportFile(catalog, "UK CoFID", cofid, p, default) == 3, "Imports distinct CoFID names for a repeated food code");
+    var firstCofidId = Scalar("SELECT id FROM foods WHERE name='Watercress, fixture'");
+    Assert(CatalogUpdater.ImportFile(catalog, "UK CoFID", cofid, p, default) == 3 &&
+        Equals(firstCofidId, Scalar("SELECT id FROM foods WHERE name='Watercress, fixture'")) &&
+        CatalogReleaseManager.Counts(catalog, CatalogUpdater.InstalledSources(catalog))["UK CoFID"] == 3,
+        "Repeat imports keep stable CoFID IDs and source totals");
+    Assert(Convert.ToDouble(Scalar("SELECT potassium FROM catalog_nutrient_values n JOIN foods f ON f.id=n.food_id WHERE f.name='Watercress, fixture'")) == 330 &&
+        Scalar("SELECT phosphorus FROM catalog_nutrient_values n JOIN foods f ON f.id=n.food_id WHERE f.name='Aubergine, fixture'") == DBNull.Value &&
+        Scalar("SELECT carbs FROM foods WHERE name='Watercress, fixture'") == DBNull.Value,
+        "CoFID joins minerals to the exact food, preserves unknowns and keeps UK carbohydrate equivalents separate");
+    Assert(Equals(Scalar("SELECT s.label FROM servings s JOIN foods f ON f.id=s.food_id WHERE f.name='Wine, fixture' AND s.ordinal=0"), "100 mL"),
+        "The CoFID beverage serving keeps the publisher's volume basis");
+    if (args.Length == 2)
+    {
+        int canada = CatalogUpdater.ImportFile(catalog, "Health Canada", args[0], p, default);
+        int uk = CatalogUpdater.ImportFile(catalog, "UK CoFID", args[1], p, default);
+        Assert(canada >= 5_000 && uk >= 2_800, "Both official releases loaded their published food records");
+        Assert(Convert.ToDouble(Scalar("SELECT potassium FROM catalog_nutrient_values WHERE food_id=20000001704")) == 358 &&
+            Convert.ToDouble(Scalar("SELECT phosphorus FROM catalog_nutrient_values WHERE food_id=20000001704")) == 22,
+            "Official Canadian banana mineral values match the archive");
+        Assert(Convert.ToDouble(Scalar("SELECT potassium FROM catalog_nutrient_values WHERE source_title LIKE 'UK CoFID 2021%14-318%'")) == 330 &&
+            Convert.ToDouble(Scalar("SELECT phosphorus FROM catalog_nutrient_values WHERE source_title LIKE 'UK CoFID 2021%14-318%'")) == 23,
+            "Official UK banana mineral values match the workbook");
+        Console.WriteLine($"PASS: official releases imported {canada:N0} Canadian foods and {uk:N0} UK foods.");
+    }
+    Console.WriteLine("PASS: native C# source fixtures, Canadian minerals, UK CoFID, repeated imports, conversions, backup, rollback, and USDA discovery.");
 }finally{Directory.Delete(dir,true);}
 sealed class InlineProgress(Action<UpdateProgress> report):IProgress<UpdateProgress>{public void Report(UpdateProgress value)=>report(value);}

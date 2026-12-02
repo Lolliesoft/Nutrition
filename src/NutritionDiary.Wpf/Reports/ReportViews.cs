@@ -4,7 +4,7 @@ using CalorieSoft.Core;
 namespace NutritionDiary.Wpf;
 
 internal enum ReportView { Overview, Breakdown, DailySummary, Nutrients, Exercise, Steps, Weight, Water }
-internal enum PlotStyle { Line, Dashed, Dotted, Bar, TableOnly }
+internal enum PlotStyle { Line, Dashed, Dotted, Bar, TableOnly, Points }
 
 internal sealed record ReportNutrient(string Label, string Unit, Func<Nutrients, double?> Value, string? Target = null);
 internal sealed record ReportCard(string Label, string Value, string Detail = "");

@@ -1,11 +1,12 @@
 using System.Windows;
 using System.Windows.Controls;
+using CalorieSoft.Core;
 
 namespace NutritionDiary.Wpf;
 
 internal sealed class FoodDetailsDialog : Window
 {
-    public FoodDetailsDialog(Window owner, Food food, string serving, Nutrients nutrition)
+    public FoodDetailsDialog(Window owner, Food food, string serving, Nutrients nutrition, FoodHealthEvidence? evidence = null)
     {
         SetResourceReference(StyleProperty, "AppWindow");
         Owner = owner;
@@ -39,10 +40,24 @@ internal sealed class FoodDetailsDialog : Window
             body.Children.Add(new TextBlock { Text = $"GTIN {food.Barcode}", TextWrapping = TextWrapping.Wrap });
         if (food.Published is not null)
             body.Children.Add(new TextBlock { Text = $"Published {food.Published}", TextWrapping = TextWrapping.Wrap });
+        if (food.MarketCountry is not null)
+            body.Children.Add(new TextBlock { Text = $"Market · {food.MarketCountry}", TextWrapping = TextWrapping.Wrap });
 
         var nutritionFacts = new NutritionFactsView { Margin = new Thickness(0, 10, 0, 0) };
         nutritionFacts.SetNutrition(serving, nutrition);
         body.Children.Add(nutritionFacts);
+        if (nutrition.Oxalate is double oxalate)
+        {
+            body.Children.Add(new TextBlock { Text = $"Estimated oxalate {oxalate:0.##} mg for this serving", Margin = new Thickness(0, 8, 0, 0) });
+            if (evidence?.OxalateSource is HealthReference study) body.Children.Add(HealthGuidanceView.ReferenceLink(study));
+        }
+        if (evidence is { Ingredients: string ingredients, FromCatalogIdentity: false })
+        {
+            var labelDetails = new StackPanel { Margin = new Thickness(4, 6, 4, 4) };
+            labelDetails.Children.Add(new TextBlock { Text = ingredients, TextWrapping = TextWrapping.Wrap });
+            if (evidence.LabelSource is HealthReference label) labelDetails.Children.Add(HealthGuidanceView.ReferenceLink(label));
+            body.Children.Add(new Expander { Header = "Ingredients", Content = labelDetails, Margin = new Thickness(0, 8, 0, 0) });
+        }
 
         layout.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Grid.SetRow(close, 1);

@@ -14,8 +14,41 @@ public static class ProductIdentity
         return (10-sum%10)%10==s[^1]-'0'?s.PadLeft(14,'0'):null;
     }
     public static string? Publication(string? value)=>DateTime.TryParseExact(value?.Trim(),"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out var date)?date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture):null;
-    public static bool HasMetadata(SqliteConnection c){using var q=c.CreateCommand();q.CommandText="SELECT 1 FROM sqlite_master WHERE type='table' AND name='product_metadata'";return q.ExecuteScalar()!=null;}
-    public static Food WithMetadata(Food food,SqliteConnection c){if(!HasMetadata(c))return food;using var q=c.CreateCommand();q.CommandText="SELECT gtin,published FROM product_metadata WHERE food_id=$id";q.Parameters.AddWithValue("$id",food.Id);using var r=q.ExecuteReader();return r.Read()?food with{Barcode=r.IsDBNull(0)?null:r.GetString(0),Published=r.IsDBNull(1)?null:r.GetString(1)}:food;}
+    static readonly string[] MetadataFields = ["gtin", "published", "ingredients", "market_country"];
+
+    internal static HashSet<string> MetadataColumns(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT name FROM pragma_table_info('product_metadata')";
+        using var rows = command.ExecuteReader();
+        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        while (rows.Read()) columns.Add(rows.GetString(0));
+        return columns;
+    }
+
+    internal static string? MetadataProjection(SqliteConnection connection, string prefix = "")
+    {
+        var columns = MetadataColumns(connection);
+        return columns.Count == 0 ? null : string.Join(",", MetadataFields.Select(field => columns.Contains(field) ? prefix + field : "NULL"));
+    }
+
+    internal static Food ReadMetadata(Food food, SqliteDataReader row, int start)
+    {
+        string? Value(int offset) => row.IsDBNull(start + offset) ? null : row.GetString(start + offset);
+        return food with { Barcode = Value(0), Published = Value(1), Ingredients = Value(2), MarketCountry = Value(3) };
+    }
+
+    public static Food WithMetadata(Food food, SqliteConnection connection)
+    {
+        var fields = MetadataProjection(connection);
+        if (fields is null) return food;
+        using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT {fields} FROM product_metadata WHERE food_id=$id";
+        command.Parameters.AddWithValue("$id", food.Id);
+        using var row = command.ExecuteReader();
+        return row.Read() ? ReadMetadata(food, row, 0) : food;
+    }
     static string Key(Food f)
     {
         if(f.Kind!="Branded")return $"id:{f.Kind}:{f.Id}";

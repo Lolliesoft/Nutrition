@@ -35,7 +35,7 @@ public sealed class DiaryServingEdit
         double factor=(quantity/Original.Quantity)*(serving.Amount/Initial.Amount);
         if(!Positive(factor))throw new ArgumentException("The serving quantity is outside the supported range.");
         var n=Original.Nutrition.Scale(factor);
-        if(n.Values().Any(v=>v.HasValue&&!double.IsFinite(v.Value)))throw new ArgumentException("The serving quantity is too large.");
+        if(!n.IsFinite)throw new ArgumentException("The serving quantity is too large.");
         return n;
     }
 }

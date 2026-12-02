@@ -12,7 +12,8 @@ public sealed class DiaryFoodEditDialog : Window
     private readonly HealthProfile profile;
     private readonly ComboBox serving, meal;
     private readonly TextBox quantity;
-    private readonly TextBlock error, advice;
+    private readonly TextBlock error;
+    private readonly HealthGuidanceView? guidance;
     private readonly NutritionFactsView nutritionFacts;
     private readonly Button apply;
 
@@ -83,13 +84,13 @@ public sealed class DiaryFoodEditDialog : Window
         nutritionFacts = new NutritionFactsView();
         body.Children.Add(nutritionFacts);
 
-        advice = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12 };
         if (profile.Enabled)
         {
+            guidance = new HealthGuidanceView { Compact = true };
             body.Children.Add(new Expander
             {
                 Header = "Health guidance — updated portion", Margin = new Thickness(0, 5, 0, 0),
-                Content = new ScrollViewer { Content = advice, MaxHeight = 160, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
+                Content = new ScrollViewer { Content = guidance, MaxHeight = 190, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
             });
         }
 
@@ -143,11 +144,7 @@ public sealed class DiaryFoodEditDialog : Window
             Quantity = count;
             Meal = destination;
             nutritionFacts.SetNutrition(selected.Label, nutrition, count);
-            if (profile.Enabled)
-            {
-                advice.Text = HealthAdvisor.Format(HealthAdvisor.Evaluate(profile, HealthIntegration.Convert(nutrition),
-                    foodName: plan.Original.Name)) + "\n\n" + HealthAdvisor.Disclaimer;
-            }
+            guidance?.ShowNotes(HealthAdvisor.Evaluate(profile, HealthIntegration.Convert(nutrition), foodName: plan.Original.Name));
             error.Visibility = Visibility.Collapsed;
             apply.IsEnabled = true;
             return true;
@@ -157,7 +154,7 @@ public sealed class DiaryFoodEditDialog : Window
             nutritionFacts.SetNutrition(selected?.Label, null, quantity: null);
             error.Text = ex.Message;
             error.Visibility = Visibility.Visible;
-            advice.Text = "";
+            guidance?.Children.Clear();
             apply.IsEnabled = false;
             return false;
         }

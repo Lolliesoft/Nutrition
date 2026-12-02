@@ -8,22 +8,27 @@ internal enum SnackLayout { BetweenMeals, Together, AfterMeals }
 
 internal sealed record DiaryNutrient(int Index, string Key, string Name, string Unit, int MinimumWidth)
 {
+    internal const int FibreIndex = 4;
     public string Label => Unit.Length == 0 ? Name : $"{Name} ({Unit})";
     public string ShortName => Key == "satfat" ? "Sat. fat" : Name;
 
-    // The indices follow Nutrients.Values() and the stored diary schema.
+    // The indices follow Nutrients.DiaryValues().
     public static IReadOnlyList<DiaryNutrient> All { get; } =
     [
         new(0, "calories", "Calories", "", 60),
         new(1, "carbs", "Carbs", "g", 54),
         new(2, "fat", "Fat", "g", 50),
         new(3, "protein", "Protein", "g", 58),
-        new(4, "fiber", "Fibre", "g", 54),
+        new(FibreIndex, "fiber", "Fibre", "g", 54),
         new(5, "satfat", "Saturated fat", "g", 72),
         new(6, "cholesterol", "Cholesterol", "mg", 82),
         new(7, "sodium", "Sodium", "mg", 62),
         new(8, "sugar", "Sugar", "g", 54),
-        new(9, "calcium", "Calcium", "mg", 62)
+        new(9, "calcium", "Calcium", "mg", 62),
+        new(10, "added-sugars", "Added sugars", "g", 94),
+        new(11, "oxalate", "Est. oxalate", "mg", 96),
+        new(12, "potassium", "Potassium", "mg", 96),
+        new(13, "phosphorus", "Phosphorus", "mg", 106)
     ];
 
     public static string Format(double? value) => value is double number && double.IsFinite(number)
@@ -103,10 +108,33 @@ internal sealed record DiaryLayout(IReadOnlyList<DiaryColumnPreference> Columns,
     }
 }
 
+internal readonly record struct DiaryFibreTotal(double? Grams, int Recorded, int FoodCount)
+{
+    public bool IsPartial => Grams.HasValue && Recorded < FoodCount;
+    public string Display => DiaryNutrient.Format(Grams) + (IsPartial ? "*" : "");
+    public string? CoverageNote => IsPartial ? $"Partial fibre subtotal from {Recorded:N0} of {FoodCount:N0} foods." : null;
+
+    public static DiaryFibreTotal From(IReadOnlyCollection<DiaryEntry> entries)
+    {
+        double grams = 0;
+        int recorded = 0;
+        foreach (var entry in entries)
+        {
+            if (entry.Fiber is not double amount || !double.IsFinite(amount) || amount < 0) continue;
+            grams += amount;
+            recorded++;
+        }
+
+        bool known = (recorded > 0 || entries.Count == 0) && double.IsFinite(grams);
+        return new(known ? grams : null, recorded, entries.Count);
+    }
+}
+
 internal sealed record DiaryMealSection(string Name, IReadOnlyList<string> Meals, IReadOnlyList<DiaryEntry> Entries)
 {
     public bool Combined => Meals.Count > 1;
     public Nutrients? Total => Entries.Count == 0 ? null : Nutrients.Sum(Entries.Select(entry => entry.Nutrition));
+    public DiaryFibreTotal Fibre => DiaryFibreTotal.From(Entries);
 }
 
 internal static class DiaryMeals

@@ -2,13 +2,14 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using CalorieSoft.Core;
 
 namespace NutritionDiary.Wpf;
 
 internal enum NutritionFact
 {
     TotalFat, SaturatedFat, TransFat, Cholesterol, Sodium, TotalCarbohydrate,
-    DietaryFiber, TotalSugars, AddedSugars, Protein, VitaminD, Calcium, Iron, Potassium
+    DietaryFiber, TotalSugars, AddedSugars, Protein, VitaminD, Calcium, Iron, Potassium, Phosphorus
 }
 
 internal sealed partial class NutritionFactsView : UserControl
@@ -26,7 +27,7 @@ internal sealed partial class NutritionFactsView : UserControl
         new(NutritionFact.TotalCarbohydrate, "Total Carbohydrate", "g", n => n.Carbs, Bold: true),
         new(NutritionFact.DietaryFiber, "Dietary Fiber", "g", n => n.Fiber, Indent: 16),
         new(NutritionFact.TotalSugars, "Total Sugars", "g", n => n.Sugar, Indent: 16),
-        new(NutritionFact.AddedSugars, "Added Sugars", "g", Indent: 32),
+        new(NutritionFact.AddedSugars, "Added Sugars", "g", n => n.AddedSugars, Indent: 32),
         new(NutritionFact.Protein, "Protein", "g", n => n.Protein, Bold: true)
     ];
     private static readonly Fact[] VitaminsAndMinerals =
@@ -34,9 +35,10 @@ internal sealed partial class NutritionFactsView : UserControl
         new(NutritionFact.VitaminD, "Vitamin D", "mcg"),
         new(NutritionFact.Calcium, "Calcium", "mg", n => n.Calcium),
         new(NutritionFact.Iron, "Iron", "mg"),
-        new(NutritionFact.Potassium, "Potassium", "mg")
+        new(NutritionFact.Potassium, "Potassium", "mg", n => n.Potassium),
+        new(NutritionFact.Phosphorus, "Phosphorus", "mg", n => n.Phosphorus)
     ];
-    private readonly List<(Fact Fact, Run Amount, TextBlock DailyValue)> rows = [];
+    private readonly List<(Fact Fact, Run Amount, TextBlock DailyValue, Border Row)> rows = [];
 
     internal NutritionFactsView()
     {
@@ -60,14 +62,30 @@ internal sealed partial class NutritionFactsView : UserControl
             _ => $"Amount for {quantity:G} servings"
         };
         CaloriesAmount.Text = FormatAmount(nutrition?.Calories);
-        foreach (var (fact, amount, dailyValue) in rows)
+        foreach (var (fact, amount, dailyValue, row) in rows)
         {
             var value = nutrition is null ? null : fact.Amount?.Invoke(nutrition);
             amount.Text = value.HasValue ? $"  {FormatAmount(value)} {fact.Unit}" : "  —";
             dailyValue.Text = dailyValues is not null && dailyValues.TryGetValue(fact.Id, out var percent)
                 ? $"{percent:0.##}%"
                 : "";
+            if (fact.Id == NutritionFact.Phosphorus)
+                row.Visibility = value.HasValue ? Visibility.Visible : Visibility.Collapsed;
         }
+        NutrientSourceRows.Children.Clear();
+        AddSource("Added sugars", nutrition?.AddedSugars, nutrition?.Sources?.AddedSugars);
+        AddSource("Potassium", nutrition?.Potassium, nutrition?.Sources?.Potassium);
+        AddSource("Phosphorus", nutrition?.Phosphorus, nutrition?.Sources?.Phosphorus);
+        NutrientSourcePanel.Visibility = NutrientSourceRows.Children.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void AddSource(string nutrient, double? amount, NutrientSource? source)
+    {
+        if (amount is null) return;
+        string label = $"{nutrient} · {source?.Title ?? "Source unavailable"}";
+        NutrientSourceRows.Children.Add(source?.AsReference() is HealthReference reference
+            ? HealthGuidanceView.ReferenceLink(reference with { Title = label })
+            : new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 7) });
     }
 
     private void AddRows(Panel section, IEnumerable<Fact> facts)
@@ -105,7 +123,7 @@ internal sealed partial class NutritionFactsView : UserControl
             var row = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Child = contents };
             row.SetResourceReference(Border.BorderBrushProperty, "NutritionFactsRule");
             section.Children.Add(row);
-            rows.Add((fact, amount, dailyValue));
+            rows.Add((fact, amount, dailyValue, row));
         }
     }
 }

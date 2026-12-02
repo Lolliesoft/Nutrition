@@ -39,6 +39,7 @@ try{
     Exec(catalog,"CREATE TABLE product_metadata(food_id INTEGER PRIMARY KEY,gtin TEXT,published TEXT); CREATE INDEX product_gtin ON product_metadata(gtin,published DESC); INSERT INTO foods(id,name,kind,unit,reference,calories,carbs,fat,protein) VALUES(10000000002,'Tuna fish revised','Branded','g',100,120,1,2,3),(10000000003,'Test cereal','Branded','g',100,200,40,2,4),(10000000004,'Test cereal','Branded','g',100,200,40,2,4),(10000000005,'Test cereal','Branded','g',100,250,40,2,4); INSERT INTO product_metadata VALUES(10000000001,'00036000291452','2024-01-01'),(10000000002,'00036000291452','2026-01-01');");
     engine=new FoodSearch(catalog,local);var bar=await Find("036000291452");
     Assert(bar.Count==2&&bar[0].Id==10000000002&&bar[1].Id==10000000001,"barcode returns both versions newest first");
+    Assert(bar.All(food => food.Ingredients is null && food.MarketCountry is null), "Old catalog metadata without label columns remains readable");
     Assert((await Find("0036000291452","USDA")).Count==2,"EAN alias and source filter");
     Assert((await Find("036000291452","Health Canada")).Count==0,"barcode source filtering");
     Assert((await Find("036000291452",fav:true)).Count==0,"barcode favorites filtering");
@@ -49,6 +50,21 @@ try{
     Assert(groups.Count==2&&groups.Any(g=>g.Count==2),"exact same name and nutrients grouped, distinct formulation stays separate");
     Assert(ProductIdentity.Groups(cereal.Select(f=>f with{Kind="Generic"})).Count==3,"generic foods never grouped");
     Assert(ProductIdentity.Groups(cereal.Select(f=>f with{Nutrition=f.Nutrition with{Protein=null}})).Count==3,"incomplete key nutrients do not group");
+    await engine.StopAsync();
+
+    Exec(catalog, """
+        ALTER TABLE product_metadata ADD COLUMN ingredients TEXT;
+        ALTER TABLE product_metadata ADD COLUMN market_country TEXT;
+        UPDATE product_metadata SET ingredients='Fish, water',market_country='United States' WHERE food_id=10000000001;
+        UPDATE product_metadata SET ingredients='Fish, milk',market_country='Canada' WHERE food_id=10000000002;
+        """);
+    engine = new FoodSearch(catalog, local);
+    var labelled = await Find("036000291452");
+    Assert(labelled.Select(food => (food.Ingredients, food.MarketCountry)).SequenceEqual(new (string? Ingredients, string? MarketCountry)[]
+        { ("Fish, milk", "Canada"), ("Fish, water", "United States") }), "Barcode versions carry their own ingredients and market");
+    Assert((await Find("tuna revised")).Single().Ingredients == "Fish, milk", "Search by name also returns ingredient text");
+    Assert((await Find("", "Recently used")).Single(food => food.Id == 10000000001).Ingredients == "Fish, water", "Recent search preserves product-version ingredients");
+    Assert((await Find("cafe")).Single().Ingredients is null, "An unrelated food has no imported label");
     await engine.StopAsync();
     Console.WriteLine("Food search regression checks passed.");
 }finally{Directory.Delete(dir,true);}

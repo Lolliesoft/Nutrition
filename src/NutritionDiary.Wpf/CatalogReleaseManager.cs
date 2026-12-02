@@ -164,7 +164,7 @@ public static class CatalogReleaseManager
     {
         using var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=catalog,Mode=SqliteOpenMode.ReadOnly,Pooling=false}.ToString());db.Open();
         var counts=new Dictionary<string,long>();
-        foreach(var (source,lo,hi) in new[]{("USDA",10_000_000_000L,20_000_000_000L),("Health Canada",20_000_000_000L,30_000_000_000L),("Open Food Facts",100_000_000_000_000L,1_000_000_000_000_000L)}){
+        foreach(var (source,lo,hi) in new[]{("USDA",10_000_000_000L,20_000_000_000L),("Health Canada",20_000_000_000L,30_000_000_000L),("UK CoFID",Food.CofidIdBase,Food.CofidIdLimit),("Open Food Facts",100_000_000_000_000L,1_000_000_000_000_000L)}){
             if(!installed.ContainsKey(source))continue;using var cmd=db.CreateCommand();cmd.CommandText="SELECT count(*) FROM foods WHERE id >= $lo AND id < $hi";cmd.Parameters.AddWithValue("$lo",lo);cmd.Parameters.AddWithValue("$hi",hi);counts[source]=Convert.ToInt64(cmd.ExecuteScalar());
         }return counts;
     }

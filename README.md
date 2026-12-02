@@ -1,3 +1,73 @@
+# CalorieSoft v0.6.9 — Health Dashboard on the ribbon and fibre subtotals
+
+Open **Health Dashboard** from the ribbon for trends, check-ins, and lab results. The diary and print view now show the fibre reported by the foods in a meal or day, with an asterisk when the subtotal is partial. [v0.6.9 release notes](docs/V069_CHANGELOG.md)
+
+## Previous documentation
+
+# CalorieSoft v0.6.8 — Canadian minerals, UK foods, and health history
+
+Use **Tools → Update database** to refresh Canadian Nutrient File values or install **UK CoFID 2021**. The **Health Dashboard** shows new condition trends and opens **Food and check-in history** with a dated lab results log. [v0.6.8 release notes](docs/V068_CHANGELOG.md)
+
+## Previous documentation
+
+# CalorieSoft v0.6.7 — Reported nutrients and sources
+
+USDA imports and **Food label** now provide potassium, phosphorus, and added sugars when reported. Open **Nutrition Facts → Nutrient sources** to see where each amount came from. **Health Advisor → Care plans** accepts optional prescribed potassium and phosphorus limits. [v0.6.7 release notes](docs/V067_CHANGELOG.md)
+
+## Previous documentation
+
+# CalorieSoft v0.6.6 — Condition and allergy guidance
+
+Open **Health Advisor** to set carbohydrate targets per meal or snack, choose more conditions under **Care plans**, or select allergens under **Allergies**. **Health checks** shows portion comparisons and label evidence. Open a menu with **Alt+F**, **Alt+E**, **Alt+V**, **Alt+T**, or **Alt+H**, and press **F1** for help. [v0.6.6 release notes](docs/V066_CHANGELOG.md)
+
+## Previous documentation
+
+# CalorieSoft v0.6.5 — Dietary checks and symptom check-ins
+
+Open **Health Advisor → Food safety** for celiac label checks, caffeine and sleep guidance, and partially hydrogenated oil alerts. **Check-ins** also saves optional daytime fatigue and joint symptom ratings for each diary date. [v0.6.5 release notes](docs/V065_CHANGELOG.md)
+
+## Previous documentation
+
+# CalorieSoft v0.6.4 — Added-sugar ingredient alerts
+
+**Add Food** and drag-to-diary automatically flag high-fructose corn syrup when the ingredient list confirms it and added-sugar grams are unavailable. **Why?** shows the ingredient match and the FDA serving benchmark. When grams are available, the high added-sugar warning uses the selected portion. [v0.6.4 release notes](docs/V064_CHANGELOG.md)
+
+## Previous documentation
+
+# CalorieSoft v0.6.3 — Food safety alerts
+
+Open **Health Advisor → Food safety** to choose alcoholic beverage and processed-meat alerts, U.S. FDA additive notices, and an ingredient watch list. **Add Food** shows a short alert in the collapsed **Health checks** section. Expand it and choose **Why?** to see the exact ingredient match or catalog category, evidence source, and product market and publication date where available. [v0.6.3 release notes](docs/V063_CHANGELOG.md)
+
+## Previous documentation
+
+# CalorieSoft v0.6.2 — Personalized Health Dashboard
+
+Open **Tools → Health Dashboard** to review the conditions you selected in Health Advisor. Choose a metric and a 7-, 14-, 30-, or 90-day period ending on the selected diary date. The chart and daily table show logged values, coverage, and comparisons with any applicable personal target.
+
+**Tools → Update database** imports available ingredient lists from USDA Branded Foods with new USDA installs and refreshes. If USDA is already installed and you have the matching release ZIP, choose **Import USDA ingredients and product details from ZIP…**. Expand **Ingredients** in **View food details…** to see the list for the selected product. Package text entered through **Food label…** takes precedence. [v0.6.2 release notes](docs/V062_CHANGELOG.md)
+
+## Previous documentation
+
+# CalorieSoft v0.6.1 — Serving warnings, oxalates, and Problem Foods
+
+**Add Food** flags sodium, saturated fat, and added sugar when a portion reaches 20% of the FDA Daily Value. Expand **Health checks** to see the individual conditions and how the portion fits your personal targets for the selected diary date. Right-click a food and choose **Food label…** to record added sugars or ingredients from the package.
+
+**Health Advisor** adds high blood pressure, acid reflux (GERD), and lactose intolerance. It shows sourced oxalate estimates for matched foods and how many entries contribute to the diary subtotal. **Diary layout** offers optional **Added sugars** and **Est. oxalate** columns.
+
+Open **Problem Foods** in the ribbon or **View** menu to search or remove foods you’ve marked. Use a food’s menu or the tolerance row in **Add Food** to mark it. [v0.6.1 release notes](docs/V061_CHANGELOG.md)
+
+## Previous documentation
+
+# CalorieSoft v0.6.0 — Advanced Health Advisor
+
+Open **Health Advisor** from the ribbon or **Tools**. Choose the conditions you want guidance for and enter any personal daily targets. The optional profile covers fatty liver, kidney stones, cardiovascular health and cholesterol, diabetes, and digestive tolerance.
+
+Review the selected date under **Diary summary**. In **Add Food**, **Health checks** shows a live status for each enabled condition as you change the serving or quantity. Choose **Why?** for the calculation and sources, or **Mark as a trigger** to save a personal digestive trigger for that food.
+
+The advisor highlights potential trade-offs between enabled conditions and links to the sources behind its guidance. [v0.6.0 release notes](docs/V060_CHANGELOG.md)
+
+## Previous documentation
+
 # CalorieSoft v0.5.20 — Compact diary and application menu
 
 The food diary uses tighter rows and indents foods and servings below tinted meal headings. Foods added from Saved Meals use the same indentation.

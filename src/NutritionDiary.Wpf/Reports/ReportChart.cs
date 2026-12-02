@@ -142,7 +142,7 @@ internal sealed class ReportChart : FrameworkElement
         foreach (var point in series.Points.OrderBy(p => p.Key))
         {
             Point position = new(X(point.Key), Y(point.Value));
-            if (previous.HasValue && (connectAcrossGaps || point.Key - previous == 1))
+            if (series.Style != PlotStyle.Points && previous.HasValue && (connectAcrossGaps || point.Key - previous == 1))
                 drawing.DrawLine(pen, previousPosition, position);
             drawing.DrawEllipse(pen.Brush, null, position, marker, marker);
             previous = point.Key;
