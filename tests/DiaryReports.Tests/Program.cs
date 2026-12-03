@@ -152,6 +152,33 @@ Equal("2.01*", DiaryMeals.Group(mixedFibreDay, SnackLayout.Together).Single(sect
 Equal("0*", DiaryFibreTotal.From([Food(107, "Lunch", 0), Food(108, "Lunch", null)]).Display, "A subtotal of zero remains partial when another food is missing fibre");
 Equal<double?>(null, Nutrients.Sum(mixedFibreDay.Select(entry => entry.Nutrition)).Fiber, "Existing consumers still receive an unknown full total when coverage is incomplete");
 
+var carbBudget = DailyTargetReading.Create(90, 120, minimum: false);
+Equal("75%", carbBudget.PercentLabel, "The donut displays the percentage of the budget used");
+Equal("30 g left", carbBudget.StatusLabel("g"), "Budget progress keeps the remaining amount and unit");
+var fatOver = DailyTargetReading.Create(66, 60, minimum: false);
+Equal(DailyTargetStatus.Over, fatOver.Status, "Spending more than a budget is an overage");
+Equal("110%", fatOver.PercentLabel, "The centre keeps the real over-budget percentage");
+Equal(1d, fatOver.Fraction, "The arc stops at one full turn");
+Equal("6 g over", fatOver.StatusLabel("g"), "The amount over budget includes its unit");
+Equal("Fat. 66 grams recorded. Budget of 60 grams. 110 percent. 6 grams over budget.",
+    fatOver.AccessibleText("Fat", "g"), "Assistive technology receives percentage and amount together");
+Equal(DailyTargetStatus.AtLimit, DailyTargetReading.Create(60, 60, minimum: false).Status, "Exactly at a budget is a separate state");
+var exerciseMinimum = DailyTargetReading.Create(36, 30, minimum: true);
+Equal(DailyTargetStatus.Met, exerciseMinimum.Status, "Exceeding a minimum is a met goal");
+Equal("6 min above", exerciseMinimum.StatusLabel("min"), "Minimums report additional minutes without a budget warning");
+Equal("1 cup left", DailyTargetReading.Create(7, 8, minimum: true).StatusLabel("cups"), "Water uses the singular unit");
+Equal("Goal met", DailyTargetReading.Create(8, 8, minimum: true).StatusLabel("cups"), "Water shows an exact minimum");
+var partialFibre = DailyTargetReading.Create(18, 30, minimum: true, coverage: fibreDay.CoverageNote);
+Equal("≥60%", partialFibre.PercentLabel, "Recorded fibre coverage is a lower bound");
+Equal("≥60%", DailyTargetReading.Create(18.02, 30, minimum: true, coverage: fibreDay.CoverageNote).PercentLabel,
+    "A lower bound rounds down so it cannot overstate recorded fibre");
+Equal("Partial total", partialFibre.StatusLabel("g"), "A missing fibre value prevents an exact remaining amount");
+Equal(DailyTargetStatus.Partial, DailyTargetReading.Create(0, 30, minimum: true, coverage: fibreDay.CoverageNote).Status,
+    "A recorded zero can be partial");
+Equal("—", DailyTargetReading.Create(null, 90, minimum: false).PercentLabel, "Missing values never look like zero progress");
+Equal("0%", DailyTargetReading.Create(0, 90, minimum: false).PercentLabel, "A recorded zero has a valid percentage");
+Equal("No target", DailyTargetReading.Create(75, 0, minimum: false).StatusLabel("g"), "An old zero setting leaves the donut unconfigured");
+
 DiaryEntry[] food =
 [
     Food(1, "Breakfast", 0), Food(2, "Morning snack", 3.5), Food(3, "Afternoon snack", null),
@@ -262,3 +289,5 @@ Equal(new HealthDayValue(1100, 1, 2), potassiumMetric.Measure(mixedMinerals), "C
 Equal(HealthDayStatus.Partial, potassiumMetric.Status(potassiumMetric.Measure(mixedMinerals)), "A partial subtotal receives a coverage status");
 Equal(HealthDayStatus.WithinBudget, phosphorusMetric.Status(phosphorusMetric.Measure(mixedMinerals)), "A reported zero contributes to complete mineral coverage");
 Console.WriteLine("Health dashboard opt-in, daily coverage, problem-food identity, and target trend checks passed.");
+ScheduleChecks.Run();
+LabReferenceChecks.Run();

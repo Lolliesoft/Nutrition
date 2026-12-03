@@ -6,6 +6,8 @@
     <Compile Include="../../src/NutritionDiary.Wpf/CatalogReleaseManager.cs" Link="CatalogReleaseManager.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/CatalogUpdater.cs" Link="CatalogUpdater.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/CatalogUpdater.Cofid.cs" Link="CatalogUpdater.Cofid.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/CatalogUpdater.Afcd.cs" Link="CatalogUpdater.Afcd.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/CatalogUpdater.Workbooks.cs" Link="CatalogUpdater.Workbooks.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/CatalogBrowser.cs" Link="CatalogBrowser.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/ProductIdentity.cs" Link="ProductIdentity.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Models.cs" Link="Models.cs" />

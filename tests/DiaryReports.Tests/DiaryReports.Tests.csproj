@@ -10,8 +10,13 @@
     <ProjectReference Include="../../src/CalorieSoft.Core/CalorieSoft.Core.csproj" />
     <Compile Include="../../src/NutritionDiary.Wpf/Models.cs" Link="Models.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryLayout.cs" Link="DiaryLayout.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/DailyTargetReading.cs" Link="DailyTargetReading.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Reports/DiaryReport.cs" Link="DiaryReport.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Reports/ReportViews.cs" Link="ReportViews.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Reports/HealthDashboard.cs" Link="HealthDashboard.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Reports/LabResult.cs" Link="LabResult.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Reports/LabReference.cs" Link="LabReference.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/HealthSchedule/HealthSchedule.cs" Link="HealthSchedule.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/HealthSchedule/HealthCalendarFile.cs" Link="HealthCalendarFile.cs" />
   </ItemGroup>
 </Project>

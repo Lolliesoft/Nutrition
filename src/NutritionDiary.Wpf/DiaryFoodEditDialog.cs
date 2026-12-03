@@ -22,6 +22,11 @@ public sealed class DiaryFoodEditDialog : Window
     public string Meal { get; private set; }
 
     public DiaryFoodEditDialog(Window owner, DiaryServingEdit plan, IEnumerable<string> meals, HealthProfile profile)
+        : this(owner, plan, meals, profile, planning: false)
+    {
+    }
+
+    internal DiaryFoodEditDialog(Window owner, DiaryServingEdit plan, IEnumerable<string> meals, HealthProfile profile, bool planning)
     {
         SetResourceReference(StyleProperty, "AppWindow");
         this.plan = plan;
@@ -31,7 +36,7 @@ public sealed class DiaryFoodEditDialog : Window
         Quantity = row.Quantity;
         Meal = row.Meal;
         Owner = owner;
-        Title = "CalorieSoft — Edit food entry";
+        Title = planning ? "CalorieSoft — Edit draft food" : "CalorieSoft — Edit food entry";
         Width = 520;
         SizeToContent = SizeToContent.Height;
         MaxHeight = SystemParameters.WorkArea.Height;
@@ -76,7 +81,7 @@ public sealed class DiaryFoodEditDialog : Window
 
         var previous = new TextBlock
         {
-            Text = $"{NutritionFactsView.FormatAmount(row.Calories)} Calories previously logged",
+            Text = $"{NutritionFactsView.FormatAmount(row.Calories)} Calories " + (planning ? "in the draft portion" : "previously logged"),
             FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 6)
         };
         previous.SetResourceReference(TextBlock.ForegroundProperty, "MutedText");

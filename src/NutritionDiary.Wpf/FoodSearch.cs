@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace NutritionDiary.Wpf;
 
 // Disposable, local-only search cache. The source catalog is never written by this class.
-public sealed class FoodSearch(string catalogPath,string localPath)
+public sealed partial class FoodSearch(string catalogPath,string localPath)
 {
     const string Fields="calories,carbs,fat,protein,fiber,satfat,cholesterol,sodium,sugar,calcium";
     readonly SemaphoreSlim gate=new(1,1);
@@ -87,6 +87,7 @@ public sealed class FoodSearch(string catalogPath,string localPath)
         "USDA" => $" AND {prefix}id>=10000000000 AND {prefix}id<20000000000",
         "Health Canada" => $" AND {prefix}id>=20000000000 AND {prefix}id<30000000000",
         "UK CoFID" => $" AND {prefix}id>={Food.CofidIdBase} AND {prefix}id<{Food.CofidIdLimit}",
+        Food.AfcdSource => $" AND {prefix}id>={Food.AfcdIdBase} AND {prefix}id<{Food.AfcdIdLimit}",
         "Open Food Facts" => $" AND {prefix}id>=100000000000000 AND {prefix}id<1000000000000000",
         "Restaurants" => $" AND {prefix}id>=1000000000000000",
         "Legacy" => $" AND {prefix}id<10000000000",

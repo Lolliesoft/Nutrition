@@ -1,0 +1,336 @@
+using System.Globalization;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Xml;
+
+namespace NutritionDiary.Wpf;
+
+internal sealed record CalendarImportEvent(HealthEvent Event, string? SeriesUid);
+internal sealed record HealthCalendarImport(IReadOnlyList<CalendarImportEvent> Events, int Skipped);
+
+internal static class HealthCalendarFile
+{
+    private const string DayFormat = "yyyyMMdd";
+    private const string TimeFormat = "yyyyMMdd'T'HHmmss";
+    private const string SeriesUid = "X-CALORIESOFT-SERIES-UID";
+
+    private sealed record Property(string Name, string[] Parameters, string Value)
+    {
+        internal string? Parameter(string name) => Parameters.FirstOrDefault(p => p.StartsWith(name + "=", StringComparison.OrdinalIgnoreCase))
+            ?[(name.Length + 1)..].Trim('"');
+    }
+
+    private sealed record Component(List<Property> Fields, List<List<Property>> Alarms)
+    {
+        internal Property? Field(string name) => Fields.FirstOrDefault(field => field.Name == name);
+        internal string? Value(string name) => Field(name)?.Value;
+        internal string Uid => Unescape(Value("UID") ?? "");
+    }
+
+    private readonly record struct CalendarTime(DateTime Value, bool AllDay, string ZoneId);
+
+    internal static HealthCalendarImport Read(TextReader reader, TimeZoneInfo local)
+    {
+        var input = ReadComponents(reader);
+        var changedSeries = input.Where(item => item.Field("RECURRENCE-ID") is not null)
+            .Select(item => item.Uid).ToHashSet(StringComparer.Ordinal);
+        var results = new List<CalendarImportEvent>();
+        int skipped = 0;
+        foreach (var item in input)
+        {
+            var mapped = changedSeries.Contains(item.Uid) ? null : ReadEvent(item, local);
+            if (mapped is null) skipped++;
+            else results.Add(mapped);
+        }
+        return new(results, skipped);
+    }
+
+    private static List<Component> ReadComponents(TextReader reader)
+    {
+        var components = new List<Component>();
+        var stack = new Stack<string>();
+        Component? current = null;
+        List<Property>? alarm = null;
+        bool calendar = false;
+        foreach (string line in LogicalLines(reader))
+        {
+            string[] parts = PropertyParts(line);
+            if (parts.Length < 2) continue;
+            string name = parts[0].ToUpperInvariant();
+            string value = parts[^1];
+            if (name == "BEGIN")
+            {
+                string component = value.ToUpperInvariant();
+                if (stack.Count == 0 && component == "VCALENDAR") calendar = true;
+                if (stack.Count == 1 && stack.Peek() == "VCALENDAR" && component == "VEVENT")
+                    current = new([], []);
+                if (stack.Count == 2 && current is not null && component == "VALARM") alarm = [];
+                stack.Push(component);
+            }
+            else if (name == "END")
+            {
+                if (stack.Count == 0 || !stack.Pop().Equals(value, StringComparison.OrdinalIgnoreCase))
+                    throw new FormatException("The calendar has an incomplete component.");
+                if (stack.Count == 2 && current is not null && alarm is not null && value.Equals("VALARM", StringComparison.OrdinalIgnoreCase))
+                {
+                    current.Alarms.Add(alarm);
+                    alarm = null;
+                }
+                if (stack.Count == 1 && current is not null && value.Equals("VEVENT", StringComparison.OrdinalIgnoreCase))
+                {
+                    components.Add(current);
+                    current = null;
+                }
+            }
+            else if (current is not null && stack.Count == 2) current.Fields.Add(new(name, parts[1..^1], value));
+            else if (alarm is not null && stack.Count == 3) alarm.Add(new(name, parts[1..^1], value));
+        }
+        if (!calendar || stack.Count != 0) throw new FormatException("Choose a complete iCalendar (.ics) file.");
+        return components;
+    }
+
+    private static IEnumerable<string> LogicalLines(TextReader reader)
+    {
+        var current = new StringBuilder();
+        bool started = false;
+        while (reader.ReadLine() is string line)
+        {
+            if (started && line.Length > 0 && line[0] is ' ' or '\t')
+            {
+                current.Append(line.AsSpan(1));
+                continue;
+            }
+            if (started) yield return current.ToString();
+            current.Clear().Append(line);
+            started = true;
+        }
+        if (started) yield return current.ToString();
+    }
+
+    private static string[] PropertyParts(string line)
+    {
+        var fields = new List<string>();
+        bool quoted = false;
+        int start = 0;
+        for (int pos = 0; pos < line.Length; pos++)
+        {
+            char character = line[pos];
+            if (character == '"') quoted = !quoted;
+            if (quoted || character is not (';' or ':')) continue;
+            fields.Add(line[start..pos]);
+            start = pos + 1;
+            if (character != ':') continue;
+            fields.Add(line[start..]);
+            return fields.ToArray();
+        }
+        return [];
+    }
+
+    private static CalendarImportEvent? ReadEvent(Component item, TimeZoneInfo local)
+    {
+        if (item.Uid.Length == 0 || item.Value("STATUS")?.Equals("CANCELLED", StringComparison.OrdinalIgnoreCase) == true ||
+            item.Fields.Any(field => field.Name is "EXDATE" or "EXRULE" or "RDATE" or "RECURRENCE-ID") ||
+            ReadTime(item.Value("DTSTART"), item.Field("DTSTART")?.Parameter("TZID")) is not CalendarTime start ||
+            HealthSchedule.Zone(start.ZoneId, local) is not TimeZoneInfo zone ||
+            HealthSchedule.Moment(start.Value, zone) is not DateTimeOffset startAt) return null;
+
+        DateTime end;
+        if (item.Field("DTEND") is Property endField)
+        {
+            if (ReadTime(endField.Value, endField.Parameter("TZID")) is not CalendarTime endTime || start.AllDay != endTime.AllDay)
+                return null;
+            if (endTime.ZoneId == start.ZoneId) end = endTime.Value;
+            else
+            {
+                if (HealthSchedule.Zone(endTime.ZoneId, local) is not TimeZoneInfo endZone ||
+                    HealthSchedule.Moment(endTime.Value, endZone) is not DateTimeOffset endAt) return null;
+                end = TimeZoneInfo.ConvertTime(endAt, zone).DateTime;
+            }
+        }
+        else
+        {
+            var duration = item.Value("DURATION") is string specified ? ReadDuration(specified)
+                : start.AllDay ? TimeSpan.FromDays(1) : TimeSpan.Zero;
+            if (duration is not TimeSpan span || span.Ticks < 0 || start.Value.Ticks > DateTime.MaxValue.Ticks - span.Ticks)
+                return null;
+            end = start.Value.Add(span);
+        }
+        if (end < start.Value || start.AllDay && (end.TimeOfDay != TimeSpan.Zero || end == start.Value) ||
+            HealthSchedule.Moment(end, zone) is not DateTimeOffset endInstant || endInstant < startAt ||
+            ReadRule(item.Value("RRULE"), start, zone) is not HealthRepeatRule repeat ||
+            item.Fields.Count(field => field.Name == "RRULE") > 1) return null;
+
+        string title = Unescape(item.Value("SUMMARY") ?? "").Trim();
+        var kind = Enum.GetValues<HealthEventKind>().FirstOrDefault(candidate =>
+            HealthSchedule.KindLabel(candidate).Equals(Unescape((item.Value("CATEGORIES") ?? "").Split(',')[0]), StringComparison.OrdinalIgnoreCase),
+            HealthEventKind.Other);
+        return new(new(0, 0, item.Uid, title.Length == 0 ? "Untitled event" : title, kind, start.Value, end, start.AllDay,
+            start.ZoneId, Unescape(item.Value("LOCATION") ?? ""), Unescape(item.Value("DESCRIPTION") ?? ""), repeat,
+            ReadReminder(item.Alarms), null), item.Value(SeriesUid) is string series ? Unescape(series) : null);
+    }
+
+    private static CalendarTime? ReadTime(string? text, string? zone)
+    {
+        if (text is null) return null;
+        if (DateTime.TryParseExact(text, DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            return zone is null ? new(date, true, "") : null;
+        bool utc = text.EndsWith('Z');
+        if (utc && zone is not null) return null;
+        if (utc) text = text[..^1];
+        return DateTime.TryParseExact(text, TimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
+            ? new(time, false, utc ? "UTC" : zone ?? "") : null;
+    }
+
+    private static HealthRepeatRule? ReadRule(string? rule, CalendarTime start, TimeZoneInfo zone)
+    {
+        if (rule is null) return HealthRepeatRule.Once;
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string pair in rule.ToUpperInvariant().Split(';'))
+        {
+            string[] parts = pair.Split('=', 2);
+            if (parts.Length != 2 || !fields.TryAdd(parts[0], parts[1])) return null;
+        }
+        if (!fields.Remove("FREQ", out var frequency) || !Enum.TryParse(frequency, ignoreCase: true, out HealthRepeat repeat) ||
+            repeat is not (HealthRepeat.Daily or HealthRepeat.Weekly or HealthRepeat.Monthly)) return null;
+        int interval = 1;
+        if (fields.Remove("INTERVAL", out string? intervalValue) && (!Positive(intervalValue, out interval))) return null;
+        int? count = null;
+        if (fields.Remove("COUNT", out var countValue))
+        {
+            if (!Positive(countValue, out int occurrences)) return null;
+            count = occurrences;
+        }
+        DateTime? until = null;
+        if (fields.Remove("UNTIL", out var untilText))
+        {
+            if (count.HasValue || ReadTime(untilText, null) is not CalendarTime limit) return null;
+            until = limit.AllDay ? limit.Value.Date.AddTicks(TimeSpan.TicksPerDay - 1)
+                : limit.ZoneId == "UTC" ? TimeZoneInfo.ConvertTime(new DateTimeOffset(limit.Value, TimeSpan.Zero), zone).DateTime
+                : limit.Value;
+            if (until < start.Value) return null;
+        }
+        string weekday = start.Value.DayOfWeek.ToString()[..2].ToUpperInvariant();
+        if (fields.Remove("BYDAY", out var byDay) && (repeat != HealthRepeat.Weekly || byDay != weekday)) return null;
+        if (fields.Remove("BYMONTHDAY", out var monthDay) &&
+            (repeat != HealthRepeat.Monthly || monthDay != start.Value.Day.ToString(CultureInfo.InvariantCulture))) return null;
+        if (fields.Remove("WKST", out var weekStart) && weekStart is not ("MO" or "TU" or "WE" or "TH" or "FR" or "SA" or "SU"))
+            return null;
+        return fields.Count == 0 ? new(repeat, interval, count, until) : null;
+    }
+
+    private static bool Positive(string value, out int number) =>
+        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out number) && number > 0;
+
+    private static TimeSpan? ReadDuration(string text)
+    {
+        if (text.EndsWith('W'))
+        {
+            if ((text.StartsWith('P') || text.StartsWith("-P", StringComparison.Ordinal) || text.StartsWith("+P", StringComparison.Ordinal)) &&
+                Positive(text[(text.IndexOf('P') + 1)..^1], out int weeks) && weeks <= TimeSpan.MaxValue.TotalDays / 7)
+                return TimeSpan.FromDays(7d * weeks * (text.StartsWith('-') ? -1 : 1));
+            return null;
+        }
+        string datePart = text.Split('T', 2)[0];
+        if (datePart.Contains('Y') || datePart.Contains('M')) return null;
+        try { return XmlConvert.ToTimeSpan(text.TrimStart('+')); }
+        catch (Exception error) when (error is FormatException or OverflowException) { return null; }
+    }
+
+    private static int? ReadReminder(IEnumerable<List<Property>> alarms)
+    {
+        int? lead = null;
+        foreach (var alarm in alarms)
+        {
+            if (!alarm.Any(property => property.Name == "ACTION" && property.Value.Equals("DISPLAY", StringComparison.OrdinalIgnoreCase))) continue;
+            var trigger = alarm.FirstOrDefault(property => property.Name == "TRIGGER");
+            if (trigger is null || trigger.Parameter("RELATED")?.Equals("END", StringComparison.OrdinalIgnoreCase) == true ||
+                ReadDuration(trigger.Value) is not TimeSpan offset || offset > TimeSpan.Zero ||
+                -offset.TotalMinutes > HealthSchedule.MaximumReminderMinutes || offset.Ticks % TimeSpan.TicksPerMinute != 0) continue;
+            int minutes = (int)-offset.TotalMinutes;
+            lead = lead.HasValue ? Math.Max(lead.Value, minutes) : minutes;
+        }
+        return lead;
+    }
+
+    internal static void Write(TextWriter writer, IEnumerable<HealthOccurrence> events, DateTimeOffset now)
+    {
+        void Line(string value)
+        {
+            int length = 0;
+            foreach (var rune in value.EnumerateRunes())
+            {
+                if (length + rune.Utf8SequenceLength > 75)
+                {
+                    writer.Write("\r\n ");
+                    length = 1;
+                }
+                writer.Write(rune.ToString());
+                length += rune.Utf8SequenceLength;
+            }
+            writer.Write("\r\n");
+        }
+
+        Line("BEGIN:VCALENDAR");
+        Line("VERSION:2.0");
+        Line("PRODID:-//CalorieSoft//Health Schedule//EN");
+        foreach (var row in events)
+        {
+            var item = row.Event;
+            bool repeated = item.Repeat.Frequency != HealthRepeat.None;
+            string uid = repeated ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(item.Uid + "|" + row.Key))) + "@caloriesoft.local" : item.Uid;
+            Line("BEGIN:VEVENT");
+            Line($"UID:{Escape(uid)}");
+            if (repeated) Line($"{SeriesUid}:{Escape(item.Uid)}");
+            Line($"DTSTAMP:{Utc(now)}");
+            if (item.AllDay)
+            {
+                Line($"DTSTART;VALUE=DATE:{row.LocalStart.ToString(DayFormat, CultureInfo.InvariantCulture)}");
+                Line($"DTEND;VALUE=DATE:{row.LocalEnd.ToString(DayFormat, CultureInfo.InvariantCulture)}");
+            }
+            else
+            {
+                Line($"DTSTART:{Utc(row.StartAt)}");
+                if (row.EndAt > row.StartAt) Line($"DTEND:{Utc(row.EndAt)}");
+            }
+            Line("CLASS:PRIVATE");
+            Line($"SUMMARY:{Escape(item.Title)}");
+            Line($"CATEGORIES:{Escape(HealthSchedule.KindLabel(item.Kind))}");
+            if (item.Location.Length > 0) Line($"LOCATION:{Escape(item.Location)}");
+            if (item.ReminderMinutes is int lead)
+            {
+                Line("BEGIN:VALARM");
+                Line("ACTION:DISPLAY");
+                Line($"TRIGGER:{(lead == 0 ? "PT0M" : $"-PT{lead.ToString(CultureInfo.InvariantCulture)}M")}");
+                Line($"DESCRIPTION:{Escape(item.Title)}");
+                Line("END:VALARM");
+            }
+            Line("END:VEVENT");
+        }
+        Line("END:VCALENDAR");
+    }
+
+    private static string Utc(DateTimeOffset value) => value.UtcDateTime.ToString(TimeFormat, CultureInfo.InvariantCulture) + "Z";
+    private static string Escape(string value) => value.Replace("\\", "\\\\").Replace("\r\n", "\\n").Replace("\r", "\\n")
+        .Replace("\n", "\\n").Replace(",", "\\,").Replace(";", "\\;");
+
+    private static string Unescape(string value)
+    {
+        var text = new StringBuilder(value.Length);
+        for (int i = 0; i < value.Length; i++)
+        {
+            char character = value[i];
+            if (character == '\\' && i + 1 < value.Length)
+            {
+                char escaped = value[i + 1];
+                if (escaped is 'n' or 'N' or '\\' or ';' or ',')
+                {
+                    character = escaped is 'n' or 'N' ? '\n' : escaped;
+                    i++;
+                }
+            }
+            text.Append(character);
+        }
+        return text.ToString();
+    }
+}

@@ -2,28 +2,112 @@
         x:ClassModifier="internal"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NutritionDiary.Wpf"
         Title="Appearance"
         Style="{StaticResource AppWindow}"
-        Width="410" SizeToContent="Height" ResizeMode="NoResize"
+        Width="592" SizeToContent="Height" ResizeMode="NoResize"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
         FocusManager.FocusedElement="{Binding ElementName=ModeSelector}">
-    <StackPanel Margin="20">
-        <Label Content="_Mode" Target="{Binding ElementName=ModeSelector}" Padding="3,0,3,3"/>
-        <ComboBox x:Name="ModeSelector"/>
-        <TextBlock Text="Windows uses your system’s app color setting." Foreground="{DynamicResource MutedText}"
-                   Margin="3,2,3,13" TextWrapping="Wrap"/>
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
 
-        <Label Content="_Color theme" Target="{Binding ElementName=SkinSelector}" Padding="3,0,3,3"/>
-        <ComboBox x:Name="SkinSelector"/>
-        <TextBlock Text="Changes preview as you choose. Save to keep them." Foreground="{DynamicResource MutedText}"
-                   Margin="3,8,3,0" TextWrapping="Wrap"/>
-
-        <TextBlock x:Name="SaveError" Visibility="Collapsed" Foreground="{DynamicResource DangerText}"
-                   AutomationProperties.LiveSetting="Polite" Margin="3,8,3,0" TextWrapping="Wrap"/>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
-            <Button Content="Cancel" IsCancel="True" MinWidth="80"/>
-            <Button Content="Save" Style="{StaticResource Primary}" IsDefault="True" MinWidth="80"
-                    Click="Save_Click"/>
+        <StackPanel Margin="0,0,0,12">
+            <DockPanel>
+                <Label x:Name="ModeLabel" Content="_Mode" Target="{Binding ElementName=ModeSelector}"
+                       Padding="3,0,8,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                <ComboBox x:Name="ModeSelector" Width="136" HorizontalAlignment="Left"
+                          AutomationProperties.LabeledBy="{Binding ElementName=ModeLabel}"/>
+            </DockPanel>
+            <TextBlock Text="Windows follows your system’s app color setting." Foreground="{DynamicResource MutedText}"
+                       Margin="3,2,3,0" TextWrapping="Wrap"/>
         </StackPanel>
-    </StackPanel>
+
+        <DockPanel Grid.Row="1">
+            <Label x:Name="ThemeLabel" DockPanel.Dock="Top" Content="_Color theme" Target="{Binding ElementName=SkinSelector}"
+                   Padding="3,0,3,5" FontWeight="SemiBold"/>
+            <ListBox x:Name="SkinSelector" BorderThickness="0" Background="Transparent" Padding="0"
+                     ScrollViewer.CanContentScroll="False" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutomationProperties.LabeledBy="{Binding ElementName=ThemeLabel}"
+                     AutomationProperties.HelpText="Use the arrow keys to preview a theme. Choose Save to keep your selection.">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="3" KeyboardNavigation.DirectionalNavigation="Contained"/>
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Margin" Value="3"/>
+                        <Setter Property="Padding" Value="10,8"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                        <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusOutline}"/>
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Card" Background="{DynamicResource Surface}"
+                                            BorderBrush="{DynamicResource BorderLine}" BorderThickness="2"
+                                            Padding="{TemplateBinding Padding}" CornerRadius="7" SnapsToDevicePixels="True">
+                                        <Grid>
+                                            <ContentPresenter/>
+                                            <TextBlock x:Name="SelectedMark" Text="✓" Visibility="Collapsed"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                       FontWeight="Bold" Foreground="{DynamicResource Ink}"/>
+                                        </Grid>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Card" Property="Background" Value="{DynamicResource AlternateSurface}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Card" Property="Background" Value="{DynamicResource RibbonHover}"/>
+                                            <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                            <Setter TargetName="SelectedMark" Property="Visibility" Value="Visible"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                            <UniformGrid Rows="1" Columns="4" Height="24" Margin="0,0,0,6">
+                                <Border Background="{Binding Swatches.Accent}" BorderBrush="{DynamicResource BorderLine}"
+                                        BorderThickness="1" CornerRadius="4" Margin="0,0,3,0"/>
+                                <Border Background="{Binding Swatches.Ribbon}" BorderBrush="{DynamicResource BorderLine}"
+                                        BorderThickness="1" CornerRadius="4" Margin="0,0,3,0"/>
+                                <Border Background="{Binding Swatches.Heading}" BorderBrush="{DynamicResource BorderLine}"
+                                        BorderThickness="1" CornerRadius="4" Margin="0,0,3,0"/>
+                                <Border Background="{Binding Swatches.Detail}" BorderBrush="{DynamicResource BorderLine}"
+                                        BorderThickness="1" CornerRadius="4"/>
+                            </UniformGrid>
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,18,0" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <StackPanel Grid.Row="2" Margin="0,10,0,0">
+            <TextBlock Text="Select a theme to preview it. Save to keep it." Foreground="{DynamicResource MutedText}"
+                       Margin="3,0,3,0" TextWrapping="Wrap"/>
+            <TextBlock x:Name="WindowsContrastNote" Visibility="Collapsed" Margin="3,4,3,0"
+                       Text="Windows contrast colors are active. Your chosen theme appears when Windows contrast is off."
+                       Foreground="{DynamicResource Ink}" TextWrapping="Wrap"/>
+            <local:LiveStatusText x:Name="SaveError" Visibility="Collapsed" Foreground="{DynamicResource DangerText}"
+                                  Margin="3,8,3,0" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                <Button Content="Cancel" IsCancel="True" MinWidth="80"/>
+                <Button Content="Save" Style="{StaticResource Primary}" IsDefault="True" MinWidth="80"
+                        Click="Save_Click"/>
+            </StackPanel>
+        </StackPanel>
+    </Grid>
 </Window>

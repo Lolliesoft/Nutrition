@@ -84,6 +84,7 @@
                                 <Button x:Name="AddLabButton" Content="_Add result…" Click="AddLab_Click" IsEnabled="False"/>
                                 <Button x:Name="EditLabButton" Content="_Edit result…" Click="EditLab_Click" IsEnabled="False"/>
                                 <Button x:Name="RemoveLabButton" Content="_Remove result…" Click="RemoveLab_Click" IsEnabled="False"/>
+                                <Button x:Name="LabTrendsButton" Content="View _trends…" Click="LabTrends_Click"/>
                             </WrapPanel>
                         </Grid>
                     </TabItem>

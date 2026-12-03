@@ -38,7 +38,7 @@ internal sealed partial class NutritionFactsView : UserControl
         new(NutritionFact.Potassium, "Potassium", "mg", n => n.Potassium),
         new(NutritionFact.Phosphorus, "Phosphorus", "mg", n => n.Phosphorus)
     ];
-    private readonly List<(Fact Fact, Run Amount, TextBlock DailyValue, Border Row)> rows = [];
+    private readonly List<(Fact Fact, Run Amount, TextBlock DailyValue, Border Row, Run Name)> rows = [];
 
     internal NutritionFactsView()
     {
@@ -62,17 +62,25 @@ internal sealed partial class NutritionFactsView : UserControl
             _ => $"Amount for {quantity:G} servings"
         };
         CaloriesAmount.Text = FormatAmount(nutrition?.Calories);
-        foreach (var (fact, amount, dailyValue, row) in rows)
+        var carbohydrateSource = nutrition?.Sources?.AvailableCarbohydrate;
+        foreach (var (fact, amount, dailyValue, row, name) in rows)
         {
             var value = nutrition is null ? null : fact.Amount?.Invoke(nutrition);
             amount.Text = value.HasValue ? $"  {FormatAmount(value)} {fact.Unit}" : "  —";
-            dailyValue.Text = dailyValues is not null && dailyValues.TryGetValue(fact.Id, out var percent)
+            bool availableCarbohydrate = fact.Id == NutritionFact.TotalCarbohydrate && carbohydrateSource is not null;
+            if (fact.Id == NutritionFact.TotalCarbohydrate)
+                name.Text = availableCarbohydrate ? "Available Carbohydrate" : fact.Name;
+            if (fact.Id == NutritionFact.DietaryFiber && name.Parent is TextBlock text)
+                text.Margin = new Thickness(carbohydrateSource is null ? 10 + fact.Indent : 10, 2, 6, 2);
+            dailyValue.Text = !availableCarbohydrate && dailyValues is not null && dailyValues.TryGetValue(fact.Id, out var percent)
                 ? $"{percent:0.##}%"
                 : "";
             if (fact.Id == NutritionFact.Phosphorus)
                 row.Visibility = value.HasValue ? Visibility.Visible : Visibility.Collapsed;
         }
         NutrientSourceRows.Children.Clear();
+        if (carbohydrateSource is not null)
+            AddSource("Available carbohydrate (with sugar alcohols)", nutrition?.Carbs, carbohydrateSource);
         AddSource("Added sugars", nutrition?.AddedSugars, nutrition?.Sources?.AddedSugars);
         AddSource("Potassium", nutrition?.Potassium, nutrition?.Sources?.Potassium);
         AddSource("Phosphorus", nutrition?.Phosphorus, nutrition?.Sources?.Phosphorus);
@@ -123,7 +131,7 @@ internal sealed partial class NutritionFactsView : UserControl
             var row = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Child = contents };
             row.SetResourceReference(Border.BorderBrushProperty, "NutritionFactsRule");
             section.Children.Add(row);
-            rows.Add((fact, amount, dailyValue, row));
+            rows.Add((fact, amount, dailyValue, row, name));
         }
     }
 }

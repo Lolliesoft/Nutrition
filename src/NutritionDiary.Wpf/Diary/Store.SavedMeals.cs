@@ -78,12 +78,22 @@ public sealed partial class Store
 
     internal int AddSavedMeal(long mealId, string day, string destination, double portions)
     {
+        using var transaction = local.BeginTransaction();
+        var entries = SavedMealPortions(mealId, day, destination, portions, transaction);
+        foreach (var entry in entries) InsertEntry(transaction, entry);
+        transaction.Commit();
+        return entries.Count;
+    }
+
+    private List<DiaryEntry> SavedMealPortions(long mealId, string day, string destination, double portions,
+        SqliteTransaction transaction)
+    {
         if (!double.IsFinite(portions) || portions <= 0)
             throw new ArgumentException("Enter a positive number of portions.");
 
-        using var transaction = local.BeginTransaction();
         var items = SavedMealItems(mealId, transaction);
         if (items.Count == 0) throw new InvalidOperationException("This saved meal is no longer available.");
+        var entries = new List<DiaryEntry>(items.Count);
         foreach (var item in items)
         {
             var quantity = item.Quantity * portions;
@@ -92,14 +102,13 @@ public sealed partial class Store
                 !nutrition.IsFinite)
                 throw new ArgumentException("Enter a number of portions that keeps all food quantities and nutrients in range.");
 
-            InsertEntry(transaction, new(0, day, destination, item.Name, item.Serving, quantity, nutrition)
+            entries.Add(new(0, day, destination, item.Name, item.Serving, quantity, nutrition)
             {
                 FoodId = item.FoodId,
                 FoodKind = item.FoodKind
             });
         }
-        transaction.Commit();
-        return items.Count;
+        return entries;
     }
 
     internal void RenameSavedMeal(long id, string name)

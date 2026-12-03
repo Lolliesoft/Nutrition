@@ -21,3 +21,20 @@ public partial class App : Application
         base.OnExit(e);
     }
 }
+
+internal static class Program
+{
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        if (args is [PdfRenderWorker.Argument])
+        {
+            Task.Run(PdfRenderWorker.RunAsync).GetAwaiter().GetResult();
+            return 0;
+        }
+
+        var app = new App();
+        app.InitializeComponent();
+        return app.Run();
+    }
+}

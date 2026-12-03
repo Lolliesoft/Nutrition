@@ -1,9 +1,21 @@
+Windows SDK for .NET 10.0.19041.57 (Microsoft.Windows.SDK.NET)
+Copyright (c) Microsoft Corporation.
+https://www.nuget.org/packages/Microsoft.Windows.SDK.NET.Ref/10.0.19041.57
+Windows SDK license: https://aka.ms/WinSDKLicenseURL
+
+C#/WinRT (WinRT.Runtime)
+https://github.com/microsoft/CsWinRT
+Copyright (c) Microsoft Corporation.
+
 Open XML SDK (DocumentFormat.OpenXml and DocumentFormat.OpenXml.Framework) 3.2.0
 https://github.com/dotnet/Open-XML-SDK/tree/v3.2.0
+Copyright (c) .NET Foundation and Contributors
+
+Html Agility Pack 1.13.1
+https://github.com/zzzprojects/html-agility-pack
+Copyright (c) ZZZ Projects Inc.
 
 The MIT License (MIT)
-
-Copyright (c) .NET Foundation and Contributors
 
 All rights reserved.
 

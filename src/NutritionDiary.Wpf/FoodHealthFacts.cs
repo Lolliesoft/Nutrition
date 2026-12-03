@@ -71,13 +71,19 @@ internal sealed record FoodHealthFacts(Nutrients Nutrition, FoodHealthEvidence E
             userLabel?.AddedSugars is not null ? ManualLabel : catalogLabel?.AddedSugars is not null ? catalogSource
                 : knownLabel?.Source is HealthReference label ? new(label.Title, label.Url) : food.Nutrition.Sources?.AddedSugars,
             userLabel?.Potassium is not null ? ManualLabel : catalogLabel?.Potassium is not null ? catalogSource : food.Nutrition.Sources?.Potassium,
-            userLabel?.Phosphorus is not null ? ManualLabel : catalogLabel?.Phosphorus is not null ? catalogSource : food.Nutrition.Sources?.Phosphorus);
+            userLabel?.Phosphorus is not null ? ManualLabel : catalogLabel?.Phosphorus is not null ? catalogSource : food.Nutrition.Sources?.Phosphorus)
+        {
+            AvailableCarbohydrate = food.IsAfcd && food.Nutrition.Carbs.HasValue
+                ? catalogSource ?? new(Food.AfcdSource)
+                : food.Nutrition.Sources?.AvailableCarbohydrate
+        };
         return new(food.Nutrition with
         {
             AddedSugars = userLabel?.AddedSugars ?? catalogLabel?.AddedSugars ?? knownLabel?.AddedSugars ?? food.Nutrition.AddedSugars,
             Potassium = userLabel?.Potassium ?? catalogLabel?.Potassium ?? food.Nutrition.Potassium,
             Phosphorus = userLabel?.Phosphorus ?? catalogLabel?.Phosphorus ?? food.Nutrition.Phosphorus,
-            Sources = sources is { AddedSugars: null, Potassium: null, Phosphorus: null } ? null : sources,
+            Sources = sources is { AddedSugars: null, Potassium: null, Phosphorus: null, AvailableCarbohydrate: null }
+                ? null : sources,
             Oxalate = oxalate ?? food.Nutrition.Oxalate
         }, new(reportedIngredients ?? plainFood, ingredientSource, oxalate is not null ? OxalateStudy : null, plainFood is not null)
         {

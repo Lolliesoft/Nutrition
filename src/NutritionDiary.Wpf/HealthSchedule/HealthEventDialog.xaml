@@ -1,0 +1,107 @@
+<Window x:Class="NutritionDiary.Wpf.HealthEventDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NutritionDiary.Wpf"
+        Title="Health event" Style="{StaticResource AppWindow}" Width="670" Height="700" MinWidth="600" MinHeight="485"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner" UseLayoutRounding="True">
+    <Window.Resources>
+        <Style x:Key="HealthEventLabel" TargetType="Label">
+            <Setter Property="Padding" Value="3,5,0,0"/>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="0,0,6,1">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="1.65*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <Label Style="{StaticResource HealthEventLabel}" Content="_Title" Target="{Binding ElementName=EventTitle}"/>
+                        <TextBox x:Name="EventTitle" AutomationProperties.Name="Event title"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                        <Label Style="{StaticResource HealthEventLabel}" Content="T_ype" Target="{Binding ElementName=EventKind}"/>
+                        <ComboBox x:Name="EventKind" DisplayMemberPath="Label" AutomationProperties.Name="Event type"/>
+                    </StackPanel>
+                </Grid>
+                <Grid Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <CheckBox x:Name="AllDay" Content="_All day" Checked="AllDay_Changed" Unchecked="AllDay_Changed" Margin="3,3,0,0"/>
+                    <TextBlock x:Name="EditorTimeZone" Grid.Column="1" HorizontalAlignment="Right" Foreground="{DynamicResource MutedText}"
+                               TextWrapping="Wrap" Margin="3,3,3,0"/>
+                </Grid>
+                <UniformGrid Columns="4">
+                    <StackPanel>
+                        <Label Style="{StaticResource HealthEventLabel}" Content="_Start date" Target="{Binding ElementName=StartDate}"/>
+                        <DatePicker x:Name="StartDate" SelectedDateFormat="Short" CalendarStyle="{StaticResource HealthCalendar}"
+                                    SelectedDateChanged="Date_Changed" DateValidationError="Date_Invalid"
+                                    AutomationProperties.Name="Start date" Margin="3" MinHeight="30"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <Label Style="{StaticResource HealthEventLabel}" Content="Start t_ime" Target="{Binding ElementName=StartTime}"/>
+                        <ComboBox x:Name="StartTime" IsEditable="True" IsTextSearchEnabled="False" MaxDropDownHeight="240"
+                                  AutomationProperties.Name="Start time (24-hour HH:MM)" ToolTip="Select or type a time in 24-hour HH:MM"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <Label Style="{StaticResource HealthEventLabel}" Content="_End date" Target="{Binding ElementName=EndDate}"/>
+                        <DatePicker x:Name="EndDate" SelectedDateFormat="Short" CalendarStyle="{StaticResource HealthCalendar}"
+                                    SelectedDateChanged="Date_Changed" DateValidationError="Date_Invalid"
+                                    AutomationProperties.Name="End date" Margin="3" MinHeight="30"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <Label Style="{StaticResource HealthEventLabel}" Content="End ti_me" Target="{Binding ElementName=EndTime}"/>
+                        <ComboBox x:Name="EndTime" IsEditable="True" IsTextSearchEnabled="False" MaxDropDownHeight="240"
+                                  AutomationProperties.Name="End time (24-hour HH:MM)" ToolTip="Select or type a time in 24-hour HH:MM"/>
+                    </StackPanel>
+                </UniformGrid>
+                <TextBlock x:Name="DateFormatNote" Foreground="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="3,1,3,6"/>
+                <Border Style="{StaticResource Panel}" Padding="5" Margin="0,0,0,5">
+                    <StackPanel>
+                        <UniformGrid Columns="3">
+                            <StackPanel>
+                                <Label Style="{StaticResource HealthEventLabel}" Content="_Repeat" Target="{Binding ElementName=RepeatBox}"/>
+                                <ComboBox x:Name="RepeatBox" DisplayMemberPath="Label" SelectionChanged="Repeat_Changed" AutomationProperties.Name="Repeat frequency"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <Label Style="{StaticResource HealthEventLabel}" Content="Repeat i_nterval" Target="{Binding ElementName=RepeatInterval}"/>
+                                <TextBox x:Name="RepeatInterval" AutomationProperties.Name="Repeat interval" ToolTip="1 repeats every day, week, or month selected."/>
+                            </StackPanel>
+                            <StackPanel>
+                                <Label Style="{StaticResource HealthEventLabel}" Content="Re_minder" Target="{Binding ElementName=ReminderBox}"/>
+                                <ComboBox x:Name="ReminderBox" DisplayMemberPath="Label" AutomationProperties.Name="Reminder before event"/>
+                            </StackPanel>
+                        </UniformGrid>
+                        <Grid x:Name="RepeatLimits" Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <Label Style="{StaticResource HealthEventLabel}" Content="Repeat throu_gh date" Target="{Binding ElementName=RepeatUntil}"/>
+                                <TextBox x:Name="RepeatUntil" AutomationProperties.Name="Repeat through date (optional, YYYY-MM-DD)" ToolTip="Optional, YYYY-MM-DD"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <Label Style="{StaticResource HealthEventLabel}" Content="Or number of _occurrences" Target="{Binding ElementName=RepeatCount}"/>
+                                <TextBox x:Name="RepeatCount" AutomationProperties.Name="Number of occurrences (optional)" ToolTip="Includes the first occurrence."/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <Label Style="{StaticResource HealthEventLabel}" Content="_Location (optional)" Target="{Binding ElementName=EventLocation}"/>
+                <TextBox x:Name="EventLocation" AutomationProperties.Name="Event location"/>
+                <Label Style="{StaticResource HealthEventLabel}" Content="Lin_ked lab result (optional)" Target="{Binding ElementName=LabLink}"/>
+                <ComboBox x:Name="LabLink" DisplayMemberPath="Label" AutomationProperties.Name="Linked lab result" MaxDropDownHeight="240"/>
+                <Label Style="{StaticResource HealthEventLabel}" Content="Notes (o_ptional)" Target="{Binding ElementName=EventNotes}"/>
+                <TextBox x:Name="EventNotes" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                         MinHeight="66" Height="75" AutomationProperties.Name="Event notes"/>
+            </StackPanel>
+        </ScrollViewer>
+        <DockPanel Grid.Row="1" Margin="0,8,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Cancel" IsCancel="True"/>
+                <Button x:Name="SaveEvent" Content="_Save event" Style="{StaticResource Primary}" IsDefault="True" Click="Save_Click"/>
+            </StackPanel>
+            <local:LiveStatusText x:Name="EditorStatus" TextWrapping="Wrap" Foreground="{DynamicResource DangerText}" VerticalAlignment="Center"/>
+        </DockPanel>
+    </Grid>
+</Window>

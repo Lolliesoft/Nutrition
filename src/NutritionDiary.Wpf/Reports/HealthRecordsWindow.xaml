@@ -1,0 +1,153 @@
+<Window x:Class="NutritionDiary.Wpf.HealthRecordsWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NutritionDiary.Wpf"
+        Title="CalorieSoft — Health records" Style="{StaticResource AppWindow}"
+        Width="1080" Height="760" MinWidth="845" MinHeight="550" WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False" UseLayoutRounding="True" Loaded="Records_Loaded" SizeChanged="Records_SizeChanged">
+    <Window.Resources>
+        <Style x:Key="WrappedRecordCell" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="4,4"/>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="15">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Text="Health records" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,10"
+                   AutomationProperties.HeadingLevel="Level1"/>
+        <TabControl x:Name="RecordTabs" Grid.Row="1" AutomationProperties.Name="Health record views">
+            <TabItem x:Name="ResultsTab" Header="_Lab results">
+                <Grid Margin="9">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <DockPanel Margin="0,0,9,0">
+                            <Label DockPanel.Dock="Left" Content="_Test and unit" Target="{Binding ElementName=LabFilter}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="LabFilter" DisplayMemberPath="Label" SelectionChanged="Filter_Changed"
+                                      AutomationProperties.Name="Filter lab results by test and unit"/>
+                        </DockPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <Label Content="_From" Target="{Binding ElementName=FromDate}" VerticalAlignment="Center"/>
+                            <DatePicker x:Name="FromDate" Width="132" VerticalAlignment="Center" SelectedDateFormat="Short"
+                                        AutomationProperties.Name="Lab results from date" SelectedDateChanged="Filter_Changed"
+                                        DateValidationError="FilterDate_Invalid" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="5,0,0,0">
+                            <Label Content="T_o" Target="{Binding ElementName=ToDate}" VerticalAlignment="Center"/>
+                            <DatePicker x:Name="ToDate" Width="132" VerticalAlignment="Center" SelectedDateFormat="Short"
+                                        AutomationProperties.Name="Lab results to date" SelectedDateChanged="Filter_Changed"
+                                        DateValidationError="FilterDate_Invalid"/>
+                        </StackPanel>
+                        <Button Grid.Column="3" x:Name="ClearDates" Content="Clear _dates" Click="ClearDates_Click" IsEnabled="False"/>
+                    </Grid>
+                    <StackPanel Grid.Row="1" Margin="0,6,0,7">
+                        <Border x:Name="PlotBorder" Style="{StaticResource Panel}" Padding="5" Visibility="Collapsed">
+                            <StackPanel>
+                                <ContentControl x:Name="LabChart" Focusable="False"/>
+                                <WrapPanel x:Name="LabLegend" Margin="3,0,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <local:LiveStatusText x:Name="LabStatus" TextWrapping="Wrap" Margin="1,4,0,0"
+                                              Foreground="{DynamicResource MutedText}"/>
+                    </StackPanel>
+                    <DataGrid Grid.Row="2" x:Name="ResultGrid" HeadersVisibility="Column" SelectionUnit="FullRow"
+                              SelectionChanged="Result_Changed" CanUserSortColumns="False"
+                              AutomationProperties.Name="Lab result dates, values, units, reference ranges, status, and sources">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Date" Binding="{Binding Date, StringFormat=d}" Width="104"/>
+                            <DataGridTextColumn Header="Test" Binding="{Binding Test}" Width="1.35*" MinWidth="120" ElementStyle="{StaticResource WrappedRecordCell}"/>
+                            <DataGridTextColumn Header="Result" Binding="{Binding Result}" Width="0.85*" MinWidth="80" ElementStyle="{StaticResource WrappedRecordCell}"/>
+                            <DataGridTextColumn Header="Unit" Binding="{Binding Unit}" Width="0.65*" MinWidth="65" ElementStyle="{StaticResource WrappedRecordCell}"/>
+                            <DataGridTextColumn Header="Reference range" Binding="{Binding ReferenceRange}" Width="1.05*" MinWidth="135" ElementStyle="{StaticResource WrappedRecordCell}"/>
+                            <DataGridTextColumn Header="Range status" Binding="{Binding RangeLabel}" Width="1.05*" MinWidth="113" ElementStyle="{StaticResource WrappedRecordCell}"/>
+                            <DataGridTextColumn Header="Lab or source" Binding="{Binding Source}" Width="1.1*" MinWidth="105" ElementStyle="{StaticResource WrappedRecordCell}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <WrapPanel Grid.Row="3" Margin="0,4,0,0">
+                        <Button Content="_Add result…" Click="AddResult_Click"/>
+                        <Button Content="Add _panel…" Click="AddPanel_Click"/>
+                        <Button x:Name="EditResult" Content="_Edit result…" Click="EditResult_Click" IsEnabled="False"/>
+                        <Button x:Name="RemoveResult" Content="_Remove result…" Click="RemoveResult_Click" IsEnabled="False"/>
+                        <Button x:Name="ViewGraph" Content="View _graph…" Click="ViewGraph_Click" IsEnabled="False"/>
+                        <Button x:Name="PreviewReport" Content="Pre_view report…" Click="PreviewReport_Click" IsEnabled="False"/>
+                    </WrapPanel>
+                </Grid>
+            </TabItem>
+            <TabItem x:Name="MedicationTab" Header="_Medication changes">
+                <Grid Margin="9">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Dated medication changes appear as dashed lines in the lab chart." TextWrapping="Wrap"
+                               Foreground="{DynamicResource MutedText}" Margin="1,2,0,8"/>
+                    <DataGrid x:Name="MedicationGrid" Grid.Row="1" HeadersVisibility="Column" SelectionUnit="FullRow"
+                              SelectionChanged="Medication_Changed" AutomationProperties.Name="Dated medication changes">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Date" Binding="{Binding Date, StringFormat=d}" Width="122"/>
+                            <DataGridTextColumn Header="Medication change" Binding="{Binding Note}" Width="*" ElementStyle="{StaticResource WrappedRecordCell}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <WrapPanel Grid.Row="2" Margin="0,4,0,0">
+                        <Button Content="_Add change…" Click="AddMedication_Click"/>
+                        <Button x:Name="EditMedicationButton" Content="_Edit change…" Click="EditMedication_Click" IsEnabled="False"/>
+                        <Button x:Name="RemoveMedicationButton" Content="_Remove change…" Click="RemoveMedication_Click" IsEnabled="False"/>
+                    </WrapPanel>
+                </Grid>
+            </TabItem>
+            <TabItem x:Name="DocumentsTab" Header="Doc_uments">
+                <Border x:Name="DocumentDropZone" Margin="7" Padding="1" BorderThickness="1" CornerRadius="5"
+                        BorderBrush="Transparent" Background="Transparent" AllowDrop="True"
+                        PreviewDragOver="Documents_DragOver" PreviewDragLeave="Documents_DragLeave" PreviewDrop="Documents_Drop">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Drop files here or choose Attach document to add copies to your local diary." TextWrapping="Wrap"
+                               Foreground="{DynamicResource MutedText}" Margin="1,2,0,8"/>
+                    <DataGrid x:Name="DocumentGrid" Grid.Row="1" HeadersVisibility="Column" SelectionUnit="FullRow"
+                              SelectionChanged="Document_Changed" MouseDoubleClick="Document_DoubleClick" PreviewKeyDown="Document_KeyDown"
+                              AutomationProperties.Name="Attached medical documents"
+                              AutomationProperties.HelpText="Press Enter to preview a selected PDF. Drop files here or use Attach document.">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Date" Binding="{Binding Date, StringFormat=d}" Width="122"/>
+                            <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="*" ElementStyle="{StaticResource WrappedRecordCell}"/>
+                            <DataGridTextColumn Header="Original file" Binding="{Binding FileName}" Width="1.2*" ElementStyle="{StaticResource WrappedRecordCell}"/>
+                            <DataGridTextColumn Header="Size" Binding="{Binding Size}" Width="100"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <WrapPanel Grid.Row="2" Margin="0,4,0,0">
+                        <Button Content="_Attach document…" Click="AttachDocument_Click"/>
+                        <Button x:Name="ViewPdfButton" Content="_View PDF…" Click="ViewPdf_Click" IsEnabled="False"/>
+                        <Button x:Name="EditDocumentButton" Content="_Edit details…" Click="EditDocument_Click" IsEnabled="False"/>
+                        <Button x:Name="SaveCopy" Content="_Save copy…" Click="SaveCopy_Click" IsEnabled="False"/>
+                        <Button x:Name="RemoveDocumentButton" Content="_Remove attachment…" Click="RemoveDocument_Click" IsEnabled="False"/>
+                    </WrapPanel>
+                </Grid>
+                </Border>
+            </TabItem>
+        </TabControl>
+        <DockPanel Grid.Row="2" Margin="0,7,0,0">
+            <Button DockPanel.Dock="Right" Content="Close" IsCancel="True"/>
+            <local:LiveStatusText x:Name="ActionStatus" TextWrapping="Wrap" Margin="0,0,8,0" VerticalAlignment="Center"
+                                  Foreground="{DynamicResource MutedText}"/>
+        </DockPanel>
+    </Grid>
+</Window>

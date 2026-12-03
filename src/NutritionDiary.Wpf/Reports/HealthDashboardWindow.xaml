@@ -40,14 +40,17 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Margin="0,0,0,13">
-            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+        <Grid Margin="0,0,0,13">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <TextBlock Text="Health Dashboard" FontSize="25" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"
+                       AutomationProperties.HeadingLevel="Level1"/>
+            <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <Button Content="Food and _check-in history…" Click="History_Click"/>
+                <Button x:Name="HealthRecordsButton" Content="Health _records…" Click="HealthRecords_Click"/>
+                <Button x:Name="HealthScheduleButton" Content="Health _schedule…" Click="HealthSchedule_Click"/>
                 <Button Content="_Health profile…" Click="HealthProfile_Click"/>
             </WrapPanel>
-            <TextBlock Text="Health Dashboard" FontSize="25" FontWeight="SemiBold" VerticalAlignment="Center"
-                       AutomationProperties.HeadingLevel="Level1"/>
-        </DockPanel>
+        </Grid>
 
         <Border x:Name="EmptyProfile" Grid.Row="1" Style="{StaticResource Panel}" Visibility="Collapsed" VerticalAlignment="Top" Padding="20">
             <StackPanel>

@@ -1,8 +1,6 @@
-using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
 using DocumentFormat.OpenXml.Packaging;
-using DocumentFormat.OpenXml.Spreadsheet;
 
 namespace NutritionDiary.Wpf;
 
@@ -18,14 +16,13 @@ public static partial class CatalogUpdater
         Report(writer.P, "UK CoFID: reading 2021 nutrient tables");
         using var document = SpreadsheetDocument.Open(path, false);
         var workbook = document.WorkbookPart ?? throw new InvalidDataException("The CoFID workbook is missing its contents.");
-        var strings = workbook.SharedStringTablePart?.SharedStringTable.Elements<SharedStringItem>()
-            .Select(item => item.InnerText).ToArray() ?? [];
+        var strings = WorkbookStrings(workbook);
 
         var minerals = new Dictionary<(string Code, string Name), (double? Sodium, double? Calcium, double? Potassium, double? Phosphorus)>();
-        using (var inorganic = CofidRows(workbook, "1.4 Inorganics", strings, writer.Ct).GetEnumerator())
+        using (var inorganic = WorkbookRows(workbook, "1.4 Inorganics", "CoFID", strings, writer.Ct).GetEnumerator())
         {
             if (!inorganic.MoveNext()) throw new InvalidDataException("CoFID is missing the Inorganics column headings.");
-            var columns = CofidColumns(inorganic.Current, "Sodium (mg)", "Calcium (mg)", "Potassium (mg)", "Phosphorus (mg)");
+            var columns = WorkbookColumns(inorganic.Current, "CoFID", "Sodium (mg)", "Calcium (mg)", "Potassium (mg)", "Phosphorus (mg)");
             while (inorganic.MoveNext())
             {
                 var row = inorganic.Current;
@@ -37,9 +34,9 @@ public static partial class CatalogUpdater
             }
         }
 
-        using var proximates = CofidRows(workbook, "1.3 Proximates", strings, writer.Ct).GetEnumerator();
+        using var proximates = WorkbookRows(workbook, "1.3 Proximates", "CoFID", strings, writer.Ct).GetEnumerator();
         if (!proximates.MoveNext()) throw new InvalidDataException("CoFID is missing the Proximates column headings.");
-        var macros = CofidColumns(proximates.Current, "Energy (kcal) (kcal)", "Fat (g)", "Protein (g)",
+        var macros = WorkbookColumns(proximates.Current, "CoFID", "Energy (kcal) (kcal)", "Fat (g)", "Protein (g)",
             "AOAC fibre (g)", "Satd FA /100g fd (g)", "Cholesterol (mg)");
         writer.PrepareReportedNutrients();
         var imported = new HashSet<long>();
@@ -69,42 +66,6 @@ public static partial class CatalogUpdater
             if (imported.Count % 500 == 0) Report(writer.P, $"UK CoFID: {imported.Count:N0} foods processed", log: false);
         }
         return imported.Count;
-    }
-
-    static string[] CofidColumns(Dictionary<string, string> header, params string[] names) => names.Select(name =>
-        header.SingleOrDefault(column => column.Value.Equals(name, StringComparison.OrdinalIgnoreCase)).Key
-        ?? throw new InvalidDataException($"The CoFID workbook is missing the '{name}' column.")).ToArray();
-
-    static IEnumerable<Dictionary<string, string>> CofidRows(WorkbookPart workbook, string sheetName, string[] strings,
-        CancellationToken cancellation)
-    {
-        var sheet = workbook.Workbook.Sheets?.Elements<Sheet>().SingleOrDefault(s => s.Name?.Value == sheetName);
-        if (sheet?.Id?.Value is not string relationship || workbook.GetPartById(relationship) is not WorksheetPart part ||
-            part.Worksheet.GetFirstChild<SheetData>() is not SheetData data)
-            throw new InvalidDataException($"The CoFID workbook is missing the '{sheetName}' worksheet.");
-
-        foreach (var row in data.Elements<Row>())
-        {
-            cancellation.ThrowIfCancellationRequested();
-            var values = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var cell in row.Elements<Cell>())
-            {
-                if (cell.CellReference?.Value is not string address) continue;
-                var type = cell.DataType?.Value;
-                if (type == CellValues.Error || type == CellValues.Boolean) continue;
-                string? value = cell.CellValue?.Text;
-                if (type == CellValues.InlineString) value = cell.InlineString?.InnerText;
-                if (type == CellValues.SharedString)
-                {
-                    if (!int.TryParse(value, NumberStyles.None, Inv, out int index) || index >= strings.Length)
-                        throw new InvalidDataException($"The CoFID workbook contains an invalid string reference at {address}.");
-                    value = strings[index];
-                }
-                if (value is not null)
-                    values.Add(new string(address.TakeWhile(char.IsAsciiLetterUpper).ToArray()), value.Trim());
-            }
-            yield return values;
-        }
     }
 
     static string CofidCategory(string group) => group switch

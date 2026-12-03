@@ -6,7 +6,8 @@ namespace NutritionDiary.Wpf;
 
 internal sealed class FoodDetailsDialog : Window
 {
-    public FoodDetailsDialog(Window owner, Food food, string serving, Nutrients nutrition, FoodHealthEvidence? evidence = null)
+    public FoodDetailsDialog(Window owner, Food food, string serving, Nutrients nutrition, FoodHealthEvidence? evidence = null,
+        RecallService? recalls = null)
     {
         SetResourceReference(StyleProperty, "AppWindow");
         Owner = owner;
@@ -42,6 +43,8 @@ internal sealed class FoodDetailsDialog : Window
             body.Children.Add(new TextBlock { Text = $"Published {food.Published}", TextWrapping = TextWrapping.Wrap });
         if (food.MarketCountry is not null)
             body.Children.Add(new TextBlock { Text = $"Market · {food.MarketCountry}", TextWrapping = TextWrapping.Wrap });
+        if (recalls is not null && FoodRecallView.AppliesTo(food))
+            body.Children.Add(new FoodRecallView(food, recalls));
 
         var nutritionFacts = new NutritionFactsView { Margin = new Thickness(0, 10, 0, 0) };
         nutritionFacts.SetNutrition(serving, nutrition);

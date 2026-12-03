@@ -5,6 +5,7 @@ namespace NutritionDiary.Wpf;
 
 internal enum ReportView { Overview, Breakdown, DailySummary, Nutrients, Exercise, Steps, Weight, Water }
 internal enum PlotStyle { Line, Dashed, Dotted, Bar, TableOnly, Points }
+internal enum PlotMarker { Circle, Diamond, Square, Hollow }
 
 internal sealed record ReportNutrient(string Label, string Unit, Func<Nutrients, double?> Value, string? Target = null);
 internal sealed record ReportCard(string Label, string Value, string Detail = "");
@@ -14,12 +15,15 @@ internal sealed record MacroReport(string Title, ReportRange Range, MacroBreakdo
 internal sealed record PlotSeries(string Label, string BrushKey, PlotStyle Style,
     IReadOnlyDictionary<int, double> Points, double? Level = null, bool IsPrevious = false)
 {
+    internal PlotMarker Marker { get; init; }
     public double? ValueAt(int offset) => Level ?? (Points.TryGetValue(offset, out var value) ? value : null);
 }
 
 internal sealed record ReportTrend(ReportRange Range, ReportRange? Previous, string Unit, PlotSeries[] Series,
     bool ConnectAcrossGaps = false, bool TightAxis = false)
 {
+    internal IReadOnlyList<int> EventOffsets { get; init; } = [];
+
     public int[] RowOffsets() => Range.Days <= 366
         ? Enumerable.Range(0, Range.Days).ToArray()
         : Series.SelectMany(series => series.Points.Keys).Distinct().Order().ToArray();

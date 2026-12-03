@@ -1,3 +1,63 @@
+# CalorieSoft v0.6.20 — Health event controls, PDF previews, and lab graphs
+
+Choose event dates and times from the health schedule, double-click a PDF under **Health records → Documents**, or select **View graph…** in a lab report preview. [v0.6.20 release notes](docs/V0620_CHANGELOG.md)
+
+# CalorieSoft v0.6.19 — Document drop and health schedule
+
+Drop files from File Explorer into **Health records → Documents** to add copies to your local diary. Open **Tools → Health schedule…** for appointments, recurring events, reminders, and calendar files. [v0.6.19 release notes](docs/V0619_CHANGELOG.md)
+
+# CalorieSoft v0.6.18 — Lab trends and health records
+
+Open **Health Dashboard → Health records…** to chart lab results, record medication changes, attach medical documents, and preview or print a lab report. [v0.6.18 release notes](docs/V0618_CHANGELOG.md)
+
+# CalorieSoft v0.6.17 — Food comparison
+
+Select a food in **Foods** and choose **Compare foods…** from the preview or right-click menu. Browse its category or search for another food to compare portions and nutrient amounts side by side. [v0.6.17 release notes](docs/V0617_CHANGELOG.md)
+
+## Previous documentation
+
+# CalorieSoft v0.6.16 — Australian food data
+
+Open **Tools > Update database**, select **Australia AFCD**, and choose **Install selected sources** to download the official Release 3 workbook. Select **Australia AFCD** in Foods to find the imported foods. Nutrition Facts includes added sugars, potassium, phosphorus, and a link to the source record. [v0.6.16 release notes](docs/V0616_CHANGELOG.md)
+
+## Previous documentation
+
+# CalorieSoft v0.6.15 — Meal planner shortcuts
+
+Drag foods or saved meals onto **Draft foods** to open their portion dialog. Dropping on a draft row preselects that row's meal. Right-click a draft food and choose **Remove selected**. [v0.6.15 release notes](docs/V0615_CHANGELOG.md)
+
+## Previous documentation
+
+# CalorieSoft v0.6.14 — Meal planner
+
+Open **Meal planner** from the ribbon or **Tools**. Choose a date, add foods or Saved Meals, and review the projected totals against your targets. CalorieSoft saves drafts by date. Choose **Add plan to diary** to move the draft into that date’s diary. [v0.6.14 release notes](docs/V0614_CHANGELOG.md)
+
+## Previous documentation
+
+# CalorieSoft v0.6.13 — Cyberpunk themes
+
+The **Appearance** gallery now includes **Cyber Yellow** and **Neon Synth**, bringing the total to fourteen themes. Choose **Dark** for a black and crimson Cyber Yellow palette or a deep violet Neon Synth palette. [v0.6.13 release notes](docs/V0613_CHANGELOG.md)
+
+## Previous documentation
+
+# CalorieSoft v0.6.12 — Appearance gallery
+
+Open **Appearance** on the ribbon or under **View** to preview twelve color themes. Choose **Light**, **Dark**, or **Windows** mode, then select a swatch and choose **Save**. [v0.6.12 release notes](docs/V0612_CHANGELOG.md)
+
+## Previous documentation
+
+# CalorieSoft v0.6.11 — Compact daily targets and accessibility
+
+The diary shows six daily target donuts below **Food Calories**. Each target shows its percentage and the amount left or over. Press **Ctrl+F** to focus library search, **Enter** to search, and **Down Arrow** to move into the results. [v0.6.11 release notes](docs/V0611_CHANGELOG.md)
+
+## Previous documentation
+
+# CalorieSoft v0.6.10 — Branded-food recall checks
+
+Open a branded food in **Add Food** or **View food details…**, expand **Recall check**, and choose **Refresh notices**. CalorieSoft checks barcodes against recent Canadian Food Inspection Agency and U.S. FDA public notices. Select the package’s market and enter its lot number to compare it with explicitly listed lots. Each match links to the notice so you can verify the size, dates and distribution. [v0.6.10 release notes](docs/V0610_CHANGELOG.md)
+
+## Previous documentation
+
 # CalorieSoft v0.6.9 — Health Dashboard on the ribbon and fibre subtotals
 
 Open **Health Dashboard** from the ribbon for trends, check-ins, and lab results. The diary and print view now show the fibre reported by the foods in a meal or day, with an asterisk when the subtotal is partial. [v0.6.9 release notes](docs/V069_CHANGELOG.md)

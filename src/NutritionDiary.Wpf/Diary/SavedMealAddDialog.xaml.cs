@@ -9,10 +9,16 @@ internal sealed partial class SavedMealAddDialog : Window
     public string Destination { get; private set; } = "";
     public double Portions { get; private set; }
 
-    public SavedMealAddDialog(Window owner, string name, DateTime date, IReadOnlyList<string> destinations, string initialMeal)
+    public SavedMealAddDialog(Window owner, string name, DateTime date, IReadOnlyList<string> destinations, string initialMeal,
+        bool planning = false)
     {
         InitializeComponent();
         Owner = owner;
+        if (planning)
+        {
+            Title = "Add saved meal to plan";
+            ConfirmAdd.Content = "Add to plan";
+        }
         MealName.Text = name;
         DiaryDate.Text = date.ToString("dddd, dd MMM yyyy", CultureInfo.CurrentCulture);
         foreach (var meal in destinations)

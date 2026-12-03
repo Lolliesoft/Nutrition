@@ -358,7 +358,7 @@ public partial class MainWindow
                 var preferred = row.Entry?.Meal ?? Combo(MealBox);
                 var meal = section.Combined && section.Meals.Contains(preferred) ? preferred : section.Name;
                 var dialog = new FoodDropDialog(this, food, meal, servings, serving, quantity, FoodHealthFor(date, food),
-                    section.Combined ? section.Meals : null);
+                    section.Combined ? section.Meals : null, RecallsFor(food));
                 if (dialog.ShowDialog() != true) return;
                 SaveFoodEntry(date, dialog.SelectedMeal, food, dialog.SelectedServing, dialog.Quantity, dialog.ReferenceNutrition);
                 e.Effects = DragDropEffects.Copy;

@@ -1,0 +1,141 @@
+<Window x:Class="NutritionDiary.Wpf.FoodComparisonWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NutritionDiary.Wpf"
+        x:ClassModifier="internal" Style="{StaticResource AppWindow}" Title="CalorieSoft — Compare foods"
+        Width="1130" Height="720" MinWidth="870" MinHeight="565" WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False" Loaded="Comparison_Loaded">
+    <Window.CommandBindings>
+        <CommandBinding Command="ApplicationCommands.Find" Executed="FocusSearch_Executed"/>
+    </Window.CommandBindings>
+    <Window.InputBindings>
+        <KeyBinding Key="F" Modifiers="Control" Command="ApplicationCommands.Find"/>
+    </Window.InputBindings>
+    <Window.Resources>
+        <Style x:Key="FoodHeading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="MaxHeight" Value="42"/>
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+        </Style>
+        <Style x:Key="FoodSourceCaption" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="14">
+        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+        <Border Style="{StaticResource Panel}" Padding="10">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="7"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource Panel}" Background="{DynamicResource DetailBackground}" Padding="8">
+                        <StackPanel>
+                            <TextBlock Text="Selected food" FontSize="12" Foreground="{DynamicResource MutedText}" AutomationProperties.HeadingLevel="Level1"/>
+                            <TextBlock x:Name="SelectedName" Style="{StaticResource FoodHeading}" Margin="0,3,0,1"/>
+                            <TextBlock x:Name="SelectedSource" Style="{StaticResource FoodSourceCaption}"/>
+                            <Grid Margin="0,5,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,6,0">
+                                    <Label Content="_Serving" Target="{Binding ElementName=SelectedServing}" Padding="0,0,0,2"/>
+                                    <ComboBox x:Name="SelectedServing" DisplayMemberPath="Label" SelectionChanged="Portion_Changed"
+                                              AutomationProperties.Name="Serving for selected food"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <Label Content="_Quantity" Target="{Binding ElementName=SelectedQuantity}" Padding="0,0,0,2"/>
+                                    <TextBox x:Name="SelectedQuantity" TextChanged="Portion_Changed" AutomationProperties.Name="Quantity for selected food"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock x:Name="SelectedPortion" Style="{StaticResource FoodSourceCaption}" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="2" Style="{StaticResource Panel}" Background="{DynamicResource AlternateSurface}" Padding="8">
+                        <StackPanel>
+                            <TextBlock Text="Alternative" FontSize="12" Foreground="{DynamicResource MutedText}" AutomationProperties.HeadingLevel="Level1"/>
+                            <TextBlock x:Name="AlternativeName" Text="Choose an alternative" Style="{StaticResource FoodHeading}" Margin="0,3,0,1"/>
+                            <TextBlock x:Name="AlternativeSource" Style="{StaticResource FoodSourceCaption}"/>
+                            <Grid Margin="0,5,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="80"/></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,6,0">
+                                    <Label Content="S_erving" Target="{Binding ElementName=AlternativeServing}" Padding="0,0,0,2"/>
+                                    <ComboBox x:Name="AlternativeServing" DisplayMemberPath="Label" IsEnabled="False" SelectionChanged="Portion_Changed"
+                                              AutomationProperties.Name="Serving for alternative food"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <Label Content="Quantit_y" Target="{Binding ElementName=AlternativeQuantity}" Padding="0,0,0,2"/>
+                                    <TextBox x:Name="AlternativeQuantity" Text="1" IsEnabled="False" TextChanged="Portion_Changed"
+                                             AutomationProperties.Name="Quantity for alternative food"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock x:Name="AlternativePortion" Style="{StaticResource FoodSourceCaption}" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <DockPanel Grid.Row="1" Margin="0,4,0,4">
+                    <Button DockPanel.Dock="Right" x:Name="MatchAmount" Content="_Match amount" IsEnabled="False" Click="MatchAmount_Click"
+                            ToolTip="Use the same grams or millilitres for the alternative"/>
+                    <TextBlock Text="Change is alternative minus selected." TextWrapping="Wrap"
+                               Foreground="{DynamicResource MutedText}" VerticalAlignment="Center" Margin="1,0,4,0"/>
+                </DockPanel>
+                <DataGrid Grid.Row="2" x:Name="ComparisonGrid" AutomationProperties.Name="Nutrient comparison for the selected portions"
+                          CanUserSortColumns="False" SelectionUnit="FullRow">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Nutrient" Binding="{Binding Nutrient}" Width="1.12*" MinWidth="115"/>
+                        <DataGridTextColumn Header="Selected" Binding="{Binding Selected}" Width="*" MinWidth="86"/>
+                        <DataGridTextColumn Header="Alternative" Binding="{Binding Alternative}" Width="*" MinWidth="87"/>
+                        <DataGridTextColumn Header="Change" Binding="{Binding Change}" Width="*" MinWidth="79"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+        </Border>
+        <Border Grid.Column="2" Style="{StaticResource Panel}" Padding="10">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Find an alternative" Style="{StaticResource Section}" AutomationProperties.HeadingLevel="Level1"/>
+                <DockPanel DockPanel.Dock="Top">
+                    <Button DockPanel.Dock="Right" Content="_Search" Click="Search_Click" Margin="6,0,0,0"/>
+                    <TextBox x:Name="SearchBox" PreviewKeyDown="SearchBox_KeyDown" AutomationProperties.Name="Search for an alternative"
+                             AutomationProperties.HelpText="Enter a food name or barcode, then press Enter."
+                             ToolTip="Food name or barcode"/>
+                </DockPanel>
+                <Grid DockPanel.Dock="Top" Margin="0,6,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Button x:Name="SameCategory" Content="Same _category" Click="SameCategory_Click" Margin="0,0,6,0"
+                            ToolTip="Find foods in the selected food’s catalog category"/>
+                    <ComboBox Grid.Column="1" x:Name="CategoryOrder" DisplayMemberPath="Label" SelectionChanged="CategoryOrder_Changed"
+                              AutomationProperties.Name="Sort foods in the same category"/>
+                </Grid>
+                <local:LiveStatusText DockPanel.Dock="Top" x:Name="LookupStatus" TextWrapping="Wrap" Margin="0,7,0,4"
+                                      Foreground="{DynamicResource MutedText}"/>
+                <ListBox x:Name="Matches" AutomationProperties.Name="Alternative foods" SelectionChanged="Match_Changed"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusOutline}"/>
+                            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,2">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding Details}" Foreground="{DynamicResource MutedText}" FontSize="12" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+        <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,6,0,0">
+            <Button DockPanel.Dock="Right" Content="Close" IsCancel="True"/>
+            <local:LiveStatusText x:Name="ComparisonStatus" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"
+                                  Foreground="{DynamicResource MutedText}"/>
+        </DockPanel>
+    </Grid>
+</Window>

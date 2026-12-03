@@ -1,0 +1,30 @@
+<Window x:Class="NutritionDiary.Wpf.HealthRecordReportWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NutritionDiary.Wpf"
+        Title="CalorieSoft — Lab results report" Style="{StaticResource AppWindow}"
+        Width="900" Height="722" MinWidth="670" MinHeight="460" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid Margin="15">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <CheckBox x:Name="IncludeMedication" Content="Include _medication changes from these dates"
+                  Checked="IncludeMedication_Changed" Unchecked="IncludeMedication_Changed" Margin="0,1,0,10"/>
+        <Border Grid.Row="1" Style="{StaticResource Panel}" Padding="2">
+            <FlowDocumentScrollViewer x:Name="ReportViewer" VerticalScrollBarVisibility="Auto" IsToolBarVisible="False"
+                                      AutomationProperties.Name="Lab results report preview" />
+        </Border>
+        <DockPanel Grid.Row="2" Margin="0,8,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Close" IsCancel="True"/>
+                <Button x:Name="ReportGraphButton" Content="View _graph…" Click="Graph_Click"/>
+                <Button Content="_Save report…" Click="SaveReport_Click"/>
+                <Button Content="_Print…" Click="Print_Click" Style="{StaticResource Primary}"/>
+            </StackPanel>
+            <local:LiveStatusText x:Name="ReportStatus" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"
+                                  Foreground="{DynamicResource MutedText}"/>
+        </DockPanel>
+    </Grid>
+</Window>

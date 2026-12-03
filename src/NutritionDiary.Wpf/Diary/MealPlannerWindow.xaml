@@ -1,0 +1,166 @@
+<Window x:Class="NutritionDiary.Wpf.MealPlannerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NutritionDiary.Wpf"
+        x:ClassModifier="internal" Style="{StaticResource AppWindow}" Title="CalorieSoft — Meal planner"
+        Width="1070" Height="680" MinWidth="800" MinHeight="550"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Loaded="Planner_Loaded">
+    <Window.Resources>
+        <ContextMenu x:Key="DraftRowMenu" Style="{StaticResource FoodActionMenu}">
+            <MenuItem Header="_Remove selected" Click="RemoveDraft_Click"/>
+        </ContextMenu>
+    </Window.Resources>
+    <Window.CommandBindings>
+        <CommandBinding Command="ApplicationCommands.Find" Executed="FindFood_Executed"/>
+    </Window.CommandBindings>
+    <Window.InputBindings>
+        <KeyBinding Key="F" Modifiers="Control" Command="ApplicationCommands.Find"/>
+    </Window.InputBindings>
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Border Style="{StaticResource Panel}" Padding="9,6" Margin="0,0,0,9">
+            <WrapPanel>
+                <Label Content="Plan _date" Target="{Binding ElementName=PlanDate}" VerticalAlignment="Center"/>
+                <DatePicker x:Name="PlanDate" Width="260" SelectedDateFormat="Long" VerticalAlignment="Center"
+                            AutomationProperties.Name="Plan date" SelectedDateChanged="PlanDate_Changed"
+                            DateValidationError="PlanDate_Invalid"/>
+                <Label Content="Sa_ved drafts" Target="{Binding ElementName=DraftDates}" Margin="14,0,0,0"
+                       VerticalAlignment="Center"/>
+                <ComboBox x:Name="DraftDates" Width="175" ItemStringFormat="{}{0:ddd, MMM d, yyyy}"
+                          VerticalAlignment="Center" AutomationProperties.Name="Saved draft dates"
+                          SelectionChanged="DraftDates_Changed"/>
+            </WrapPanel>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*"/>
+                <ColumnDefinition Width="9"/>
+                <ColumnDefinition Width="2*"/>
+            </Grid.ColumnDefinitions>
+            <Border x:Name="DraftDropArea" Style="{StaticResource Panel}" Padding="9" AllowDrop="True"
+                    PreviewDragEnter="Draft_DragOver" PreviewDragOver="Draft_DragOver"
+                    PreviewDragLeave="Draft_DragLeave" PreviewDrop="Draft_Drop">
+                <DockPanel>
+                    <WrapPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
+                        <Button x:Name="EditDraft" Content="_Edit draft food…" Click="EditDraft_Click" IsEnabled="False"/>
+                        <Button x:Name="RemoveDraft" Content="_Remove selected" Click="RemoveDraft_Click" IsEnabled="False"/>
+                    </WrapPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Draft foods" Style="{StaticResource Section}" AutomationProperties.HeadingLevel="Level1"/>
+                    <TextBlock DockPanel.Dock="Top" x:Name="EmptyDraft" Text="Drag foods or saved meals here, or use the Add buttons."
+                               Margin="0,0,0,6" TextWrapping="Wrap" Foreground="{DynamicResource MutedText}"/>
+                    <DataGrid x:Name="DraftGrid" AutomationProperties.Name="Draft foods" SelectionUnit="FullRow"
+                              AutomationProperties.HelpText="Open a food row’s context menu to remove it from the draft."
+                              CanUserSortColumns="False" SelectionChanged="DraftGrid_Changed">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow">
+                                <EventSetter Event="ContextMenuOpening" Handler="DraftRow_ContextMenuOpening"/>
+                                <Setter Property="ContextMenu" Value="{StaticResource DraftRowMenu}"/>
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Meal" Binding="{Binding Meal}" Width="110"/>
+                            <DataGridTextColumn Header="Food" Binding="{Binding Name}" Width="*" MinWidth="100">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                        <Setter Property="ToolTip" Value="{Binding Name}"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Serving" Binding="{Binding Serving}" Width="80"/>
+                            <DataGridTextColumn Header="Qty" Binding="{Binding Quantity, StringFormat=G}" Width="52"/>
+                            <DataGridTextColumn Header="Calories" Binding="{Binding Calories, StringFormat=0.##, TargetNullValue=—}" Width="82"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource Panel}" Padding="8">
+                <TabControl x:Name="Sources" AutomationProperties.Name="Meal planner foods and saved meals">
+                    <TabItem x:Name="FoodsTab" Header="_Foods">
+                        <DockPanel Margin="6">
+                            <Button DockPanel.Dock="Bottom" x:Name="AddFood" Content="_Add food…" Click="AddFood_Click"
+                                    IsEnabled="False" Style="{StaticResource Primary}" HorizontalAlignment="Right" Margin="0,5,0,0"/>
+                            <DockPanel DockPanel.Dock="Top">
+                                <Button DockPanel.Dock="Right" Content="_Search" Click="Search_Click" Margin="6,0,0,0"/>
+                                <TextBox x:Name="FoodSearchBox" AutomationProperties.Name="Search foods"
+                                         AutomationProperties.HelpText="Enter a food name or barcode and press Enter to search."
+                                         PreviewKeyDown="SearchBox_KeyDown"/>
+                            </DockPanel>
+                            <CheckBox DockPanel.Dock="Top" x:Name="OnlyFavorites" Content="Favorites only" Margin="0,6,0,0"
+                                      Click="Search_Click"/>
+                            <local:LiveStatusText DockPanel.Dock="Top" x:Name="SearchStatus" Text="Search by food name or barcode."
+                                                  Foreground="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="0,4,0,4"/>
+                            <ListBox x:Name="FoodResults" AutomationProperties.Name="Food search results" SelectionChanged="Library_Changed"
+                                     PreviewMouseLeftButtonDown="Library_DragStart" PreviewMouseLeftButtonUp="Library_DragEnd"
+                                     PreviewMouseMove="Library_DragMove"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusOutline}"/>
+                                        <Setter Property="AutomationProperties.Name">
+                                            <Setter.Value>
+                                                <MultiBinding StringFormat="{}{0}, {1}, {2} {3}">
+                                                    <Binding Path="Name"/><Binding Path="Source"/><Binding Path="Basis"/>
+                                                    <Binding Path="Published" TargetNullValue=""/>
+                                                </MultiBinding>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="1,2">
+                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource MutedText}" TextWrapping="Wrap">
+                                                <Run Text="{Binding Source, Mode=OneWay}"/> · <Run Text="{Binding Basis, Mode=OneWay}"/>
+                                                <Run Text="{Binding Published, Mode=OneWay, TargetNullValue=''}"/>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </TabItem>
+                    <TabItem Header="Saved _Meals">
+                        <DockPanel Margin="6">
+                            <Button DockPanel.Dock="Bottom" x:Name="AddSavedMeal" Content="Add saved mea_l…" Click="AddSavedMeal_Click"
+                                    IsEnabled="False" Style="{StaticResource Primary}" HorizontalAlignment="Right" Margin="0,5,0,0"/>
+                            <TextBlock DockPanel.Dock="Top" x:Name="EmptySavedMeals" Foreground="{DynamicResource MutedText}"
+                                       Text="Use Saved Meals in the main window to save a meal from your diary." TextWrapping="Wrap"
+                                       Margin="0,0,0,6"/>
+                            <ListBox x:Name="SavedMeals" DisplayMemberPath="Name" AutomationProperties.Name="Saved meals"
+                                     PreviewMouseLeftButtonDown="Library_DragStart" PreviewMouseLeftButtonUp="Library_DragEnd"
+                                     PreviewMouseMove="Library_DragMove"
+                                     SelectionChanged="Library_Changed"/>
+                        </DockPanel>
+                    </TabItem>
+                </TabControl>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="8" Margin="0,9,0,0">
+            <StackPanel>
+                <TextBlock Text="Projected food totals" Style="{StaticResource Section}" Margin="0,0,0,2"
+                           AutomationProperties.HeadingLevel="Level1"/>
+                <TextBlock x:Name="ProjectionSummary" Foreground="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,5"/>
+                <UniformGrid x:Name="ProjectedTargets" Columns="5" Rows="1" AutomationProperties.Name="Projected food targets"/>
+            </StackPanel>
+        </Border>
+        <DockPanel Grid.Row="3" Margin="0,6,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Close" IsCancel="True"/>
+                <Button x:Name="LogDraft" Content="Add plan to d_iary…" Click="LogDraft_Click"
+                        IsEnabled="False" Style="{StaticResource Primary}"/>
+            </StackPanel>
+            <local:LiveStatusText x:Name="PlanStatus" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,6,0"
+                                  Foreground="{DynamicResource MutedText}"/>
+        </DockPanel>
+    </Grid>
+</Window>

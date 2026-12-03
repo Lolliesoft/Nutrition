@@ -1,12 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <StartupObject>NutritionDiary.Wpf.Program</StartupObject>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>0.6.9</Version>
+    <Version>0.6.20</Version>
     <AssemblyName>CalorieSoft</AssemblyName>
     <Product>CalorieSoft</Product>
     <Company>CalorieSoft</Company>
@@ -17,6 +18,7 @@
     <ProjectReference Include="..\CalorieSoft.Core\CalorieSoft.Core.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
     <PackageReference Include="DocumentFormat.OpenXml" Version="3.2.0" />
+    <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
     <None Update="Data\catalog.sqlite" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Resource Include="Assets\caloriesoft-logo.png" />
     <Resource Include="Assets\caloriesoft.ico" />

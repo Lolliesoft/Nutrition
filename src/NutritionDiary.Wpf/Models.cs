@@ -50,7 +50,11 @@ public record Food(long Id,string Name,string Kind,string Unit,double Reference,
     internal const long CnfIdBase = 20_000_000_000;
     internal const long CofidIdBase = 70_000_000_000;
     internal const long CofidIdLimit = 80_000_000_000;
+    internal const long AfcdIdBase = 80_000_000_000;
+    internal const long AfcdIdLimit = 90_000_000_000;
+    internal const string AfcdSource = "Australia AFCD";
     internal long? FdcId => Kind != "Custom" && Id > UsdaIdBase && Id < 2 * UsdaIdBase ? Id - UsdaIdBase : null;
+    internal bool IsAfcd => Kind != "Custom" && Id is >= AfcdIdBase and < AfcdIdLimit;
     public string? Barcode {get;init;}
     public string? Published {get;init;}
     public string? Ingredients { get; init; }
@@ -61,12 +65,19 @@ public record Food(long Id,string Name,string Kind,string Unit,double Reference,
         ("Custom", _) => "Custom food",
         (_, >= 1_000_000_000_000_000) => "Restaurant label",
         (_, >= 100_000_000_000_000) => "Open Food Facts (ODbL)",
+        (_, >= AfcdIdBase and < AfcdIdLimit) => AfcdSource,
         (_, >= CofidIdBase and < CofidIdLimit) => "UK CoFID",
         (_, >= CnfIdBase) => "Health Canada CNF",
         (_, >= UsdaIdBase) => "USDA FoodData Central",
         _ => "Legacy 2007"
     };
     public string Basis => $"{Reference:0.##} {Unit}";
+    internal string? MeasurementUnit => Unit.ToUpperInvariant() switch
+    {
+        "G" => "g",
+        "ML" => "mL",
+        _ => null
+    };
 }
 public record Serving(string Label,double Amount);
 public record DiaryEntry(long Id,string Date,string Meal,string Name,string Serving,double Quantity,Nutrients Nutrition)

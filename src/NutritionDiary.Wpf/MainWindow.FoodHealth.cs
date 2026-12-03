@@ -28,9 +28,12 @@ public partial class MainWindow
         });
     }
 
-    FoodHealthContext FoodHealthFor(string date, Food food)
+    FoodHealthContext FoodHealthFor(string date, Food food) => FoodHealthForDay(date, food, []);
+
+    FoodHealthContext FoodHealthForDay(string date, Food food, IReadOnlyList<DiaryEntry> planned)
     {
         var diaryEntries = healthProfile.Enabled ? S.Entries(date) : [];
+        if (healthProfile.Enabled) diaryEntries.AddRange(planned);
         var logged = healthProfile.Enabled ? HealthIntegration.Convert(Nutrients.Sum(diaryEntries.Select(entry => entry.Nutrition))) : null;
         var diaryDate = DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
         Action<bool>? mark = healthProfile.UsesProblemFoods ? marked =>

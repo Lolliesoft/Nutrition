@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using Microsoft.Data.Sqlite;
 
 namespace NutritionDiary.Wpf;
 
@@ -62,50 +61,44 @@ internal sealed partial class HealthHistoryWindow : Window
 
     private void EditLab(LabResult lab)
     {
-        while (true)
-        {
-            var dialog = new InputDialog(this, $"Lab result — {lab.Date:d}",
-            [
-                ("test", "Test name", lab.Test),
-                ("result", "Result as reported", lab.Result),
-                ("unit", "Unit (optional)", lab.Unit),
-                ("range", "Lab reference range (optional)", lab.ReferenceRange)
-            ]);
-            if (dialog.ShowDialog() != true) return;
-            lab = lab with { Test = dialog.Get("test"), Result = dialog.Get("result"), Unit = dialog.Get("unit"), ReferenceRange = dialog.Get("range") };
-            try
-            {
-                var id = store.SaveLabResult(lab);
-                var results = store.LabResults(lab.Date);
-                HistoryLabs.ItemsSource = results;
-                HistoryLabs.SelectedItem = results.FirstOrDefault(result => result.Id == id);
-                return;
-            }
-            catch (ArgumentException ex)
-            {
-                MessageBox.Show(this, ex.Message, "Lab result", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            catch (Exception ex) when (ex is SqliteException or InvalidOperationException)
-            {
-                MessageBox.Show(this, ex.Message, "Lab result", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-        }
+        if (HealthRecordEdit.Lab(this, store, lab, canChangeDate: false) is long id)
+            RefreshLabs(lab.Date, id);
     }
 
     private void RemoveLab_Click(object sender, RoutedEventArgs e)
     {
-        if (HistoryLabs.SelectedItem is not LabResult lab || MessageBox.Show(this,
-            $"Remove {lab.Test} from {lab.Date:d}?", "Remove lab result", MessageBoxButton.YesNo,
-            MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (HistoryLabs.SelectedItem is not LabResult lab ||
+            !HealthRecordEdit.ConfirmRemoval(this, $"{lab.Test} from {lab.Date:d}")) return;
         try
         {
             store.RemoveLabResult(lab);
-            HistoryLabs.ItemsSource = store.LabResults(lab.Date);
+            RefreshLabs(lab.Date);
         }
-        catch (SqliteException ex)
+        catch (Exception ex) when (HealthRecordEdit.IsRecordError(ex))
         {
             MessageBox.Show(this, ex.Message, "Lab result", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void LabTrends_Click(object sender, RoutedEventArgs e)
+    {
+        var date = (HistoryDays.SelectedItem as HistoryRow)?.Date ?? end;
+        var lab = HistoryLabs.SelectedItem as LabResult;
+        new HealthRecordsWindow(this, store, date, lab).ShowDialog();
+        RefreshLabs(date, lab?.Id);
+    }
+
+    private void RefreshLabs(DateOnly date, long? selectId = null)
+    {
+        try
+        {
+            var results = store.LabResults(date);
+            HistoryLabs.ItemsSource = results;
+            HistoryLabs.SelectedItem = results.FirstOrDefault(result => result.Id == selectId);
+        }
+        catch (Exception ex) when (HealthRecordEdit.IsRecordError(ex))
+        {
+            MessageBox.Show(this, ex.Message, "Lab results", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 

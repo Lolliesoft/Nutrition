@@ -117,6 +117,11 @@ internal sealed partial class HealthDashboardWindow : Window
 
     private void HealthProfile_Click(object sender, RoutedEventArgs e) => ApplyProfile(editProfile(this));
 
+    private void HealthRecords_Click(object sender, RoutedEventArgs e) => new HealthRecordsWindow(this, store, end).ShowDialog();
+
+    private void HealthSchedule_Click(object sender, RoutedEventArgs e) =>
+        new HealthScheduleWindow(this, store, DateOnly.FromDateTime(DateTime.Today), HealthScheduleView.Upcoming).ShowDialog();
+
     private void History_Click(object sender, RoutedEventArgs e)
     {
         var history = new HealthHistoryWindow(this, store, end, diary, PeriodBox.SelectedItem is int days ? days : Periods[0]);

@@ -64,11 +64,13 @@ internal sealed class ReportChart : FrameworkElement
         var grid = new Pen(BrushFor("BorderLine"), 1);
         Text(drawing, data.Unit, muted, 3, 0);
 
+        int labelInterval = Math.Max(1, (int)Math.Ceiling(14 * axis.Ticks / plot.Height));
         for (int tick = 0; tick <= axis.Ticks; tick++)
         {
             double value = axis.Minimum + axis.Step * tick;
             double y = Project(value);
             drawing.DrawLine(grid, new(plot.Left, y), new(plot.Right, y));
+            if (tick % labelInterval != 0) continue;
             string label = AxisLabel(value * axis.Factor, axis.Step * axis.Factor);
             var text = Label(label, muted);
             drawing.DrawText(text, new(plot.Left - text.Width - 7, y - text.Height / 2));
@@ -84,6 +86,12 @@ internal sealed class ReportChart : FrameworkElement
         }
 
         drawing.PushClip(new RectangleGeometry(plot));
+        if (data.EventOffsets.Count > 0)
+        {
+            var annotation = new Pen(BrushFor("InfoText"), 1.8) { DashStyle = DashStyles.Dash };
+            foreach (int offset in data.EventOffsets)
+                drawing.DrawLine(annotation, new(X(offset), plot.Top), new(X(offset), plot.Bottom));
+        }
         foreach (var line in lines.Where(series => series.Level.HasValue))
             drawing.DrawLine(PenFor(line), new(plot.Left, Y(line.Level!.Value)), new(plot.Right, Y(line.Level.Value)));
 
@@ -144,10 +152,29 @@ internal sealed class ReportChart : FrameworkElement
             Point position = new(X(point.Key), Y(point.Value));
             if (series.Style != PlotStyle.Points && previous.HasValue && (connectAcrossGaps || point.Key - previous == 1))
                 drawing.DrawLine(pen, previousPosition, position);
-            drawing.DrawEllipse(pen.Brush, null, position, marker, marker);
+            DrawPoint(drawing, pen.Brush, position, marker, series.Marker);
             previous = point.Key;
             previousPosition = position;
         }
+    }
+
+    private static void DrawPoint(DrawingContext drawing, Brush ink, Point position, double radius, PlotMarker marker)
+    {
+        if (marker == PlotMarker.Circle)
+        {
+            drawing.DrawEllipse(ink, null, position, radius, radius);
+            return;
+        }
+        radius = Math.Max(3.3, radius);
+        if (marker == PlotMarker.Hollow)
+        {
+            drawing.DrawEllipse(null, new Pen(ink, 1.3), position, radius, radius);
+            return;
+        }
+        if (marker == PlotMarker.Diamond)
+            drawing.PushTransform(new RotateTransform(45, position.X, position.Y));
+        drawing.DrawRectangle(ink, null, new Rect(position.X - radius, position.Y - radius, 2 * radius, 2 * radius));
+        if (marker == PlotMarker.Diamond) drawing.Pop();
     }
 
     void DrawMacro(DrawingContext drawing, MacroReport report)
@@ -297,7 +324,7 @@ internal sealed class ReportChart : FrameworkElement
             if (!double.IsFinite(rawStep)) rawStep = (max - min) / 4 * factor;
             double power = Math.Pow(10, Math.Floor(Math.Log10(rawStep)));
             double ratio = rawStep / power;
-            double step = (ratio <= 1 ? 1 : ratio <= 2 ? 2 : ratio <= 5 ? 5 : 10) * power / factor;
+            double step = (ratio <= 1 ? 1 : ratio <= 2 ? 2 : ratio <= 5 ? 5 : 10) * (power / factor);
             double bottom = Math.Floor(min / step);
             double top = Math.Ceiling(max / step);
             return new(factor, bottom * step, step, Math.Max(1, (int)(top - bottom)));

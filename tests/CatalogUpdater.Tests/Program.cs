@@ -182,32 +182,17 @@ try{
         var workbook = document.AddWorkbookPart();
         var sheets = new Sheets();
         workbook.Workbook = new Workbook(sheets);
-        AddSheet("1.3 Proximates", 1,
+        WriteSheet(workbook, sheets, "1.3 Proximates", 1,
             ["Food Code", "Food Name", "Description", "Group", "Energy (kcal) (kcal)", "Fat (g)", "Protein (g)", "AOAC fibre (g)", "Satd FA /100g fd (g)", "Cholesterol (mg)", "Carbohydrate (g)", "Total sugars (g)"],
             ["13-669", "Watercress, fixture", "", "DG", "12", "0.1", "2.4", "0.4", "0", "0", "3", "1"],
             ["13-669", "Aubergine, fixture", "", "DG", "70", "3.2", "1.8", "2.9", "0.2", "0", "10", "3"],
             ["17-123", "Wine, fixture", "", "QE", "82", "0", "Tr", "N", "0", "0", "8", "7"]);
-        AddSheet("1.4 Inorganics", 2,
+        WriteSheet(workbook, sheets, "1.4 Inorganics", 2,
             ["", "Food Name", "Sodium (mg)", "Potassium (mg)", "Calcium (mg)", "Phosphorus (mg)"],
             ["13-669", "Aubergine, fixture", "Tr", "0", "25", "N"],
             ["17-123", "Wine, fixture", "14", "100", "0", "14"],
             ["13-669", "Watercress, fixture", "42", "330", "170", "20"]);
 
-        void AddSheet(string name, uint number, params string[][] rows)
-        {
-            var part = workbook.AddNewPart<WorksheetPart>();
-            var sheetData = new SheetData();
-            for (int r = 0; r < rows.Length; r++)
-            {
-                var row = new Row { RowIndex = (uint)(r + 1) };
-                for (int c = 0; c < rows[r].Length; c++)
-                    row.Append(new Cell { CellReference = $"{(char)('A' + c)}{r + 1}", DataType = CellValues.InlineString,
-                        InlineString = new InlineString(new Text(rows[r][c])) });
-                sheetData.Append(row);
-            }
-            part.Worksheet = new Worksheet(sheetData);
-            sheets.Append(new Sheet { Name = name, SheetId = number, Id = workbook.GetIdOfPart(part) });
-        }
     }
     Assert(CatalogUpdater.ImportFile(catalog, "UK CoFID", cofid, p, default) == 3, "Imports distinct CoFID names for a repeated food code");
     var firstCofidId = Scalar("SELECT id FROM foods WHERE name='Watercress, fixture'");
@@ -221,6 +206,39 @@ try{
         "CoFID joins minerals to the exact food, preserves unknowns and keeps UK carbohydrate equivalents separate");
     Assert(Equals(Scalar("SELECT s.label FROM servings s JOIN foods f ON f.id=s.food_id WHERE f.name='Wine, fixture' AND s.ordinal=0"), "100 mL"),
         "The CoFID beverage serving keeps the publisher's volume basis");
+
+    var afcd = Path.Combine(dir, "afcd.xlsx");
+    var wrongUnits = Path.Combine(dir, "afcd-wrong-units.xlsx");
+    WriteAfcdWorkbook(afcd, "mg");
+    WriteAfcdWorkbook(wrongUnits, "g");
+    Assert(CatalogUpdater.ImportFile(catalog, Food.AfcdSource, afcd, p, default) == 2, "AFCD joins mass and volume profiles into two foods");
+    Assert(CatalogUpdater.ImportFile(catalog, Food.AfcdSource, afcd, p, default) == 2 &&
+        CatalogUpdater.InstalledSources(catalog)[Food.AfcdSource] == "Release 3" &&
+        CatalogReleaseManager.Counts(catalog, CatalogUpdater.InstalledSources(catalog))[Food.AfcdSource] == 2,
+        "AFCD refresh uses stable IDs and retains its publication and count");
+    long jam = Food.AfcdIdBase + 1, beverage = Food.AfcdIdBase + 2;
+    Assert(Equals(Scalar($"SELECT label FROM servings WHERE food_id={jam} AND ordinal=0"), "100 g") &&
+        Equals(Scalar($"SELECT label FROM servings WHERE food_id={beverage} AND ordinal=0"), "100 mL") &&
+        Math.Abs(Convert.ToDouble(Scalar($"SELECT calories FROM foods WHERE id={beverage}")) - 60) < 1e-8 &&
+        Equals(Scalar($"SELECT carbs FROM foods WHERE id={beverage}"), 14d) &&
+        Equals(Scalar($"SELECT satfat FROM foods WHERE id={beverage}"), 0.4d),
+        "AFCD uses the matching per-100 mL values, converts energy, and reads saturated fat in grams");
+    Assert(Equals(Scalar($"SELECT added_sugars FROM catalog_nutrient_values WHERE food_id={jam}"), 0d) &&
+        Equals(Scalar($"SELECT added_sugars FROM catalog_nutrient_values WHERE food_id={beverage}"), 8d) &&
+        Equals(Scalar($"SELECT potassium FROM catalog_nutrient_values WHERE food_id={beverage}"), 20d) &&
+        Equals(Scalar($"SELECT phosphorus FROM catalog_nutrient_values WHERE food_id={beverage}"), 17d) &&
+        Equals(Scalar($"SELECT potassium FROM catalog_nutrient_values WHERE food_id={jam}"), DBNull.Value) &&
+        Equals(Scalar($"SELECT source_url FROM catalog_nutrient_values WHERE food_id={beverage}"),
+            "https://www.foodstandards.gov.au/science-data/food-nutrient-databases/afcd/search/food/F000002"),
+        "AFCD retains separate added sugars, recorded zero, unknown minerals, and exact food provenance");
+    string beforeRejectedAfcd = Digest();
+    try
+    {
+        CatalogUpdater.ImportFile(catalog, Food.AfcdSource, wrongUnits, p, default);
+        throw new Exception("Expected the invalid AFCD sodium unit to be rejected");
+    }
+    catch (InvalidDataException) { }
+    Assert(Digest() == beforeRejectedAfcd, "A rejected AFCD workbook preserves the installed catalog");
     if (args.Length == 2)
     {
         int canada = CatalogUpdater.ImportFile(catalog, "Health Canada", args[0], p, default);
@@ -234,6 +252,41 @@ try{
             "Official UK banana mineral values match the workbook");
         Console.WriteLine($"PASS: official releases imported {canada:N0} Canadian foods and {uk:N0} UK foods.");
     }
-    Console.WriteLine("PASS: native C# source fixtures, Canadian minerals, UK CoFID, repeated imports, conversions, backup, rollback, and USDA discovery.");
+    Console.WriteLine("PASS: native C# source fixtures, Canadian minerals, UK CoFID, Australia AFCD, repeated imports, conversions, backup, rollback, and USDA discovery.");
 }finally{Directory.Delete(dir,true);}
+
+static void WriteAfcdWorkbook(string path, string sodiumUnit)
+{
+    using var document = SpreadsheetDocument.Create(path, DocumentFormat.OpenXml.SpreadsheetDocumentType.Workbook);
+    var workbook = document.AddWorkbookPart();
+    var sheets = new Sheets();
+    workbook.Workbook = new Workbook(sheets);
+    string[] headings = ["Public Food Key", "Food Name", "Classification", "Energy with dietary fibre, equated \n(kJ)",
+        "Available carbohydrate, with sugar alcohols (g)", "Fat, total (g)", "Protein (g)", "Total dietary fibre (g)",
+        "Total saturated fatty acids, equated (g)", "Cholesterol (mg)", $"Sodium (Na) ({sodiumUnit})", "Total sugars (g)",
+        "Calcium (Ca) (mg)", "Added sugars (g)", "Potassium (K) (mg)", "Phosphorus (P) (mg)", "Total saturated fatty acids, equated (%T)"];
+    WriteSheet(workbook, sheets, "All solids & liquids per 100 g", 1,
+        ["Release 3 - Nutrient profiles (per 100 g)"], [], headings,
+        ["F000001", "AFCD jam fixture", "27201", "418.4", "27", "0", "0.4", "1.2", "0", "0", "", "25", "2", "0", "", "", "0"],
+        ["F000002", "AFCD drink fixture", "11103", "209.2", "12", "1", "0", "0", "0.3", "0", "15", "10", "3", "6", "18", "15", "30"]);
+    WriteSheet(workbook, sheets, "Liquids only per 100 mL", 2,
+        ["Release 3 - Nutrient profiles (per 100 mL)"], [], headings,
+        ["F000002", "AFCD drink fixture", "11103", "251.04", "14", "1.2", "0", "0", "0.4", "0", "19", "12", "4", "8", "20", "17", "33"]);
+}
+
+static void WriteSheet(WorkbookPart workbook, Sheets sheets, string name, uint number, params string[][] rows)
+{
+    var part = workbook.AddNewPart<WorksheetPart>();
+    var sheetData = new SheetData();
+    for (int r = 0; r < rows.Length; r++)
+    {
+        var row = new Row { RowIndex = (uint)(r + 1) };
+        for (int c = 0; c < rows[r].Length; c++)
+            row.Append(new Cell { CellReference = $"{(char)('A' + c)}{r + 1}", DataType = CellValues.InlineString,
+                InlineString = new InlineString(new Text(rows[r][c])) });
+        sheetData.Append(row);
+    }
+    part.Worksheet = new Worksheet(sheetData);
+    sheets.Append(new Sheet { Name = name, SheetId = number, Id = workbook.GetIdOfPart(part) });
+}
 sealed class InlineProgress(Action<UpdateProgress> report):IProgress<UpdateProgress>{public void Report(UpdateProgress value)=>report(value);}

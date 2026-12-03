@@ -66,5 +66,41 @@ try{
     Assert((await Find("", "Recently used")).Single(food => food.Id == 10000000001).Ingredients == "Fish, water", "Recent search preserves product-version ingredients");
     Assert((await Find("cafe")).Single().Ingredients is null, "An unrelated food has no imported label");
     await engine.StopAsync();
-    Console.WriteLine("Food search regression checks passed.");
+
+    Exec(catalog, """
+        CREATE TABLE catalog_tree(library TEXT NOT NULL,node_id INTEGER NOT NULL,parent_id INTEGER,label TEXT NOT NULL,
+            item_id INTEGER, PRIMARY KEY(library,node_id));
+        CREATE INDEX idx_tree_parent ON catalog_tree(library,parent_id,node_id);
+        INSERT INTO foods(id,name,kind,unit,reference,calories,sodium,fiber) VALUES
+            (4,'Less dense tuna','Generic','g',200,160,220,8),
+            (5,'Tuna broth','Generic','mL',100,40,35,0),
+            (6,'Unreported tuna','Generic','g',100,NULL,NULL,NULL);
+        UPDATE foods SET sodium=120,fiber=1 WHERE id=10000000001;
+        INSERT INTO catalog_tree VALUES
+            ('food',510,NULL,'Tuna alternatives',NULL),
+            ('food',601,510,'Legacy tuna',1),('food',602,510,'Less dense tuna',4),
+            ('food',603,510,'Tuna broth',5),('food',604,510,'Unreported tuna',6),
+            ('food',10000000001,510,'Imported tuna',10000000001);
+        """);
+    string beforeAlternatives = Digest();
+    engine = new FoodSearch(catalog, local);
+    var legacyTuna = (await Find("Tuna fish", "Legacy")).Single();
+    var category = await engine.AlternativesAsync(legacyTuna, AlternativeOrder.Name, default);
+    Assert(category.Category == "Tuna alternatives" && category.Foods.Select(food => food.Id).SequenceEqual([4L, 5L, 10_000_000_001L, 6L]),
+        "Legacy category lookup resolves the actual tree parent and excludes the selected food");
+    foreach (var order in new[] { AlternativeOrder.Calories, AlternativeOrder.Sodium, AlternativeOrder.Fibre })
+    {
+        var ranked = await engine.AlternativesAsync(legacyTuna, order, default);
+        Assert(ranked.Foods.Select(food => food.Id).SequenceEqual([4L, 10_000_000_001L]),
+            "Ranking uses the same per-100 g basis and excludes unreported or mixed-unit values");
+    }
+    var imported = category.Foods.Single(food => food.Id == 10_000_000_001L);
+    Assert(imported.Published == "2024-01-01" && (await engine.AlternativesAsync(imported, AlternativeOrder.Name, default))
+        .Foods.Any(food => food.Id == legacyTuna.Id), "Imported alternatives retain publication metadata and resolve their tree node");
+    var custom = (await Find("", "Custom")).Single();
+    Assert((await engine.AlternativesAsync(custom, AlternativeOrder.Name, default)).Category is null,
+        "A custom item with the same ID as a catalog food uses manual search");
+    Assert(beforeAlternatives == Digest(), "Category queries leave the source catalog unchanged");
+    await engine.StopAsync();
+    Console.WriteLine("Food search and category alternatives passed.");
 }finally{Directory.Delete(dir,true);}

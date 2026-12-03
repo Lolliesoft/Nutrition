@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using CalorieSoft.Core;
 using Microsoft.Win32;
 namespace NutritionDiary.Wpf;
 public sealed class CatalogUpdateDialog : Window
@@ -9,11 +10,13 @@ public sealed class CatalogUpdateDialog : Window
     readonly CheckBox usda=new(){Content="USDA FoodData Central",Margin=new Thickness(0,4,0,1)};
     readonly CheckBox cnf=new(){Content="Health Canada — Canadian Nutrient File",Margin=new Thickness(0,4,0,1)};
     readonly CheckBox cofid = new() { Content = "UK CoFID 2021 — Composition of Foods Integrated Dataset", Margin = new Thickness(0, 4, 0, 1) };
+    readonly CheckBox afcd = new() { Content = "Australia AFCD — Australian Food Composition Database (Release 3)", Margin = new Thickness(0, 4, 0, 1) };
     readonly CheckBox off=new(){Content="Open Food Facts — Canada & US (optional; large global download)",Margin=new Thickness(0,4,0,1)};
     readonly CheckBox refresh=new(){Content="Allow manual refresh / repair of installed databases",Margin=new Thickness(0,5,0,2)};
     readonly CheckBox automatic=new(){Content="Automatically check for new releases while CalorieSoft is open",Margin=new Thickness(0,5,0,2)};
     readonly TextBlock installedHint=new(){TextWrapping=TextWrapping.Wrap,FontSize=12,Margin=new Thickness(0,0,0,5)};
     readonly Dictionary<string,TextBlock> details=new();
+    readonly (string Key, CheckBox Box)[] sources;
     Dictionary<string,string> installed=new(StringComparer.Ordinal);
     Dictionary<string,long> counts=new();
     ReleaseSettings settings;
@@ -39,13 +42,23 @@ public sealed class CatalogUpdateDialog : Window
         var scroll=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto};panel.Children.Add(scroll);var top=new StackPanel();scroll.Content=top;
         top.Children.Add(new TextBlock{Text="Food Database Manager",FontSize=23,FontWeight=FontWeights.SemiBold});
         top.Children.Add(new TextBlock{Text="Check published releases without downloading food archives. Install only after selecting sources. Existing diary data is not modified. Allow at least 10 GB free for USDA and more for Open Food Facts.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,8)});
-        foreach(var (key,box) in new[]{("USDA",usda),("Health Canada",cnf),("UK CoFID",cofid),("Open Food Facts",off)}){
+        sources = [("USDA", usda), ("Health Canada", cnf), ("UK CoFID", cofid), (Food.AfcdSource, afcd), ("Open Food Facts", off)];
+        foreach(var (key,box) in sources){
             var card=new Border{CornerRadius=new CornerRadius(4),Padding=new Thickness(8,3,8,5),Margin=new Thickness(0,0,0,5)};
             card.SetResourceReference(Border.BackgroundProperty,"DetailBackground");
-            var group=new StackPanel();card.Child=group;group.Children.Add(box);var label=new TextBlock{TextWrapping=TextWrapping.Wrap,FontSize=12,Margin=new Thickness(18,0,0,0)};details[key]=label;group.Children.Add(label);top.Children.Add(card);
+            var group=new StackPanel();card.Child=group;group.Children.Add(box);var label=new TextBlock{TextWrapping=TextWrapping.Wrap,FontSize=12,Margin=new Thickness(18,0,0,0)};details[key]=label;group.Children.Add(label);
+            if (key == Food.AfcdSource)
+            {
+                var licence = HealthGuidanceView.ReferenceLink(new HealthReference(
+                    "Food Standards Australia New Zealand · AFCD data licence", CatalogUpdater.AfcdLicenceUrl));
+                licence.FontSize = 12;
+                licence.Margin = new Thickness(18, 2, 0, 0);
+                group.Children.Add(licence);
+            }
+            top.Children.Add(card);
         }
         automatic.IsChecked=settings.Automatic;top.Children.Add(automatic);
-        var schedule=new TextBlock{Text="USDA: weekly. Health Canada: monthly. CoFID and Open Food Facts use manual refresh. Checks run while CalorieSoft is open.",TextWrapping=TextWrapping.Wrap,FontSize=11,Margin=new Thickness(0,0,0,4)};
+        var schedule=new TextBlock{Text="USDA: weekly. Health Canada: monthly. AFCD, CoFID, and Open Food Facts use manual refresh. Checks run while CalorieSoft is open.",TextWrapping=TextWrapping.Wrap,FontSize=11,Margin=new Thickness(0,0,0,4)};
         schedule.SetResourceReference(TextBlock.ForegroundProperty,"MutedText");
         top.Children.Add(schedule);
         top.Children.Add(refresh);top.Children.Add(installedHint);
@@ -77,14 +90,14 @@ public sealed class CatalogUpdateDialog : Window
     void ApplySourceState()
     {
         bool allow=refresh.IsChecked==true;
-        foreach(var (box,key) in new[]{(usda,"USDA"),(cnf,"Health Canada"),(cofid,"UK CoFID"),(off,"Open Food Facts")}){
+        foreach(var (key,box) in sources){
             bool present=installed.TryGetValue(key,out var release);var latest=Current(key);bool newer=latest?.State=="Update available";
             box.IsEnabled=sourceStatusKnown&&CatalogUpdater.CanSelectSource(present,allow||newer,running);
             if(present&&!allow&&!newer)box.IsChecked=false;
             string status=key switch
             {
                 "Open Food Facts" => present ? "Installed — manual refresh only" : "Not installed — deferred",
-                "UK CoFID" => present ? "Installed — manual refresh" : "Not installed",
+                "UK CoFID" or Food.AfcdSource => present ? "Installed — manual refresh" : "Not installed",
                 _ => latest?.State ?? (present ? "Installed — not checked" : "Not installed")
             };
             if(latest?.State=="Check failed"&&present)status="Installed — release check unavailable";
@@ -137,9 +150,15 @@ public sealed class CatalogUpdateDialog : Window
     {
         if(running||!sourceStatusKnown)return;
         var options=new UpdateOptions(usda.IsEnabled&&usda.IsChecked==true,cnf.IsEnabled&&cnf.IsChecked==true,off.IsEnabled&&off.IsChecked==true,restaurant)
-        { Cofid = cofid.IsEnabled && cofid.IsChecked == true };
-        if(!options.Usda&&!options.Cnf&&!options.Off&&!options.Cofid&&options.Restaurant==null){Append("Select at least one source.");return;}
-        if(MessageBox.Show(this,"Download and import the selected sources now? Large archives can take considerable time and disk space.","Confirm database update",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        {
+            Cofid = cofid.IsEnabled && cofid.IsChecked == true,
+            Afcd = afcd.IsEnabled && afcd.IsChecked == true
+        };
+        if(!options.Usda&&!options.Cnf&&!options.Off&&!options.Cofid&&!options.Afcd&&options.Restaurant==null){Append("Select at least one source.");return;}
+        string prompt = "Download and import the selected sources now?";
+        if (options.Usda || options.Off) prompt += " Large archives can take considerable time and disk space.";
+        if (options.Afcd) prompt += "\n\nChoose Yes to download AFCD under the FSANZ Data User Licence Agreement linked in the database manager.";
+        if(MessageBox.Show(this,prompt,"Confirm database update",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         Begin();Summary="Update did not complete.";using var cts=new CancellationTokenSource();cancellation=cts;
         var progress=new Progress<UpdateProgress>(p=>{if(!running||cancellation!=cts)return;if(!cts.IsCancellationRequested)phase.Text=p.Message;progressBar.IsIndeterminate=p.Percent==null;if(p.Percent is double v)progressBar.Value=Math.Clamp(v,0,100);if(p.Log)Append(p.Message);});
         try{var result=await Task.Run(()=>CatalogUpdater.RunAsync(catalog,options,progress,cts.Token));Summary=result.Summary;Append(Summary);progressBar.Value=!result.Cancelled&&result.Failed==0?100:0;}
@@ -147,7 +166,8 @@ public sealed class CatalogUpdateDialog : Window
         finally{
             // Recheck installed versions on next scheduled check, even after a partial/cancelled update.
             if(options.Usda)settings.Results.Remove("USDA");if(options.Cnf)settings.Results.Remove("Health Canada");SaveSettings();
-            usda.IsChecked=cnf.IsChecked=cofid.IsChecked=off.IsChecked=false;restaurant=null;fileLabel.Text="No restaurant CSV selected";refresh.IsChecked=false;phase.Text=Summary;End();
+            foreach (var (_, box) in sources) box.IsChecked = false;
+            restaurant=null;fileLabel.Text="No restaurant CSV selected";refresh.IsChecked=false;phase.Text=Summary;End();
         }
     }
 }

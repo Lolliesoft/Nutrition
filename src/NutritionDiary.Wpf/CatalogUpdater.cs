@@ -14,6 +14,7 @@ namespace NutritionDiary.Wpf;
 public record UpdateOptions(bool Usda, bool Cnf, bool Off, string? Restaurant)
 {
     public bool Cofid { get; init; }
+    public bool Afcd { get; init; }
 }
 public record UpdateProgress(string Message, double? Percent = null, bool Log = true);
 public record UpdateResult(int Succeeded, int Failed, bool Cancelled)
@@ -54,7 +55,8 @@ public static partial class CatalogUpdater
     public static Dictionary<string,string> InstalledSources(string catalog)
     {
         using var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=catalog,Mode=SqliteOpenMode.ReadOnly,Pooling=false}.ToString());db.Open();
-        using var c=db.CreateCommand();c.CommandText="SELECT key,value FROM metadata WHERE key IN ('last_update_USDA','last_update_Health Canada','last_update_Open Food Facts','last_update_UK CoFID')";
+        using var c=db.CreateCommand();c.CommandText="SELECT key,value FROM metadata WHERE key IN ('last_update_USDA','last_update_Health Canada','last_update_Open Food Facts','last_update_UK CoFID',$afcd)";
+        c.Parameters.AddWithValue("$afcd", "last_update_" + Food.AfcdSource);
         using var r=c.ExecuteReader();var result=new Dictionary<string,string>(StringComparer.Ordinal);
         while(r.Read())if(!r.IsDBNull(1)&&!string.IsNullOrWhiteSpace(r.GetString(1)))result[r.GetString(0)["last_update_".Length..]]=r.GetString(1);
         return result;
@@ -93,6 +95,7 @@ public static partial class CatalogUpdater
         var jobs=new List<(string Name,string? Url,string? Local)>();
         if(o.Usda)jobs.Add(("USDA",null,null));if(o.Cnf)jobs.Add(("Health Canada",null,null));if(o.Off)jobs.Add(("Open Food Facts",OffUrl,null));if(o.Restaurant!=null)jobs.Add(("Restaurant",null,o.Restaurant));
         if (o.Cofid) jobs.Add(("UK CoFID", CofidWorkbookUrl, null));
+        if (o.Afcd) jobs.Add((Food.AfcdSource, AfcdWorkbookUrl, null));
         foreach(var job in jobs){string dir=Path.Combine(parent,"caloriesoft-update-"+Guid.NewGuid().ToString("N"));
             try{ct.ThrowIfCancellationRequested();Directory.CreateDirectory(dir);Report(p,"Starting "+job.Name);
                 var url=job.Url;if(job.Name is "USDA" or "Health Canada")url=await CatalogReleaseManager.LatestUrl(job.Name,ct,InstalledSources(catalog).GetValueOrDefault(job.Name)).ConfigureAwait(false);
@@ -113,11 +116,30 @@ public static partial class CatalogUpdater
             using(var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=stage,Mode=SqliteOpenMode.ReadWrite,Pooling=false}.ToString())){
                 db.Open();using(var cmd=db.CreateCommand()){cmd.CommandText="PRAGMA foreign_keys=ON; PRAGMA temp_store=FILE; PRAGMA journal_mode=DELETE;";cmd.ExecuteNonQuery();}
                 using(var tx=db.BeginTransaction())using(var w=new Writer(db,tx,ct,p)){
-                    count=source switch{"USDA"=>ImportUsda(w,archive),"USDA product metadata"=>ImportUsdaMetadata(w,archive,true),"USDA nutrient values"=>ImportUsdaNutrientValues(w,archive),"Health Canada"=>ImportCnf(w,archive),"UK CoFID"=>ImportCofid(w,archive),"Open Food Facts"=>ImportOff(w,archive),"Restaurant"=>ImportRestaurant(w,archive),_=>throw new ArgumentException("Unknown source")};
+                    count = source switch
+                    {
+                        "USDA" => ImportUsda(w, archive),
+                        "USDA product metadata" => ImportUsdaMetadata(w, archive, true),
+                        "USDA nutrient values" => ImportUsdaNutrientValues(w, archive),
+                        "Health Canada" => ImportCnf(w, archive),
+                        "UK CoFID" => ImportCofid(w, archive),
+                        Food.AfcdSource => ImportAfcd(w, archive),
+                        "Open Food Facts" => ImportOff(w, archive),
+                        "Restaurant" => ImportRestaurant(w, archive),
+                        _ => throw new ArgumentException("Unknown source")
+                    };
                     if(count==0)throw new InvalidDataException(source == "USDA nutrient values"
                         ? "No installed USDA records matched reported nutrient values in this archive."
                         : "No usable foods; previous catalog retained.");
-                    if(source is not ("USDA product metadata" or "USDA nutrient values"))w.Meta("last_update_"+source,source == "UK CoFID" ? "2021" : Path.GetFileName(archive));ct.ThrowIfCancellationRequested();tx.Commit();
+                    if (source is not ("USDA product metadata" or "USDA nutrient values"))
+                        w.Meta("last_update_" + source, source switch
+                        {
+                            "UK CoFID" => "2021",
+                            Food.AfcdSource => AfcdEdition,
+                            _ => Path.GetFileName(archive)
+                        });
+                    ct.ThrowIfCancellationRequested();
+                    tx.Commit();
                 }
                 Report(p,"Checking database integrity (this may take a while)");ct.ThrowIfCancellationRequested();
                 using var check=db.CreateCommand();check.CommandText="PRAGMA integrity_check";if(!Equals(check.ExecuteScalar(),"ok"))throw new InvalidDataException("SQLite integrity check failed.");check.CommandText="PRAGMA foreign_key_check";using var r=check.ExecuteReader();if(r.Read())throw new InvalidDataException("SQLite foreign-key check failed.");
@@ -153,19 +175,20 @@ public static partial class CatalogUpdater
             );
             """);
 
-        public void PutReportedNutrients(long id, double? potassium, double? phosphorus, string title, string url)
+        public void PutReportedNutrients(long id, double? potassium, double? phosphorus, string title, string url,
+            double? addedSugars = null)
         {
-            if (potassium is null && phosphorus is null)
+            if (potassium is null && phosphorus is null && addedSugars is null)
             {
                 Exec("DELETE FROM catalog_nutrient_values WHERE food_id=$p0", id);
                 return;
             }
             Exec("""
-                INSERT INTO catalog_nutrient_values(food_id,potassium,phosphorus,source_title,source_url)
-                VALUES($p0,$p1,$p2,$p3,$p4)
+                INSERT INTO catalog_nutrient_values(food_id,potassium,phosphorus,source_title,source_url,added_sugars)
+                VALUES($p0,$p1,$p2,$p3,$p4,$p5)
                 ON CONFLICT(food_id) DO UPDATE SET potassium=excluded.potassium,phosphorus=excluded.phosphorus,
-                    source_title=excluded.source_title,source_url=excluded.source_url
-                """, id, potassium, phosphorus, title, url);
+                    source_title=excluded.source_title,source_url=excluded.source_url,added_sugars=excluded.added_sugars
+                """, id, potassium, phosphorus, title, url, addedSugars);
         }
 
         public void Put(long root,string source,long categoryBase,string category,long fid,string name,string kind,double?[] vals,double? serving=null,string? label=null,string unit="g")

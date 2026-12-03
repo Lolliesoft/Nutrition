@@ -3,6 +3,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
     <Compile Include="../../src/NutritionDiary.Wpf/FoodSearch.cs" Link="FoodSearch.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/FoodSearch.Alternatives.cs" Link="FoodSearch.Alternatives.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/ProductIdentity.cs" Link="ProductIdentity.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Models.cs" Link="Models.cs" />
   </ItemGroup>

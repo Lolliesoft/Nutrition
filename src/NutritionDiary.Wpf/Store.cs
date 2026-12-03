@@ -4,7 +4,8 @@ namespace NutritionDiary.Wpf;
 public sealed partial class Store : IDisposable
 {
     const string Fields="calories,carbs,fat,protein,fiber,satfat,cholesterol,sodium,sugar,calcium";
-    const string EntryFields = "id,day,meal,name,serving,quantity," + Fields + ",food_id,food_kind," + HealthSnapshotFields;
+    const string EntryColumns = "day,meal,name,serving,quantity," + Fields + ",food_id,food_kind," + HealthSnapshotFields;
+    const string EntryFields = "id," + EntryColumns;
     const string ExerciseFields = "id,name,minutes,calories,energy_method,estimate_weight,estimate_rate,estimate_met";
     const string ReadCheckIns = """
         SELECT c.day,c.weight,c.steps,c.note,s.fatigue,s.joint_symptoms
@@ -61,6 +62,9 @@ public sealed partial class Store : IDisposable
         """);
         CreateSavedMealTables();
         CreateFoodHealthTables();
+        CreateMealPlanTable();
+        CreateHealthRecordTables();
+        CreateHealthScheduleTables();
         // Additive migration: old diary snapshots remain untouched.
         var columns=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using(var c=Cmd(local,"PRAGMA table_info(entries)"))using(var r=c.ExecuteReader())while(r.Read())columns.Add(r.GetString(1));
@@ -176,7 +180,21 @@ public sealed partial class Store : IDisposable
         recent.ExecuteNonQuery();
         transaction.Commit();
     }
-    public List<DiaryEntry> Entries(string date){using var cmd=Cmd(local,$"SELECT {EntryFields} FROM entries WHERE day=$d ORDER BY CASE meal WHEN 'Breakfast' THEN 0 WHEN 'Morning snack' THEN 1 WHEN 'Lunch' THEN 2 WHEN 'Afternoon snack' THEN 3 WHEN 'Dinner' THEN 4 WHEN 'Evening snack' THEN 5 ELSE 6 END,id",("$d",date));using var r=cmd.ExecuteReader();var list=new List<DiaryEntry>();while(r.Read())list.Add(ReadEntry(r));return list;}
+    public List<DiaryEntry> Entries(string date) => ReadDayEntries("entries", date);
+
+    private List<DiaryEntry> ReadDayEntries(string table, string date, SqliteTransaction? transaction = null)
+    {
+        using var command = Cmd(local, $"""
+            SELECT {EntryFields} FROM {table} WHERE day=$day
+            ORDER BY CASE meal WHEN 'Breakfast' THEN 0 WHEN 'Morning snack' THEN 1 WHEN 'Lunch' THEN 2
+                WHEN 'Afternoon snack' THEN 3 WHEN 'Dinner' THEN 4 WHEN 'Evening snack' THEN 5 ELSE 6 END, id
+            """, ("$day", date));
+        command.Transaction = transaction;
+        using var rows = command.ExecuteReader();
+        var entries = new List<DiaryEntry>();
+        while (rows.Read()) entries.Add(ReadEntry(rows));
+        return entries;
+    }
     internal DiaryReport ReadReport(ReportRange range) => DiaryReport.Read(local, range, Fields);
 
     internal IReadOnlyList<DiaryPrintDay> ReadDiaryForPrint(ReportRange range)
@@ -215,14 +233,9 @@ public sealed partial class Store : IDisposable
 
     internal void AddEntry(string date, string meal, Food food, Serving serving, double quantity, Nutrients referenceNutrition)
     {
-        var nutrition = referenceNutrition.Scale(quantity * serving.Amount / food.Reference);
-        if (!nutrition.IsFinite) throw new ArgumentException("This quantity is outside the supported range.");
+        var entry = SnapshotFood(date, meal, food, serving, quantity, referenceNutrition);
         using var transaction = local.BeginTransaction();
-        InsertEntry(transaction, new(0, date, meal, food.Name, serving.Label, quantity, nutrition)
-        {
-            FoodId = food.Id,
-            FoodKind = food.Kind
-        });
+        InsertEntry(transaction, entry);
 
         using var recent = Cmd(local, """
             INSERT INTO recent_foods(food_id,kind,name,used) VALUES($id,$kind,$name,$time)
@@ -237,10 +250,21 @@ public sealed partial class Store : IDisposable
         transaction.Commit();
     }
 
-    void InsertEntry(SqliteTransaction transaction, DiaryEntry entry)
+    private static DiaryEntry SnapshotFood(string date, string meal, Food food, Serving serving, double quantity,
+        Nutrients referenceNutrition)
+    {
+        double factor = quantity * serving.Amount / food.Reference;
+        if (!double.IsFinite(quantity) || quantity <= 0 || !double.IsFinite(factor) || factor <= 0)
+            throw new ArgumentException("This serving or quantity is outside the supported range.");
+        var nutrition = referenceNutrition.Scale(factor);
+        if (!nutrition.IsFinite) throw new ArgumentException("This quantity is outside the supported range.");
+        return new(0, date, meal, food.Name, serving.Label, quantity, nutrition) { FoodId = food.Id, FoodKind = food.Kind };
+    }
+
+    void InsertEntry(SqliteTransaction transaction, DiaryEntry entry, string table = "entries")
     {
         using var command = Cmd(local,
-            $"INSERT INTO entries(day,meal,name,serving,quantity,{Fields},food_id,food_kind,{HealthSnapshotFields}) VALUES($d,$m,$name,$s,$q,{Params},$fid,$kind,{HealthSnapshotParams})",
+            $"INSERT INTO {table}({EntryColumns}) VALUES($d,$m,$name,$s,$q,{Params},$fid,$kind,{HealthSnapshotParams})",
             ("$d", entry.Date), ("$m", entry.Meal), ("$name", entry.Name), ("$s", entry.Serving),
             ("$q", entry.Quantity), ("$fid", entry.FoodId), ("$kind", entry.FoodKind));
         command.Transaction = transaction;
@@ -250,17 +274,25 @@ public sealed partial class Store : IDisposable
     }
     public void ChangeEntry(DiaryServingEdit edit,string meal,Serving serving,double quantity)
     {
+        if (UpdateEntryPortion("entries", edit, meal, serving, quantity) != 1)
+            throw new InvalidOperationException("The diary entry could not be updated.");
+    }
+
+    private int UpdateEntryPortion(string table, DiaryServingEdit edit, string meal, Serving serving, double quantity,
+        SqliteTransaction? transaction = null)
+    {
         var row=edit.Original;var nutrition=edit.Calculate(serving,quantity);
         string nutrients = string.Join(",", Fields.Split(',').Select((field, index) => field + "=$n" + index));
         using var cmd = Cmd(local, $"""
-            UPDATE entries SET meal=$m,serving=$s,quantity=$q,food_id=$fid,food_kind=$kind,{nutrients},
+            UPDATE {table} SET meal=$m,serving=$s,quantity=$q,food_id=$fid,food_kind=$kind,{nutrients},
                 added_sugars=$added,oxalate=$oxalate,potassium=$potassium,phosphorus=$phosphorus,nutrient_sources=$sources
             WHERE id=$id AND day=$d
             """, ("$id", row.Id), ("$d", row.Date), ("$m", meal), ("$s", serving.Label), ("$q", quantity),
             ("$fid", edit.VerifiedFood?.Id ?? row.FoodId), ("$kind", edit.VerifiedFood?.Kind ?? row.FoodKind));
+        cmd.Transaction = transaction;
         AddNutrition(cmd, nutrition);
         AddHealthSnapshot(cmd, nutrition);
-        if (cmd.ExecuteNonQuery() != 1) throw new InvalidOperationException("The diary entry could not be updated.");
+        return cmd.ExecuteNonQuery();
     }
     public void RemoveEntry(long id)=>Execute(local,"DELETE FROM entries WHERE id=$id",("$id",id));
     public void CopyDay(string from,string to)=>Execute(local,$"INSERT INTO entries(day,meal,name,serving,quantity,{Fields},food_id,food_kind,{HealthSnapshotFields}) SELECT $to,meal,name,serving,quantity,{Fields},food_id,food_kind,{HealthSnapshotFields} FROM entries WHERE day=$from",("$from",from),("$to",to));

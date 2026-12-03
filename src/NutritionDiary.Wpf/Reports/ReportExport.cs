@@ -37,12 +37,15 @@ internal static class ReportExport
             using var page = document.GetPage(index);
             var image = new RenderTargetBitmap((int)Math.Ceiling(size.Width * dpi / 96), (int)Math.Ceiling(size.Height * dpi / 96),
                 dpi, dpi, PixelFormats.Pbgra32);
+            var background = new DrawingVisual();
+            using (var drawing = background.RenderOpen()) drawing.DrawRectangle(Brushes.White, null, new Rect(size));
+            image.Render(background);
             image.Render(page.Visual);
             return (image, new Rect(paper));
         }));
     }
 
-    static void SaveFile(string path, Action<Stream> write)
+    internal static void SaveFile(string path, Action<Stream> write)
     {
         string staging = Path.Combine(Path.GetDirectoryName(path)!, $".{Guid.NewGuid():N}.caloriesoft-report.tmp");
         try

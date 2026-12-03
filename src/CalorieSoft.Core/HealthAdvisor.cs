@@ -69,7 +69,11 @@ public sealed record NutrientSource(string Title, string? Url = null)
             ? new(Title, uri.AbsoluteUri) : null;
 }
 
-public sealed record NutrientSources(NutrientSource? AddedSugars, NutrientSource? Potassium, NutrientSource? Phosphorus);
+public sealed record NutrientSources(NutrientSource? AddedSugars, NutrientSource? Potassium, NutrientSource? Phosphorus)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public NutrientSource? AvailableCarbohydrate { get; init; }
+}
 
 public sealed record FoodHealthEvidence(string? Ingredients = null, HealthReference? LabelSource = null,
     HealthReference? OxalateSource = null, bool FromCatalogIdentity = false)

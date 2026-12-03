@@ -11,12 +11,27 @@
             <Setter Property="Background" Value="{DynamicResource WindowBackground}"/>
         </Style>
 
+        <Style x:Key="KeyboardFocusOutline" TargetType="Control">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Control">
+                        <Border BorderBrush="{DynamicResource Ink}" BorderThickness="2" CornerRadius="4" IsHitTestVisible="False">
+                            <Border BorderBrush="{DynamicResource Surface}" BorderThickness="1" CornerRadius="2"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="{x:Static SystemParameters.FocusVisualStyleKey}" TargetType="Control"
+               BasedOn="{StaticResource KeyboardFocusOutline}"/>
+
         <Style TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
             <Setter Property="Padding" Value="12,7"/>
             <Setter Property="Margin" Value="3"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusOutline}"/>
         </Style>
 
         <Style x:Key="DiaryDialogButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -54,12 +69,62 @@
             <Setter Property="Padding" Value="6"/>
             <Setter Property="Margin" Value="3"/>
             <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusOutline}"/>
         </Style>
 
         <Style TargetType="ComboBox" BasedOn="{StaticResource DefaultComboBoxStyle}">
             <Setter Property="Padding" Value="5"/>
             <Setter Property="Margin" Value="3"/>
             <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusOutline}"/>
+        </Style>
+
+        <Style x:Key="HealthCalendarDay" TargetType="CalendarDayButton">
+            <Setter Property="MinWidth" Value="29"/>
+            <Setter Property="MinHeight" Value="35"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CalendarDayButton">
+                        <Grid Background="Transparent">
+                            <Ellipse x:Name="DayCircle" Width="25" Height="25" HorizontalAlignment="Center"
+                                     VerticalAlignment="Center" StrokeThickness="1.25"/>
+                            <Ellipse x:Name="DayFocus" Width="28" Height="28" HorizontalAlignment="Center"
+                                     VerticalAlignment="Center" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" Visibility="Collapsed"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Rectangle x:Name="UnavailableDay" Fill="{DynamicResource MutedText}" Height="1"
+                                       Width="15" Visibility="Collapsed"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsInactive" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource MutedText}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="DayCircle" Property="Fill" Value="{DynamicResource RibbonHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsToday" Value="True">
+                                <Setter TargetName="DayCircle" Property="Stroke" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="DayCircle" Property="Fill" Value="{DynamicResource Accent}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="DayFocus" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsBlackedOut" Value="True">
+                                <Setter TargetName="UnavailableDay" Property="Visibility" Value="Visible"/>
+                                <Setter Property="Foreground" Value="{DynamicResource MutedText}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="HealthCalendar" TargetType="Calendar" BasedOn="{StaticResource DefaultCalendarStyle}">
+            <Setter Property="CalendarDayButtonStyle" Value="{StaticResource HealthCalendarDay}"/>
         </Style>
 
         <Style x:Key="FoodActionMenu" TargetType="ContextMenu">
@@ -179,7 +244,6 @@
             <Setter Property="Padding" Value="3"/>
             <Setter Property="Margin" Value="1"/>
             <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -215,7 +279,7 @@
             <Setter Property="Margin" Value="1"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusOutline}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">

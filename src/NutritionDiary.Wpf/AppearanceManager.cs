@@ -8,7 +8,11 @@ using Microsoft.Win32;
 namespace NutritionDiary.Wpf;
 
 internal enum AppearanceMode { Light, Dark, Windows }
-internal enum AppearanceSkin { CalorieSoft, Ocean, Plum }
+internal enum AppearanceSkin
+{
+    CalorieSoft, Ocean, Plum, Evergreen, Lagoon, Indigo, Rose, Copper, Amber, Sandstone, Graphite, Midnight,
+    CyberYellow, NeonSynth
+}
 
 internal sealed record AppearanceOptions(
     AppearanceMode Mode = AppearanceMode.Light,
@@ -29,6 +33,9 @@ internal sealed class AppearanceManager : IDisposable
     private (bool Dark, bool HighContrast, AppearanceSkin Skin)? applied;
 
     internal AppearanceOptions Saved { get; private set; }
+    internal bool IsDark => applied?.Dark == true;
+    internal bool UsesWindowsContrast => applied?.HighContrast == true;
+    internal event EventHandler? PaletteChanged;
 
     internal AppearanceManager(Application app, string path)
     {
@@ -128,6 +135,7 @@ internal sealed class AppearanceManager : IDisposable
             dictionaries[dictionaries.IndexOf(palette)] = next;
         palette = next;
         applied = selection;
+        PaletteChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void Dispose()

@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using System.Text;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -15,8 +16,13 @@ namespace NutritionDiary.Wpf;
 public partial class MainWindow : Window
 {
     public static RoutedUICommand OpenMainMenuCommand { get; } = new("Open main menu", nameof(OpenMainMenuCommand), typeof(MainWindow));
+    public static RoutedUICommand FocusLibrarySearchCommand { get; } = new("Find in library", nameof(FocusLibrarySearchCommand), typeof(MainWindow));
 
     FoodSearch? foodSearch;
+    RecallService? recallService;
+    RecallService? RecallsFor(Food food) => FoodRecallView.AppliesTo(food)
+        ? recallService ??= new RecallService(Path.Combine(Path.GetDirectoryName(S.LocalPath)!, "RecallNotices"))
+        : null;
     CancellationTokenSource? searchCancellation;
     readonly DispatcherTimer searchTimer=new(){Interval=TimeSpan.FromMilliseconds(350)};
     void SearchTextChanged(object sender,TextChangedEventArgs e){if(!ready||switchingLibrary)return;searchCancellation?.Cancel();searchTimer.Stop();searchTimer.Start();}
@@ -51,7 +57,10 @@ public partial class MainWindow : Window
     void MarkHeader(TreeViewItem item)
     {
         string label=item.Header is StackPanel panel&&panel.Tag is string original?original:item.Header?.ToString()??"";
-        if(!IsMarked(item)){item.Header=label;return;}
+        bool marked = IsMarked(item);
+        AutomationProperties.SetName(item, label);
+        AutomationProperties.SetItemStatus(item, marked ? "Favorite" : "");
+        if(!marked){item.Header=label;return;}
         var header=new StackPanel{Orientation=Orientation.Horizontal,Tag=label};
         var star=new TextBlock{Text="★",Margin=new Thickness(0,0,5,0)};
         star.SetResourceReference(TextBlock.ForegroundProperty,"FavoriteText");
@@ -187,6 +196,7 @@ public partial class MainWindow : Window
             AddLibraryMenuAction(menu, marked ? "Remove from Problem Foods" : "Mark as problem food", () => ChangeProblemMark(food, !marked));
             AddLibraryMenuAction(menu, "Food label…", () => EditFoodLabel(food, serving));
             AddLibraryMenuAction(menu, "View food details…", () => ShowFoodDetails(food, serving));
+            AddLibraryMenuAction(menu, "Compare foods…", () => OpenFoodComparison(food, serving, quantity));
         }
         else if (value is Activity activity)
         {
@@ -446,10 +456,11 @@ public partial class MainWindow : Window
         ready = true;
         RefreshDay();
         Search();
+        StartHealthReminders();
         releaseTimer.Start();
         _ = CheckCatalogReleases();
     });
-    void Window_Closed(object? sender,EventArgs e){ready=false;searchTimer.Stop();searchCancellation?.Cancel();foodSearch?.Cancel();releaseTimer.Stop();releaseTimer.Tick-=ReleaseTimer_Tick;releaseCancellation?.Cancel();StopDragScroll();dragScrollTimer.Tick-=DragScrollTick;store?.Dispose();}
+    void Window_Closed(object? sender,EventArgs e){ready=false;searchTimer.Stop();searchCancellation?.Cancel();foodSearch?.Cancel();releaseTimer.Stop();releaseTimer.Tick-=ReleaseTimer_Tick;releaseCancellation?.Cancel();StopDragScroll();dragScrollTimer.Tick-=DragScrollTick;StopHealthReminders();store?.Dispose();}
     void DayChanged(object sender,SelectionChangedEventArgs e)
     {
         if(!ready)return;
@@ -549,7 +560,31 @@ public partial class MainWindow : Window
         finally{if(ReferenceEquals(searchCancellation,cts))searchCancellation=null;}
     }
     void Search_Click(object sender,RoutedEventArgs e){if(ready)Run(Search);}
-    void Search_KeyDown(object sender,KeyEventArgs e){if(e.Key==Key.Enter&&ready){Run(Search);e.Handled=true;}}
+    void FocusLibrarySearch_Executed(object sender, ExecutedRoutedEventArgs e)
+    {
+        if (!ready) return;
+        if (!CatalogLibraryPane.IsVisible) SetLibrary(0);
+        SearchBox.Focus();
+        SearchBox.SelectAll();
+        e.Handled = true;
+    }
+
+    void Search_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (!ready) return;
+        if (e.Key == Key.Enter)
+        {
+            Run(Search);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Down && Keyboard.Modifiers == ModifierKeys.None &&
+                 LibraryTree.Items.OfType<TreeViewItem>().FirstOrDefault(item => item.IsEnabled) is { } first &&
+                 first.Focus())
+        {
+            first.IsSelected = true;
+            e.Handled = true;
+        }
+    }
     void FilterChanged(object sender,RoutedEventArgs e){if(ready&&!switchingLibrary)Run(Search);}
     void PreviewChanged(object sender,RoutedEventArgs e){if(ready)Preview();}
     void HealthAdvisor_Click(object sender, RoutedEventArgs e)
@@ -593,7 +628,25 @@ public partial class MainWindow : Window
         Preview();
         Status.Text = "Health profile saved locally.";
     }
-    void Preview(){if(FoodHealthButton!=null)FoodHealthButton.Visibility=healthProfile.HasFoodGuidance&&selectedFood!=null?Visibility.Visible:Visibility.Collapsed;if(selectedFood is not Food f||ServingBox.SelectedItem is not Serving s){FoodPreview.Text="";return;}try{var n=f.Nutrition.Scale(Number(QuantityBox.Text,"quantity",true)*s.Amount/f.Reference);FoodPreview.Text=$"{F(n.Calories)} Calories  •  Carbs {F(n.Carbs)} g  •  Fat {F(n.Fat)} g  •  Protein {F(n.Protein)} g\nFiber {F(n.Fiber)} g  •  Sodium {F(n.Sodium)} mg  •  Sugar {F(n.Sugar)} g  •  Saturated fat {F(n.SatFat)} g";}catch(ArgumentException){FoodPreview.Text="Enter a positive quantity.";}}
+    void Preview()
+    {
+        if (FoodHealthButton is not null)
+            FoodHealthButton.Visibility = healthProfile.HasFoodGuidance && selectedFood is not null ? Visibility.Visible : Visibility.Collapsed;
+        if (CompareFoodButton is not null)
+            CompareFoodButton.Visibility = selectedFood is not null ? Visibility.Visible : Visibility.Collapsed;
+        if (selectedFood is not Food food || ServingBox.SelectedItem is not Serving serving)
+        {
+            FoodPreview.Text = "";
+            return;
+        }
+        try
+        {
+            var nutrients = food.Nutrition.Scale(Number(QuantityBox.Text, "quantity", true) * serving.Amount / food.Reference);
+            FoodPreview.Text = $"{F(nutrients.Calories)} Calories  •  Carbs {F(nutrients.Carbs)} g  •  Fat {F(nutrients.Fat)} g  •  Protein {F(nutrients.Protein)} g\n" +
+                $"Fiber {F(nutrients.Fiber)} g  •  Sodium {F(nutrients.Sodium)} mg  •  Sugar {F(nutrients.Sugar)} g  •  Saturated fat {F(nutrients.SatFat)} g";
+        }
+        catch (ArgumentException) { FoodPreview.Text = "Enter a positive quantity."; }
+    }
     void AddFood_Click(object sender, RoutedEventArgs e)
     {
         if (!ready) return;
@@ -613,9 +666,10 @@ public partial class MainWindow : Window
         var intake = HealthIntegration.Convert(reference.Scale(quantity * serving.Amount / food.Reference));
         bool showFoodSafety = health.Safety is { Alerts.Count: > 0 } ||
             (food.Kind == "Branded" && health.Safety is { IngredientListUnavailable: true });
-        if (healthProfile.Enabled || health.IsTrigger || showFoodSafety || HealthAdvisor.ServingWarnings(intake).Count > 0)
+        var recalls = RecallsFor(food);
+        if (recalls is not null || healthProfile.Enabled || health.IsTrigger || showFoodSafety || HealthAdvisor.ServingWarnings(intake).Count > 0)
         {
-            var dialog = new FoodDropDialog(this, food, meal, S.Servings(food), serving, quantity, health);
+            var dialog = new FoodDropDialog(this, food, meal, S.Servings(food), serving, quantity, health, recalls: recalls);
             if (dialog.ShowDialog() != true) return;
             serving = dialog.SelectedServing;
             quantity = dialog.Quantity;
@@ -664,8 +718,21 @@ public partial class MainWindow : Window
     {
         var facts = S.HealthFacts(food);
         var nutrients = serving is null ? facts.Nutrition : facts.Nutrition.Scale(serving.Amount / food.Reference);
-        new FoodDetailsDialog(this, food, serving?.Label ?? food.Basis, nutrients, facts.Evidence).ShowDialog();
+        new FoodDetailsDialog(this, food, serving?.Label ?? food.Basis, nutrients, facts.Evidence, RecallsFor(food)).ShowDialog();
     }
+
+    private void CompareSelectedFood_Click(object sender, RoutedEventArgs e)
+    {
+        if (ready && selectedFood is Food food)
+            Run(() => OpenFoodComparison(food, ServingBox.SelectedItem as Serving, QuantityBox.Text));
+    }
+
+    private void OpenFoodComparison(Food food, Serving? serving, string quantity)
+    {
+        if (ready && foodSearch is not null)
+            new FoodComparisonWindow(this, S, foodSearch, food, serving, quantity).ShowDialog();
+    }
+
     static Nutrients NutritionPerServing(Food food, Serving? serving) =>
         serving is null ? food.Nutrition : food.Nutrition.Scale(serving.Amount / food.Reference);
     void EditEntry_Click(object sender,RoutedEventArgs e)
@@ -683,8 +750,21 @@ public partial class MainWindow : Window
     }
     void RemoveEntry_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{if(selectedEntry is DiaryEntry row&&MessageBox.Show(this,"Remove selected food?","Confirm",MessageBoxButton.YesNo)==MessageBoxResult.Yes){S.RemoveEntry(row.Id);RefreshDay();}});}
     void CopyDay_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{var d=new CopyDateDialog(this,Day.SelectedDate??DateTime.Today);if(d.ShowDialog()!=true)return;var from=d.SourceDate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);if(from==DateKey)throw new ArgumentException("Choose a different date.");S.CopyDay(from,DateKey);RefreshDay();Status.Text=$"Copied food entries from {d.SourceDate:dd MMM yyyy}.";});}
-    void WaterMinus_Click(object sender,RoutedEventArgs e){if(ready)Run(()=>{S.SetWater(DateKey,Math.Max(0,S.Water(DateKey)-1));RefreshTargets();});}
-    void WaterPlus_Click(object sender,RoutedEventArgs e){if(ready)Run(()=>{S.SetWater(DateKey,S.Water(DateKey)+1);RefreshTargets();});}
+    void WaterMinus_Click(object sender, RoutedEventArgs e) => ChangeWater(-1);
+    void WaterPlus_Click(object sender, RoutedEventArgs e) => ChangeWater(1);
+
+    private void ChangeWater(int change)
+    {
+        if (!ready) return;
+        Run(() =>
+        {
+            string date = DateKey;
+            int cups = (int)Math.Clamp((long)S.Water(date) + change, 0, int.MaxValue);
+            S.SetWater(date, cups);
+            RefreshTargets();
+            Status.Text = $"Water total is {cups} {(cups == 1 ? "cup" : "cups")} for the selected day.";
+        });
+    }
     void AddExercise_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{var name=Required(ExerciseName.Text,"exercise name");var activity=S.Activities(false).FirstOrDefault(a=>a.Name==name)??new Activity(0,name,true,null);var mins=Optional(ExerciseMinutes.Text,"minutes",true);var cal=Optional(ExerciseCalories.Text,"calories");if(!LogActivity(activity,mins,cal))return;ExerciseName.SelectedIndex=-1;ExerciseName.Text="";ExerciseMinutes.Clear();ExerciseCalories.Clear();});}
     void RemoveExercise_Click(object sender,RoutedEventArgs e){if(ready)Run(()=>{if(ExerciseGrid.SelectedItem is Exercise x){S.RemoveExercise(x.Id);RefreshDay();}});}
     void SaveCheckIn_Click(object sender, RoutedEventArgs e)
@@ -708,8 +788,32 @@ public partial class MainWindow : Window
             Status.Text = "Check-in saved.";
         });
     }
-    static readonly (string Key,string Label,string Unit,bool Minimum)[] Goals=[("calorie_target","Calories","Calories",false),("carb_target","Carbs","g",false),("fat_target","Fat","g",false),("protein_target","Protein","g",false),("fiber_target","Fibre","g",true),("exercise_target","Exercise","min",true),("water_target","Fluid","cups",true)];
-    void Target_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{var fields=Goals.Select(g=>(g.Key,$"{(g.Key=="calorie_target"?g.Label:$"{g.Label} ({g.Unit})")} — {(g.Minimum?"minimum":"budget")}; blank = unset",S.Goal(g.Key)?.ToString(CultureInfo.CurrentCulture)??"")).Append(("exercise_credit_percent","Exercise budget adjustment % (0 fixed, 50 partial, 100 full; active energy only)",EnergyBalance.Adjustment(S.Goal("exercise_credit_percent")).ToString(CultureInfo.CurrentCulture)));var d=new InputDialog(this,"Configure daily targets",fields);if(d.ShowDialog()!=true)return;var values=Goals.Select(g=>(g.Key,Optional(d.Get(g.Key),g.Label,true))).ToList();var pct=Optional(d.Get("exercise_credit_percent"),"exercise adjustment")??0;if(pct>100)throw new ArgumentException("Enter an adjustment from 0 to 100 percent.");values.Add(("exercise_credit_percent",pct));S.SetGoals(values);RefreshTargets();});}
+    static readonly IReadOnlyList<DailyTargetDefinition> Goals = DailyTargetDefinition.All;
+    void Target_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ready) return;
+        Run(() =>
+        {
+            const string creditKey = "exercise_credit_percent";
+            var fields = Goals.Select(goal =>
+            {
+                string unit = goal.Key == "calorie_target" ? "" : $" ({goal.Unit})";
+                string label = $"{goal.Label} {(goal.Minimum ? "minimum" : "budget")}{unit}. Leave blank to unset.";
+                return (goal.Key, label, S.Goal(goal.Key)?.ToString(CultureInfo.CurrentCulture) ?? "");
+            }).Append((creditKey, "Exercise credit percentage (0 to 100, active Calories only)",
+                EnergyBalance.Adjustment(S.Goal(creditKey)).ToString(CultureInfo.CurrentCulture)));
+
+            var dialog = new InputDialog(this, "Configure daily targets", fields);
+            if (dialog.ShowDialog() != true) return;
+            var values = Goals.Select(goal => (goal.Key, Optional(dialog.Get(goal.Key), goal.Label, true))).ToList();
+            double credit = Optional(dialog.Get(creditKey), "exercise adjustment") ?? 0;
+            if (credit > 100) throw new ArgumentException("Enter an adjustment from 0 to 100 percent.");
+            values.Add((creditKey, credit));
+            S.SetGoals(values);
+            RefreshTargets();
+            Status.Text = "Daily targets saved.";
+        });
+    }
     void RefreshCalorieBudget(double? value,double? baseGoal,List<Exercise> exercises)
     {
         double pct=EnergyBalance.Adjustment(S.Goal("exercise_credit_percent"));
@@ -728,32 +832,26 @@ public partial class MainWindow : Window
     }
     void RefreshTargets()
     {
-        var n=Nutrients.Sum(entries.Select(x=>x.Nutrition));var ex=S.Exercises(DateKey);var water=S.Water(DateKey);WaterCount.Text=water.ToString(CultureInfo.CurrentCulture);
+        string date = DateKey;
+        var nutrition = Nutrients.Sum(entries.Select(entry => entry.Nutrition));
+        var exercises = S.Exercises(date);
+        int water = S.Water(date);
+        WaterCount.Text = water.ToString(CultureInfo.CurrentCulture);
+        RefreshCalorieBudget(nutrition.Calories, S.Goal("calorie_target"), exercises);
+
         var fibre = DiaryFibreTotal.From(entries);
-        double?[] current=[n.Calories,n.Carbs,n.Fat,n.Protein,fibre.Grams,ex.Sum(x=>x.Minutes),water];TargetBars.Children.Clear();
-        RefreshCalorieBudget(n.Calories,S.Goal("calorie_target"),ex);
-        for(int i=1;i<Goals.Length;i++){
-            var g=Goals[i];var goal=S.Goal(g.Key);var value=current[i];if(i==6){FluidStatus.Text=$"Fluid: {water} cups"+(goal is double wt?$" / {F(wt)} cups minimum ({F(Math.Max(0,wt-water))} remaining)":" • no target set");continue;}
-            string? coverage = g.Key == "fiber_target" ? fibre.CoverageNote : null;
-            var grid=new Grid{Margin=new Thickness(0,1,0,1)};grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(66)});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(172)});
-            var label=new TextBlock{Text=g.Label,FontSize=12,VerticalAlignment=VerticalAlignment.Center};grid.Children.Add(label);
-            var bar=new ProgressBar{Height=10,Minimum=0,Maximum=100,Value=goal is double t&&value is double v?Math.Clamp(v/t*100,0,100):0,Margin=new Thickness(4,0,7,0),Opacity=(goal is null||value is null)?0.45:1};
-            bar.SetResourceReference(ForegroundProperty, coverage is not null ? "WarningText" :
-                goal is double budget && value is double used && !g.Minimum && used > budget ? "DangerText" : "Accent");
-            bar.SetResourceReference(BackgroundProperty,"ProgressTrack");
-            Grid.SetColumn(bar,1);grid.Children.Add(bar);
-            string status = goal is double target ? $"{F(value)} / {F(target)} {g.Unit}" : $"{F(value)} {g.Unit}";
-            if (coverage is not null) status += " • partial";
-            else if (goal is double limit)
-                status += value is not double actual ? " • unknown" : actual > limit && !g.Minimum ? $" • {F(actual-limit)} over" :
-                    actual >= limit && g.Minimum ? " • met" : $" • {F(Math.Max(0,limit-actual))} left";
-            string tooltip = coverage is null ? status : $"{status}\n{coverage}";
-            var txt=new TextBlock{Text=status,FontSize=11,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,ToolTip=tooltip};Grid.SetColumn(txt,2);grid.Children.Add(txt);TargetBars.Children.Add(grid);
-            if (coverage is not null)
-            {
-                bar.ToolTip = tooltip;
-                txt.SetResourceReference(TextBlock.ForegroundProperty, "WarningText");
-            }
+        double?[] current = [nutrition.Calories, nutrition.Carbs, nutrition.Fat, nutrition.Protein, fibre.Grams,
+            exercises.Sum(exercise => exercise.Minutes), water];
+        for (int index = 1; index < Goals.Count; index++)
+        {
+            var goal = Goals[index];
+            string? coverage = goal.Key == "fiber_target" ? fibre.CoverageNote : null;
+            if (TargetTiles.Children.Count < index)
+                TargetTiles.Children.Add(goal.Key == "water_target"
+                    ? new DailyTargetTile(goal.Label, goal.Unit, WaterMinus_Click, WaterPlus_Click)
+                    : new DailyTargetTile(goal.Label, goal.Unit));
+            var tile = (DailyTargetTile)TargetTiles.Children[index - 1];
+            tile.Show(DailyTargetReading.Create(current[index], S.Goal(goal.Key), goal.Minimum, coverage));
         }
     }
     double? ExerciseWeight(){var current=S.CheckInFor(DateKey).Weight;if(current is >0)return current;return S.CheckIns().Where(x=>string.CompareOrdinal(x.Date,DateKey)<=0&&x.Weight is >0).Select(x=>x.Weight).FirstOrDefault();}
@@ -843,7 +941,7 @@ public partial class MainWindow : Window
 
     void Exit_Click(object sender, RoutedEventArgs e) => Close();
 
-    void Help_Click(object sender,RoutedEventArgs e)=>MessageBox.Show(this,"Keyboard shortcuts\nAlt+F File | Alt+E Edit | Alt+V View | Alt+T Tools | Alt+H Help\nUse the arrow keys, Enter, and Esc to navigate menus. Press F1 for help.\n\nUse the menu bar or ribbon to open diary tools, reports, and preferences. Choose Foods, Exercise, Custom Foods or Custom Exercises on the ribbon. Browse categories or search the selected library. Double-click or right-click a food in the library for meal, favorite, and custom-food actions. Use Food label to record added sugars, potassium, phosphorus, and ingredients from packaging. Expand Nutrient sources in Nutrition Facts to see the source of each amount. USDA installs and refreshes bring in available nutrient values and branded ingredient lists. Tools > Update database also provides Health Canada and UK CoFID nutrient data. Open Problem Foods to find foods you’ve marked for your own tolerance. You can also drag a food or exercise to its diary section. Open Saved Meals and choose Save from diary to name a meal from the selected day. To reuse it, go to the date you want, right-click the saved meal, and choose a meal or snack. Choose Add to diary to change the number of portions, or drag the saved meal to a diary section. Use Diary layout or right-click a diary column header to customize columns and snack groups. Choose Print diary or press Ctrl+P to preview, print, or save a diary PDF. Use Targets to set your own budgets and minimums. Exercise logging distinguishes active and total/unknown Calories. Selected activities support adult MET estimates. Targets can optionally credit active Calories. Fixed budget is the default. Open Charts & reports to explore or export your diary history. Open Health Advisor to choose conditions and review guidance for a diary date or food portion. Use its Food safety tab to enable dietary and ingredient alerts. Use Check-ins to record daytime fatigue and joint symptoms. Health checks flag high-fructose corn syrup when the label lists it and added-sugar grams are unavailable. Open Health Dashboard from the ribbon or Tools to see condition trends. Choose Food and check-in history to review meals, symptoms and lab results by date. Use Appearance to choose a mode and color theme. Check current product labels for legacy foods.","CalorieSoft v0.6.9");
+    void Help_Click(object sender,RoutedEventArgs e)=>MessageBox.Show(this,"Keyboard shortcuts\nAlt+F File | Alt+E Edit | Alt+V View | Alt+T Tools | Alt+H Help\nCtrl+F Find in library | Shift+F10 Open the selected item menu\nIn library search, press Enter to search and Down Arrow to move to the first result.\nUse the arrow keys, Enter, and Esc to navigate menus. Press F1 for help.\n\nUse the menu bar or ribbon to open diary tools, reports, and preferences. Choose Foods, Exercise, Custom Foods or Custom Exercises on the ribbon. Browse categories or search the selected library. Double-click or right-click a food in the library for meal, favorite, and custom-food actions. Select Compare foods to compare portions and find alternatives from the same category or by search. Use Food label to record added sugars, potassium, phosphorus, and ingredients from packaging. Expand Nutrient sources in Nutrition Facts to see the source of each amount. USDA installs and refreshes bring in available nutrient values and branded ingredient lists. Tools > Update database includes Australia AFCD, Health Canada and UK CoFID. Select a source in Foods to search its catalog. Open Problem Foods to find foods you’ve marked for your own tolerance. You can also drag a food or exercise to its diary section. Open Saved Meals and choose Save from diary to name a meal from the selected day. To reuse it, go to the date you want, right-click the saved meal, and choose a meal or snack. Choose Add to diary to change the number of portions, or drag the saved meal to a diary section. Open Meal planner from the ribbon or Tools to draft a date with foods or Saved Meals. Drag foods or saved meals into Draft foods to choose portions. Right-click a draft food to remove it. Review projected food targets, then choose Add plan to diary when ready. Use Diary layout or right-click a diary column header to customize columns and snack groups. Choose Print diary or press Ctrl+P to preview, print, or save a diary PDF. Use Targets to set your budgets and minimums. Under Food Calories, daily target rings show the percentage and amount left or over. Windows contrast themes apply to the rings and focus outlines. Exercise logging distinguishes active and total/unknown Calories. Selected activities support adult MET estimates. Targets can optionally credit active Calories. Fixed budget is the default. Open Charts & reports to explore or export your diary history. Open Health Advisor to choose conditions and review guidance for a diary date or food portion. Use its Food safety tab to enable dietary and ingredient alerts. For a branded food, expand Recall check in Add Food or View food details and choose Refresh notices. Use Check-ins to record daytime fatigue and joint symptoms. Health checks flag high-fructose corn syrup when the label lists it and added-sugar grams are unavailable. Open Health Dashboard from the ribbon or Tools to see condition trends. Choose Food and check-in history to review meals, symptoms and lab results by date. Choose Health records for lab trends, medication changes, attachments, and a printable report. Drop files onto the Documents tab to attach them. Double-click a PDF to preview it. Lab report previews have a View graph action. Open Health schedule from Tools or Health Dashboard for appointments and reminders. Press Delete in the schedule to review removal of the selected event. Use Appearance to choose Light, Dark, or Windows mode and preview a color theme from the gallery. Tab to the gallery and use the arrow keys to browse themes. Check current product labels for legacy foods.","CalorieSoft v0.6.20");
     static string Csv(string v){if(v.Length>0&&"=+-@\t\r".Contains(v[0]))v="'"+v;return "\""+v.Replace("\"","\"\"")+"\"";}
     void Export_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{var dialog=new SaveFileDialog{Filter="CSV file (*.csv)|*.csv",FileName=$"diary-{DateKey}.csv"};if(dialog.ShowDialog(this)!=true)return;using var w=new StreamWriter(dialog.FileName,false,new UTF8Encoding(true));w.WriteLine("Date,Meal,Food,Serving,Quantity,Calories,Carbs_g,Fat_g,Protein_g,Fiber_g,SaturatedFat_g,Cholesterol_mg,Sodium_mg,Sugar_g,Calcium_mg");foreach(var x in entries){w.WriteLine(string.Join(",",new[]{Csv(x.Date),Csv(x.Meal),Csv(x.Name),Csv(x.Serving),x.Quantity.ToString("R",CultureInfo.InvariantCulture)}.Concat(x.Nutrition.Values().Select(v=>v?.ToString("R",CultureInfo.InvariantCulture)??""))));}Status.Text="Food diary exported.";});}
 }

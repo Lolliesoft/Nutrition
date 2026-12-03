@@ -126,7 +126,7 @@ internal static class ReportLayout
         return grid;
     }
 
-    internal static FrameworkElement Swatch(string label, string brushKey, PlotStyle style)
+    internal static FrameworkElement Swatch(string label, string brushKey, PlotStyle style, PlotMarker marker = PlotMarker.Circle)
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 1, 14, 1) };
         Shape mark;
@@ -137,8 +137,20 @@ internal static class ReportLayout
         }
         else if (style == PlotStyle.Points)
         {
-            mark = new Ellipse { Width = 7, Height = 7 };
-            mark.SetResourceReference(Shape.FillProperty, brushKey);
+            mark = marker is PlotMarker.Diamond or PlotMarker.Square
+                ? new Rectangle { Width = 7, Height = 7 }
+                : new Ellipse { Width = 7, Height = 7 };
+            if (marker == PlotMarker.Diamond)
+            {
+                mark.RenderTransformOrigin = new Point(0.5, 0.5);
+                mark.RenderTransform = new RotateTransform(45);
+            }
+            if (marker == PlotMarker.Hollow)
+            {
+                mark.StrokeThickness = 1.3;
+                mark.SetResourceReference(Shape.StrokeProperty, brushKey);
+            }
+            else mark.SetResourceReference(Shape.FillProperty, brushKey);
         }
         else
         {
