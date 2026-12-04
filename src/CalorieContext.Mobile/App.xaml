@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.App">
+    <Application.Resources>
+        <Color x:Key="Plum">#3B203E</Color>
+        <Color x:Key="Blush">#F7EBF4</Color>
+        <Color x:Key="Paper">#FFFBFE</Color>
+        <Color x:Key="Night">#1D161F</Color>
+        <Color x:Key="Ink">#261C28</Color>
+        <Color x:Key="MutedInk">#635464</Color>
+        <Color x:Key="MutedLight">#D3BDD0</Color>
+
+        <Style TargetType="Label">
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}" />
+            <Setter Property="FontSize" Value="16" />
+        </Style>
+        <Style x:Key="Caption" TargetType="Label">
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MutedInk}, Dark={StaticResource MutedLight}}" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style TargetType="ContentPage" ApplyToDerivedTypes="True">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Paper}, Dark={StaticResource Night}}" />
+            <Setter Property="SafeAreaEdges" Value="All" />
+        </Style>
+        <Style x:Key="ActionButton" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Plum}, Dark={StaticResource Blush}}" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=White, Dark={StaticResource Plum}}" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="MinimumHeightRequest" Value="48" />
+            <Setter Property="CornerRadius" Value="12" />
+        </Style>
+        <Style TargetType="Button" BasedOn="{StaticResource ActionButton}" />
+        <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource ActionButton}">
+            <Setter Property="BackgroundColor" Value="Transparent" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Plum}, Dark={StaticResource Blush}}" />
+        </Style>
+        <Style TargetType="Entry">
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}" />
+            <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource MutedInk}, Dark={StaticResource MutedLight}}" />
+        </Style>
+        <Style TargetType="Picker">
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}" />
+            <Setter Property="TitleColor" Value="{AppThemeBinding Light={StaticResource MutedInk}, Dark={StaticResource MutedLight}}" />
+        </Style>
+        <Style TargetType="SearchBar">
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}" />
+            <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource MutedInk}, Dark={StaticResource MutedLight}}" />
+        </Style>
+    </Application.Resources>
+</Application>

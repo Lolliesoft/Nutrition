@@ -6,6 +6,21 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## CalorieContext v0.7.0 for Android
+
+The development builds include a local food diary, manual entries, and an offline catalog of 7,793 USDA SR Legacy foods. Catalog amounts are recorded per 100 g and scaled to the logged portion. [USDA FoodData Central datasets](https://fdc.nal.usda.gov/download-datasets/)
+
+Use a .NET 10 SDK with the `maui-android` workload, Android SDK platform 36, and JDK 21. Open [CalorieContext.Mobile.csproj](src/CalorieContext.Mobile/CalorieContext.Mobile.csproj) in Visual Studio, or build it from the repository root.
+
+```powershell
+$project = 'src/CalorieContext.Mobile/CalorieContext.Mobile.csproj'
+dotnet build $project -c Debug
+dotnet publish $project -c Release
+dotnet publish $project -c Release -p:AndroidPackageFormats=apk
+```
+
+The Debug APK is under `src/CalorieContext.Mobile/bin/Debug/net10.0-android`. The Release commands produce an Android App Bundle and a Release APK under `src/CalorieContext.Mobile/bin/Release/net10.0-android/publish`. Use the `-Signed.apk` for local testing on a 64-bit device or emulator running Android 7.0 or later. The default signature is a development key. Google Play distribution requires the app's upload key. [Android publishing and signing](https://learn.microsoft.com/en-us/dotnet/maui/android/deployment/publish-cli?view=net-maui-10.0)
+
 # CalorieContext v0.6.30 — SQLite security update
 
 The Windows app and database tests use Microsoft.Data.Sqlite 10.0.15, which brings in the updated SQLite runtime for [CVE-2025-6965](https://github.com/advisories/GHSA-2m69-gcr7-jv3q).

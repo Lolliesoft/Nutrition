@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.FoodSearchPage"
+             Title="Add food">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Padding="20,12,20,12" RowSpacing="10">
+        <SearchBar x:Name="SearchBox" AutomationId="FoodSearch" Placeholder="Search foods" TextChanged="QueryChanged" />
+        <Label Grid.Row="1" Text="USDA FoodData Central" Style="{StaticResource Caption}" />
+        <Label Grid.Row="2" x:Name="SearchStatus" Text="Loading foods…" Style="{StaticResource Caption}" />
+        <CollectionView Grid.Row="3" x:Name="Results" SelectionMode="Single" SelectionChanged="FoodSelected">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:CatalogFood">
+                    <Border Margin="0,0,0,8" Padding="14,10" StrokeThickness="0" StrokeShape="RoundRectangle 12"
+                            BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}">
+                        <VerticalStackLayout Spacing="3">
+                            <Label Text="{Binding Name}" FontAttributes="Bold" />
+                            <Label Text="{Binding Energy}" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <Button Grid.Row="4" Text="Enter food manually" AutomationId="ManualFood" Clicked="ManualFoodClicked" />
+    </Grid>
+</ContentPage>

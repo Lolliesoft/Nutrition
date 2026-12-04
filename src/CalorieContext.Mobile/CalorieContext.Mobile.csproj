@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <OutputType>Exe</OutputType>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <MauiXamlInflator>SourceGen</MauiXamlInflator>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ApplicationTitle>CalorieContext</ApplicationTitle>
+    <ApplicationId>com.lolliesoft.caloriecontext</ApplicationId>
+    <ApplicationDisplayVersion>0.7.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <AndroidPackageFormats>apk</AndroidPackageFormats>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../CalorieContext.Core/CalorieContext.Core.csproj" />
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <MauiIcon Include="../NutritionDiary.Wpf/Assets/caloriecontext-icon.png" Link="caloriecontext_icon.png" />
+    <MauiSplashScreen Include="../NutritionDiary.Wpf/Assets/caloriecontext-icon.png" Link="launch_icon.png" Color="#3B203E" BaseSize="128,128" />
+    <MauiAsset Include="Resources/Raw/usda-sr-legacy.tsv" LogicalName="usda-sr-legacy.tsv" />
+  </ItemGroup>
+</Project>
