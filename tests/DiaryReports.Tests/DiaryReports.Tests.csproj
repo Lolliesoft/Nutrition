@@ -11,6 +11,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/DiaryEntry.cs" Link="Mobile/DiaryEntry.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.cs" Link="Mobile/DiaryStore.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryTargets.cs" Link="Mobile/DiaryTargets.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/NutritionFact.cs" Link="Mobile/NutritionFact.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/WindowsBackupReader.cs" Link="Mobile/WindowsBackupReader.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Models.cs" Link="Models.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryLayout.cs" Link="DiaryLayout.cs" />

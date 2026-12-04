@@ -21,28 +21,41 @@ public partial class EntryPage : ContentPage
         this.original = original;
         InitializeComponent();
 
-        Title = original is null ? "Log food" : "Edit entry";
+        Title = original is not null ? "Edit entry" : food is not null ? "Food details" : "Log food";
         MealPicker.ItemsSource = original is not null && !DiaryEntry.Meals.Contains(original.Meal)
             ? DiaryEntry.Meals.Append(original.Meal).ToArray()
             : DiaryEntry.Meals.ToArray();
         MealPicker.SelectedItem = original?.Meal ?? DiaryEntry.Meals[0];
         DeleteButton.IsVisible = original is not null;
+        if (original is null)
+        {
+            Grid.SetColumn(SaveButton, 0);
+            Grid.SetColumnSpan(SaveButton, 2);
+        }
 
         if (food is not null)
         {
             CatalogFields.IsVisible = true;
+            PortionShortcuts.IsVisible = true;
+            CatalogSource.IsVisible = true;
+            Facts.IsVisible = true;
             FoodName.Text = food.Name;
-            Portion.Text = (original?.Grams ?? 100).ToString(CultureInfo.CurrentCulture);
+            if (original is null)
+                SaveButton.Text = "Add to diary";
+            SetAmount(Portion, original?.Grams ?? 100);
         }
         else
         {
             ManualFields.IsVisible = true;
-            FoodName.IsVisible = false;
+            Grid.SetColumn(MealFields, 0);
+            Grid.SetColumnSpan(MealFields, 2);
+            FoodHeading.IsVisible = original is not null;
             if (original is not null)
             {
                 NameInput.MaxLength = Math.Max(NameInput.MaxLength, original.Name.Length);
-                ImportedPortion.Text = original.PortionDescription;
-                ImportedPortion.IsVisible = original.Serving is not null;
+                FoodName.Text = original.Name;
+                Facts.IsVisible = true;
+                Facts.ShowPortion(original.PortionDescription, original.Nutrition, previouslyLogged: true);
             }
             if (!RequiresCalories)
             {
@@ -59,13 +72,23 @@ public partial class EntryPage : ContentPage
 
     private void PortionChanged(object? sender, TextChangedEventArgs e)
     {
-        if (food is null || !TryAmount(e.NewTextValue, out var grams) || grams <= 0)
-        {
-            Preview.Text = string.Empty;
+        if (food is null)
             return;
+
+        bool valid = TryAmount(e.NewTextValue, out var grams) && grams > 0;
+        SaveButton.IsEnabled = valid;
+        Facts.ShowPortion(valid ? $"{NutritionFact.FormatNumber(grams)} g" : null, valid ? CatalogNutrition(food, grams) : null);
+        FormError.Text = "Enter a portion greater than zero grams.";
+        FormError.IsVisible = !valid;
+    }
+
+    private void ShortcutClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: string grams })
+        {
+            Portion.Text = grams;
+            Portion.Unfocus();
         }
-        var portion = CatalogNutrition(food, grams);
-        Preview.Text = $"{Nutrition.FormatCalories(portion.Calories)}\nProtein {Nutrition.FormatGrams(portion.Protein)} · Carbs {Nutrition.FormatGrams(portion.Carbs)} · Fat {Nutrition.FormatGrams(portion.Fat)}";
     }
 
     private Nutrition CatalogNutrition(CatalogFood item, double grams) =>
@@ -109,7 +132,11 @@ public partial class EntryPage : ContentPage
                 ShowError("Enter zero or more grams for each macro, or leave its field blank.");
                 return;
             }
-            entry = new(id, day, meal, name, original?.Grams, original?.FoodId, new Nutrition(calories, protein, carbs, fat))
+            var nutrition = new Nutrition(calories, protein, carbs, fat)
+            {
+                Details = original?.Nutrition.Details ?? default
+            };
+            entry = new(id, day, meal, name, original?.Grams, original?.FoodId, nutrition)
             {
                 Serving = original?.Serving,
                 Quantity = original?.Quantity

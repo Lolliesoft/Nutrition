@@ -2,10 +2,15 @@ namespace CalorieContext.Mobile;
 
 internal readonly record struct Nutrition(double? Calories, double? Protein, double? Carbs, double? Fat)
 {
+    internal NutritionDetails Details { get; init; }
+
     internal Nutrition ForGrams(double grams)
     {
         var factor = grams / 100;
-        return new(Calories * factor, Protein * factor, Carbs * factor, Fat * factor);
+        return new(Calories * factor, Protein * factor, Carbs * factor, Fat * factor)
+        {
+            Details = Details.Scale(factor)
+        };
     }
 
     internal static Nutrition Total(IReadOnlyList<DiaryEntry> entries) => new(
@@ -29,6 +34,16 @@ internal readonly record struct Nutrition(double? Calories, double? Protein, dou
 
     internal static string FormatGrams(double? amount) => amount is double known ? $"{known:0.#} g" : "—";
     internal static string FormatCalories(double? amount) => amount is double known ? $"{known:0.#} kcal" : "—";
+}
+
+internal readonly record struct NutritionDetails(
+    double? SaturatedFat, double? TransFat, double? Cholesterol, double? Sodium, double? Fiber, double? TotalSugars,
+    double? AddedSugars, double? VitaminD, double? Calcium, double? Iron, double? Potassium, double? Phosphorus)
+{
+    internal NutritionDetails Scale(double factor) => new(
+        SaturatedFat * factor, TransFat * factor, Cholesterol * factor, Sodium * factor, Fiber * factor,
+        TotalSugars * factor, AddedSugars * factor, VitaminD * factor, Calcium * factor, Iron * factor,
+        Potassium * factor, Phosphorus * factor);
 }
 
 internal sealed record DiaryEntry(long Id, DateOnly Day, string Meal, string Name, double? Grams,

@@ -6,9 +6,11 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
-## CalorieContext v0.7.1 for Android
+## CalorieContext v0.7.2 for Android
 
 The development builds include a local food diary, manual entries, and an offline catalog of 7,793 USDA SR Legacy foods. Catalog amounts are recorded per 100 g and scaled to the logged portion. [USDA FoodData Central datasets](https://fdc.nal.usda.gov/download-datasets/)
+
+Choose a catalog food to see its Nutrition Facts. The label updates with the portion and saves those amounts when you log the food. Earlier diary entries display the amounts that were recorded with them. A dash means an amount is unavailable. [FDA Daily Values](https://www.fda.gov/food/nutrition-facts-label/daily-value-nutrition-and-supplement-facts-labels)
 
 On Windows, use **File → Backup and restore → Create backup**. Copy the ZIP to the Android device and open **⋮ → Import Windows backup** from the food diary. Review the date range and counts, then choose whether to include calorie, protein, carb, and fat targets. The import adds food diary entries and skips entries already imported from Windows.
 

@@ -34,17 +34,41 @@ internal sealed class FoodCatalog
     {
         await using var stream = await FileSystem.OpenAppPackageFileAsync("usda-sr-legacy.tsv");
         using var reader = new StreamReader(stream);
+        var facts = await LoadNutritionDetailsAsync().ConfigureAwait(false);
         await reader.ReadLineAsync().ConfigureAwait(false);
         var catalog = new List<CatalogFood>();
         while (await reader.ReadLineAsync().ConfigureAwait(false) is { } row)
         {
             var fields = row.Split('\t');
+            int id = int.Parse(fields[0], CultureInfo.InvariantCulture);
             var nutrition = new Nutrition(double.Parse(fields[2], CultureInfo.InvariantCulture),
-                ParseAmount(fields[3]), ParseAmount(fields[4]), ParseAmount(fields[5]));
-            catalog.Add(new CatalogFood(int.Parse(fields[0], CultureInfo.InvariantCulture), fields[1], nutrition));
+                ParseAmount(fields[3]), ParseAmount(fields[4]), ParseAmount(fields[5]))
+            {
+                Details = facts.GetValueOrDefault(id)
+            };
+            catalog.Add(new CatalogFood(id, fields[1], nutrition));
         }
         return catalog;
     }
 
-    private static double? ParseAmount(string text) => text.Length == 0 ? null : double.Parse(text, CultureInfo.InvariantCulture);
+    private static async Task<Dictionary<int, NutritionDetails>> LoadNutritionDetailsAsync()
+    {
+        await using var stream = await FileSystem.OpenAppPackageFileAsync("usda-sr-legacy-facts.tsv");
+        using var reader = new StreamReader(stream);
+        await reader.ReadLineAsync().ConfigureAwait(false);
+        var facts = new Dictionary<int, NutritionDetails>();
+        while (await reader.ReadLineAsync().ConfigureAwait(false) is { } row)
+        {
+            var fields = row.Split('\t');
+            int id = int.Parse(fields[0], CultureInfo.InvariantCulture);
+            facts.Add(id, new NutritionDetails(
+                ParseAmount(fields[1]), ParseAmount(fields[2]), ParseAmount(fields[3]), ParseAmount(fields[4]),
+                ParseAmount(fields[5]), ParseAmount(fields[6]), ParseAmount(fields[7]), ParseAmount(fields[8]),
+                ParseAmount(fields[9]), ParseAmount(fields[10]), ParseAmount(fields[11]), ParseAmount(fields[12])));
+        }
+        return facts;
+    }
+
+    private static double? ParseAmount(string text) =>
+        text is "" or "-" ? null : double.Parse(text, CultureInfo.InvariantCulture);
 }

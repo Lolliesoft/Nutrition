@@ -1,54 +1,81 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.EntryPage">
-    <ScrollView>
-        <VerticalStackLayout Padding="20,14,20,20" Spacing="14">
-            <Label x:Name="FoodName" FontSize="25" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
-            <VerticalStackLayout Spacing="4">
-                <Label Text="Meal" Style="{StaticResource Caption}" />
-                <Picker x:Name="MealPicker" AutomationId="Meal" SemanticProperties.Description="Meal" />
+    <ContentPage.Resources>
+        <Style x:Key="PortionShortcut" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="MinimumHeightRequest" Value="44" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="20,14,20,14" Spacing="12">
+                <VerticalStackLayout x:Name="FoodHeading" Spacing="4">
+                    <Label x:Name="FoodName" FontSize="25" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                    <Label x:Name="CatalogSource" Text="USDA FoodData Central · SR Legacy" Style="{StaticResource Caption}"
+                           IsVisible="False" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="ManualFields" IsVisible="False" Spacing="10">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Food name" Style="{StaticResource Caption}" />
+                        <Entry x:Name="NameInput" AutomationId="ManualName" MaxLength="150" SemanticProperties.Description="Food name" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Spacing="4">
+                        <Label x:Name="CaloriesLabel" Text="Calories for this portion (kcal)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="CaloriesInput" AutomationId="ManualCalories" Keyboard="Numeric" MaxLength="10"
+                               SemanticProperties.Description="Calories for this portion in kilocalories" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Protein (g, optional)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="ProteinInput" AutomationId="ManualProtein" Keyboard="Numeric" MaxLength="10"
+                               SemanticProperties.Description="Protein in grams, optional" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Carbs (g, optional)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="CarbsInput" AutomationId="ManualCarbs" Keyboard="Numeric" MaxLength="10"
+                               SemanticProperties.Description="Carbs in grams, optional" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Fat (g, optional)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="FatInput" AutomationId="ManualFat" Keyboard="Numeric" MaxLength="10"
+                               SemanticProperties.Description="Fat in grams, optional" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+                <local:NutritionFactsView x:Name="Facts" IsVisible="False" />
             </VerticalStackLayout>
+        </ScrollView>
 
-            <VerticalStackLayout x:Name="CatalogFields" IsVisible="False" Spacing="8">
-                <Label Text="Portion (g)" Style="{StaticResource Caption}" />
-                <Entry x:Name="Portion" AutomationId="PortionGrams" Keyboard="Numeric" MaxLength="10"
-                       SemanticProperties.Description="Portion in grams" TextChanged="PortionChanged" />
-                <Label x:Name="Preview" AutomationId="NutritionPreview" />
+        <Border Grid.Row="1" StrokeThickness="0" StrokeShape="RoundRectangle 18,18,0,0"
+                BackgroundColor="{AppThemeBinding Light=White, Dark=#251D27}" Padding="20,12,20,12">
+            <VerticalStackLayout Spacing="8">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <VerticalStackLayout x:Name="CatalogFields" IsVisible="False" Spacing="2">
+                        <Label Text="Portion (g)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="Portion" AutomationId="PortionGrams" Keyboard="Numeric" MaxLength="10"
+                               MinimumHeightRequest="44" SemanticProperties.Description="Portion in grams"
+                               TextChanged="PortionChanged" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout x:Name="MealFields" Grid.Column="1" Spacing="2">
+                        <Label Text="Meal" Style="{StaticResource Caption}" />
+                        <Picker x:Name="MealPicker" AutomationId="Meal" MinimumHeightRequest="44"
+                                SemanticProperties.Description="Meal" />
+                    </VerticalStackLayout>
+                </Grid>
+                <Grid x:Name="PortionShortcuts" ColumnDefinitions="*,*,*" ColumnSpacing="6" IsVisible="False">
+                    <Button Text="50 g" CommandParameter="50" Style="{StaticResource PortionShortcut}" Clicked="ShortcutClicked" />
+                    <Button Grid.Column="1" Text="100 g" CommandParameter="100" Style="{StaticResource PortionShortcut}" Clicked="ShortcutClicked" />
+                    <Button Grid.Column="2" Text="150 g" CommandParameter="150" Style="{StaticResource PortionShortcut}" Clicked="ShortcutClicked" />
+                </Grid>
+                <Label x:Name="FormError" AutomationId="EntryError" Style="{StaticResource Caption}" IsVisible="False" />
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                    <Button x:Name="DeleteButton" Text="Delete entry" AutomationId="DeleteEntry" Style="{StaticResource SecondaryButton}"
+                            IsVisible="False" Clicked="DeleteClicked" />
+                    <Button x:Name="SaveButton" Grid.Column="1" Text="Save entry" AutomationId="SaveEntry" Clicked="SaveClicked" />
+                </Grid>
             </VerticalStackLayout>
-
-            <VerticalStackLayout x:Name="ManualFields" IsVisible="False" Spacing="10">
-                <Label x:Name="ImportedPortion" Style="{StaticResource Caption}" IsVisible="False" />
-                <VerticalStackLayout Spacing="4">
-                    <Label Text="Food name" Style="{StaticResource Caption}" />
-                    <Entry x:Name="NameInput" AutomationId="ManualName" MaxLength="150" SemanticProperties.Description="Food name" />
-                </VerticalStackLayout>
-                <VerticalStackLayout Spacing="4">
-                    <Label x:Name="CaloriesLabel" Text="Calories for this portion (kcal)" Style="{StaticResource Caption}" />
-                    <Entry x:Name="CaloriesInput" AutomationId="ManualCalories" Keyboard="Numeric" MaxLength="10"
-                           SemanticProperties.Description="Calories for this portion in kilocalories" />
-                </VerticalStackLayout>
-                <VerticalStackLayout Spacing="4">
-                    <Label Text="Protein (g, optional)" Style="{StaticResource Caption}" />
-                    <Entry x:Name="ProteinInput" AutomationId="ManualProtein" Keyboard="Numeric" MaxLength="10"
-                           SemanticProperties.Description="Protein in grams, optional" />
-                </VerticalStackLayout>
-                <VerticalStackLayout Spacing="4">
-                    <Label Text="Carbs (g, optional)" Style="{StaticResource Caption}" />
-                    <Entry x:Name="CarbsInput" AutomationId="ManualCarbs" Keyboard="Numeric" MaxLength="10"
-                           SemanticProperties.Description="Carbs in grams, optional" />
-                </VerticalStackLayout>
-                <VerticalStackLayout Spacing="4">
-                    <Label Text="Fat (g, optional)" Style="{StaticResource Caption}" />
-                    <Entry x:Name="FatInput" AutomationId="ManualFat" Keyboard="Numeric" MaxLength="10"
-                           SemanticProperties.Description="Fat in grams, optional" />
-                </VerticalStackLayout>
-            </VerticalStackLayout>
-
-            <Label x:Name="FormError" AutomationId="EntryError" Style="{StaticResource Caption}" IsVisible="False" />
-            <Button Text="Save entry" AutomationId="SaveEntry" Clicked="SaveClicked" />
-            <Button x:Name="DeleteButton" Text="Delete entry" AutomationId="DeleteEntry" Style="{StaticResource SecondaryButton}"
-                    IsVisible="False" Clicked="DeleteClicked" />
-        </VerticalStackLayout>
-    </ScrollView>
+        </Border>
+    </Grid>
 </ContentPage>

@@ -1,14 +1,16 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
 internal sealed class DiaryStore(string databasePath)
 {
-    private const long SchemaVersion = 1;
+    private const long SchemaVersion = 2;
     private const string InsertEntry = """
-        INSERT INTO entries (day, meal, name, grams, food_id, calories, protein, carbs, fat, serving, quantity)
-        VALUES ($day, $meal, $name, $grams, $food, $calories, $protein, $carbs, $fat, $serving, $quantity);
+        INSERT INTO entries (day, meal, name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details)
+        VALUES ($day, $meal, $name, $grams, $food, $calories, $protein, $carbs, $fat, $serving, $quantity, $details);
         """;
     private readonly string connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ToString();
 
@@ -17,7 +19,7 @@ internal sealed class DiaryStore(string databasePath)
         using var db = Open();
         using var command = db.CreateCommand();
         command.CommandText = """
-            SELECT id, meal, name, grams, food_id, calories, protein, carbs, fat, serving, quantity
+            SELECT id, meal, name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details
             FROM entries WHERE day = $day ORDER BY id;
             """;
         command.Parameters.AddWithValue("$day", DayKey(day));
@@ -25,9 +27,12 @@ internal sealed class DiaryStore(string databasePath)
         var entries = new List<DiaryEntry>();
         while (reader.Read())
         {
+            var nutrition = new Nutrition(Amount(reader, 5), Amount(reader, 6), Amount(reader, 7), Amount(reader, 8))
+            {
+                Details = ReadDetails(reader, 11)
+            };
             entries.Add(new DiaryEntry(reader.GetInt64(0), day, reader.GetString(1), reader.GetString(2),
-                Amount(reader, 3), reader.IsDBNull(4) ? null : reader.GetInt32(4),
-                new Nutrition(Amount(reader, 5), Amount(reader, 6), Amount(reader, 7), Amount(reader, 8)))
+                Amount(reader, 3), reader.IsDBNull(4) ? null : reader.GetInt32(4), nutrition)
             {
                 Serving = reader.IsDBNull(9) ? null : reader.GetString(9),
                 Quantity = Amount(reader, 10)
@@ -43,7 +48,7 @@ internal sealed class DiaryStore(string databasePath)
         command.CommandText = entry.Id == 0 ? InsertEntry : """
             UPDATE entries SET meal = $meal, name = $name, grams = $grams, food_id = $food,
                 calories = $calories, protein = $protein, carbs = $carbs, fat = $fat,
-                serving = $serving, quantity = $quantity
+                serving = $serving, quantity = $quantity, nutrition_details = $details
             WHERE id = $id AND day = $day;
             """;
         WriteEntry(command, entry);
@@ -119,7 +124,25 @@ internal sealed class DiaryStore(string databasePath)
         command.Parameters.AddWithValue("$fat", (object?)entry.Nutrition.Fat ?? DBNull.Value);
         command.Parameters.AddWithValue("$serving", (object?)entry.Serving ?? DBNull.Value);
         command.Parameters.AddWithValue("$quantity", (object?)entry.Quantity ?? DBNull.Value);
+        var details = entry.Nutrition.Details;
+        command.Parameters.AddWithValue("$details", details == default
+            ? DBNull.Value
+            : JsonSerializer.Serialize(details, DiaryJsonContext.Default.NutritionDetails));
         command.ExecuteNonQuery();
+    }
+
+    private static NutritionDetails ReadDetails(SqliteDataReader reader, int column)
+    {
+        if (reader.IsDBNull(column))
+            return default;
+        try
+        {
+            return JsonSerializer.Deserialize(reader.GetString(column), DiaryJsonContext.Default.NutritionDetails);
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException("The diary contains unreadable nutrition details.", error);
+        }
     }
 
     internal void Delete(DiaryEntry entry)
@@ -158,14 +181,20 @@ internal sealed class DiaryStore(string databasePath)
         using var transaction = db.BeginTransaction();
         command.Transaction = transaction;
         var version = (long)command.ExecuteScalar()!;
-        if (version == SchemaVersion)
-        {
-            transaction.Commit();
-            return;
-        }
-        if (version != 0)
+        if (version is < 0 or > SchemaVersion)
             throw new InvalidDataException("This diary requires a newer version of CalorieContext.");
+        if (version == 0)
+            UpgradeLegacyDiary(command);
+        if (version < 2)
+        {
+            command.CommandText = $"ALTER TABLE entries ADD COLUMN nutrition_details TEXT; PRAGMA user_version = {SchemaVersion};";
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
 
+    private static void UpgradeLegacyDiary(SqliteCommand command)
+    {
         command.CommandText = "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'entries';";
         bool hasDiary = command.ExecuteScalar() is not null;
         if (hasDiary)
@@ -209,11 +238,14 @@ internal sealed class DiaryStore(string databasePath)
             command.ExecuteNonQuery();
         }
 
-        command.CommandText = $"CREATE INDEX entries_day ON entries (day); PRAGMA user_version = {SchemaVersion};";
+        command.CommandText = "CREATE INDEX entries_day ON entries (day);";
         command.ExecuteNonQuery();
-        transaction.Commit();
     }
 
     private static string DayKey(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     private static double? Amount(SqliteDataReader reader, int column) => reader.IsDBNull(column) ? null : reader.GetDouble(column);
 }
+
+[JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(NutritionDetails))]
+internal sealed partial class DiaryJsonContext : JsonSerializerContext;
