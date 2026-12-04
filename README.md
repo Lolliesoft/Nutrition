@@ -6,6 +6,10 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+# CalorieContext v0.6.30 — SQLite security update
+
+The Windows app and database tests use Microsoft.Data.Sqlite 10.0.15, which brings in the updated SQLite runtime for [CVE-2025-6965](https://github.com/advisories/GHSA-2m69-gcr7-jv3q).
+
 # CalorieContext v0.6.29 — Auto-hide ribbon recovery
 
 In Auto-hide mode, the upper-right arrow reveals the ribbon. Switch tabs or use the options arrow to select **Always show ribbon** and pin it open. **Ctrl+F1** also restores the full ribbon.
@@ -45,11 +49,11 @@ Use **Update app** on the ribbon for Windows application releases. The updater c
 Set the version in `CalorieContext.Wpf.csproj`. Publish the Windows x64 build, then package that folder with PowerShell 7. The framework-dependent build uses the .NET 10 Desktop Runtime on Windows x64.
 
 ```powershell
-dotnet publish src/NutritionDiary.Wpf/CalorieContext.Wpf.csproj -c Release -r win-x64 --self-contained false -o publish/CalorieContext-v0.6.29-Windows-x64
-./tools/package_windows_release.ps1 -PublishedDirectory publish/CalorieContext-v0.6.29-Windows-x64
+dotnet publish src/NutritionDiary.Wpf/CalorieContext.Wpf.csproj -c Release -r win-x64 --self-contained false -o publish/CalorieContext-v0.6.30-Windows-x64
+./tools/package_windows_release.ps1 -PublishedDirectory publish/CalorieContext-v0.6.30-Windows-x64
 ```
 
-Attach `CalorieContext_v0.6.29_Windows-x64.zip` to a stable GitHub release with tag `v0.6.29`. For each later release, use its version in both places. The ZIP contains the complete publish folder with the executable at its root.
+Attach `CalorieContext_v0.6.30_Windows-x64.zip` to a stable GitHub release with tag `v0.6.30`. For each later release, use its version in both places. The ZIP contains the complete publish folder with the executable at its root.
 
 # CalorieContext v0.6.22 — Calendar connection recovery
 
