@@ -2,7 +2,7 @@ namespace CalorieContext.Mobile;
 
 public partial class NutritionFactsView : ContentView
 {
-    private readonly List<(NutritionFact Fact, Label Amount, Label Percent)> rows = [];
+    private readonly List<(NutritionFact Fact, Span Amount, Label Percent)> rows = [];
 
     public NutritionFactsView()
     {
@@ -18,7 +18,9 @@ public partial class NutritionFactsView : ContentView
         CaloriesAmount.Text = NutritionFact.FormatNumber(portion?.Calories);
         foreach (var (fact, amount, percent) in rows)
         {
-            (amount.Text, percent.Text) = fact.Format(portion);
+            var (formattedAmount, formattedPercent) = fact.Format(portion);
+            amount.Text = $" {formattedAmount}";
+            percent.Text = formattedPercent;
         }
     }
 
@@ -30,28 +32,29 @@ public partial class NutritionFactsView : ContentView
 
     private void AddRows(VerticalStackLayout section, IEnumerable<NutritionFact> facts)
     {
+        var dailyValueStyle = (Style)Resources["DailyValueCell"];
         foreach (var fact in facts)
         {
             var line = new BoxView { HeightRequest = 1 };
-            line.SetAppThemeColor(BoxView.ColorProperty, Color.FromArgb("#D9CAD7"), Color.FromArgb("#59485C"));
+            line.SetAppThemeColor(BoxView.ColorProperty, Color.FromArgb("#776F69"), Color.FromArgb("#91877F"));
             section.Children.Add(line);
 
             FontAttributes weight = fact.Emphasis ? FontAttributes.Bold : FontAttributes.None;
-            var name = new Label { Text = fact.Name, FontSize = 14, FontAttributes = weight,
-                Margin = new Thickness(10 * fact.Indent, 0, 0, 0), VerticalOptions = LayoutOptions.Center };
-            var amount = new Label { FontSize = 14, HorizontalTextAlignment = TextAlignment.End,
-                VerticalOptions = LayoutOptions.Center };
-            var percent = new Label { FontSize = 14, FontAttributes = weight, HorizontalTextAlignment = TextAlignment.End,
-                VerticalOptions = LayoutOptions.Center };
+            var amount = new Span();
+            var nutrient = new Label
+            {
+                FontSize = 14,
+                FormattedText = new FormattedString { Spans = { new Span { Text = fact.Name, FontAttributes = weight }, amount } },
+                Padding = new Thickness(12 + 10 * fact.Indent, 4, 8, 4),
+                VerticalTextAlignment = TextAlignment.Center
+            };
+            var percent = new Label { Style = dailyValueStyle, FontSize = 14, FontAttributes = weight };
             var row = new Grid
             {
-                ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto), new(new GridLength(46))],
-                ColumnSpacing = 6,
-                Padding = new Thickness(12, 4)
+                ColumnDefinitions = [new(GridLength.Star), new(new GridLength(60))]
             };
-            row.Add(name);
-            row.Add(amount, 1, 0);
-            row.Add(percent, 2, 0);
+            row.Add(nutrient);
+            row.Add(percent, 1, 0);
             section.Children.Add(row);
             rows.Add((fact, amount, percent));
         }

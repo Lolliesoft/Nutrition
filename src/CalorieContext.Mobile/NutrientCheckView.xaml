@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.NutrientCheckView">
+    <VerticalStackLayout Spacing="6">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Label x:Name="Summary" Style="{StaticResource Caption}" VerticalOptions="Center" />
+            <Button x:Name="WhyButton" Grid.Column="1" Text="Why?"
+                    Style="{StaticResource SecondaryButton}" Clicked="WhyClicked" />
+        </Grid>
+        <VerticalStackLayout x:Name="Details" IsVisible="False" Spacing="7" Padding="0,2,0,6">
+            <Label x:Name="DiaryDate" Style="{StaticResource Caption}" />
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="5">
+                <Label x:Name="LoggedCaption" />
+                <Label x:Name="LoggedAmount" Grid.Column="1" HorizontalTextAlignment="End" />
+                <Label Grid.Row="1" Text="This portion" />
+                <Label x:Name="PortionAmount" Grid.Row="1" Grid.Column="1" HorizontalTextAlignment="End" />
+                <Label x:Name="ProjectedCaption" Grid.Row="2" FontAttributes="Bold" />
+                <Label x:Name="ProjectedAmount" Grid.Row="2" Grid.Column="1" FontAttributes="Bold" HorizontalTextAlignment="End" />
+            </Grid>
+            <Grid x:Name="TargetRow" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <Label x:Name="TargetCaption" />
+                <Label x:Name="DailyTarget" Grid.Column="1" HorizontalTextAlignment="End" />
+            </Grid>
+            <Label x:Name="Coverage" Style="{StaticResource Caption}" />
+            <Label x:Name="Outcome" Style="{StaticResource Caption}" />
+        </VerticalStackLayout>
+    </VerticalStackLayout>
+</ContentView>

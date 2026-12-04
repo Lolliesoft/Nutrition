@@ -67,15 +67,23 @@ internal sealed class DiaryStore(string databasePath)
         using var command = db.CreateCommand();
         command.CommandText = """
             SELECT MAX(CASE WHEN key = 'health_advisor_enabled' THEN value END),
-                   MAX(CASE WHEN key = 'health_sodium_target_mg' THEN value END)
+                   MAX(CASE WHEN key = 'health_sodium_target_mg' THEN value END),
+                   MAX(CASE WHEN key = 'health_saturated_fat_enabled' THEN value END),
+                   MAX(CASE WHEN key = 'health_saturated_fat_target_g' THEN value END)
             FROM settings
-            WHERE key IN ('health_advisor_enabled', 'health_sodium_target_mg')
+            WHERE key IN ('health_advisor_enabled', 'health_sodium_target_mg',
+                          'health_saturated_fat_enabled', 'health_saturated_fat_target_g')
                 AND typeof(value) IN ('integer', 'real');
             """;
         using var row = command.ExecuteReader();
         row.Read();
-        double? target = EnergyBalance.Known(Amount(row, 1));
-        return new HealthAdvisorSettings(Amount(row, 0) == 1, target is > 0 ? target : null);
+        return new HealthAdvisorSettings(ReadCheck(0, 1), ReadCheck(2, 3));
+
+        NutrientCheckSettings ReadCheck(int enabledColumn, int targetColumn)
+        {
+            double? target = EnergyBalance.Known(Amount(row, targetColumn));
+            return new NutrientCheckSettings(Amount(row, enabledColumn) == 1, target is > 0 ? target : null);
+        }
     }
 
     internal void SaveHealthAdvisorSettings(HealthAdvisorSettings settings)
@@ -84,11 +92,14 @@ internal sealed class DiaryStore(string databasePath)
         using var command = db.CreateCommand();
         command.CommandText = """
             INSERT INTO settings (key, value)
-            VALUES ('health_advisor_enabled', $enabled), ('health_sodium_target_mg', $target)
+            VALUES ('health_advisor_enabled', $sodiumEnabled), ('health_sodium_target_mg', $sodiumTarget),
+                   ('health_saturated_fat_enabled', $saturatedFatEnabled), ('health_saturated_fat_target_g', $saturatedFatTarget)
             ON CONFLICT (key) DO UPDATE SET value = excluded.value;
             """;
-        command.Parameters.AddWithValue("$enabled", settings.Enabled ? 1 : 0);
-        command.Parameters.AddWithValue("$target", settings.SodiumTarget.GetValueOrDefault());
+        command.Parameters.AddWithValue("$sodiumEnabled", settings.Sodium.Enabled ? 1 : 0);
+        command.Parameters.AddWithValue("$sodiumTarget", settings.Sodium.Target.GetValueOrDefault());
+        command.Parameters.AddWithValue("$saturatedFatEnabled", settings.SaturatedFat.Enabled ? 1 : 0);
+        command.Parameters.AddWithValue("$saturatedFatTarget", settings.SaturatedFat.Target.GetValueOrDefault());
         command.ExecuteNonQuery();
     }
 

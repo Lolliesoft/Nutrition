@@ -14,15 +14,33 @@
                                    SemanticProperties.HeadingLevel="Level1" />
                             <Label Text="See how a portion changes the selected day's sodium total." Style="{StaticResource Caption}" />
                         </VerticalStackLayout>
-                        <Switch x:Name="EnabledSwitch" Grid.Column="1" VerticalOptions="Center"
+                        <Switch x:Name="SodiumSwitch" Grid.Column="1" VerticalOptions="Center"
                                 AutomationId="SodiumChecksEnabled" SemanticProperties.Description="Enable sodium checks"
                                 OnColor="{AppThemeBinding Light={StaticResource Plum}, Dark={StaticResource Blush}}" />
                     </Grid>
                 </Border>
                 <VerticalStackLayout Spacing="4">
                     <Label Text="Daily sodium target (mg, optional)" Style="{StaticResource Caption}" />
-                    <Entry x:Name="TargetInput" AutomationId="SodiumTargetInput" Keyboard="Numeric" MaxLength="10"
+                    <Entry x:Name="SodiumTarget" AutomationId="SodiumTargetInput" Keyboard="Numeric" MaxLength="10"
                            MinimumHeightRequest="48" SemanticProperties.Description="Daily sodium target in milligrams, optional" />
+                </VerticalStackLayout>
+                <Border BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}"
+                        StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="14,10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                            <Label Text="Saturated fat checks" FontAttributes="Bold" FontSize="19"
+                                   SemanticProperties.HeadingLevel="Level1" />
+                            <Label Text="See how a portion changes the selected day's saturated fat total." Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Switch x:Name="SaturatedFatSwitch" Grid.Column="1" VerticalOptions="Center"
+                                AutomationId="SaturatedFatChecksEnabled" SemanticProperties.Description="Enable saturated fat checks"
+                                OnColor="{AppThemeBinding Light={StaticResource Plum}, Dark={StaticResource Blush}}" />
+                    </Grid>
+                </Border>
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Daily saturated fat target (g, optional)" Style="{StaticResource Caption}" />
+                    <Entry x:Name="SaturatedFatTarget" AutomationId="SaturatedFatTargetInput" Keyboard="Numeric" MaxLength="10"
+                           MinimumHeightRequest="48" SemanticProperties.Description="Daily saturated fat target in grams, optional" />
                 </VerticalStackLayout>
                 <Label x:Name="SettingsError" Style="{StaticResource Caption}" IsVisible="False" />
             </VerticalStackLayout>

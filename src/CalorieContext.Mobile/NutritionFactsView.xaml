@@ -2,19 +2,30 @@
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="CalorieContext.Mobile.NutritionFactsView">
+    <ContentView.Resources>
+        <Color x:Key="AmountsLight">#FDE8BE</Color>
+        <Color x:Key="AmountsDark">#372F23</Color>
+        <Style x:Key="DailyValueCell" TargetType="Label">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#E7D9EC, Dark=#3E334B}" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}" />
+            <Setter Property="Padding" Value="4,4,12,4" />
+            <Setter Property="HorizontalTextAlignment" Value="End" />
+            <Setter Property="VerticalTextAlignment" Value="Center" />
+        </Style>
+    </ContentView.Resources>
     <Border Stroke="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}" StrokeThickness="1"
             StrokeShape="RoundRectangle 6" BackgroundColor="{AppThemeBinding Light=White, Dark=#251D27}" Padding="0">
         <VerticalStackLayout>
             <Label Text="Nutrition Facts" FontSize="32" FontAttributes="Bold" Margin="12,6,12,3"
                    SemanticProperties.HeadingLevel="Level2" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Padding="12,6"
-                  BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}">
+                  BackgroundColor="{AppThemeBinding Light=#D9EFFB, Dark=#263D4B}">
                 <Label Text="Serving size" FontAttributes="Bold" VerticalOptions="Center" />
                 <Label x:Name="ServingSize" Grid.Column="1" AutomationId="FactsServing" FontAttributes="Bold"
                        HorizontalTextAlignment="End" VerticalOptions="Center" />
             </Grid>
             <BoxView HeightRequest="6" Color="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}" />
-            <VerticalStackLayout Padding="12,5,12,3">
+            <VerticalStackLayout Padding="12,5,12,3" BackgroundColor="{AppThemeBinding Light=#F7C6DC, Dark=#493041}">
                 <Label x:Name="AmountHeading" Text="Amount for this portion" FontSize="12" FontAttributes="Bold" />
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <Label Text="Calories" FontAttributes="Bold" FontSize="26" VerticalOptions="Center" />
@@ -23,17 +34,20 @@
                 </Grid>
             </VerticalStackLayout>
             <BoxView HeightRequest="4" Color="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}" />
-            <Label Text="% Daily Value*" FontSize="12" FontAttributes="Bold" Margin="12,5"
-                   HorizontalTextAlignment="End" />
-            <VerticalStackLayout x:Name="MainRows" />
+            <Label Text="% Daily Value*" FontSize="12" FontAttributes="Bold" Padding="8,5,12,5"
+                   Style="{StaticResource DailyValueCell}" HorizontalOptions="End" />
+            <VerticalStackLayout x:Name="MainRows"
+                                 BackgroundColor="{AppThemeBinding Light={StaticResource AmountsLight}, Dark={StaticResource AmountsDark}}" />
             <BoxView HeightRequest="4" Color="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}" />
-            <Button x:Name="VitaminsButton" Text="Show vitamins and minerals" AutomationId="VitaminsButton"
-                    Style="{StaticResource SecondaryButton}" Clicked="VitaminsClicked"
-                    HorizontalOptions="Start" Padding="12,0" FontSize="14" />
-            <VerticalStackLayout x:Name="VitaminRows" IsVisible="False" />
+            <VerticalStackLayout BackgroundColor="{AppThemeBinding Light={StaticResource AmountsLight}, Dark={StaticResource AmountsDark}}">
+                <Button x:Name="VitaminsButton" Text="Show vitamins and minerals" AutomationId="VitaminsButton"
+                        Style="{StaticResource SecondaryButton}" Clicked="VitaminsClicked"
+                        HorizontalOptions="Start" Padding="12,0" FontSize="14" />
+                <VerticalStackLayout x:Name="VitaminRows" IsVisible="False" />
+            </VerticalStackLayout>
             <Label Text="* Percent Daily Values use U.S. FDA references for this portion. A dash means the amount is unavailable."
-                   Style="{StaticResource Caption}" FontSize="12" Padding="12,7,12,9"
-                   BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" />
+                   FontSize="12" Padding="12,7,12,9"
+                   BackgroundColor="{AppThemeBinding Light=#DCDDDF, Dark=#34373B}" />
         </VerticalStackLayout>
     </Border>
 </ContentView>

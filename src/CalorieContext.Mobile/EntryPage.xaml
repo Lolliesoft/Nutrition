@@ -44,7 +44,13 @@
                                SemanticProperties.Description="Fat in grams, optional" />
                     </VerticalStackLayout>
                 </VerticalStackLayout>
-                <local:SodiumCheckView x:Name="HealthChecks" IsVisible="False" />
+                <Border x:Name="HealthChecks" IsVisible="False"
+                        BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" StrokeThickness="0"
+                        StrokeShape="RoundRectangle 14" Padding="14,8">
+                    <VerticalStackLayout x:Name="HealthCheckRows">
+                        <Label Text="Health checks" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    </VerticalStackLayout>
+                </Border>
                 <local:NutritionFactsView x:Name="Facts" IsVisible="False" />
             </VerticalStackLayout>
         </ScrollView>

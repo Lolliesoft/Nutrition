@@ -9,8 +9,8 @@ public partial class EntryPage : ContentPage
     private readonly DateOnly day;
     private readonly CatalogFood? food;
     private readonly DiaryEntry? original;
-    private LoggedSodium? loggedSodium;
-    private double? sodiumTarget;
+    private NutrientCheckView? sodiumCheck;
+    private NutrientCheckView? saturatedFatCheck;
     private bool RequiresCalories => original is null || original.Nutrition.Calories.HasValue;
     private bool saving;
 
@@ -35,7 +35,7 @@ public partial class EntryPage : ContentPage
         }
 
         if (food is not null || original is not null)
-            LoadSodiumCheck();
+            LoadHealthChecks();
 
         if (food is not null)
         {
@@ -60,7 +60,7 @@ public partial class EntryPage : ContentPage
                 FoodName.Text = original.Name;
                 Facts.IsVisible = true;
                 Facts.ShowPortion(original.PortionDescription, original.Nutrition, previouslyLogged: true);
-                UpdateSodiumCheck(original.Nutrition.Details.Sodium);
+                UpdateHealthChecks(original.Nutrition.Details);
             }
             if (!RequiresCalories)
             {
@@ -84,34 +84,46 @@ public partial class EntryPage : ContentPage
         Nutrition? nutrition = valid ? CatalogNutrition(food, grams) : null;
         SaveButton.IsEnabled = valid;
         Facts.ShowPortion(valid ? $"{NutritionFact.FormatNumber(grams)} g" : null, nutrition);
-        UpdateSodiumCheck(nutrition?.Details.Sodium, valid);
+        UpdateHealthChecks(nutrition?.Details ?? default, valid);
         FormError.Text = "Enter a portion greater than zero grams.";
         FormError.IsVisible = !valid;
     }
 
-    private void LoadSodiumCheck()
+    private void LoadHealthChecks()
     {
         HealthAdvisorSettings settings = default;
+        IReadOnlyList<DiaryEntry>? entries = null;
         try
         {
             settings = diary.ReadHealthAdvisorSettings();
-            if (settings.Enabled)
-            {
-                loggedSodium = LoggedSodium.ForDay(diary.ReadDay(day), original?.Id);
-                sodiumTarget = settings.SodiumTarget;
-            }
+            if (settings.Sodium.Enabled || settings.SaturatedFat.Enabled)
+                entries = diary.ReadDay(day);
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
-            if (settings.Enabled)
-                HealthChecks.ShowUnavailable();
+            // Enabled checks can show that diary totals are unavailable while the food remains editable.
         }
+
+        if (settings.Sodium.Enabled)
+            sodiumCheck = AddCheck(AdvisorNutrient.Sodium, settings.Sodium.Target, entries);
+        if (settings.SaturatedFat.Enabled)
+            saturatedFatCheck = AddCheck(AdvisorNutrient.SaturatedFat, settings.SaturatedFat.Target, entries);
+
+        HealthChecks.IsVisible = sodiumCheck is not null || saturatedFatCheck is not null;
     }
 
-    private void UpdateSodiumCheck(double? sodium, bool validPortion = true)
+    private NutrientCheckView AddCheck(AdvisorNutrient nutrient, double? target, IReadOnlyList<DiaryEntry>? entries)
     {
-        if (loggedSodium is { } logged)
-            HealthChecks.Show(new SodiumCheck(logged, sodium, sodiumTarget), day, validPortion);
+        LoggedNutrient? logged = entries is null ? null : LoggedNutrient.ForDay(entries, nutrient, original?.Id);
+        var view = new NutrientCheckView(nutrient, logged, target, day);
+        HealthCheckRows.Add(view);
+        return view;
+    }
+
+    private void UpdateHealthChecks(NutritionDetails portion, bool validPortion = true)
+    {
+        sodiumCheck?.Show(portion, validPortion);
+        saturatedFatCheck?.Show(portion, validPortion);
     }
 
     private void ShortcutClicked(object? sender, EventArgs e)
