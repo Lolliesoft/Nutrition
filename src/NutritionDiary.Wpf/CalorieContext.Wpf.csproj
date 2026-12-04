@@ -7,20 +7,22 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>0.6.20</Version>
-    <AssemblyName>CalorieSoft</AssemblyName>
-    <Product>CalorieSoft</Product>
-    <Company>CalorieSoft</Company>
-    <Title>CalorieSoft</Title>
-    <ApplicationIcon>Assets\caloriesoft.ico</ApplicationIcon>
+    <Version>0.6.29</Version>
+    <AssemblyName>CalorieContext</AssemblyName>
+    <Product>CalorieContext</Product>
+    <Company>CalorieContext</Company>
+    <Title>CalorieContext</Title>
+    <ApplicationIcon>Assets\caloriecontext.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\CalorieSoft.Core\CalorieSoft.Core.csproj" />
+    <ProjectReference Include="..\CalorieContext.Core\CalorieContext.Core.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
     <PackageReference Include="DocumentFormat.OpenXml" Version="3.2.0" />
     <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
     <None Update="Data\catalog.sqlite" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Resource Include="Assets\caloriesoft-logo.png" />
-    <Resource Include="Assets\caloriesoft.ico" />
+    <Resource Include="Assets\caloriecontext.ico" />
+    <Resource Include="Assets\caloriecontext-icon.png" />
+    <Resource Include="Assets\caloriecontext-splash.png" />
+    <Resource Include="Assets\caloriecontext-heartbeat-frames.png" />
   </ItemGroup>
 </Project>

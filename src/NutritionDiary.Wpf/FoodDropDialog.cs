@@ -1,4 +1,4 @@
-using CalorieSoft.Core;
+using CalorieContext.Core;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;

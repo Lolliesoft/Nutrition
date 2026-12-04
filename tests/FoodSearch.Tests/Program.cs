@@ -1,7 +1,7 @@
 using Microsoft.Data.Sqlite;
 using NutritionDiary.Wpf;
 using System.Security.Cryptography;
-var dir=Path.Combine(Path.GetTempPath(),"caloriesoft search é # &-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(dir);
+var dir=Path.Combine(Path.GetTempPath(),"caloriecontext search é # &-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(dir);
 try{
     var catalog=Path.Combine(dir,"catalog.sqlite");var local=Path.Combine(dir,"diary.sqlite");
     void Exec(string path,string sql){using var c=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=path,Pooling=false}.ToString());c.Open();using var q=c.CreateCommand();q.CommandText=sql;q.ExecuteNonQuery();}

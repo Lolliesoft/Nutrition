@@ -13,5 +13,5 @@
     <Compile Include="../../src/NutritionDiary.Wpf/Models.cs" Link="Models.cs" />
     <None Include="../../src/NutritionDiary.Wpf/Data/catalog.sqlite" Link="catalog.sqlite" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <ItemGroup><ProjectReference Include="../../src/CalorieSoft.Core/CalorieSoft.Core.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../../src/CalorieContext.Core/CalorieContext.Core.csproj" /></ItemGroup>
 </Project>

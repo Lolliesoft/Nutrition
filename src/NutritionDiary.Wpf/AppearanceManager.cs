@@ -10,13 +10,18 @@ namespace NutritionDiary.Wpf;
 internal enum AppearanceMode { Light, Dark, Windows }
 internal enum AppearanceSkin
 {
-    CalorieSoft, Ocean, Plum, Evergreen, Lagoon, Indigo, Rose, Copper, Amber, Sandstone, Graphite, Midnight,
+    // Saved appearance settings use this label across app versions.
+    [JsonStringEnumMemberName("CalorieSoft")]
+    CalorieContext,
+    Ocean, Plum, Evergreen, Lagoon, Indigo, Rose, Copper, Amber, Sandstone, Graphite, Midnight,
     CyberYellow, NeonSynth
 }
 
 internal sealed record AppearanceOptions(
     AppearanceMode Mode = AppearanceMode.Light,
-    AppearanceSkin Skin = AppearanceSkin.CalorieSoft);
+    AppearanceSkin Skin = AppearanceSkin.CalorieContext,
+    RibbonLayout RibbonLayout = RibbonLayout.Classic,
+    RibbonDisplay RibbonDisplay = RibbonDisplay.Always);
 
 internal sealed class AppearanceManager : IDisposable
 {
@@ -120,7 +125,7 @@ internal sealed class AppearanceManager : IDisposable
             return;
 
         // WPF supplies templates for standard controls, title bars, and contrast themes.
-        // CalorieSoft supplies brushes for its own surfaces, icons, and status colors.
+        // CalorieContext supplies brushes for its own surfaces, icons, and status colors.
         #pragma warning disable WPF0001 // The Fluent theme API is experimental in .NET 10.
         var mode = dark ? ThemeMode.Dark : ThemeMode.Light;
         if (app.ThemeMode != mode)

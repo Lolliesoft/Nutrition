@@ -1,4 +1,4 @@
-# CalorieSoft v0.6.0 — Advanced Health Advisor
+# CalorieContext v0.6.0 — Advanced Health Advisor
 
 ## Add Food health checks
 

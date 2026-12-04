@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace CalorieSoft.Core;
+namespace CalorieContext.Core;
 
 public static partial class FoodSafety
 {

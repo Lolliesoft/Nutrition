@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
-using CalorieSoft.Core;
+using CalorieContext.Core;
 
 namespace NutritionDiary.Wpf;
 

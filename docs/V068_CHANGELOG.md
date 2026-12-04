@@ -1,4 +1,4 @@
-# CalorieSoft v0.6.8 — Canadian minerals, UK foods, and health history
+# CalorieContext v0.6.8 — Canadian minerals, UK foods, and health history
 
 ## Food databases
 
@@ -18,4 +18,4 @@ For a quick check, choose **100 g** of **Banana, raw** from Health Canada and lo
 
 Contains information licensed under the Open Government Licence – Canada. [Licence](https://open.canada.ca/en/open-government-licence-canada)
 
-Contains public sector information licensed under the Open Government Licence v3.0. CoFID source is Public Health England's *McCance and Widdowson’s Composition of Foods Integrated Dataset 2021*. CalorieSoft selects supported columns and displays values for the chosen serving. [CoFID](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid) · [Licence](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)
+Contains public sector information licensed under the Open Government Licence v3.0. CoFID source is Public Health England's *McCance and Widdowson’s Composition of Foods Integrated Dataset 2021*. CalorieContext selects supported columns and displays values for the chosen serving. [CoFID](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid) · [Licence](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)

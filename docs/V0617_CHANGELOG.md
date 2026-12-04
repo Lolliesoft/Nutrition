@@ -1,4 +1,4 @@
-# CalorieSoft v0.6.17 — Food comparison
+# CalorieContext v0.6.17 — Food comparison
 
 1. Select a food and serving in **Foods**, then choose **Compare foods…** from its preview or right-click menu. The comparison starts with the serving and quantity you selected.
 2. Select a **Same category** result or search for another food by name or barcode. Category results can be sorted by name, Calories, sodium, or fibre. Nutrient sorting compares reported amounts per 100 g or per 100 mL, using the selected food’s unit.

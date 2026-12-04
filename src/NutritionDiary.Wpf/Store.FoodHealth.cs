@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using CalorieSoft.Core;
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace NutritionDiary.Wpf;

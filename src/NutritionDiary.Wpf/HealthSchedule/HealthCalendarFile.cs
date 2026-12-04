@@ -13,7 +13,9 @@ internal static class HealthCalendarFile
 {
     private const string DayFormat = "yyyyMMdd";
     private const string TimeFormat = "yyyyMMdd'T'HHmmss";
+    // Existing calendar exports use these values to identify recurring appointments.
     private const string SeriesUid = "X-CALORIESOFT-SERIES-UID";
+    private const string OccurrenceUidSuffix = "@caloriesoft.local";
 
     private sealed record Property(string Name, string[] Parameters, string Value)
     {
@@ -273,12 +275,14 @@ internal static class HealthCalendarFile
 
         Line("BEGIN:VCALENDAR");
         Line("VERSION:2.0");
-        Line("PRODID:-//CalorieSoft//Health Schedule//EN");
+        Line("PRODID:-//CalorieContext//Health Schedule//EN");
         foreach (var row in events)
         {
             var item = row.Event;
             bool repeated = item.Repeat.Frequency != HealthRepeat.None;
-            string uid = repeated ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(item.Uid + "|" + row.Key))) + "@caloriesoft.local" : item.Uid;
+            string uid = repeated
+                ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(item.Uid + "|" + row.Key))) + OccurrenceUidSuffix
+                : item.Uid;
             Line("BEGIN:VEVENT");
             Line($"UID:{Escape(uid)}");
             if (repeated) Line($"{SeriesUid}:{Escape(item.Uid)}");

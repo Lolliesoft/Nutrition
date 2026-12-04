@@ -1,4 +1,4 @@
-using CalorieSoft.Core;
+using CalorieContext.Core;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
@@ -36,7 +36,7 @@ public sealed class DiaryFoodEditDialog : Window
         Quantity = row.Quantity;
         Meal = row.Meal;
         Owner = owner;
-        Title = planning ? "CalorieSoft — Edit draft food" : "CalorieSoft — Edit food entry";
+        Title = planning ? "CalorieContext — Edit draft food" : "CalorieContext — Edit food entry";
         Width = 520;
         SizeToContent = SizeToContent.Height;
         MaxHeight = SystemParameters.WorkArea.Height;

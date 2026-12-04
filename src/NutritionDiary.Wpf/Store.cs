@@ -17,7 +17,10 @@ public sealed partial class Store : IDisposable
     readonly CatalogBrowser browser;
     public string LocalPath {get;}
     public string CatalogPath {get;}
-    public Store() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NutritionDiaryRebuilt")) { }
+    internal static string DataDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NutritionDiaryRebuilt");
+
+    public Store() : this(DataDirectory) { }
 
     internal Store(string dir)
     {
@@ -65,6 +68,7 @@ public sealed partial class Store : IDisposable
         CreateMealPlanTable();
         CreateHealthRecordTables();
         CreateHealthScheduleTables();
+        CreateCalendarSyncTables();
         // Additive migration: old diary snapshots remain untouched.
         var columns=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using(var c=Cmd(local,"PRAGMA table_info(entries)"))using(var r=c.ExecuteReader())while(r.Read())columns.Add(r.GetString(1));
@@ -355,5 +359,9 @@ public sealed partial class Store : IDisposable
     public void ChangeExercise(long id,double minutes,double calories,string method,double? weight,double? rate,double? met)=>Execute(local,"UPDATE exercises SET minutes=$m,calories=$c,energy_method=$method,estimate_weight=$w,estimate_rate=$r,estimate_met=$met WHERE id=$id",("$m",minutes),("$c",calories),("$id",id),("$method",method),("$w",weight),("$r",rate),("$met",met));
     public double? Goal(string key){using var c=Cmd(local,"SELECT value FROM settings WHERE key=$k",("$k",key));var v=c.ExecuteScalar();return v is null?null:Convert.ToDouble(v);}
     public void SetGoals(IEnumerable<(string Key,double? Value)> goals){using var t=local.BeginTransaction();foreach(var (key,value) in goals){using var c=Cmd(local,value is null?"DELETE FROM settings WHERE key=$k":"INSERT INTO settings VALUES($k,$v) ON CONFLICT(key) DO UPDATE SET value=excluded.value",value is null?new (string,object?)[]{("$k",key)}:new (string,object?)[]{("$k",key),("$v",value)});c.Transaction=t;c.ExecuteNonQuery();}t.Commit();}
+
+    internal string LoadHealthProfileJson() => HealthProfileStorage.Load(local, LocalPath);
+    internal void SaveHealthProfileJson(string json) => HealthProfileStorage.Save(local, json);
+
     public void Dispose(){catalog.Dispose();local.Dispose();}
 }

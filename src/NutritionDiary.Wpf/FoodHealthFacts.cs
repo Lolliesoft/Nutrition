@@ -1,4 +1,4 @@
-using CalorieSoft.Core;
+using CalorieContext.Core;
 
 namespace NutritionDiary.Wpf;
 

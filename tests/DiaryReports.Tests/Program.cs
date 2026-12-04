@@ -1,5 +1,5 @@
 using System.Globalization;
-using CalorieSoft.Core;
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 using NutritionDiary.Wpf;
 
@@ -205,7 +205,7 @@ foreach (var (mode, expected) in new (SnackLayout, string)[]
     Equal("Snacks", snacks.Entries[^1].Meal, $"{mode} keeps the original legacy label");
 }
 
-var preferenceDir = Directory.CreateTempSubdirectory("caloriesoft-layout-");
+var preferenceDir = Directory.CreateTempSubdirectory("caloriecontext-layout-");
 try
 {
     var diaryPath = Path.Combine(preferenceDir.FullName, "diary.sqlite");
@@ -291,3 +291,5 @@ Equal(HealthDayStatus.WithinBudget, phosphorusMetric.Status(phosphorusMetric.Mea
 Console.WriteLine("Health dashboard opt-in, daily coverage, problem-food identity, and target trend checks passed.");
 ScheduleChecks.Run();
 LabReferenceChecks.Run();
+await CalendarSyncChecks.RunAsync();
+DiaryBackupChecks.Run();

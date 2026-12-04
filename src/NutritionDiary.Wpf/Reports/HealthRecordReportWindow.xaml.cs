@@ -114,7 +114,7 @@ internal sealed partial class HealthRecordReportWindow : Window
         var dialog = new SaveFileDialog
         {
             Filter = "PDF file (*.pdf)|*.pdf|Rich Text Format (*.rtf)|*.rtf",
-            FileName = $"CalorieSoft-lab-results-{ReportRange.Key(range.End)}"
+            FileName = $"CalorieContext-lab-results-{ReportRange.Key(range.End)}"
         };
         if (dialog.ShowDialog(this) != true) return;
         if (dialog.FilterIndex == 2)
@@ -135,7 +135,7 @@ internal sealed partial class HealthRecordReportWindow : Window
         var dialog = new PrintDialog();
         if (dialog.ShowDialog() != true) return;
         Output(() => dialog.PrintDocument(Paginate(new Size(dialog.PrintableAreaWidth, dialog.PrintableAreaHeight)),
-            "CalorieSoft lab results report"), "Lab report sent to the printer.");
+            "CalorieContext lab results report"), "Lab report sent to the printer.");
     }
 
     private DocumentPaginator Paginate(Size paper)

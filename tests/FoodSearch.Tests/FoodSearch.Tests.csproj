@@ -7,5 +7,5 @@
     <Compile Include="../../src/NutritionDiary.Wpf/ProductIdentity.cs" Link="ProductIdentity.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Models.cs" Link="Models.cs" />
   </ItemGroup>
-  <ItemGroup><ProjectReference Include="../../src/CalorieSoft.Core/CalorieSoft.Core.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../../src/CalorieContext.Core/CalorieContext.Core.csproj" /></ItemGroup>
 </Project>

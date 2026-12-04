@@ -55,14 +55,27 @@ public sealed partial class Store
 
     internal long SaveHealthEvent(HealthEvent item, HealthEvent? original = null)
     {
-        var clean = ValidateHealthEvent(item);
         using var transaction = local.BeginTransaction();
+        var id = SaveHealthEventInTransaction(item, original, transaction);
+        transaction.Commit();
+        return id;
+    }
+
+    private long SaveHealthEventInTransaction(HealthEvent item, HealthEvent? original, SqliteTransaction transaction)
+    {
+        var clean = ValidateHealthEvent(item);
         if (original is null)
         {
             using var insert = InsertHealthEvent(clean, transaction, seriesUid: null, ignoreDuplicate: false);
-            var id = (long)insert.ExecuteScalar()!;
-            transaction.Commit();
-            return id;
+            return (long)insert.ExecuteScalar()!;
+        }
+
+        if (clean.Repeat.Frequency != HealthRepeat.None && original.Repeat.Frequency == HealthRepeat.None)
+        {
+            using var linked = Cmd(local, "SELECT 1 FROM health_calendar_links WHERE local_uid=$uid", ("$uid", original.Uid));
+            linked.Transaction = transaction;
+            if (linked.ExecuteScalar() is not null)
+                throw new ArgumentException("Stop syncing the appointment before setting a repeat rule.");
         }
 
         using var update = Cmd(local, """
@@ -81,7 +94,6 @@ public sealed partial class Store
             reset.Transaction = transaction;
             reset.ExecuteNonQuery();
         }
-        transaction.Commit();
         return original.Id;
     }
 
@@ -124,8 +136,17 @@ public sealed partial class Store
 
     internal void RemoveHealthEvent(HealthEvent item)
     {
-        if (Execute(local, "DELETE FROM health_events WHERE id=$id AND revision=$revision AND uid=$uid",
-            ("$id", item.Id), ("$revision", item.Revision), ("$uid", item.Uid)) != 1)
+        using var transaction = local.BeginTransaction();
+        RemoveHealthEventInTransaction(item, transaction);
+        transaction.Commit();
+    }
+
+    private void RemoveHealthEventInTransaction(HealthEvent item, SqliteTransaction transaction)
+    {
+        using var delete = Cmd(local, "DELETE FROM health_events WHERE id=$id AND revision=$revision AND uid=$uid",
+            ("$id", item.Id), ("$revision", item.Revision), ("$uid", item.Uid));
+        delete.Transaction = transaction;
+        if (delete.ExecuteNonQuery() != 1)
             throw new InvalidOperationException("This event changed or was removed. Refresh the schedule.");
     }
 

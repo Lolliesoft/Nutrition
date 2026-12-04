@@ -18,7 +18,7 @@ internal sealed class PdfPreviewRenderer : IDisposable
 
     internal PdfPreviewRenderer()
     {
-        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "CalorieSoft.exe"))
+        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "CalorieContext.exe"))
         {
             UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
             RedirectStandardInput = true, RedirectStandardOutput = true
@@ -73,7 +73,7 @@ internal sealed class PdfPreviewRenderer : IDisposable
 
 internal static class PdfRenderWorker
 {
-    internal const string Argument = "--caloriesoft-pdf-preview";
+    internal const string Argument = "--caloriecontext-pdf-preview";
     internal const int MaximumRasterSize = 32 * 1024 * 1024;
     private const int WrongPassword = unchecked((int)0x8007052B);
 

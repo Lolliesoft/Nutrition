@@ -1,4 +1,4 @@
-"""Download official archives and update a private, local CalorieSoft catalog.
+"""Download official archives and update a private, local CalorieContext catalog.
 Python 3.10+, standard library only. No diary data is accessed.
 """
 import argparse, csv, gzip, hashlib, pathlib, re, shutil, sqlite3, tempfile, urllib.request, urllib.parse, zipfile, os, sys, collections
@@ -7,7 +7,7 @@ USDA_PAGE='https://fdc.nal.usda.gov/download-datasets/'
 CNF_URL='https://open.canada.ca/data/dataset/1b6139bd-ed7e-4043-bc28-ff00e10f3109/resource/019f2a90-e3a9-489d-b6e1-f74f4ba1d006/download/cnf_fcen_all-files-data_2026.zip'
 CNF_DATASET='https://open.canada.ca/data/en/dataset/1b6139bd-ed7e-4043-bc28-ff00e10f3109'
 OFF_URL='https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz'
-UA='CalorieSoft/0.4.1 (private desktop nutrition catalog updater)'
+UA='CalorieContext/0.4.1 (private desktop nutrition catalog updater)'
 CNF_ROOT=90_000_000_001; OFF_ROOT=90_000_000_002; REST_ROOT=90_000_000_003
 CNF_BASE=20_000_000_000; OFF_BASE=100_000_000_000_000; REST_BASE=1_000_000_000_000_000
 
@@ -121,7 +121,7 @@ def import_rest(db,path):
 def update(catalog,source,archive,importer):
     # Single source atomic replacement. Previous successful sources survive later failures.
     backup=catalog.with_suffix('.before-update.sqlite')
-    with tempfile.TemporaryDirectory(prefix='caloriesoft-stage-',dir=catalog.parent) as td:
+    with tempfile.TemporaryDirectory(prefix='caloriecontext-stage-',dir=catalog.parent) as td:
         stage=pathlib.Path(td)/'catalog.sqlite';shutil.copy2(catalog,stage)
         db=sqlite3.connect(stage)
         try:
@@ -140,7 +140,7 @@ def main():
     p=argparse.ArgumentParser();p.add_argument('--catalog',type=pathlib.Path,required=True);p.add_argument('--usda',action='store_true');p.add_argument('--cnf',action='store_true');p.add_argument('--off',action='store_true');p.add_argument('--restaurant',type=pathlib.Path);a=p.parse_args();cat=a.catalog.resolve()
     if not cat.is_file():raise FileNotFoundError(cat)
     failures=0
-    with tempfile.TemporaryDirectory(prefix='caloriesoft-download-',dir=cat.parent) as t:
+    with tempfile.TemporaryDirectory(prefix='caloriecontext-download-',dir=cat.parent) as t:
         folder=pathlib.Path(t)
         for enabled,name,url,fn in [(a.usda,'USDA',usda_url,import_zip),(a.cnf,'Health Canada',lambda:CNF_URL,import_cnf),(a.off,'Open Food Facts',lambda:OFF_URL,import_off),(a.restaurant,'Restaurant labels',None,import_rest)]:
             if not enabled:continue

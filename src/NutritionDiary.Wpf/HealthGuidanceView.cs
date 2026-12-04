@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
-using CalorieSoft.Core;
+using CalorieContext.Core;
 
 namespace NutritionDiary.Wpf;
 

@@ -26,7 +26,7 @@ public static class CatalogReleaseManager
     const string CnfDatasetApi="https://open.canada.ca/data/en/api/3/action/package_show?id="+CnfDatasetId;
     const string CnfDatasetPage="https://open.canada.ca/data/en/dataset/"+CnfDatasetId;
     static readonly HttpClient Http=new(){Timeout=Timeout.InfiniteTimeSpan,MaxResponseContentBufferSize=8*1024*1024};
-    static CatalogReleaseManager(){Http.DefaultRequestHeaders.UserAgent.ParseAdd("CalorieSoft/0.5.5 (food catalog release checker)");}
+    static CatalogReleaseManager(){Http.DefaultRequestHeaders.UserAgent.ParseAdd("CalorieContext/0.5.5 (food catalog release checker)");}
     static IEnumerable<(Uri Url,string Label)> Links(string html,Uri origin)
     {
         foreach(Match m in Regex.Matches(html,"<a\\b[^>]*\\bhref\\s*=\\s*[\"']([^\"']+)[\"'][^>]*>(.*?)</a\\s*>",RegexOptions.IgnoreCase|RegexOptions.Singleline))

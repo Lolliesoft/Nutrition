@@ -1,10 +1,10 @@
-# CalorieSoft v0.5.13
+# CalorieContext v0.5.13
 
 ## Saved Meals
 
 - Choose **Saved Meals** on the ribbon and select **Save from diary**. Pick a populated meal or snack on the selected date and give it a name. The diary row menu offers the same action. A combined snack heading offers each populated snack time.
 - Select a saved meal to see its foods, portions, and Calories. Rename or delete it from the library.
-- Go to a diary date and select **Add to diary**, or drag the saved meal to a diary section. One portion copies the recorded quantities and nutrition. Fractional and multiple portions scale each food together. CalorieSoft appends the foods as separate, editable entries.
+- Go to a diary date and select **Add to diary**, or drag the saved meal to a diary section. One portion copies the recorded quantities and nutrition. Fractional and multiple portions scale each food together. CalorieContext appends the foods as separate, editable entries.
 - Saved meals are stored in `diary.sqlite` with the original serving labels, nutrient values, and available food references.
 
 ## Print diary

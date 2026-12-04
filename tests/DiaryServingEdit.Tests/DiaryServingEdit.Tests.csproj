@@ -4,5 +4,5 @@
     <Compile Include="../../src/NutritionDiary.Wpf/Models.cs" Link="Models.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/DiaryServingEdit.cs" Link="DiaryServingEdit.cs" />
   </ItemGroup>
-  <ItemGroup><ProjectReference Include="../../src/CalorieSoft.Core/CalorieSoft.Core.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../../src/CalorieContext.Core/CalorieContext.Core.csproj" /></ItemGroup>
 </Project>

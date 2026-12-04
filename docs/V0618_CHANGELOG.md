@@ -1,4 +1,4 @@
-# CalorieSoft v0.6.18 — Lab trends and health records
+# CalorieContext v0.6.18 — Lab trends and health records
 
 Open **Health Dashboard → Health records…**. You can also choose **View trends…** from **Food and check-in history → Lab results** to open the trend for a selected result.
 
@@ -8,4 +8,4 @@ Open **Health Dashboard → Health records…**. You can also choose **View tren
 - **Documents.** Attach a local copy of a report or other file up to 50 MB. Select an attachment to edit its date or title, save a copy, or remove it from the diary.
 - **Lab report.** Select **Preview report…** to review the filtered results, then print, save a PDF, or save an RTF with selectable text. The preview offers an explicit choice to include dated medication changes. Attachment files are available from the **Documents** tab.
 
-Your existing lab results appear in **Health records**. CalorieSoft stores the records and attached files in the local diary database.
+Your existing lab results appear in **Health records**. CalorieContext stores the records and attached files in the local diary database.

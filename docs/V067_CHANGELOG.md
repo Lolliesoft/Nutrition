@@ -1,4 +1,4 @@
-# CalorieSoft v0.6.7 — Reported nutrients and sources
+# CalorieContext v0.6.7 — Reported nutrients and sources
 
 ## Update USDA data
 

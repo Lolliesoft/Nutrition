@@ -6,7 +6,7 @@ using Microsoft.Data.Sqlite;
 using NutritionDiary.Wpf;
 
 // Offline tests of the actual C# importer; no personal files or network needed.
-var dir=Path.Combine(Path.GetTempPath(),"caloriesoft-tests-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(dir);
+var dir=Path.Combine(Path.GetTempPath(),"caloriecontext-tests-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(dir);
 try{
     var catalog=Path.Combine(dir,"catalog.sqlite");File.Copy(Path.Combine(AppContext.BaseDirectory,"catalog.sqlite"),catalog);
     void Assert(bool condition,string message){if(!condition)throw new Exception(message);}

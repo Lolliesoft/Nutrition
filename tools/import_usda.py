@@ -1,4 +1,4 @@
-"""Import official USDA FoodData Central CSV ZIPs into CalorieSoft's catalog.
+"""Import official USDA FoodData Central CSV ZIPs into CalorieContext's catalog.
 Run with the application closed. No network requests or personal data access.
 """
 import argparse, csv, datetime, io, math, pathlib, sqlite3, zipfile, shutil, hashlib, os

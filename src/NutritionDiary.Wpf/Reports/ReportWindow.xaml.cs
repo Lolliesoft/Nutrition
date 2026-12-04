@@ -149,7 +149,7 @@ internal partial class ReportWindow : Window
         {
             Filter = $"{format.ToUpperInvariant()} file (*.{format})|*.{format}",
             DefaultExt = $".{format}",
-            FileName = $"CalorieSoft-{report.Title.ToLowerInvariant().Replace(' ', '-')}-{ReportRange.Key(day)}.{format}"
+            FileName = $"CalorieContext-{report.Title.ToLowerInvariant().Replace(' ', '-')}-{ReportRange.Key(day)}.{format}"
         };
         if (dialog.ShowDialog(this) != true) return;
         RunOutput(() => ReportExport.Save(report, format, dialog.FileName), $"{format.ToUpperInvariant()} report saved.");
@@ -174,7 +174,7 @@ internal partial class ReportWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "CalorieSoft report", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, ex.Message, "CalorieContext report", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 }

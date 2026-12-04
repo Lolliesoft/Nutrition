@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace CalorieSoft.Core;
+namespace CalorieContext.Core;
 
 public sealed record NutritionWarning(string Nutrient, string Amount, double DailyValueFraction)
 {

@@ -1,4 +1,4 @@
-# CalorieSoft v0.5.20
+# CalorieContext v0.5.20
 
 ## Food diary
 
@@ -7,7 +7,7 @@
 
 ## Application menu
 
-- **File** opens print preview, exports the selected diary date as CSV, and exits CalorieSoft.
+- **File** opens print preview, exports the selected diary date as CSV, and exits CalorieContext.
 - **Edit** opens the selected entry, removes it, or copies food entries from another date.
 - **View** opens the food diary and Saved Meals and includes diary layout, charts and reports, and appearance.
 - **Tools** opens daily targets, Health Advisor, and the food database updater. **Help** shows the app's help and version.

@@ -46,6 +46,12 @@ internal sealed partial class HealthEventDialog : Window
             repeat == HealthRepeat.None ? "Does not repeat" : repeat.ToString())).ToArray();
         RepeatBox.ItemsSource = frequencies;
         RepeatBox.SelectedItem = frequencies.First(frequency => frequency.Value == (item?.Repeat.Frequency ?? HealthRepeat.None));
+        if (item is not null && store.LinkedCalendar(item.Uid) is not null)
+        {
+            RepeatBox.IsEnabled = false;
+            RepeatBox.ToolTip = "Stop syncing this appointment in Calendar sync to set a repeat rule.";
+            ToolTipService.SetShowOnDisabled(RepeatBox, true);
+        }
         RepeatInterval.Text = (item?.Repeat.Interval ?? 1).ToString(CultureInfo.CurrentCulture);
         RepeatUntil.Text = item?.Repeat.Until is DateTime repeatEnd ? DateText(repeatEnd) : "";
         RepeatCount.Text = item?.Repeat.Count?.ToString(CultureInfo.CurrentCulture) ?? "";
@@ -119,7 +125,7 @@ internal sealed partial class HealthEventDialog : Window
             var end = allDay ? endDay.AddDays(1).ToDateTime(TimeOnly.MinValue) : endDay.ToDateTime(ReadTime(EndTime.Text, "end"));
             var rule = ReadRepeat();
             var draft = new HealthEvent(original?.Id ?? 0, original?.Revision ?? 0,
-                original?.Uid ?? Guid.NewGuid().ToString("N") + "@caloriesoft.local",
+                original?.Uid ?? Guid.NewGuid().ToString("N") + "@caloriecontext.local",
                 EventTitle.Text, ((Choice<HealthEventKind>)EventKind.SelectedItem).Value, start, end, allDay,
                 allDay ? "" : zoneId, EventLocation.Text, EventNotes.Text, rule,
                 ((Choice<int?>)ReminderBox.SelectedItem).Value, ((Choice<long?>)LabLink.SelectedItem).Value);

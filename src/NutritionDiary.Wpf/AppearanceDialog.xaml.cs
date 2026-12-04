@@ -30,7 +30,7 @@ internal sealed partial class AppearanceDialog : Window
     }
 
     private AppearanceOptions? Selection => ModeSelector.SelectedItem is AppearanceMode mode
-        && SkinSelector.SelectedItem is ThemeChoice theme ? new(mode, theme.Skin) : null;
+        && SkinSelector.SelectedItem is ThemeChoice theme ? appearance.Saved with { Mode = mode, Skin = theme.Skin } : null;
 
     private void PaletteChanged(object? sender, EventArgs e) => RefreshSwatches();
 

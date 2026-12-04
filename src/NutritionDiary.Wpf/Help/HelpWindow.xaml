@@ -1,0 +1,70 @@
+<Window x:Class="NutritionDiary.Wpf.HelpWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NutritionDiary.Wpf"
+        x:ClassModifier="internal" Style="{StaticResource AppWindow}"
+        Title="CalorieContext — Help" Width="980" Height="666" MinWidth="650" MinHeight="440"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" PreviewKeyDown="Window_PreviewKeyDown">
+    <Window.Resources>
+        <DataTemplate x:Key="TopicTitle">
+            <TextBlock Text="{Binding Title}" TextWrapping="Wrap"/>
+        </DataTemplate>
+    </Window.Resources>
+    <Window.CommandBindings>
+        <CommandBinding Command="ApplicationCommands.Find" Executed="Find_Executed"/>
+    </Window.CommandBindings>
+    <Window.InputBindings>
+        <KeyBinding Key="F" Modifiers="Control" Command="ApplicationCommands.Find"/>
+    </Window.InputBindings>
+    <DockPanel Margin="14">
+        <Border DockPanel.Dock="Top" Style="{StaticResource Panel}" Padding="6,3" Margin="0,0,0,10">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                    <Button x:Name="BackButton" Content="_Back" Click="Back_Click"/>
+                    <Button x:Name="ForwardButton" Content="For_ward" Click="Forward_Click"/>
+                    <Button Content="_Home" Click="Home_Click"/>
+                </StackPanel>
+                <TextBlock Text="CalorieContext Help" Style="{StaticResource Section}" VerticalAlignment="Center"
+                           HorizontalAlignment="Right" Margin="8,0" AutomationProperties.HeadingLevel="Level1"/>
+            </DockPanel>
+        </Border>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="266" MinWidth="208"/>
+                <ColumnDefinition Width="8"/>
+                <ColumnDefinition Width="*" MinWidth="345"/>
+            </Grid.ColumnDefinitions>
+            <TabControl x:Name="Navigation" AutomationProperties.Name="Help navigation">
+                <TabItem Header="_Contents">
+                    <TreeView x:Name="Contents" Margin="3" Padding="3" AutomationProperties.Name="Help contents"
+                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" SizeChanged="Contents_SizeChanged"
+                              SelectedItemChanged="Contents_Changed"/>
+                </TabItem>
+                <TabItem Header="_Index">
+                    <ListBox x:Name="IndexList" Margin="3" ItemTemplate="{StaticResource TopicTitle}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             SelectionChanged="Topic_Changed" AutomationProperties.Name="Help topic index"/>
+                </TabItem>
+                <TabItem x:Name="SearchTab" Header="_Search">
+                    <DockPanel Margin="6">
+                        <Label DockPanel.Dock="Top" Content="_Search topics" Target="{Binding ElementName=SearchBox}" Padding="1,5"/>
+                        <TextBox DockPanel.Dock="Top" x:Name="SearchBox" TextChanged="Search_Changed" Margin="0,0,0,6"
+                                 AutomationProperties.Name="Search help topics"/>
+                        <local:LiveStatusText DockPanel.Dock="Bottom" x:Name="SearchStatus" Foreground="{DynamicResource MutedText}"
+                                              TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        <ListBox x:Name="SearchResults" ItemTemplate="{StaticResource TopicTitle}" SelectionChanged="Topic_Changed"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 AutomationProperties.Name="Help search results"/>
+                    </DockPanel>
+                </TabItem>
+            </TabControl>
+            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                          Background="Transparent" AutomationProperties.Name="Resize help navigation"/>
+            <Border Grid.Column="2" Style="{StaticResource Panel}" Padding="0">
+                <FlowDocumentScrollViewer x:Name="Article" IsToolBarVisible="False" Background="{DynamicResource Surface}"
+                                          Foreground="{DynamicResource Ink}" AutomationProperties.Name="Help article"
+                                          VerticalScrollBarVisibility="Auto"/>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

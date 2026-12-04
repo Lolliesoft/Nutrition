@@ -1,5 +1,5 @@
 using System.Globalization;
-using CalorieSoft.Core;
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace NutritionDiary.Wpf;

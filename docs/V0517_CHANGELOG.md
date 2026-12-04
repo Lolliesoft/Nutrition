@@ -1,4 +1,4 @@
-# CalorieSoft v0.5.17
+# CalorieContext v0.5.17
 
 - The shared Nutrition Facts label is up to 409 pixels wide at 100% Windows display scaling. The title, serving information, Calories and nutrient rows use larger type.
 - The asterisk in **% Daily Value\*** points to the Daily Value footnote, which appears alongside the note about unavailable amounts in the gray footer. [FDA Nutrition Facts label sample](https://www.fda.gov/food/nutrition-food-labeling-and-critical-foods/nutrition-facts-label-images-download)

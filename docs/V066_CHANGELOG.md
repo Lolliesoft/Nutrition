@@ -1,4 +1,4 @@
-# CalorieSoft v0.6.6 — Condition and allergy guidance
+# CalorieContext v0.6.6 — Condition and allergy guidance
 
 Open **Health Advisor → Profile** for existing conditions and personal targets, **Care plans** for the new clinical options, and **Allergies** for the FDA's nine major allergen groups. **Food safety** contains the celiac and ingredient settings. The checks are opt-in. Add a food or drag it to a meal to see the portion checks. **Why?** shows calculations and guidance.
 
@@ -48,4 +48,4 @@ Search these barcodes in **Foods** and select the listed published date if sever
 | Tools | Alt+T |
 | Help | Alt+H |
 
-Use the arrow keys to move in a menu, Enter to select, and Esc to close. F1 opens CalorieSoft help.
+Use the arrow keys to move in a menu, Enter to select, and Esc to close. F1 opens CalorieContext help.

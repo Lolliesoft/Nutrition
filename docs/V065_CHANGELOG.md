@@ -1,4 +1,4 @@
-# CalorieSoft v0.6.5 — Dietary checks and symptom check-ins
+# CalorieContext v0.6.5 — Dietary checks and symptom check-ins
 
 Open **Health Advisor → Food safety** to turn on any new check. **Add to diary** and drag-to-diary show a short review in collapsed **Health checks**. Choose **Why?** to see which ingredient or catalog record was used.
 

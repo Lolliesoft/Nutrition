@@ -1,10 +1,10 @@
-# CalorieSoft v0.6.1 — Serving warnings, oxalates, and Problem Foods
+# CalorieContext v0.6.1 — Serving warnings, oxalates, and Problem Foods
 
 ## Serving warnings
 
 - The **Health checks** section in Add Food starts collapsed. Expand it to see each condition and its **Why?** details. The collapsed header shows the strongest FDA warning, personal target overages, and any problem-food mark.
 - Add Food warns at **460 mg sodium**, **4 g saturated fat**, or **10 g added sugar** in the portion being logged. Each is 20% of the FDA Daily Value. A portion can show a serving warning and fit your personal daily target at the same time. The warnings update with the serving or quantity and still allow logging. [FDA Nutrition Facts guidance](https://www.fda.gov/food/nutrition-facts-label/how-understand-and-use-nutrition-facts-label)
-- Use **Food label…** on a food’s menu to enter added sugars from the package and its ingredient list. Use the package serving amount in the listed unit. For a matching U.S. Coca-Cola Original 12 fl oz package with a supported barcode and millilitre basis, CalorieSoft can use the published label. Unlabelled legacy entries show added sugar as unknown until you enter it. [U.S. Coca-Cola Original can label](https://eatingsmartbeingactive.colostate.edu/wp-content/uploads/2023/08/12-oz-can-1.pdf#page=2)
+- Use **Food label…** on a food’s menu to enter added sugars from the package and its ingredient list. Use the package serving amount in the listed unit. For a matching U.S. Coca-Cola Original 12 fl oz package with a supported barcode and millilitre basis, CalorieContext can use the published label. Unlabelled legacy entries show added sugar as unknown until you enter it. [U.S. Coca-Cola Original can label](https://eatingsmartbeingactive.colostate.edu/wp-content/uploads/2023/08/12-oz-can-1.pdf#page=2)
 
 ## Oxalates
 

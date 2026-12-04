@@ -1,5 +1,5 @@
 using System.Text.Json;
-using CalorieSoft.Core;
+using CalorieContext.Core;
 
 static void Check(bool passed, string name)
 {

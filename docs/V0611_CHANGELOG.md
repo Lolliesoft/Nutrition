@@ -1,4 +1,4 @@
-# CalorieSoft v0.6.11 — Compact daily targets and accessibility
+# CalorieContext v0.6.11 — Compact daily targets and accessibility
 
 ## Daily targets
 

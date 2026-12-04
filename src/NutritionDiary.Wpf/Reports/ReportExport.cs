@@ -47,7 +47,7 @@ internal static class ReportExport
 
     internal static void SaveFile(string path, Action<Stream> write)
     {
-        string staging = Path.Combine(Path.GetDirectoryName(path)!, $".{Guid.NewGuid():N}.caloriesoft-report.tmp");
+        string staging = Path.Combine(Path.GetDirectoryName(path)!, $".{Guid.NewGuid():N}.caloriecontext-report.tmp");
         try
         {
             using (var stream = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -79,7 +79,7 @@ internal static class ReportExport
             Width = width, Background = Brushes.White, Padding = new Thickness(26), UseLayoutRounding = true,
             Child = ReportLayout.Create(report, interactive: false)
         };
-        page.Resources.MergedDictionaries.Add(AppearancePalette.Create(false, AppearanceSkin.CalorieSoft, false));
+        page.Resources.MergedDictionaries.Add(AppearancePalette.Create(false, AppearanceSkin.CalorieContext, false));
         TextElement.SetFontFamily(page, new FontFamily("Segoe UI"));
         page.Measure(new Size(width, double.PositiveInfinity));
         double height = Math.Ceiling(page.DesiredSize.Height);
@@ -105,7 +105,7 @@ internal static class ReportExport
         var area = Fit(image, dialog.PrintableAreaWidth, dialog.PrintableAreaHeight, 12);
         var visual = new DrawingVisual();
         using (var drawing = visual.RenderOpen()) drawing.DrawImage(image, area);
-        dialog.PrintVisual(visual, $"CalorieSoft — {report.Title}");
+        dialog.PrintVisual(visual, $"CalorieContext — {report.Title}");
         return true;
     }
 

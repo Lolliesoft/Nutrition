@@ -1,5 +1,5 @@
 using System.Globalization;
-using CalorieSoft.Core;
+using CalorieContext.Core;
 
 namespace NutritionDiary.Wpf;
 

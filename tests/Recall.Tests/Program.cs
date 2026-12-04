@@ -17,7 +17,7 @@ var fda = RecallSource.UnitedStates;
 using var network = new FakeNotices();
 using var http = new HttpClient(network);
 var clock = new FixedClock(new DateTimeOffset(2026, 12, 2, 15, 0, 0, TimeSpan.Zero));
-var directory = Directory.CreateTempSubdirectory("caloriesoft-recalls-");
+var directory = Directory.CreateTempSubdirectory("caloriecontext-recalls-");
 network.Responses[canada.Feed.AbsoluteUri] = Feed("2026-12-01T12:00:00", canadianNotice);
 network.Responses[fda.Feed.AbsoluteUri] = Feed("Tue, 01 Dec 2026 09:00:00 EST",
     fdaNotice.Replace("https:", "http:"), rangeNotice, missingNotice, proseNotice, foreignNotice);

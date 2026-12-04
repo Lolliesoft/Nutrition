@@ -3,7 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using CalorieSoft.Core;
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace NutritionDiary.Wpf;

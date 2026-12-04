@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace CalorieSoft.Core;
+namespace CalorieContext.Core;
 
 public enum PortionHealthStatus { WithinTarget, Unknown, Review, OverTarget, LabelWarning }
 

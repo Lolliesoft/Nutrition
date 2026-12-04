@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
-using CalorieSoft.Core;
+using CalorieContext.Core;
 
 namespace NutritionDiary.Wpf;
 
@@ -187,7 +187,7 @@ internal sealed class DiaryPrintDocument : DocumentPaginator
         content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(FooterHeight) });
 
         var masthead = new StackPanel();
-        masthead.Children.Add(Text("CalorieSoft", 11, FontWeights.SemiBold, Muted));
+        masthead.Children.Add(Text("CalorieContext", 11, FontWeights.SemiBold, Muted));
         var title = Text("Food diary", 29, FontWeights.SemiBold);
         title.Margin = new Thickness(0, 4, 0, 4);
         masthead.Children.Add(title);

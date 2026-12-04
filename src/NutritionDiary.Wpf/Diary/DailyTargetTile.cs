@@ -8,9 +8,10 @@ namespace NutritionDiary.Wpf;
 
 internal sealed class DailyTargetTile : Border
 {
+    private const double RingDiameter = 64;
     private readonly string label;
     private readonly string unit;
-    private readonly TargetRing ring = new() { Width = 48, Height = 48 };
+    private readonly TargetRing ring = new();
     private readonly TextBlock percent = Text(12, bold: true);
     private readonly TextBlock amount = Text(11, bold: true);
     private readonly TextBlock status = Text(11);
@@ -50,11 +51,27 @@ internal sealed class DailyTargetTile : Border
             heading.Children.Add(caption);
 
         body.Children.Add(heading);
-        var meter = new Grid { Margin = new Thickness(0, 1, 0, 2), HorizontalAlignment = HorizontalAlignment.Center };
+        var meter = new Grid { Width = RingDiameter, Height = RingDiameter };
         meter.Children.Add(ring);
-        percent.VerticalAlignment = VerticalAlignment.Center;
-        meter.Children.Add(percent);
-        body.Children.Add(meter);
+        percent.TextTrimming = TextTrimming.None;
+        meter.Children.Add(new Viewbox
+        {
+            Width = 46,
+            Height = 20,
+            StretchDirection = StretchDirection.DownOnly,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = percent
+        });
+        body.Children.Add(new Viewbox
+        {
+            MaxWidth = RingDiameter,
+            MaxHeight = RingDiameter,
+            StretchDirection = StretchDirection.DownOnly,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 1, 0, 2),
+            Child = meter
+        });
         body.Children.Add(amount);
         status.Margin = new Thickness(0, 1, 0, 0);
         body.Children.Add(status);

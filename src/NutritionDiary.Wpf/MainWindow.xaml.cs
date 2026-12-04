@@ -1,4 +1,4 @@
-using CalorieSoft.Core;
+using CalorieContext.Core;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -244,6 +244,14 @@ public partial class MainWindow : Window
     }
     void Window_PreviewKeyDown(object sender,KeyEventArgs e)
     {
+        RibbonPreview_KeyDown(sender, e);
+        if (e.Handled) return;
+        if (e.Key == Key.F1 && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            ChangeRibbonPreferences(ribbonLayout, ribbonDisplay == RibbonDisplay.Always ? RibbonDisplay.TabsOnly : RibbonDisplay.Always);
+            return;
+        }
         if (!ready) return;
         if (e.Key == Key.P && Keyboard.Modifiers == ModifierKeys.Control)
         {
@@ -417,9 +425,14 @@ public partial class MainWindow : Window
         Status.Text = $"Added {quantity:G} × {serving.Label} to {meal}.";
     }
     static readonly string[] NutrientNames=["Calories","Carbohydrate (g)","Fat (g)","Protein (g)","Fiber (g)","Saturated fat (g)","Cholesterol (mg)","Sodium (mg)","Sugar (g)","Calcium (mg)"];
-    public MainWindow()
+    public MainWindow() : this(Path.Combine(Store.DataDirectory, "window-size.json")) { }
+
+    internal MainWindow(string windowSizePath)
     {
+        this.windowSizePath = windowSizePath;
         InitializeComponent();
+        openingWindowSize = MainWindowSize.Load(windowSizePath) ?? new MainWindowSize(Width, Height);
+        InitializeRibbon();
         DiaryGrid.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler(Diary_ResizeCompleted), true);
         DiaryGrid.AddHandler(Control.MouseDoubleClickEvent, new MouseButtonEventHandler(Diary_ResizeDoubleClick), true);
         dragScrollTimer.Tick += DragScrollTick;
@@ -439,11 +452,11 @@ public partial class MainWindow : Window
         store = new Store();
         LoadFavorites();
         foodSearch = new FoodSearch(S.CatalogPath, S.LocalPath);
-        try { healthProfile = HealthIntegration.Load(S.LocalPath); }
+        try { healthProfile = HealthIntegration.Load(S); }
         catch (Exception ex)
         {
             MessageBox.Show(this, "Health profile could not be loaded. Guidance is disabled until you save a new profile. " + ex.Message,
-                "CalorieSoft", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "CalorieContext", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         diaryLayout = DiaryLayout.Load(S.LocalPath);
         ApplyDiaryColumns();
@@ -459,6 +472,7 @@ public partial class MainWindow : Window
         StartHealthReminders();
         releaseTimer.Start();
         _ = CheckCatalogReleases();
+        App.MarkApplicationStarted();
     });
     void Window_Closed(object? sender,EventArgs e){ready=false;searchTimer.Stop();searchCancellation?.Cancel();foodSearch?.Cancel();releaseTimer.Stop();releaseTimer.Tick-=ReleaseTimer_Tick;releaseCancellation?.Cancel();StopDragScroll();dragScrollTimer.Tick-=DragScrollTick;StopHealthReminders();store?.Dispose();}
     void DayChanged(object sender,SelectionChangedEventArgs e)
@@ -623,7 +637,7 @@ public partial class MainWindow : Window
             portion, selectedFood?.Name, portionDescription, openPortion, evidence, HealthIntegration.OxalateSummary(entries), safetyEvidence, meal, isProblemFood);
         if (dialog.ShowDialog() != true) return;
 
-        HealthIntegration.Save(S.LocalPath, dialog.Profile);
+        HealthIntegration.Save(S, dialog.Profile);
         healthProfile = dialog.Profile;
         Preview();
         Status.Text = "Health profile saved locally.";
@@ -896,8 +910,7 @@ public partial class MainWindow : Window
     void ShowReleaseBadge(Dictionary<string,string> installed,ReleaseSettings settings)
     {
         int count=settings.Results.Values.Count(r=>r.State=="Update available"&&installed.TryGetValue(r.Source,out var v)&&v==r.Installed);
-        DatabaseRibbonLabel.Text=count>0?$"{count} update{(count==1?"":"s")}\navailable":"Update\ndatabase";
-        DatabaseRibbonLabel.SetResourceReference(TextBlock.ForegroundProperty,count>0?"PositiveText":"MutedText");
+        DatabaseRibbonButton.Content=count>0?$"{count} update{(count==1?"":"s")} available":"Update database";
         DatabaseRibbonButton.ToolTip=count>0?$"{count} food database release(s) available. Click to review; nothing downloaded automatically.":"Check and manage food database releases";
     }
     async Task CheckCatalogReleases()
@@ -930,7 +943,7 @@ public partial class MainWindow : Window
             finally{store=new Store();LoadFavorites();foodSearch=new FoodSearch(S.CatalogPath,S.LocalPath);ready=true;RefreshDay();Search();}
             Status.Text=$"Food catalog: {S.CountCatalog():N0} records. {dialog.Summary}";
             _ = CheckCatalogReleases();
-        }catch(Exception ex){if(store!=null){foodSearch=new FoodSearch(S.CatalogPath,S.LocalPath);ready=true;}MessageBox.Show(this,ex.Message,"CalorieSoft",MessageBoxButton.OK,MessageBoxImage.Warning);}
+        }catch(Exception ex){if(store!=null){foodSearch=new FoodSearch(S.CatalogPath,S.LocalPath);ready=true;}MessageBox.Show(this,ex.Message,"CalorieContext",MessageBoxButton.OK,MessageBoxImage.Warning);}
         finally{IsEnabled=true;}
     }
     void Appearance_Click(object sender,RoutedEventArgs e)
@@ -941,7 +954,6 @@ public partial class MainWindow : Window
 
     void Exit_Click(object sender, RoutedEventArgs e) => Close();
 
-    void Help_Click(object sender,RoutedEventArgs e)=>MessageBox.Show(this,"Keyboard shortcuts\nAlt+F File | Alt+E Edit | Alt+V View | Alt+T Tools | Alt+H Help\nCtrl+F Find in library | Shift+F10 Open the selected item menu\nIn library search, press Enter to search and Down Arrow to move to the first result.\nUse the arrow keys, Enter, and Esc to navigate menus. Press F1 for help.\n\nUse the menu bar or ribbon to open diary tools, reports, and preferences. Choose Foods, Exercise, Custom Foods or Custom Exercises on the ribbon. Browse categories or search the selected library. Double-click or right-click a food in the library for meal, favorite, and custom-food actions. Select Compare foods to compare portions and find alternatives from the same category or by search. Use Food label to record added sugars, potassium, phosphorus, and ingredients from packaging. Expand Nutrient sources in Nutrition Facts to see the source of each amount. USDA installs and refreshes bring in available nutrient values and branded ingredient lists. Tools > Update database includes Australia AFCD, Health Canada and UK CoFID. Select a source in Foods to search its catalog. Open Problem Foods to find foods you’ve marked for your own tolerance. You can also drag a food or exercise to its diary section. Open Saved Meals and choose Save from diary to name a meal from the selected day. To reuse it, go to the date you want, right-click the saved meal, and choose a meal or snack. Choose Add to diary to change the number of portions, or drag the saved meal to a diary section. Open Meal planner from the ribbon or Tools to draft a date with foods or Saved Meals. Drag foods or saved meals into Draft foods to choose portions. Right-click a draft food to remove it. Review projected food targets, then choose Add plan to diary when ready. Use Diary layout or right-click a diary column header to customize columns and snack groups. Choose Print diary or press Ctrl+P to preview, print, or save a diary PDF. Use Targets to set your budgets and minimums. Under Food Calories, daily target rings show the percentage and amount left or over. Windows contrast themes apply to the rings and focus outlines. Exercise logging distinguishes active and total/unknown Calories. Selected activities support adult MET estimates. Targets can optionally credit active Calories. Fixed budget is the default. Open Charts & reports to explore or export your diary history. Open Health Advisor to choose conditions and review guidance for a diary date or food portion. Use its Food safety tab to enable dietary and ingredient alerts. For a branded food, expand Recall check in Add Food or View food details and choose Refresh notices. Use Check-ins to record daytime fatigue and joint symptoms. Health checks flag high-fructose corn syrup when the label lists it and added-sugar grams are unavailable. Open Health Dashboard from the ribbon or Tools to see condition trends. Choose Food and check-in history to review meals, symptoms and lab results by date. Choose Health records for lab trends, medication changes, attachments, and a printable report. Drop files onto the Documents tab to attach them. Double-click a PDF to preview it. Lab report previews have a View graph action. Open Health schedule from Tools or Health Dashboard for appointments and reminders. Press Delete in the schedule to review removal of the selected event. Use Appearance to choose Light, Dark, or Windows mode and preview a color theme from the gallery. Tab to the gallery and use the arrow keys to browse themes. Check current product labels for legacy foods.","CalorieSoft v0.6.20");
     static string Csv(string v){if(v.Length>0&&"=+-@\t\r".Contains(v[0]))v="'"+v;return "\""+v.Replace("\"","\"\"")+"\"";}
     void Export_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{var dialog=new SaveFileDialog{Filter="CSV file (*.csv)|*.csv",FileName=$"diary-{DateKey}.csv"};if(dialog.ShowDialog(this)!=true)return;using var w=new StreamWriter(dialog.FileName,false,new UTF8Encoding(true));w.WriteLine("Date,Meal,Food,Serving,Quantity,Calories,Carbs_g,Fat_g,Protein_g,Fiber_g,SaturatedFat_g,Cholesterol_mg,Sodium_mg,Sugar_g,Calcium_mg");foreach(var x in entries){w.WriteLine(string.Join(",",new[]{Csv(x.Date),Csv(x.Meal),Csv(x.Name),Csv(x.Serving),x.Quantity.ToString("R",CultureInfo.InvariantCulture)}.Concat(x.Nutrition.Values().Select(v=>v?.ToString("R",CultureInfo.InvariantCulture)??""))));}Status.Text="Food diary exported.";});}
 }

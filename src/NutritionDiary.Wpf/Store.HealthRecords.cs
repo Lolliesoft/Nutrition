@@ -123,7 +123,7 @@ public sealed partial class Store
         string destination = Path.GetFullPath(path);
         if (string.Equals(destination, LocalPath, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(destination, CatalogPath, StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("Choose a file other than the CalorieSoft diary or catalog.");
+            throw new ArgumentException("Choose a file other than the CalorieContext diary or catalog.");
 
         ReportExport.SaveFile(destination, stream => CopyMedicalDocument(document, stream));
     }

@@ -1,0 +1,65 @@
+<Window x:Class="NutritionDiary.Wpf.CalendarSyncWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NutritionDiary.Wpf"
+        Title="CalorieContext — Calendar sync" Style="{StaticResource AppWindow}" Width="590" Height="660" MinWidth="475" MinHeight="440"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True">
+    <Grid Margin="14">
+        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                    <ComboBox x:Name="ProviderBox" DockPanel.Dock="Right" Width="160" DisplayMemberPath="Label"
+                              AutomationProperties.Name="Calendar provider" SelectionChanged="Provider_Changed"/>
+                    <TextBlock Text="Calendar sync" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"
+                               AutomationProperties.HeadingLevel="Level1"/>
+                </DockPanel>
+                <Border Style="{StaticResource Panel}" Padding="8" Margin="0,0,0,9">
+                    <StackPanel>
+                        <TextBlock x:Name="ConnectionStatus" TextWrapping="Wrap" Margin="3,2,3,4"/>
+                        <StackPanel x:Name="SignInForm">
+                            <TextBlock x:Name="RegistrationHelp" TextWrapping="Wrap" Foreground="{DynamicResource MutedText}" Margin="3,2,3,4"/>
+                            <Button Content="App registration…" HorizontalAlignment="Left" Click="Registration_Click"/>
+                            <Label Content="Desktop _client ID" Target="{Binding ElementName=ClientId}" Padding="3,4,3,0"/>
+                            <TextBox x:Name="ClientId" AutomationProperties.Name="Desktop client ID" MaxLength="300"/>
+                            <StackPanel x:Name="GoogleSecret">
+                                <Label Content="Desktop client s_ecret (if supplied)" Target="{Binding ElementName=ClientSecret}" Padding="3,4,3,0"/>
+                                <PasswordBox x:Name="ClientSecret" AutomationProperties.Name="Desktop client secret" MaxLength="300" Margin="3"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <WrapPanel Margin="0,4,0,0">
+                            <Button x:Name="EnableCalendarApi" Content="Google Calendar API settings…" Click="GoogleCalendarApi_Click"/>
+                            <Button x:Name="DisconnectButton" Content="_Disconnect" Click="Disconnect_Click"/>
+                            <Button x:Name="ForgetButton" Content="_Forget connection…" Click="Forget_Click"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Panel}" Padding="8">
+                    <StackPanel>
+                        <TextBlock Text="Selected appointment" Style="{StaticResource Section}" AutomationProperties.HeadingLevel="Level2"/>
+                        <TextBlock x:Name="EventStatus" TextWrapping="Wrap" Margin="3,3,3,4"/>
+                        <CheckBox x:Name="IncludeDetails" Content="Include the event title and location" Margin="3,4"
+                                  AutomationProperties.HelpText="Leave unchecked to share the dates and times under the title Health appointment."/>
+                        <TextBlock x:Name="PrivacyNote" Text="By default, shared appointments use the title Health appointment. Notes, reminders and lab links stay in CalorieContext."
+                                   TextWrapping="Wrap" Foreground="{DynamicResource MutedText}" Margin="3,1,3,4"/>
+                        <WrapPanel>
+                            <Button x:Name="ShareButton" Content="_Share selected event" Click="Share_Click"/>
+                            <Button x:Name="StopButton" Content="S_top syncing selected event…" Click="Stop_Click"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+        <StackPanel Grid.Row="1" Margin="0,7,0,0">
+            <local:LiveStatusText x:Name="Status" TextWrapping="Wrap" Foreground="{DynamicResource MutedText}" Margin="3,0,3,4"/>
+            <WrapPanel HorizontalAlignment="Right">
+                <Button x:Name="CancelWork" Content="Cancel operation" Click="CancelWork_Click" Visibility="Collapsed"/>
+                <Button x:Name="ConnectButton" Content="_Sign in…" Click="Connect_Click"/>
+                <Button x:Name="FinishButton" Content="_Finish connecting" Style="{StaticResource Primary}" Click="FinishConnection_Click" Visibility="Collapsed"/>
+                <Button x:Name="SyncButton" Content="Sync _now" Style="{StaticResource Primary}" Click="Sync_Click"
+                        ToolTip="Send changes and read appointments from the dedicated calendar"/>
+                <Button x:Name="CloseButton" Content="Close" IsCancel="True"/>
+            </WrapPanel>
+        </StackPanel>
+    </Grid>
+</Window>

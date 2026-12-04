@@ -1,4 +1,4 @@
-# CalorieSoft v0.5.10
+# CalorieContext v0.5.10
 
 ## Food library
 
@@ -13,4 +13,4 @@
 2. Right-click a different food in search results. Open **View food details**, then add and remove the food as a favorite. Try a result inside a product group and an item under **Favorites**. Use **Shift+F10** on a selected food and confirm the menu is keyboard navigable.
 3. Copy a food to My Foods. Confirm that the editor starts with the values for one selected serving and leaves unknown values blank. Save the copy, then edit it from **Custom Foods** and confirm the change after reopening it.
 4. With Health Advisor enabled, add a food from the menu and cancel the review. Repeat and save. Double-click the logged diary row to edit its portion. Try expanding categories and logging another food using drag and drop.
-5. Switch between Light and Dark with the CalorieSoft, Ocean, and Plum color themes. Verify the menu, focus highlight, and details dialog.
+5. Switch between Light and Dark with the CalorieContext, Ocean, and Plum color themes. Verify the menu, focus highlight, and details dialog.

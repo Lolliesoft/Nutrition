@@ -1,4 +1,4 @@
-using CalorieSoft.Core;
+using CalorieContext.Core;
 static void Check(bool condition,string message){if(!condition)throw new Exception(message);}
 Check(EnergyBalance.Adjustment(null)==0,"Default fixed budget");
 Check(EnergyBalance.Budget(2000,300,0)==2000,"Fixed");

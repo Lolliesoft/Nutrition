@@ -1,4 +1,4 @@
-# CalorieSoft v0.6.2 — Personalized Health Dashboard
+# CalorieContext v0.6.2 — Personalized Health Dashboard
 
 ## Health Dashboard
 

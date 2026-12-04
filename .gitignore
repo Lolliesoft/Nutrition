@@ -5,4 +5,5 @@ publish/
 *.user
 __pycache__/
 /CalorieSoft_*.zip
+/CalorieContext_*.zip
 /src/NutritionDiary.Wpf/Data/

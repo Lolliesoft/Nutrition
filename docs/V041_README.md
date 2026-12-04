@@ -1,9 +1,9 @@
-# CalorieSoft v0.4.1 — Update Food Database
+# CalorieContext v0.4.1 — Update Food Database
 
 ## Quick start
 1. Install Python 3.10 or newer from https://www.python.org/downloads/windows/ (one-time prerequisite; enable the Python launcher or add Python to PATH). No Python packages are required.
-2. Extract this ZIP and build/open `CalorieSoft.sln` in Visual Studio with the .NET 10 desktop workload.
-3. In CalorieSoft, click **Update database** on the ribbon. USDA and Health Canada are selected by default. Select Open Food Facts if you want its Canada/US packaged-food subset. Click **Update selected sources**. No PowerShell commands or manual archive downloads are necessary.
+2. Extract this ZIP and build/open `CalorieContext.sln` in Visual Studio with the .NET 10 desktop workload.
+3. In CalorieContext, click **Update database** on the ribbon. USDA and Health Canada are selected by default. Select Open Food Facts if you want its Canada/US packaged-food subset. Click **Update selected sources**. No PowerShell commands or manual archive downloads are necessary.
 4. Keep the update dialog open while downloads and imports run. A log reports individual source successes/failures. Close the dialog after completion to reload the catalog. Current build has no in-app cancel while import runs. Allow several GB of free disk space (10 GB or more recommended for USDA; considerably more for Open Food Facts), and a stable internet connection. A failed source leaves the previous catalog intact; other completed sources remain installed.
 
 ## Source coverage and limits
@@ -15,7 +15,7 @@
 - Updates are additive/upserts by source ID, not a cross-source deduplication or removal of discontinued items. Source filters distinguish USDA, Health Canada, Open Food Facts, Restaurants, and Legacy. Search results are limited to 500. Full archives and Windows performance have not been tested. Verify values against labels.
 
 ## Storage and recovery
-Both files are under `%LOCALAPPDATA%\NutritionDiaryRebuilt\`: `diary.sqlite` (existing personal data, unchanged) and `catalog.sqlite` (persistent updated food catalog). On first launch, the app copies the shipped catalog into this location; if you previously imported USDA into the shipped catalog, use that file as the seed before the first launch. Subsequent app builds do not replace the persistent catalog. A first-update backup `catalog.before-update.sqlite` is kept. With all CalorieSoft instances closed, back up both files periodically; restore the backup by copying it over `catalog.sqlite` if needed. Close other instances before updating. Updates do not send personal diary information to any source. Download archives are temporary.
+Both files are under `%LOCALAPPDATA%\NutritionDiaryRebuilt\`: `diary.sqlite` (existing personal data, unchanged) and `catalog.sqlite` (persistent updated food catalog). On first launch, the app copies the shipped catalog into this location; if you previously imported USDA into the shipped catalog, use that file as the seed before the first launch. Subsequent app builds do not replace the persistent catalog. A first-update backup `catalog.before-update.sqlite` is kept. With all CalorieContext instances closed, back up both files periodically; restore the backup by copying it over `catalog.sqlite` if needed. Close other instances before updating. Updates do not send personal diary information to any source. Download archives are temporary.
 
 ## Verification status
 Synthetic USDA, CNF, Open Food Facts and restaurant CSV fixture imports passed, including repeated updates, numeric conversions, unknown values, database integrity, and atomic failure recovery. Static XAML and legacy catalog checks passed. Actual provider downloads, full archive imports, .NET compilation and Windows runtime are not verified in this environment. The package does not include newly downloaded foods. See `docs/V041_TESTS.txt` for test output.

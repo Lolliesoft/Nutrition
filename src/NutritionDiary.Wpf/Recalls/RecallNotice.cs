@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
-using CalorieSoft.Core;
+using CalorieContext.Core;
 using HtmlAgilityPack;
 
 namespace NutritionDiary.Wpf;

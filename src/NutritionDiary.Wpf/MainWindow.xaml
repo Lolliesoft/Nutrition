@@ -1,4 +1,20 @@
-<Window x:Class="NutritionDiary.Wpf.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:NutritionDiary.Wpf" Title="CalorieSoft — Nutrition Diary v0.6.20" Style="{StaticResource AppWindow}" Icon="Assets/caloriesoft.ico" PreviewKeyDown="Window_PreviewKeyDown" Width="1380" Height="850" MinWidth="1020" MinHeight="740" WindowStartupLocation="CenterScreen" Loaded="Window_Loaded" Closed="Window_Closed">
+<Window x:Class="NutritionDiary.Wpf.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:NutritionDiary.Wpf" Title="CalorieContext Nutrition Tracker &amp; Health Diary" Style="{StaticResource AppWindow}" Icon="Assets/caloriecontext.ico" PreviewKeyDown="Window_PreviewKeyDown" PreviewMouseDown="RibbonWindow_PreviewMouseDown" Deactivated="RibbonWindow_Deactivated" Width="1920" Height="1080" MinWidth="1020" MinHeight="740" WindowStartupLocation="CenterScreen" Loaded="Window_Loaded" Closed="Window_Closed">
+ <Window.Resources>
+  <ResourceDictionary>
+   <ResourceDictionary.MergedDictionaries>
+    <ResourceDictionary Source="Ribbon/RibbonResources.xaml"/>
+    <ResourceDictionary Source="Ribbon/RibbonGlyphs.xaml"/>
+   </ResourceDictionary.MergedDictionaries>
+   <ContextMenu x:Key="RibbonOptionsMenu" Width="224">
+    <MenuItem Header="_Classic ribbon" Tag="Classic" IsCheckable="True" Click="RibbonLayout_Click"/>
+    <MenuItem Header="_Simplified ribbon" Tag="Simplified" IsCheckable="True" Click="RibbonLayout_Click"/>
+    <Separator/>
+    <MenuItem Header="_Always show ribbon" Tag="Always" IsCheckable="True" Click="RibbonDisplay_Click"/>
+    <MenuItem Header="Show _tabs only" Tag="TabsOnly" IsCheckable="True" Click="RibbonDisplay_Click"/>
+    <MenuItem Header="_Auto-hide ribbon" Tag="AutoHide" IsCheckable="True" Click="RibbonDisplay_Click"/>
+   </ContextMenu>
+  </ResourceDictionary>
+ </Window.Resources>
  <Window.CommandBindings>
   <CommandBinding Command="{x:Static local:MainWindow.OpenMainMenuCommand}" Executed="OpenMainMenu_Executed"/>
   <CommandBinding Command="{x:Static local:MainWindow.FocusLibrarySearchCommand}" Executed="FocusLibrarySearch_Executed"/>
@@ -17,9 +33,16 @@
   <Grid.RowDefinitions>
    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
   </Grid.RowDefinitions>
-  <Menu Grid.Row="0" x:Name="MainMenu" AutomationProperties.Name="Main menu"
+  <DockPanel Grid.Row="0" Margin="0,0,0,3">
+   <Button DockPanel.Dock="Right" x:Name="RevealRibbonButton" Click="ShowRibbonCommands_Click"
+           Style="{StaticResource DiaryDialogButton}" Width="30" MinHeight="24" Padding="0" Margin="4,0,6,0"
+           Background="Transparent" BorderThickness="0" Visibility="Collapsed"
+           ToolTip="Show the ribbon temporarily" AutomationProperties.Name="Show ribbon">
+    <Path Style="{StaticResource RibbonChevron}"/>
+   </Button>
+  <Menu x:Name="MainMenu" AutomationProperties.Name="Main menu"
         Background="{DynamicResource WindowBackground}" Foreground="{DynamicResource Ink}"
-        FontSize="13" MinHeight="0" Padding="0" Margin="0,0,0,3">
+        FontSize="13" MinHeight="0" Padding="0">
    <Menu.ItemContainerStyle>
     <Style TargetType="MenuItem">
      <Setter Property="MinHeight" Value="24"/>
@@ -60,6 +83,7 @@
    <MenuItem x:Name="FileMenu" Header="_File" AutomationProperties.AccessKey="Alt+F">
     <MenuItem Header="_Print diary…" InputGestureText="Ctrl+P" Click="PrintDiary_Click"/>
     <MenuItem Header="_Export diary as CSV…" Click="Export_Click"/>
+    <MenuItem Header="_Backup and restore…" Click="BackupRestore_Click"/>
     <Separator/>
     <MenuItem Header="E_xit" Click="Exit_Click"/>
    </MenuItem>
@@ -78,6 +102,7 @@
     <MenuItem x:Name="DiaryLayoutMenu" Header="Diary _layout"/>
     <MenuItem Header="_Charts &amp; reports…" Click="Charts_Click"/>
     <MenuItem Header="_Appearance…" Click="Appearance_Click"/>
+    <MenuItem Header="_Ribbon options…" Click="RibbonOptions_Click"/>
    </MenuItem>
    <MenuItem x:Name="ToolsMenu" Header="_Tools" AutomationProperties.AccessKey="Alt+T">
     <MenuItem Header="Meal _planner…" Click="MealPlanner_Click"/>
@@ -86,103 +111,252 @@
     <MenuItem Header="Health _Dashboard…" Click="HealthDashboard_Click"/>
     <MenuItem x:Name="HealthScheduleMenu" Header="Health _schedule…" Click="HealthSchedule_Click"/>
     <MenuItem Header="_Update database…" Click="UpdateCatalog_Click"/>
+    <MenuItem Header="Update _application…" Click="UpdateApplication_Click"/>
    </MenuItem>
    <MenuItem x:Name="HelpMenu" Header="_Help" AutomationProperties.AccessKey="Alt+H">
-    <MenuItem Header="CalorieSoft _help" InputGestureText="F1" Command="ApplicationCommands.Help"/>
+    <MenuItem Header="CalorieContext _help" InputGestureText="F1" Command="ApplicationCommands.Help"/>
+    <Separator/>
+    <MenuItem Header="_About CalorieContext…" Click="About_Click"/>
    </MenuItem>
   </Menu>
-<Border Grid.Row="1" Background="{DynamicResource RibbonBackground}" BorderBrush="{DynamicResource BorderLine}" BorderThickness="1" CornerRadius="5" Margin="0,0,0,8" Padding="5">
-   <DockPanel>
-    <Button DockPanel.Dock="Right" x:Name="AppearanceButton" Style="{StaticResource RibbonAction}"
-            Click="Appearance_Click" Width="82" VerticalAlignment="Top"
-            ToolTip="Choose the app mode and color theme" AutomationProperties.Name="Appearance">
-     <StackPanel>
-      <Viewbox Width="26" Height="26" HorizontalAlignment="Center">
-       <Canvas Width="24" Height="24">
-        <Path Data="M 18.5,15.5 A 8.4,8.4 0 1 1 9,5 A 7,7 0 0 0 18.5,15.5 Z
-                    M 17,3 V 9 M 14,6 H 20"
-              Stroke="{DynamicResource Accent}" StrokeThickness="1.8"
-              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-       </Canvas>
-      </Viewbox>
-      <AccessText Text="_Appearance" TextAlignment="Center" Margin="0,3,0,0" FontSize="11"/>
+  </DockPanel>
+  <Grid Grid.Row="1" x:Name="RibbonArea" Margin="0,0,0,8">
+   <Grid.RowDefinitions>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="Auto"/>
+   </Grid.RowDefinitions>
+   <Border x:Name="RibbonHeader" Background="{DynamicResource RibbonBackground}"
+           BorderBrush="{DynamicResource BorderLine}" BorderThickness="1" CornerRadius="7" Padding="8,4">
+    <DockPanel>
+     <Image DockPanel.Dock="Left" Source="Assets/caloriecontext-icon.png" Width="42" Height="42" Stretch="Uniform"
+            Margin="0,0,12,0" RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="CalorieContext logo"/>
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" AutomationProperties.Name="Ribbon tabs">
+      <RadioButton Content="Home" Tag="Home" GroupName="RibbonTab" IsChecked="True" Style="{StaticResource RibbonTab}"
+                   Checked="RibbonTab_Checked" Click="ShowRibbonCommands_Click"/>
+      <RadioButton Content="Diary" Tag="Diary" GroupName="RibbonTab" Style="{StaticResource RibbonTab}"
+                   Checked="RibbonTab_Checked" Click="ShowRibbonCommands_Click"/>
+      <RadioButton Content="Health" Tag="Health" GroupName="RibbonTab" Style="{StaticResource RibbonTab}"
+                   Checked="RibbonTab_Checked" Click="ShowRibbonCommands_Click"/>
+      <RadioButton Content="App" Tag="App" GroupName="RibbonTab" Style="{StaticResource RibbonTab}"
+                   Checked="RibbonTab_Checked" Click="ShowRibbonCommands_Click"/>
      </StackPanel>
-    </Button>
-    <Border DockPanel.Dock="Right" Width="1" Background="{DynamicResource BorderLine}" Margin="6,3,4,3"/>
-   <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False"><StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-    <StackPanel Margin="0,0,2,0"><StackPanel Orientation="Horizontal"><RadioButton x:Name="RibbonFoods" GroupName="LibraryMode" Tag="0" IsChecked="true" Style="{StaticResource RibbonLibrary}" Click="LibraryRibbon_Click" Checked="LibraryRibbon_Checked" ToolTip="Browse and search foods" AutomationProperties.Name="Foods"><StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M 4,3 L 4,9 Q 4,12 7,12 Q 10,12 10,9 L 10,3 M 7,3 L 7,21 M 19,3 Q 14,7 14,12 L 19,12 M 19,3 L 19,21" Stroke="{DynamicResource PositiveText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox><TextBlock Text="Foods" TextAlignment="Center" Margin="0,3,0,0" TextWrapping="Wrap" FontSize="11"/></StackPanel></RadioButton><RadioButton x:Name="RibbonExercise" GroupName="LibraryMode" Tag="1" IsChecked="false" Style="{StaticResource RibbonLibrary}" Click="LibraryRibbon_Click" Checked="LibraryRibbon_Checked" ToolTip="Browse and search exercises" AutomationProperties.Name="Exercise"><StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M 2,9 L 2,15 M 5,6 L 5,18 M 8,9 L 8,15 M 8,12 L 16,12 M 16,9 L 16,15 M 19,6 L 19,18 M 22,9 L 22,15" Stroke="{DynamicResource InfoText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox><TextBlock Text="Exercise" TextAlignment="Center" Margin="0,3,0,0" TextWrapping="Wrap" FontSize="11"/></StackPanel></RadioButton><RadioButton x:Name="RibbonCustomFoods" GroupName="LibraryMode" Tag="2" IsChecked="false" Style="{StaticResource RibbonLibrary}" Click="LibraryRibbon_Click" Checked="LibraryRibbon_Checked" ToolTip="Browse your custom foods" AutomationProperties.Name="Custom Foods"><StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M 3,4 L 3,9 Q 3,12 6,12 Q 9,12 9,9 L 9,4 M 6,4 L 6,21 M 14,4 L 21,4 L 21,11 M 17.5,4 L 17.5,11 M 14,7.5 L 21,7.5 M 14,15 L 21,15 M 14,19 L 21,19" Stroke="{DynamicResource PositiveText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox><TextBlock Text="Custom&#10;Foods" TextAlignment="Center" Margin="0,3,0,0" TextWrapping="Wrap" FontSize="11"/></StackPanel></RadioButton><RadioButton x:Name="RibbonCustomExercises" GroupName="LibraryMode" Tag="3" IsChecked="false" Style="{StaticResource RibbonLibrary}" Click="LibraryRibbon_Click" Checked="LibraryRibbon_Checked" ToolTip="Browse your custom exercises" AutomationProperties.Name="Custom Exercises"><StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M 2,11 L 2,17 M 5,8 L 5,20 M 8,11 L 8,17 M 8,14 L 14,14 M 14,11 L 14,17 M 17,10 L 17,20 M 20,11 L 20,17 M 17,2 L 17,8 M 14,5 L 20,5" Stroke="{DynamicResource InfoText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox><TextBlock Text="Custom&#10;Exercises" TextAlignment="Center" Margin="0,3,0,0" TextWrapping="Wrap" FontSize="11"/></StackPanel></RadioButton>
-     <RadioButton x:Name="RibbonSavedMeals" GroupName="LibraryMode" Tag="4" Style="{StaticResource RibbonLibrary}"
-                  Click="LibraryRibbon_Click" Checked="LibraryRibbon_Checked" ToolTip="Save and reuse diary meals"
-                  AutomationProperties.Name="Saved Meals">
-      <StackPanel>
-       <Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24">
-        <Path Data="M 5,3 H 19 V 21 L 12,17 L 5,21 Z M 8,7 H 16 M 8,11 H 16"
-              Stroke="{DynamicResource Accent}" StrokeThickness="1.8" StrokeStartLineCap="Round"
-              StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-       </Canvas></Viewbox>
-       <TextBlock Text="Saved&#10;Meals" TextAlignment="Center" Margin="0,3,0,0" FontSize="11"/>
-      </StackPanel>
-     </RadioButton>
-     <Button Style="{StaticResource RibbonAction}" Click="FavoritesRibbon_Click" ToolTip="Show all favorite foods" AutomationProperties.Name="Favorites"><StackPanel><TextBlock Text="★" FontSize="26" Foreground="{DynamicResource FavoriteText}" HorizontalAlignment="Center"/><TextBlock Text="Favorites" TextAlignment="Center" FontSize="11"/></StackPanel></Button>
-     <RadioButton x:Name="RibbonProblemFoods" GroupName="LibraryMode" Tag="5" Style="{StaticResource RibbonLibrary}"
-                  Click="LibraryRibbon_Click" Checked="LibraryRibbon_Checked" ToolTip="Browse foods you marked as problems"
-                  AutomationProperties.Name="Problem Foods">
-      <StackPanel>
-       <TextBlock Text="⚑" FontSize="24" Height="26" Foreground="{DynamicResource WarningText}" HorizontalAlignment="Center"/>
-       <TextBlock Text="Problem&#10;Foods" TextAlignment="Center" Margin="0,3,0,0" FontSize="11"/>
-      </StackPanel>
-     </RadioButton>
-    </StackPanel><TextBlock Text="LIBRARIES" FontSize="10" HorizontalAlignment="Center" Foreground="{DynamicResource MutedText}" Margin="0,2,0,0"/></StackPanel>
-    <Border Width="1" Background="{DynamicResource BorderLine}" Margin="2,3,2,3"/>
-    <StackPanel Margin="0,0,2,0"><StackPanel Orientation="Horizontal"><Button Style="{StaticResource RibbonAction}" Click="HealthAdvisor_Click" ToolTip="Health profile, food guidance and daily health summary" AutomationProperties.Name="Health Advisor"><StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M 12,21 L 3,12 Q -1,5 5,3 Q 9,2 12,7 Q 15,2 19,3 Q 25,5 21,12 Z M 4,11 H 8 L 10,8 L 13,15 L 15,11 H 20" Stroke="{DynamicResource PositiveText}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/></Canvas></Viewbox><TextBlock Text="Health&#10;Advisor" TextAlignment="Center" Margin="0,3,0,0" FontSize="11"/></StackPanel></Button>
-     <Button x:Name="HealthDashboardRibbonButton" Style="{StaticResource RibbonAction}" Width="Auto" MinWidth="70"
-             Click="HealthDashboard_Click" ToolTip="Open health trends, food and check-in history, and lab results"
-             AutomationProperties.Name="Health Dashboard">
-      <StackPanel>
-       <Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24">
-        <Path Data="M 3,4 H 21 V 20 H 3 Z M 3,8 H 21 M 6,15 H 9 L 11,11 L 13,17 L 15,13 H 18"
-              Stroke="{DynamicResource InfoText}" StrokeThickness="1.8" StrokeStartLineCap="Round"
-              StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-       </Canvas></Viewbox>
-       <TextBlock Text="Health&#10;Dashboard" TextAlignment="Center" Margin="0,3,0,0" FontSize="11"/>
-      </StackPanel>
-     </Button>
-     <Button x:Name="MealPlannerRibbonButton" Style="{StaticResource RibbonAction}" Width="Auto" MinWidth="62"
-             Click="MealPlanner_Click" ToolTip="Draft meals and preview daily targets" AutomationProperties.Name="Meal planner">
-      <StackPanel>
-       <Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24">
-        <Path Data="M 3,5 H 21 V 21 H 3 Z M 7,3 V 7 M 17,3 V 7 M 3,9 H 21 M 7,14 L 9,16 L 13,12 M 15,16 H 18"
-              Stroke="{DynamicResource InfoText}" StrokeThickness="1.8" StrokeStartLineCap="Round"
-              StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-       </Canvas></Viewbox>
-       <TextBlock Text="Meal&#10;planner" TextAlignment="Center" Margin="0,3,0,0" FontSize="11"/>
-      </StackPanel>
-     </Button>
-     <Button Style="{StaticResource RibbonAction}" Click="ShowDiary_Click" ToolTip="Show daily diary" AutomationProperties.Name="Diary"><StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M 5,3 H 20 V 21 H 5 Z M 9,3 V 21 M 3,7 H 6 M 3,12 H 6 M 3,17 H 6 M 12,7 H 17 M 12,11 H 17 M 12,15 H 17" Stroke="{DynamicResource InfoText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox><TextBlock Text="Diary" TextAlignment="Center" Margin="0,3,0,0" TextWrapping="Wrap" FontSize="11"/></StackPanel></Button><Button Style="{StaticResource RibbonAction}" Click="ShowCheckIn_Click" ToolTip="Open weight, steps, and symptom check-ins" AutomationProperties.Name="Check-in"><StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M 5,4 H 19 V 21 H 5 Z M 9,2 H 15 V 6 H 9 Z M 8,13 L 11,16 L 16,10" Stroke="{DynamicResource PositiveText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox><TextBlock Text="Check-in" TextAlignment="Center" Margin="0,3,0,0" TextWrapping="Wrap" FontSize="11"/></StackPanel></Button><Button Style="{StaticResource RibbonAction}" Click="ShowExerciseLog_Click" ToolTip="Open exercise and water log" AutomationProperties.Name="Exercise log"><StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M 12,3 A 9,9 0 1 1 11.99,3 M 12,7 V 12 L 16,14" Stroke="{DynamicResource InfoText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox><TextBlock Text="Exercise&#10;log" TextAlignment="Center" Margin="0,3,0,0" TextWrapping="Wrap" FontSize="11"/></StackPanel></Button>
-        <Button Style="{StaticResource RibbonAction}" Click="Charts_Click" ToolTip="Open charts and reports" AutomationProperties.Name="Charts and reports">
-            <StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24">
-                <Path Data="M 3,3 V 20 H 22 M 6,16 L 11,10 L 15,13 L 21,5" Stroke="{DynamicResource Accent}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-            </Canvas></Viewbox><TextBlock Text="Charts &amp;&#10;reports" TextAlignment="Center" Margin="0,3,0,0" FontSize="11"/></StackPanel>
-        </Button>
-        <Button Style="{StaticResource RibbonAction}" Width="Auto" MinWidth="62" Click="PrintDiary_Click"
-                ToolTip="Print diary (Ctrl+P)" AutomationProperties.Name="Print diary">
-            <StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24">
-                <Path Data="M 6,9 V 3 H 18 V 9 M 6,17 H 3 V 9 H 21 V 17 H 18 M 6,14 H 18 V 21 H 6 Z M 17,11.5 H 18" Stroke="{DynamicResource InfoText}" StrokeThickness="1.65" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-            </Canvas></Viewbox><TextBlock Text="Print diary" TextAlignment="Center" Margin="0,3,0,0" FontSize="11"/></StackPanel>
-        </Button></StackPanel><TextBlock Text="WORKSPACE" FontSize="10" HorizontalAlignment="Center" Foreground="{DynamicResource MutedText}" Margin="0,2,0,0"/></StackPanel>
-    <Border Width="1" Background="{DynamicResource BorderLine}" Margin="2,3,2,3"/>
-    <StackPanel Margin="0,0,2,0"><StackPanel Orientation="Horizontal"><Button Style="{StaticResource RibbonAction}" Click="Target_Click" ToolTip="Set daily targets" AutomationProperties.Name="Targets"><StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M 12,2 A 10,10 0 1 1 11.99,2 M 12,6 A 6,6 0 1 1 11.99,6 M 12,10 A 2,2 0 1 1 11.99,10" Stroke="{DynamicResource WarningText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox><TextBlock Text="Targets" TextAlignment="Center" Margin="0,3,0,0" TextWrapping="Wrap" FontSize="11"/></StackPanel></Button><Button Style="{StaticResource RibbonAction}" Click="CopyDay_Click" ToolTip="Copy food diary from another date" AutomationProperties.Name="Copy day"><StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M 5,3 H 15 V 7 M 5,3 V 17 H 9 M 9,7 H 19 V 21 H 9 Z M 12,11 H 16 M 12,15 H 16" Stroke="{DynamicResource InfoText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox><TextBlock Text="Copy day" TextAlignment="Center" Margin="0,3,0,0" TextWrapping="Wrap" FontSize="11"/></StackPanel></Button><Button Style="{StaticResource RibbonAction}" Click="RibbonEdit_Click" ToolTip="Edit selected diary entry" AutomationProperties.Name="Edit"><StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M 4,20 L 5,14 L 16,3 L 21,8 L 10,19 Z M 13,6 L 18,11 M 5,14 L 10,19" Stroke="{DynamicResource WarningText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox><TextBlock Text="Edit" TextAlignment="Center" Margin="0,3,0,0" TextWrapping="Wrap" FontSize="11"/></StackPanel></Button><Button Style="{StaticResource RibbonAction}" Click="RibbonDelete_Click" ToolTip="Delete selected diary entry" AutomationProperties.Name="Delete"><StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M 4,6 H 20 M 9,6 V 3 H 15 V 6 M 6,6 L 7,21 H 17 L 18,6 M 10,10 V 17 M 14,10 V 17" Stroke="{DynamicResource DangerText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox><TextBlock Text="Delete" TextAlignment="Center" Margin="0,3,0,0" TextWrapping="Wrap" FontSize="11"/></StackPanel></Button></StackPanel><TextBlock Text="DIARY TOOLS" FontSize="10" HorizontalAlignment="Center" Foreground="{DynamicResource MutedText}" Margin="0,2,0,0"/></StackPanel>
-    <Border Width="1" Background="{DynamicResource BorderLine}" Margin="2,3,2,3"/>
-    <StackPanel Margin="0,0,2,0"><StackPanel Orientation="Horizontal"><Button Style="{StaticResource RibbonAction}" Click="Custom_Click" ToolTip="Create a custom food" AutomationProperties.Name="New food"><StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M 4,3 V 9 Q 4,12 7,12 Q 10,12 10,9 V 3 M 7,3 V 21 M 17,8 V 18 M 12,13 H 22" Stroke="{DynamicResource PositiveText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox><TextBlock Text="New food" TextAlignment="Center" Margin="0,3,0,0" TextWrapping="Wrap" FontSize="11"/></StackPanel></Button><Button Style="{StaticResource RibbonAction}" Click="NewActivity_Click" ToolTip="Create a custom exercise" AutomationProperties.Name="New exercise"><StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M 2,11 V 17 M 5,8 V 20 M 8,11 V 17 M 8,14 H 14 M 14,11 V 17 M 17,10 V 20 M 20,11 V 17 M 17,2 V 8 M 14,5 H 20" Stroke="{DynamicResource InfoText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox><TextBlock Text="New&#10;exercise" TextAlignment="Center" Margin="0,3,0,0" TextWrapping="Wrap" FontSize="11"/></StackPanel></Button><Button Style="{StaticResource RibbonAction}" Click="Export_Click" ToolTip="Export selected day" AutomationProperties.Name="Export"><StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M 12,2 V 14 M 7,9 L 12,14 L 17,9 M 4,15 V 21 H 20 V 15" Stroke="{DynamicResource PositiveText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox><TextBlock Text="Export" TextAlignment="Center" Margin="0,3,0,0" TextWrapping="Wrap" FontSize="11"/></StackPanel></Button><Button Style="{StaticResource RibbonAction}" x:Name="DatabaseRibbonButton" Click="UpdateCatalog_Click" ToolTip="Check and manage food database releases" AutomationProperties.Name="Update database"><StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M 4,5 A 8,3 0 1 1 20,5 A 8,3 0 1 1 4,5 M 4,5 V 15 A 8,3 0 0 0 12,18 M 20,5 V 10 M 4,10 A 8,3 0 0 0 12,13 M 17,12 V 21 M 13,17 L 17,21 L 21,17" Stroke="{DynamicResource PositiveText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox><TextBlock x:Name="DatabaseRibbonLabel" Text="Update&#10;database" TextAlignment="Center" FontSize="11" Margin="0,3,0,0"/></StackPanel></Button><Button Style="{StaticResource RibbonAction}" Click="Help_Click" ToolTip="Application help" AutomationProperties.Name="Help"><StackPanel><Viewbox Width="26" Height="26" HorizontalAlignment="Center"><Canvas Width="24" Height="24"><Path Data="M 12,2 A 10,10 0 1 1 11.99,2 M 9,8 Q 9,5 12,5 Q 16,5 16,8 Q 16,10 13,12 Q 12,13 12,15 M 12,18 L 12,18.2" Stroke="{DynamicResource MutedText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></Canvas></Viewbox><TextBlock Text="Help" TextAlignment="Center" Margin="0,3,0,0" TextWrapping="Wrap" FontSize="11"/></StackPanel></Button></StackPanel><TextBlock Text="LIBRARY &amp; DATA" FontSize="10" HorizontalAlignment="Center" Foreground="{DynamicResource MutedText}" Margin="0,2,0,0"/></StackPanel>
-    <Border Width="1" Background="{DynamicResource BorderLine}" Margin="5,3,10,3"/>
-    <StackPanel Orientation="Horizontal" Margin="0,0,8,0" VerticalAlignment="Center">
-     <Image Source="Assets/caloriesoft.ico" Width="30" Height="30" Stretch="Uniform"/>
-     <TextBlock Text="CalorieSoft" Foreground="{DynamicResource Ink}" FontSize="16"
-                FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,0"/>
-    </StackPanel>
-   </StackPanel></ScrollViewer>
-   </DockPanel>
-  </Border>
+    </DockPanel>
+   </Border>
+   <Border Grid.Row="1" x:Name="DockedRibbonHost" Background="{DynamicResource Surface}"
+           BorderBrush="{DynamicResource BorderLine}" BorderThickness="1" CornerRadius="7" Margin="0,3,0,0" Padding="4,2,39,2">
+    <Grid x:Name="RibbonCommands" PreviewKeyDown="RibbonPreview_KeyDown">
+      <ToolBar x:Name="HomeRibbon" Style="{StaticResource RibbonToolbar}">
+       <Border Style="{StaticResource RibbonGroup}">
+        <StackPanel>
+        <StackPanel Orientation="Horizontal">
+         <RadioButton x:Name="RibbonFoods" Style="{StaticResource RibbonCommandRadio}" Content="Foods"
+                 Click="LibraryRibbon_Click" Checked="LibraryRibbon_Checked" GroupName="LibraryMode" Tag="0" IsChecked="True"
+                 Foreground="{DynamicResource PositiveText}" local:RibbonPresentation.Glyph="{StaticResource FoodsGlyph}"
+                 ToolTip="Browse and search foods" AutomationProperties.Name="Foods"/>
+         <RadioButton x:Name="RibbonExercise" Style="{StaticResource RibbonCommandRadio}" Content="Exercise"
+                 Click="LibraryRibbon_Click" Checked="LibraryRibbon_Checked" GroupName="LibraryMode" Tag="1"
+                 Foreground="{DynamicResource InfoText}" local:RibbonPresentation.Glyph="{StaticResource ExerciseGlyph}"
+                 ToolTip="Browse and search exercises" AutomationProperties.Name="Exercise"/>
+         <RadioButton x:Name="RibbonCustomFoods" Style="{StaticResource RibbonCommandRadio}" Content="Custom Foods"
+                 Click="LibraryRibbon_Click" Checked="LibraryRibbon_Checked" GroupName="LibraryMode" Tag="2"
+                 Foreground="{DynamicResource PositiveText}" local:RibbonPresentation.Glyph="{StaticResource CustomFoodsGlyph}"
+                 ToolTip="Browse your custom foods" AutomationProperties.Name="Custom Foods"/>
+         <RadioButton x:Name="RibbonCustomExercises" Style="{StaticResource RibbonCommandRadio}" Content="Custom Exercises"
+                 Click="LibraryRibbon_Click" Checked="LibraryRibbon_Checked" GroupName="LibraryMode" Tag="3"
+                 Foreground="{DynamicResource InfoText}" local:RibbonPresentation.Glyph="{StaticResource CustomExercisesGlyph}"
+                 ToolTip="Browse your custom exercises" AutomationProperties.Name="Custom Exercises"/>
+         <RadioButton x:Name="RibbonSavedMeals" Style="{StaticResource RibbonCommandRadio}" Content="Saved Meals"
+                 Click="LibraryRibbon_Click" Checked="LibraryRibbon_Checked" GroupName="LibraryMode" Tag="4"
+                 Foreground="{DynamicResource Accent}" local:RibbonPresentation.Glyph="{StaticResource SavedMealsGlyph}"
+                 ToolTip="Save and reuse diary meals" AutomationProperties.Name="Saved Meals"/>
+         <Button Style="{StaticResource RibbonCommandButton}" Content="Favorites"
+                 Click="FavoritesRibbon_Click"
+                 Foreground="{DynamicResource FavoriteText}" local:RibbonPresentation.Glyph="{StaticResource FavoritesRibbonGlyph}"
+                 ToolTip="Show all favorite foods" AutomationProperties.Name="Favorites"/>
+         <RadioButton x:Name="RibbonProblemFoods" Style="{StaticResource RibbonCommandRadio}" Content="Problem Foods"
+                 Click="LibraryRibbon_Click" Checked="LibraryRibbon_Checked" GroupName="LibraryMode" Tag="5"
+                 Foreground="{DynamicResource WarningText}" local:RibbonPresentation.Glyph="{StaticResource ProblemFoodsGlyph}"
+                 ToolTip="Browse foods you marked as problems" AutomationProperties.Name="Problem Foods"/>
+        </StackPanel>
+        <TextBlock Text="Libraries" Style="{StaticResource RibbonGroupHeading}"/>
+        </StackPanel>
+       </Border>
+       <Border Style="{StaticResource RibbonGroup}">
+        <StackPanel>
+        <StackPanel Orientation="Horizontal">
+         <Button Style="{StaticResource RibbonCommandButton}" Content="New food"
+                 Click="Custom_Click"
+                 Foreground="{DynamicResource PositiveText}" local:RibbonPresentation.Glyph="{StaticResource CustomGlyph}"
+                 ToolTip="Create a custom food" AutomationProperties.Name="New food"/>
+         <Button Style="{StaticResource RibbonCommandButton}" Content="New exercise"
+                 Click="NewActivity_Click"
+                 Foreground="{DynamicResource InfoText}" local:RibbonPresentation.Glyph="{StaticResource NewActivityGlyph}"
+                 ToolTip="Create a custom exercise" AutomationProperties.Name="New exercise"/>
+        </StackPanel>
+        <TextBlock Text="Create" Style="{StaticResource RibbonGroupHeading}"/>
+        </StackPanel>
+       </Border>
+      </ToolBar>
+      <ToolBar x:Name="DiaryRibbon" Style="{StaticResource RibbonToolbar}" Visibility="Collapsed">
+       <Border Style="{StaticResource RibbonGroup}">
+        <StackPanel>
+        <StackPanel Orientation="Horizontal">
+         <Button Style="{StaticResource RibbonCommandButton}" Content="Diary"
+                 Click="ShowDiary_Click"
+                 Foreground="{DynamicResource InfoText}" local:RibbonPresentation.Glyph="{StaticResource ShowDiaryGlyph}"
+                 ToolTip="Show daily diary" AutomationProperties.Name="Diary"/>
+         <Button Style="{StaticResource RibbonCommandButton}" Content="Check-in"
+                 Click="ShowCheckIn_Click"
+                 Foreground="{DynamicResource PositiveText}" local:RibbonPresentation.Glyph="{StaticResource ShowCheckInGlyph}"
+                 ToolTip="Open weight, steps, and symptom check-ins" AutomationProperties.Name="Check-in"/>
+         <Button Style="{StaticResource RibbonCommandButton}" Content="Exercise log"
+                 Click="ShowExerciseLog_Click"
+                 Foreground="{DynamicResource InfoText}" local:RibbonPresentation.Glyph="{StaticResource ShowExerciseLogGlyph}"
+                 ToolTip="Open exercise and water log" AutomationProperties.Name="Exercise log"/>
+         <Button x:Name="MealPlannerRibbonButton" Style="{StaticResource RibbonCommandButton}" Content="Meal planner"
+                 Click="MealPlanner_Click"
+                 Foreground="{DynamicResource InfoText}" local:RibbonPresentation.Glyph="{StaticResource MealPlannerGlyph}"
+                 ToolTip="Draft meals and preview daily targets" AutomationProperties.Name="Meal planner"/>
+        </StackPanel>
+        <TextBlock Text="Logging and planning" Style="{StaticResource RibbonGroupHeading}"/>
+        </StackPanel>
+       </Border>
+       <Border Style="{StaticResource RibbonGroup}">
+        <StackPanel>
+        <StackPanel Orientation="Horizontal">
+         <Button Style="{StaticResource RibbonCommandButton}" Content="Targets"
+                 Click="Target_Click"
+                 Foreground="{DynamicResource WarningText}" local:RibbonPresentation.Glyph="{StaticResource TargetGlyph}"
+                 ToolTip="Set daily targets" AutomationProperties.Name="Targets"/>
+         <Button Style="{StaticResource RibbonCommandButton}" Content="Copy day"
+                 Click="CopyDay_Click"
+                 Foreground="{DynamicResource InfoText}" local:RibbonPresentation.Glyph="{StaticResource CopyDayGlyph}"
+                 ToolTip="Copy food diary from another date" AutomationProperties.Name="Copy day"/>
+         <Button Style="{StaticResource RibbonCommandButton}" Content="Edit"
+                 Click="RibbonEdit_Click"
+                 Foreground="{DynamicResource WarningText}" local:RibbonPresentation.Glyph="{StaticResource Edit_ClickGlyph}"
+                 ToolTip="Edit selected diary entry" AutomationProperties.Name="Edit"/>
+         <Button Style="{StaticResource RibbonCommandButton}" Content="Delete"
+                 Click="RibbonDelete_Click"
+                 Foreground="{DynamicResource DangerText}" local:RibbonPresentation.Glyph="{StaticResource Delete_ClickGlyph}"
+                 ToolTip="Delete selected diary entry" AutomationProperties.Name="Delete"/>
+        </StackPanel>
+        <TextBlock Text="Edit and targets" Style="{StaticResource RibbonGroupHeading}"/>
+        </StackPanel>
+       </Border>
+       <Border Style="{StaticResource RibbonGroup}">
+        <StackPanel>
+        <StackPanel Orientation="Horizontal">
+         <Button Style="{StaticResource RibbonCommandButton}" Content="Charts &amp; reports"
+                 Click="Charts_Click"
+                 Foreground="{DynamicResource Accent}" local:RibbonPresentation.Glyph="{StaticResource ChartsGlyph}"
+                 ToolTip="Open charts and reports" AutomationProperties.Name="Charts and reports"/>
+         <Button Style="{StaticResource RibbonCommandButton}" Content="Print diary"
+                 Click="PrintDiary_Click"
+                 Foreground="{DynamicResource InfoText}" local:RibbonPresentation.Glyph="{StaticResource PrintDiaryGlyph}"
+                 ToolTip="Print diary (Ctrl+P)" AutomationProperties.Name="Print diary"/>
+         <Button Style="{StaticResource RibbonCommandButton}" Content="Export"
+                 Click="Export_Click"
+                 Foreground="{DynamicResource PositiveText}" local:RibbonPresentation.Glyph="{StaticResource ExportGlyph}"
+                 ToolTip="Export selected day" AutomationProperties.Name="Export"/>
+        </StackPanel>
+        <TextBlock Text="Reports and exports" Style="{StaticResource RibbonGroupHeading}"/>
+        </StackPanel>
+       </Border>
+      </ToolBar>
+      <ToolBar x:Name="HealthRibbon" Style="{StaticResource RibbonToolbar}" Visibility="Collapsed">
+       <Border Style="{StaticResource RibbonGroup}">
+        <StackPanel>
+        <StackPanel Orientation="Horizontal">
+         <Button Style="{StaticResource RibbonCommandButton}" Content="Health Advisor"
+                 Click="HealthAdvisor_Click"
+                 Foreground="{DynamicResource PositiveText}" local:RibbonPresentation.Glyph="{StaticResource HealthAdvisorGlyph}"
+                 ToolTip="Health profile, food guidance and daily health summary" AutomationProperties.Name="Health Advisor"/>
+         <Button x:Name="HealthDashboardRibbonButton" Style="{StaticResource RibbonCommandButton}" Content="Health Dashboard"
+                 Click="HealthDashboard_Click"
+                 Foreground="{DynamicResource InfoText}" local:RibbonPresentation.Glyph="{StaticResource HealthDashboardGlyph}"
+                 ToolTip="Open health trends, food and check-in history, and lab results" AutomationProperties.Name="Health Dashboard"/>
+         <Button Style="{StaticResource RibbonCommandButton}" Content="Health schedule"
+                 Click="HealthSchedule_Click"
+                 Foreground="{DynamicResource InfoText}" local:RibbonPresentation.Glyph="{StaticResource HealthScheduleGlyph}"
+                 ToolTip="Open appointments and reminders" AutomationProperties.Name="Health schedule"/>
+        </StackPanel>
+        <TextBlock Text="Health tools" Style="{StaticResource RibbonGroupHeading}"/>
+        </StackPanel>
+       </Border>
+      </ToolBar>
+      <ToolBar x:Name="AppRibbon" Style="{StaticResource RibbonToolbar}" Visibility="Collapsed">
+       <Border Style="{StaticResource RibbonGroup}">
+        <StackPanel>
+         <Button Style="{StaticResource RibbonCommandButton}" Content="Backup and restore"
+                 Click="BackupRestore_Click"
+                 Foreground="{DynamicResource Accent}" local:RibbonPresentation.Glyph="{StaticResource BackupGlyph}"
+                 ToolTip="Back up your diary and health records or restore them from a backup"/>
+         <TextBlock Text="Personal data" Style="{StaticResource RibbonGroupHeading}"/>
+        </StackPanel>
+       </Border>
+       <Border Style="{StaticResource RibbonGroup}">
+        <StackPanel>
+        <StackPanel Orientation="Horizontal">
+         <Button x:Name="DatabaseRibbonButton" Style="{StaticResource RibbonCommandButton}" Content="Update database"
+                 Click="UpdateCatalog_Click"
+                 Foreground="{DynamicResource PositiveText}" local:RibbonPresentation.Glyph="{StaticResource UpdateCatalogGlyph}"
+                 ToolTip="Check and manage food database releases" AutomationProperties.Name="Update database"/>
+         <Button Style="{StaticResource RibbonCommandButton}" Content="Update application"
+                 Click="UpdateApplication_Click"
+                 Foreground="{DynamicResource InfoText}" local:RibbonPresentation.Glyph="{StaticResource UpdateApplicationGlyph}"
+                 ToolTip="Check for a new Windows version" AutomationProperties.Name="Update application"/>
+        </StackPanel>
+        <TextBlock Text="Updates" Style="{StaticResource RibbonGroupHeading}"/>
+        </StackPanel>
+       </Border>
+       <Border Style="{StaticResource RibbonGroup}">
+        <StackPanel>
+        <StackPanel Orientation="Horizontal">
+         <Button Style="{StaticResource RibbonCommandButton}" Content="Help"
+                 Click="Help_Click"
+                 Foreground="{DynamicResource MutedText}" local:RibbonPresentation.Glyph="{StaticResource HelpGlyph}"
+                 ToolTip="Application help" AutomationProperties.Name="Help"/>
+         <Button Style="{StaticResource RibbonCommandButton}" Content="About"
+                 Click="About_Click"
+                 Foreground="{DynamicResource Accent}" local:RibbonPresentation.Glyph="{StaticResource AboutGlyph}"
+                 ToolTip="About CalorieContext" AutomationProperties.Name="About CalorieContext"/>
+         <Button x:Name="AppearanceButton" Style="{StaticResource RibbonCommandButton}" Content="Appearance"
+                 Click="Appearance_Click"
+                 Foreground="{DynamicResource Accent}" local:RibbonPresentation.Glyph="{StaticResource AppearanceGlyph}"
+                 ToolTip="Choose the app mode and color theme" AutomationProperties.Name="Appearance"/>
+        </StackPanel>
+        <TextBlock Text="Help and appearance" Style="{StaticResource RibbonGroupHeading}"/>
+        </StackPanel>
+       </Border>
+      </ToolBar>
+    </Grid>
+   </Border>
+   <Button x:Name="RibbonOptionsButton" Grid.Row="1" HorizontalAlignment="Right" Width="30" Height="28" Padding="0"
+           Background="Transparent" BorderThickness="0" Click="RibbonOptions_Click"
+           Visibility="{Binding Visibility, ElementName=RibbonHeader}"
+           ToolTip="Ribbon options" AutomationProperties.Name="Ribbon options">
+    <Button.Style>
+     <Style TargetType="Button" BasedOn="{StaticResource DiaryDialogButton}">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="0,2,6,0"/>
+      <Style.Triggers>
+       <Trigger Property="Grid.Row" Value="1">
+        <Setter Property="VerticalAlignment" Value="Bottom"/>
+        <Setter Property="Margin" Value="0,0,6,3"/>
+       </Trigger>
+      </Style.Triggers>
+     </Style>
+    </Button.Style>
+    <Path Style="{StaticResource RibbonChevron}"/>
+   </Button>
+   <Popup x:Name="RibbonFlyout" Placement="Bottom" PlacementTarget="{Binding ElementName=RibbonHeader}"
+          AllowsTransparency="True" StaysOpen="True" Closed="RibbonFlyout_Closed">
+    <Border x:Name="FloatingRibbonHost" Width="{Binding ActualWidth, ElementName=RibbonHeader}"
+            Background="{DynamicResource Surface}" BorderBrush="{DynamicResource BorderLine}"
+            BorderThickness="1" CornerRadius="7" Padding="4,2"/>
+   </Popup>
+  </Grid>
   <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="1.15*" MinWidth="510"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*" MinWidth="300"/></Grid.ColumnDefinitions>
    <Border Grid.Column="0" Style="{StaticResource Panel}">
     <DockPanel LastChildFill="True">

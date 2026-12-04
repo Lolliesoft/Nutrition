@@ -5,7 +5,7 @@ public record Nutrients(double? Calories, double? Carbs, double? Fat, double? Pr
     public double? Oxalate { get; init; }
     public double? Potassium { get; init; }
     public double? Phosphorus { get; init; }
-    public CalorieSoft.Core.NutrientSources? Sources { get; init; }
+    public CalorieContext.Core.NutrientSources? Sources { get; init; }
 
     public double?[] Values() => [Calories, Carbs, Fat, Protein, Fiber, SatFat, Cholesterol, Sodium, Sugar, Calcium];
     public double?[] DiaryValues() => [.. Values(), AddedSugars, Oxalate, Potassium, Phosphorus];
@@ -93,7 +93,7 @@ public record Exercise(long Id,string Name,double Minutes,double Calories)
     public double? Rate {get;init;}
     public double? Met {get;init;}
     public string SourceLabel => Method switch { "met"=>"MET estimate", "custom-active"=>"Custom estimate", "device-active"=>"Device active", "manual-active"=>"Manual active", _=>"Total / unknown" };
-    public double ActiveCredit => CalorieSoft.Core.EnergyBalance.IsActive(Method)?Calories:0;
+    public double ActiveCredit => CalorieContext.Core.EnergyBalance.IsActive(Method)?Calories:0;
 }
 public enum SymptomLevel { None, Mild, Moderate, Severe }
 

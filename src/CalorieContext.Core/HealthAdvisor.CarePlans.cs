@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace CalorieSoft.Core;
+namespace CalorieContext.Core;
 
 public sealed record MealCarbohydrates(string Meal, double? Logged);
 

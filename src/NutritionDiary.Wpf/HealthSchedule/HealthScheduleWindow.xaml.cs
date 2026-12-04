@@ -219,15 +219,25 @@ internal sealed partial class HealthScheduleWindow : Window
     private void RemoveSelectedEvent()
     {
         if (SelectedEvent is not HealthOccurrence row) return;
-        string subject = row.Event.Repeat.Frequency == HealthRepeat.None ? "the event" : "the entire series";
-        if (!HealthRecordEdit.ConfirmRemoval(this, $"{subject} “{row.Title}”")) return;
         RunSchedule(() =>
         {
+            string subject = row.Event.Repeat.Frequency == HealthRepeat.None ? "the event" : "the entire series";
+            string message = $"Remove {subject} “{row.Title}”?";
+            if (store.LinkedCalendar(row.Event.Uid) is CalendarProvider provider)
+                message += $"\n\nSync will also remove any linked copy in {CalendarSyncWindow.ProviderLabel(provider)}.";
+            if (MessageBox.Show(this, message, "Health schedule", MessageBoxButton.YesNo, MessageBoxImage.Question,
+                MessageBoxResult.No) != MessageBoxResult.Yes) return;
             store.RemoveHealthEvent(row.Event);
             Refresh();
             ScheduleStatus.Text = "Health event removed.";
         });
     }
+
+    private void CalendarSync_Click(object sender, RoutedEventArgs e) => RunSchedule(() =>
+    {
+        new CalendarSyncWindow(this, store, SelectedEvent?.Event).ShowDialog();
+        Refresh();
+    });
 
     private void OpenLab_Click(object sender, RoutedEventArgs e)
     {
@@ -283,7 +293,7 @@ internal sealed partial class HealthScheduleWindow : Window
         var dialog = new SaveFileDialog
         {
             Title = "Export visible events as iCalendar", Filter = "iCalendar file (*.ics)|*.ics", DefaultExt = ".ics",
-            FileName = $"CalorieSoft-health-schedule-{ReportRange.Key(range.Start)}.ics"
+            FileName = $"CalorieContext-health-schedule-{ReportRange.Key(range.Start)}.ics"
         };
         if (dialog.ShowDialog(this) != true) return;
         RunSchedule(() =>

@@ -1,4 +1,4 @@
-# CalorieSoft v0.5.12
+# CalorieContext v0.5.12
 
 ## Food diary
 
@@ -19,6 +19,6 @@
 2. Show all ten nutrients at a narrow window width. Scroll horizontally to check the pinned food column and aligned totals. Use **Fit columns to pane** and **Restore default columns**.
 3. Switch through all three snack layouts on a day with timed and untimed snacks. Drag a food onto the combined section and choose a time. Edit the serving and check the updated totals. Drag an activity into **Exercises** and verify its row opens for editing.
 4. Open print preview with **Ctrl+P**. Check a date range with an empty day and a long day. Test summary-only, exercise, water, and the nutrient selection. Save a PDF and verify pagination and page size for Letter portrait and A4 landscape.
-5. Check the diary and print preview in both Light and Dark modes with the CalorieSoft, Ocean, and Plum themes.
+5. Check the diary and print preview in both Light and Dark modes with the CalorieContext, Ocean, and Plum themes.
 
 Run the diary layout and report data checks with `dotnet run --project tests/DiaryReports.Tests`.

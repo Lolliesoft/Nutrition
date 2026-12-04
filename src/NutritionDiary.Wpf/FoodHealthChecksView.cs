@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using CalorieSoft.Core;
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace NutritionDiary.Wpf;

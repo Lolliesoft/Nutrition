@@ -162,7 +162,7 @@ internal partial class DiaryPrintWindow : Window
             var ticket = dialog.PrintTicket ?? new System.Printing.PrintTicket();
             printOptions.Apply(ticket);
             dialog.PrintTicket = ticket;
-            dialog.PrintDocument(document, "CalorieSoft food diary");
+            dialog.PrintDocument(document, "CalorieContext food diary");
             ActionStatus.Text = "Diary sent to the printer.";
         });
     }
@@ -173,7 +173,7 @@ internal partial class DiaryPrintWindow : Window
         var dialog = new SaveFileDialog
         {
             Filter = "PDF file (*.pdf)|*.pdf", DefaultExt = ".pdf",
-            FileName = $"CalorieSoft-diary-{ReportRange.Key(printOptions.Range.Start)}.pdf"
+            FileName = $"CalorieContext-diary-{ReportRange.Key(printOptions.Range.Start)}.pdf"
         };
         if (dialog.ShowDialog(this) != true) return;
         RunOutput(() =>
@@ -187,6 +187,6 @@ internal partial class DiaryPrintWindow : Window
     {
         ActionStatus.Text = "";
         try { output(); }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "CalorieSoft print diary", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "CalorieContext print diary", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 }

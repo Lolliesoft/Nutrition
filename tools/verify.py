@@ -13,13 +13,14 @@ assert db.execute('SELECT COUNT(*) FROM foods f WHERE NOT EXISTS(SELECT 1 FROM s
 for name,serving,expected in [('Fruits, Fresh: Banana, edible portion','medium, 7" to 7-7/8" long (4.2 oz)',105.02),('Fruits, Fresh: Apples, w. skin, raw, edible portion','g',.52),('Bagels: Plain (3 oz) w. Cream Cheese (2 tablespoons)','bagel',450.0)]:
     result=db.execute('SELECT f.calories*s.amount/f.reference FROM foods f JOIN servings s ON f.id=s.food_id WHERE f.name=? AND s.label=?',(name,serving)).fetchone()
     assert result and math.isclose(result[0],expected,abs_tol=.01),(name,result)
-for f in [p/'MainWindow.xaml',p/'App.xaml',p/'CalorieSoft.Wpf.csproj',*(p/'Diary').glob('*.xaml')]: ET.parse(f)
-code=(p/'MainWindow.xaml.cs').read_text()+'\n'+(p/'Diary/MainWindow.Diary.cs').read_text()
+for f in [p/'MainWindow.xaml',p/'App.xaml',p/'CalorieContext.Wpf.csproj',*(p/'Diary').glob('*.xaml'),*(p/'Ribbon').glob('*.xaml')]: ET.parse(f)
+code='\n'.join(f.read_text(encoding='utf-8-sig') for f in sorted(p.rglob('MainWindow*.cs'))
+               if not {'bin','obj'}.intersection(f.relative_to(p).parts))
 markup=(p/'MainWindow.xaml').read_text()
 events=r'\b(?:Click|Loaded|Closed|SelectedDateChanged|SelectionChanged|KeyDown|Checked|Unchecked|TextChanged|PreviewMouseLeftButtonDown|PreviewMouseRightButtonUp|PreviewMouseMove|PreviewDragOver|DragLeave|PreviewDrop|MouseDoubleClick|SelectedDatesChanged|PreviewKeyDown|ColumnReordered|DateValidationError)="([A-Za-z_][A-Za-z_0-9]*)"'
 for method in re.findall(events,markup): assert re.search(r'\b'+method+r'\s*\(',code),method
 for view in (p/'Diary').glob('*.xaml'):
-    handlers=view.with_suffix('.xaml.cs').read_text()
+    handlers='\n'.join(f.read_text(encoding='utf-8-sig') for f in sorted(view.parent.glob(view.stem+'.*.cs')))
     for method in re.findall(events,view.read_text()):
         assert re.search(r'\b'+method+r'\s*\(',handlers),method
 # Exercise and food database source identity is recorded.
@@ -67,17 +68,17 @@ ns={'w':'http://schemas.microsoft.com/winfx/2006/xaml/presentation','x':'http://
 name='{'+ns['x']+'}Name'
 tree=ET.fromstring(markup)
 nav=[e for e in tree.findall('.//w:RadioButton',ns) if e.get('GroupName')=='LibraryMode']
-assert [e.get(name) for e in nav]==['RibbonFoods','RibbonExercise','RibbonCustomFoods','RibbonCustomExercises']
-assert [e.get('Tag') for e in nav]==['0','1','2','3']
-assert [e.get('IsChecked') for e in nav]==['true','false','false','false']
+assert [e.get(name) for e in nav]==['RibbonFoods','RibbonExercise','RibbonCustomFoods','RibbonCustomExercises','RibbonSavedMeals','RibbonProblemFoods']
+assert [e.get('Tag') for e in nav]==['0','1','2','3','4','5']
+assert [e.get('IsChecked','false').lower() for e in nav]==['true','false','false','false','false','false']
 assert all(e.get('Click')=='LibraryRibbon_Click' and e.get('Checked')=='LibraryRibbon_Checked' for e in nav)
 assert 'LibraryTabs' not in markup+code and 'LibraryHeading' in markup+code
 assert 'SetLibrary(2)' in code and 'SetLibrary(3)' in code and 'SetLibrary(1)' in code
-assert all(e.find('.//w:Path',ns) is not None for e in nav)
+assert all(e.get('{clr-namespace:NutritionDiary.Wpf}RibbonPresentation.Glyph') for e in nav)
 appearance=next(e for e in tree.findall('.//w:Button',ns) if e.get(name)=='AppearanceButton')
-assert appearance.get('Click')=='Appearance_Click' and appearance.find('.//w:Path',ns) is not None
+assert appearance.get('Click')=='Appearance_Click' and appearance.get('{clr-namespace:NutritionDiary.Wpf}RibbonPresentation.Glyph')
 assert len([e for e in tree.findall('.//w:TabControl',ns) if e.get(name)=='DiaryTabs'])==1
-print('PASS: v0.3.1 ribbon icons, four exclusive library selectors, no library tabs, navigation/event references, left diary tabs retained.')
+print('PASS: ribbon icons, six exclusive library selectors, navigation/event references, left diary tabs retained.')
 # v0.3.2 dedicated calorie budget and display labels.
 for filename in ['MainWindow.xaml','MainWindow.xaml.cs','ActivityDialog.cs','FoodDropDialog.cs']:
     assert not re.search(r'\bkcal\b', (p/filename).read_text(), re.I), filename
@@ -106,19 +107,20 @@ assert 'scroll.ScrollToVerticalOffset' in code and 'GetCursorPos' in code
 assert 'NutritionDiaryRebuilt' in store
 print('PASS: v0.3.5 date and calendar wiring, drag timer lifecycle and scroll wiring, preserved local data path. Windows runtime not tested.')
 
-# v0.3.7 ribbon branding.
-logo=[e for e in tree.findall('.//w:Image',ns) if e.get('Source')=='Assets/caloriesoft.ico']
-assert len(logo)==1 and logo[0].get('Height')=='30'
+# Ribbon branding and display controls.
+logo=[e for e in tree.findall('.//w:Image',ns) if e.get('Source')=='Assets/caloriecontext-icon.png']
+assert len(logo)==1 and logo[0].get('Height')=='42'
 assert 'CatalogStatus' not in markup+code
-assert markup.index('Click="Help_Click"') < markup.index('Source="Assets/caloriesoft.ico"')
-version=ET.parse(p/'CalorieSoft.Wpf.csproj').findtext('.//Version')
-assert version and tree.get('Title','').endswith(f'v{version}')
-print('PASS: v0.3.7 logo sizing, position, removed subtitle and code reference, version metadata.')
+assert 'Click="Help_Click"' in markup and 'Click="RibbonOptions_Click"' in markup
+assert [e.get('Tag') for e in tree.findall('.//w:RadioButton',ns) if e.get('GroupName')=='RibbonTab']==['Home','Diary','Health','App']
+version=ET.parse(p/'CalorieContext.Wpf.csproj').findtext('.//Version')
+assert version and tree.get('Title')=='CalorieContext Nutrition Tracker & Health Diary'
+print('PASS: larger ribbon logo, four ribbon tabs, display options, full window title, and version metadata.')
 assert 'Click="UpdateCatalog_Click"' in markup and 'CatalogPath=Path.Combine(dir,"catalog.sqlite")' in store
 assert 'Pooling=false' in store and 'store?.Dispose();store=null' in code
 print('PASS: v0.4.1 updater button, persistent catalog path, connection lifecycle and XML wiring.')
 
-engine=(p/'CatalogUpdater.cs').read_text(); dialog=(p/'CatalogUpdateDialog.cs').read_text(); project=(p/'CalorieSoft.Wpf.csproj').read_text()
+engine=(p/'CatalogUpdater.cs').read_text(); dialog=(p/'CatalogUpdateDialog.cs').read_text(); project=(p/'CalorieContext.Wpf.csproj').read_text()
 assert '.py' not in project and 'Process.Start' not in dialog and 'CatalogUpdater.RunAsync' in dialog
 assert 'CancellationTokenSource' in dialog and 'Content="Cancel"' in dialog and 'ProgressBar' in dialog
 assert 'File.Replace(stage,catalog,null)' in engine and 'PRAGMA integrity_check' in engine and 'PRAGMA foreign_key_check' in engine

@@ -1,6 +1,5 @@
-using System.IO;
 using System.Text.Json;
-using CalorieSoft.Core;
+using CalorieContext.Core;
 
 namespace NutritionDiary.Wpf;
 
@@ -28,26 +27,7 @@ internal static class HealthIntegration
         return $"Estimated oxalate subtotal: {estimates.Sum():0.##} mg from {estimates.Length} of {entries.Count} entries.";
     }
 
-    private static string ProfilePath(string diaryPath) => Path.Combine(Path.GetDirectoryName(diaryPath)!, "health-profile.json");
+    public static HealthProfile Load(Store store) => JsonSerializer.Deserialize<HealthProfile>(store.LoadHealthProfileJson()) ?? new();
 
-    public static HealthProfile Load(string diaryPath)
-    {
-        string path = ProfilePath(diaryPath);
-        return File.Exists(path) ? JsonSerializer.Deserialize<HealthProfile>(File.ReadAllText(path)) ?? new() : new();
-    }
-
-    public static void Save(string diaryPath, HealthProfile profile)
-    {
-        string path = ProfilePath(diaryPath);
-        string temporary = $"{path}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            File.WriteAllText(temporary, JsonSerializer.Serialize(profile));
-            File.Move(temporary, path, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temporary)) File.Delete(temporary);
-        }
-    }
+    public static void Save(Store store, HealthProfile profile) => store.SaveHealthProfileJson(JsonSerializer.Serialize(profile));
 }

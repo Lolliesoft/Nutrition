@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:NutritionDiary.Wpf"
-        xmlns:core="clr-namespace:CalorieSoft.Core;assembly=CalorieSoft.Core"
-        x:ClassModifier="internal" Style="{StaticResource AppWindow}" Title="CalorieSoft — Health Advisor"
+        xmlns:core="clr-namespace:CalorieContext.Core;assembly=CalorieContext.Core"
+        x:ClassModifier="internal" Style="{StaticResource AppWindow}" Title="CalorieContext — Health Advisor"
         Width="760" Height="650" MinWidth="540" MinHeight="420" WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False">
     <Window.Resources>

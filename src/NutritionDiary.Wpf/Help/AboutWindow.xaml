@@ -1,0 +1,27 @@
+<Window x:Class="NutritionDiary.Wpf.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:ClassModifier="internal" Style="{StaticResource AppWindow}" Title="About CalorieContext"
+        Icon="/CalorieContext;component/Assets/caloriecontext.ico" Width="498" SizeToContent="Height"
+        ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Loaded="Window_Loaded" Closed="Window_Closed">
+    <StackPanel Margin="22">
+        <Border Style="{StaticResource Panel}" Padding="17">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Image x:Name="BrandIcon" Width="96" Height="96" VerticalAlignment="Center"
+                       RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="CalorieContext heart and leaf logo"/>
+                <StackPanel Grid.Column="1" Margin="15,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="CalorieContext" FontSize="27" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1"/>
+                    <TextBlock Text="Nutrition Tracker &amp; Health Diary" TextWrapping="Wrap" Foreground="{DynamicResource MutedText}" Margin="0,1,0,0"/>
+                    <TextBlock x:Name="VersionLabel" FontSize="13" Margin="0,10,0,0"/>
+                    <TextBlock Text="© 2026 Lolliesoft Studios" FontSize="13" Foreground="{DynamicResource MutedText}" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+        <Button Content="_Close" IsCancel="True" IsDefault="True" MinWidth="78" HorizontalAlignment="Right" Margin="0,12,0,0"/>
+    </StackPanel>
+</Window>

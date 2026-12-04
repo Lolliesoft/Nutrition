@@ -43,7 +43,7 @@ public static partial class CatalogUpdater
     };
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     static readonly HttpClient Http = MakeHttp();
-    static HttpClient MakeHttp(){var h=new HttpClient{Timeout=TimeSpan.FromMinutes(5)};h.DefaultRequestHeaders.UserAgent.ParseAdd("CalorieSoft/0.5.5 (desktop nutrition catalog updater)");return h;}
+    static HttpClient MakeHttp(){var h=new HttpClient{Timeout=TimeSpan.FromMinutes(5)};h.DefaultRequestHeaders.UserAgent.ParseAdd("CalorieContext/0.5.5 (desktop nutrition catalog updater)");return h;}
     static double? Number(string? s)=>double.TryParse(s,NumberStyles.Float,Inv,out var x)&&double.IsFinite(x)&&x>=0?x:null;
     static long Id(string s)=>long.Parse(s,NumberStyles.None,Inv);
     static string G(double x)=>x.ToString("G",Inv);
@@ -96,7 +96,7 @@ public static partial class CatalogUpdater
         if(o.Usda)jobs.Add(("USDA",null,null));if(o.Cnf)jobs.Add(("Health Canada",null,null));if(o.Off)jobs.Add(("Open Food Facts",OffUrl,null));if(o.Restaurant!=null)jobs.Add(("Restaurant",null,o.Restaurant));
         if (o.Cofid) jobs.Add(("UK CoFID", CofidWorkbookUrl, null));
         if (o.Afcd) jobs.Add((Food.AfcdSource, AfcdWorkbookUrl, null));
-        foreach(var job in jobs){string dir=Path.Combine(parent,"caloriesoft-update-"+Guid.NewGuid().ToString("N"));
+        foreach(var job in jobs){string dir=Path.Combine(parent,"caloriecontext-update-"+Guid.NewGuid().ToString("N"));
             try{ct.ThrowIfCancellationRequested();Directory.CreateDirectory(dir);Report(p,"Starting "+job.Name);
                 var url=job.Url;if(job.Name is "USDA" or "Health Canada")url=await CatalogReleaseManager.LatestUrl(job.Name,ct,InstalledSources(catalog).GetValueOrDefault(job.Name)).ConfigureAwait(false);
                 var archive=job.Local??await Download(url!,dir,p,ct).ConfigureAwait(false);

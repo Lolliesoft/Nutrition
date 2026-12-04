@@ -30,7 +30,7 @@ internal sealed class RecallService
     {
         Timeout = TimeSpan.FromSeconds(12),
         MaxResponseContentBufferSize = 2 * 1024 * 1024,
-        DefaultRequestHeaders = { UserAgent = { new("CalorieSoft", null) } }
+        DefaultRequestHeaders = { UserAgent = { new("CalorieContext", null) } }
     };
 
     private readonly string directory;

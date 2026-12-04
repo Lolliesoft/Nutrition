@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace CalorieSoft.Core;
+namespace CalorieContext.Core;
 
 public enum StoneType { Unknown, CalciumOxalate, UricAcid, CalciumPhosphate, Other, Cystine }
 public enum DiabetesKind { Unspecified, Type1, Type2, Prediabetes }

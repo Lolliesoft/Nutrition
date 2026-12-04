@@ -1,4 +1,4 @@
-# CalorieSoft v0.5.16
+# CalorieContext v0.5.16
 
 **View food details…** opens a narrower window. The Nutrition Facts label has a wide **% Daily Value** heading above a slim percentage column. Both share the same right edge in food details, the diary editor, and the add-food preview.
 

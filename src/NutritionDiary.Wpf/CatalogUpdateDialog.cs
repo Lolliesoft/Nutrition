@@ -1,7 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using CalorieSoft.Core;
+using CalorieContext.Core;
 using Microsoft.Win32;
 namespace NutritionDiary.Wpf;
 public sealed class CatalogUpdateDialog : Window
@@ -13,7 +13,7 @@ public sealed class CatalogUpdateDialog : Window
     readonly CheckBox afcd = new() { Content = "Australia AFCD — Australian Food Composition Database (Release 3)", Margin = new Thickness(0, 4, 0, 1) };
     readonly CheckBox off=new(){Content="Open Food Facts — Canada & US (optional; large global download)",Margin=new Thickness(0,4,0,1)};
     readonly CheckBox refresh=new(){Content="Allow manual refresh / repair of installed databases",Margin=new Thickness(0,5,0,2)};
-    readonly CheckBox automatic=new(){Content="Automatically check for new releases while CalorieSoft is open",Margin=new Thickness(0,5,0,2)};
+    readonly CheckBox automatic=new(){Content="Automatically check for new releases while CalorieContext is open",Margin=new Thickness(0,5,0,2)};
     readonly TextBlock installedHint=new(){TextWrapping=TextWrapping.Wrap,FontSize=12,Margin=new Thickness(0,0,0,5)};
     readonly Dictionary<string,TextBlock> details=new();
     readonly (string Key, CheckBox Box)[] sources;
@@ -36,7 +36,7 @@ public sealed class CatalogUpdateDialog : Window
     {
         SetResourceReference(StyleProperty,"AppWindow");
         Owner=owner;catalog=path;settings=CatalogReleaseManager.Load(catalog);
-        Title="CalorieSoft — Food Database Manager";Width=790;Height=790;MinWidth=650;MinHeight=570;WindowStartupLocation=WindowStartupLocation.CenterOwner;
+        Title="CalorieContext — Food Database Manager";Width=790;Height=790;MinWidth=650;MinHeight=570;WindowStartupLocation=WindowStartupLocation.CenterOwner;
         var panel=new DockPanel{Margin=new Thickness(16)};Content=panel;
         var buttons=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};DockPanel.SetDock(buttons,Dock.Bottom);panel.Children.Add(buttons);buttons.Children.Add(check);buttons.Children.Add(start);buttons.Children.Add(cancel);buttons.Children.Add(close);
         var scroll=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto};panel.Children.Add(scroll);var top=new StackPanel();scroll.Content=top;
@@ -58,7 +58,7 @@ public sealed class CatalogUpdateDialog : Window
             top.Children.Add(card);
         }
         automatic.IsChecked=settings.Automatic;top.Children.Add(automatic);
-        var schedule=new TextBlock{Text="USDA: weekly. Health Canada: monthly. AFCD, CoFID, and Open Food Facts use manual refresh. Checks run while CalorieSoft is open.",TextWrapping=TextWrapping.Wrap,FontSize=11,Margin=new Thickness(0,0,0,4)};
+        var schedule=new TextBlock{Text="USDA: weekly. Health Canada: monthly. AFCD, CoFID, and Open Food Facts use manual refresh. Checks run while CalorieContext is open.",TextWrapping=TextWrapping.Wrap,FontSize=11,Margin=new Thickness(0,0,0,4)};
         schedule.SetResourceReference(TextBlock.ForegroundProperty,"MutedText");
         top.Children.Add(schedule);
         top.Children.Add(refresh);top.Children.Add(installedHint);

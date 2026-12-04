@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace CalorieSoft.Core;
+namespace CalorieContext.Core;
 
 [Flags]
 public enum IngredientWatch { None = 0, Red40 = 1, HighFructoseCornSyrup = 2, Aspartame = 4 }

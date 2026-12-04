@@ -1,4 +1,4 @@
-# CalorieSoft v0.5.11
+# CalorieContext v0.5.11
 
 ## Charts & reports
 
@@ -21,6 +21,6 @@ Missing totals leave gaps in charts and blank cells in CSV. Explicit zeros are i
 2. Verify a skipped day and a recorded zero in a chart and its daily values table. Use the arrow keys on a focused chart and check that the comparison readout shows the preceding dates.
 3. Check **Daily summary** and **Breakdown** against logged meals. Switch nutrients, view Exercise duration and Calories, and open Steps, Weight, and Water.
 4. Export PDF, CSV, and PNG and check that the visible report's data and dates match. Open Print to check the selected printer or print to a local PDF.
-5. Try Light and Dark mode with the CalorieSoft, Ocean, and Plum themes. Reopen the report from **Exercise & water** and verify the seven-day table is still available.
+5. Try Light and Dark mode with the CalorieContext, Ocean, and Plum themes. Reopen the report from **Exercise & water** and verify the seven-day table is still available.
 
 Run the report data regression suite with `dotnet run --project tests/DiaryReports.Tests`.

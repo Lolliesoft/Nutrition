@@ -1,4 +1,4 @@
-# CalorieSoft v0.5.14
+# CalorieContext v0.5.14
 
 ## Saved meals
 

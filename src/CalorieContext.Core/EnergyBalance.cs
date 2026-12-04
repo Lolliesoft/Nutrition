@@ -1,4 +1,4 @@
-namespace CalorieSoft.Core;
+namespace CalorieContext.Core;
 
 public static class EnergyBalance
 {
