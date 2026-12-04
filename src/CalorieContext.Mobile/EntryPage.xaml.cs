@@ -10,6 +10,7 @@ public partial class EntryPage : ContentPage
     private readonly DateOnly day;
     private readonly CatalogFood? food;
     private readonly DiaryEntry? original;
+    private bool RequiresCalories => original is null || original.Nutrition.Calories.HasValue;
     private bool saving;
 
     internal EntryPage(DiaryStore diary, DateOnly day, CatalogFood? food = null, DiaryEntry? original = null)
@@ -21,7 +22,9 @@ public partial class EntryPage : ContentPage
         InitializeComponent();
 
         Title = original is null ? "Log food" : "Edit entry";
-        MealPicker.ItemsSource = DiaryEntry.Meals.ToArray();
+        MealPicker.ItemsSource = original is not null && !DiaryEntry.Meals.Contains(original.Meal)
+            ? DiaryEntry.Meals.Append(original.Meal).ToArray()
+            : DiaryEntry.Meals.ToArray();
         MealPicker.SelectedItem = original?.Meal ?? DiaryEntry.Meals[0];
         DeleteButton.IsVisible = original is not null;
 
@@ -35,11 +38,22 @@ public partial class EntryPage : ContentPage
         {
             ManualFields.IsVisible = true;
             FoodName.IsVisible = false;
+            if (original is not null)
+            {
+                NameInput.MaxLength = Math.Max(NameInput.MaxLength, original.Name.Length);
+                ImportedPortion.Text = original.PortionDescription;
+                ImportedPortion.IsVisible = original.Serving is not null;
+            }
+            if (!RequiresCalories)
+            {
+                CaloriesLabel.Text = "Calories for this portion (kcal, optional)";
+                SemanticProperties.SetDescription(CaloriesInput, "Calories for this portion in kilocalories, optional");
+            }
             NameInput.Text = original?.Name;
-            CaloriesInput.Text = original?.Nutrition.Calories.ToString(CultureInfo.CurrentCulture);
-            ProteinInput.Text = original?.Nutrition.Protein?.ToString(CultureInfo.CurrentCulture);
-            CarbsInput.Text = original?.Nutrition.Carbs?.ToString(CultureInfo.CurrentCulture);
-            FatInput.Text = original?.Nutrition.Fat?.ToString(CultureInfo.CurrentCulture);
+            SetAmount(CaloriesInput, original?.Nutrition.Calories);
+            SetAmount(ProteinInput, original?.Nutrition.Protein);
+            SetAmount(CarbsInput, original?.Nutrition.Carbs);
+            SetAmount(FatInput, original?.Nutrition.Fat);
         }
     }
 
@@ -51,7 +65,7 @@ public partial class EntryPage : ContentPage
             return;
         }
         var portion = CatalogNutrition(food, grams);
-        Preview.Text = $"{portion.Calories:0.#} kcal\nProtein {Nutrition.FormatGrams(portion.Protein)} · Carbs {Nutrition.FormatGrams(portion.Carbs)} · Fat {Nutrition.FormatGrams(portion.Fat)}";
+        Preview.Text = $"{Nutrition.FormatCalories(portion.Calories)}\nProtein {Nutrition.FormatGrams(portion.Protein)} · Carbs {Nutrition.FormatGrams(portion.Carbs)} · Fat {Nutrition.FormatGrams(portion.Fat)}";
     }
 
     private Nutrition CatalogNutrition(CatalogFood item, double grams) =>
@@ -78,18 +92,28 @@ public partial class EntryPage : ContentPage
         else
         {
             var name = NameInput.Text?.Trim();
-            if (string.IsNullOrWhiteSpace(name) || !TryAmount(CaloriesInput.Text, out var calories))
+            if (string.IsNullOrWhiteSpace(name))
             {
-                ShowError("Enter a food name and a calorie amount of zero or more.");
+                ShowError("Enter a food name.");
                 return;
             }
-            if (!TryOptionalAmount(ProteinInput.Text, out var protein) || !TryOptionalAmount(CarbsInput.Text, out var carbs)
-                || !TryOptionalAmount(FatInput.Text, out var fat))
+            if (!TryOptionalAmount(CaloriesInput.Text, original?.Nutrition.Calories, out var calories) || (RequiresCalories && calories is null))
+            {
+                ShowError("Enter a calorie amount of zero or more.");
+                return;
+            }
+            if (!TryOptionalAmount(ProteinInput.Text, original?.Nutrition.Protein, out var protein)
+                || !TryOptionalAmount(CarbsInput.Text, original?.Nutrition.Carbs, out var carbs)
+                || !TryOptionalAmount(FatInput.Text, original?.Nutrition.Fat, out var fat))
             {
                 ShowError("Enter zero or more grams for each macro, or leave its field blank.");
                 return;
             }
-            entry = new(id, day, meal, name, original?.Grams, original?.FoodId, new Nutrition(calories, protein, carbs, fat));
+            entry = new(id, day, meal, name, original?.Grams, original?.FoodId, new Nutrition(calories, protein, carbs, fat))
+            {
+                Serving = original?.Serving,
+                Quantity = original?.Quantity
+            };
         }
 
         saving = true;
@@ -98,7 +122,7 @@ public partial class EntryPage : ContentPage
             diary.Save(entry);
             await Navigation.PopToRootAsync();
         }
-        catch (SqliteException)
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
             ShowError("The entry could not be saved. Try again.");
         }
@@ -122,7 +146,7 @@ public partial class EntryPage : ContentPage
                 await Navigation.PopToRootAsync();
             }
         }
-        catch (SqliteException)
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
             ShowError("The entry could not be deleted. Try again.");
         }
@@ -148,8 +172,20 @@ public partial class EntryPage : ContentPage
             && EnergyBalance.Known(value) is >= 0;
     }
 
-    private static bool TryOptionalAmount(string? text, out double? value)
+    private static void SetAmount(Entry input, double? amount)
     {
+        string? text = amount?.ToString(CultureInfo.CurrentCulture);
+        input.MaxLength = Math.Max(input.MaxLength, text?.Length ?? 0);
+        input.Text = text;
+    }
+
+    private static bool TryOptionalAmount(string? text, double? original, out double? value)
+    {
+        if (original is double unchanged && text == unchanged.ToString(CultureInfo.CurrentCulture))
+        {
+            value = unchanged;
+            return true;
+        }
         value = null;
         if (string.IsNullOrWhiteSpace(text))
             return true;

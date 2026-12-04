@@ -18,12 +18,13 @@
             </VerticalStackLayout>
 
             <VerticalStackLayout x:Name="ManualFields" IsVisible="False" Spacing="10">
+                <Label x:Name="ImportedPortion" Style="{StaticResource Caption}" IsVisible="False" />
                 <VerticalStackLayout Spacing="4">
                     <Label Text="Food name" Style="{StaticResource Caption}" />
                     <Entry x:Name="NameInput" AutomationId="ManualName" MaxLength="150" SemanticProperties.Description="Food name" />
                 </VerticalStackLayout>
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="Calories for this portion (kcal)" Style="{StaticResource Caption}" />
+                    <Label x:Name="CaloriesLabel" Text="Calories for this portion (kcal)" Style="{StaticResource Caption}" />
                     <Entry x:Name="CaloriesInput" AutomationId="ManualCalories" Keyboard="Numeric" MaxLength="10"
                            SemanticProperties.Description="Calories for this portion in kilocalories" />
                 </VerticalStackLayout>

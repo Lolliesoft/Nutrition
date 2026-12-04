@@ -28,26 +28,69 @@ public partial class DiaryPage : ContentPage
     private void RefreshDiary()
     {
         IReadOnlyList<DiaryEntry> entries = [];
+        DiaryTargets targets = default;
+        Nutrition total = default;
         try
         {
             entries = diary.ReadDay(Day);
+            targets = diary.ReadTargets();
+            total = Nutrition.Total(entries);
             DiaryStatus.Text = "No foods logged for this day.";
+        }
+        catch (InvalidDataException error)
+        {
+            DiaryStatus.Text = error.Message;
         }
         catch (SqliteException)
         {
+            entries = [];
             DiaryStatus.Text = "The diary could not load. Reopen CalorieContext and try again.";
         }
 
         DiaryStatus.IsVisible = entries.Count == 0;
         BindableLayout.SetItemsSource(Entries, entries);
-        var total = Nutrition.Total(entries);
-        CaloriesTotal.Text = $"{total.Calories:0.#} kcal";
+        CaloriesTotal.Text = Nutrition.FormatCalories(total.Calories);
         ProteinTotal.Text = Nutrition.FormatGrams(total.Protein);
         CarbsTotal.Text = Nutrition.FormatGrams(total.Carbs);
         FatTotal.Text = Nutrition.FormatGrams(total.Fat);
+        ShowTarget(CaloriesTarget, targets.Calories, "kcal");
+        ShowTarget(ProteinTarget, targets.Protein, "g");
+        ShowTarget(CarbsTarget, targets.Carbs, "g");
+        ShowTarget(FatTarget, targets.Fat, "g");
+    }
+
+    private static void ShowTarget(Label label, double? target, string unit)
+    {
+        label.IsVisible = target.HasValue;
+        label.Text = target is double amount ? $"Target {amount:0.#} {unit}" : "";
     }
 
     private void TodayClicked(object? sender, EventArgs e) => DayPicker.Date = DateTime.Today;
+
+    private async void ImportBackupClicked(object? sender, EventArgs e)
+    {
+        if (opening)
+            return;
+        opening = true;
+        try
+        {
+            await Navigation.PushAsync(new BackupImportPage(diary, SelectImportedDay));
+        }
+        finally
+        {
+            opening = false;
+        }
+    }
+
+    private void SelectImportedDay(DateOnly importedDay)
+    {
+        var date = importedDay.ToDateTime(TimeOnly.MinValue);
+        if (date < DayPicker.MinimumDate)
+            DayPicker.MinimumDate = date;
+        if (date > DayPicker.MaximumDate)
+            DayPicker.MaximumDate = date;
+        DayPicker.Date = date;
+    }
 
     private async void AddFoodClicked(object? sender, EventArgs e)
     {

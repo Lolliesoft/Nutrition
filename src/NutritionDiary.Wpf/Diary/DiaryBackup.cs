@@ -1,18 +1,12 @@
 using System.IO;
-using System.IO.Compression;
-using System.Security.Cryptography;
-using System.Text.Json;
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace NutritionDiary.Wpf;
 
 internal sealed class DiaryBackup(string diaryPath)
 {
-    private const string Format = "CalorieContext.DiaryBackup";
-    private const int FormatVersion = 1;
-    private const string ManifestName = "backup.json";
     private const string DatabaseName = "diary.sqlite";
-    private const int BufferSize = 128 * 1024;
 
     internal string RecoveryDirectory => Path.Combine(Path.GetDirectoryName(diaryPath)!, "Diary backups");
 
@@ -62,15 +56,7 @@ internal sealed class DiaryBackup(string diaryPath)
             using (var snapshot = File.OpenRead(snapshotPath))
             using (var output = new FileStream(stagingPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                var metadata = new Manifest(Format, FormatVersion, DateTimeOffset.UtcNow, snapshot.Length,
-                    Convert.ToHexString(SHA256.HashData(snapshot)));
-                snapshot.Position = 0;
-                using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
-                {
-                    using (var manifest = zip.CreateEntry(ManifestName).Open()) JsonSerializer.Serialize(manifest, metadata);
-                    using var database = zip.CreateEntry(DatabaseName, CompressionLevel.Fastest).Open();
-                    snapshot.CopyTo(database);
-                }
+                DiaryBackupArchive.Write(snapshot, output, DateTimeOffset.UtcNow);
                 output.Flush(flushToDisk: true);
             }
             File.Move(stagingPath, absolutePath, overwrite: true);
@@ -83,53 +69,18 @@ internal sealed class DiaryBackup(string diaryPath)
         var work = new WorkingDirectory();
         try
         {
-            using var zip = ZipFile.OpenRead(archivePath);
-            var manifest = zip.GetEntry(ManifestName);
-            var database = zip.GetEntry(DatabaseName);
-            if (zip.Entries.Count != 2 || manifest is null || manifest.Length is < 1 or > 16_384 || database is null)
-                throw new InvalidDataException("Choose a ZIP created by CalorieContext's Create backup command.");
-
-            byte[] metadata = new byte[(int)manifest.Length];
-            using (var entry = manifest.Open())
-            {
-                entry.ReadExactly(metadata);
-                if (entry.ReadByte() != -1) throw new InvalidDataException("The backup details are damaged.");
-            }
-            var backup = JsonSerializer.Deserialize<Manifest>(metadata);
-            if (backup is null || backup.Kind != Format || backup.Version != FormatVersion)
-                throw new InvalidDataException("Use a version of CalorieContext that supports this backup.");
-            if (backup.DatabaseBytes < 1 || database.Length != backup.DatabaseBytes || backup.CreatedAt == default)
-                throw new InvalidDataException("The backup is incomplete or damaged.");
-
-            ExtractDatabase(database, work.DatabasePath, backup);
+            DateTimeOffset createdAt;
+            using (var archive = File.OpenRead(archivePath))
+            using (var database = new FileStream(work.DatabasePath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                createdAt = DiaryBackupArchive.Extract(archive, database);
             VerifyDiary(work.DatabasePath);
-            return new PreparedBackup(work, backup.CreatedAt);
+            return new PreparedBackup(work, createdAt);
         }
         catch
         {
             work.Dispose();
             throw;
         }
-    }
-
-    private static void ExtractDatabase(ZipArchiveEntry database, string path, Manifest backup)
-    {
-        using var input = database.Open();
-        using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        byte[] buffer = new byte[BufferSize];
-        long remaining = backup.DatabaseBytes;
-        while (remaining > 0)
-        {
-            var chunk = buffer.AsSpan(0, (int)Math.Min(buffer.Length, remaining));
-            input.ReadExactly(chunk);
-            output.Write(chunk);
-            hash.AppendData(chunk);
-            remaining -= chunk.Length;
-        }
-
-        if (input.ReadByte() != -1 || !string.Equals(Convert.ToHexString(hash.GetHashAndReset()), backup.Sha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("The backup's diary data failed its integrity check.");
     }
 
     private static void VerifyDiary(string databasePath)
@@ -200,8 +151,6 @@ internal sealed class DiaryBackup(string diaryPath)
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
     }
-
-    private sealed record Manifest(string Kind, int Version, DateTimeOffset CreatedAt, long DatabaseBytes, string Sha256);
 
     internal sealed class PreparedBackup(WorkingDirectory work, DateTimeOffset createdAt) : IDisposable
     {

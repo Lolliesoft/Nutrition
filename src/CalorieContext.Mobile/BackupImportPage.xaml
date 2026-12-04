@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.BackupImportPage"
+             Title="Import Windows backup">
+    <Grid Padding="20,14,20,12" RowDefinitions="*,Auto" RowSpacing="12">
+        <ScrollView>
+            <VerticalStackLayout Spacing="16">
+                <Label x:Name="Heading" Text="Choose a backup" FontSize="28" FontAttributes="Bold"
+                       SemanticProperties.HeadingLevel="Level1" />
+                <Label x:Name="Instructions" Text="On Windows, open Backup and restore and choose Create backup. Copy the ZIP to a location you can open on this device."
+                       Style="{StaticResource Caption}" />
+                <Button x:Name="ChooseButton" Text="Choose backup ZIP" Clicked="PickClicked" />
+                <ActivityIndicator x:Name="Activity" IsVisible="False" />
+                <Label x:Name="Status" Style="{StaticResource Caption}" IsVisible="False" />
+
+                <VerticalStackLayout x:Name="Review" IsVisible="False" Spacing="12">
+                    <Label x:Name="FileName" Style="{StaticResource Caption}" LineBreakMode="WordWrap" />
+                    <Border BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}"
+                            StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Diary entries" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label x:Name="DateRange" Style="{StaticResource Caption}" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                <VerticalStackLayout>
+                                    <Label Text="Entries to add" Style="{StaticResource Caption}" />
+                                    <Label x:Name="NewEntries" FontSize="23" FontAttributes="Bold" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1">
+                                    <Label Text="Already imported" Style="{StaticResource Caption}" />
+                                    <Label x:Name="AlreadyImported" FontSize="23" FontAttributes="Bold" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}"
+                            StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Nutrition targets" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label x:Name="NoTargets" Text="No calorie or macro targets in this backup." Style="{StaticResource Caption}" />
+                            <Grid x:Name="TargetValues" ColumnDefinitions="*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="8">
+                                <Label x:Name="Calories" />
+                                <Label x:Name="Protein" Grid.Column="1" />
+                                <Label x:Name="Carbs" Grid.Row="1" />
+                                <Label x:Name="Fat" Grid.Row="1" Grid.Column="1" />
+                            </Grid>
+                            <Grid x:Name="TargetOption" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="Use targets from backup" VerticalOptions="Center" />
+                                <Switch x:Name="UseTargets" Grid.Column="1" Toggled="TargetsToggled"
+                                        SemanticProperties.Description="Use targets from backup" />
+                            </Grid>
+                            <Label x:Name="TargetStatus" Style="{StaticResource Caption}" IsVisible="False" />
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <VerticalStackLayout x:Name="Result" IsVisible="False" Spacing="8">
+                    <Label x:Name="AddedSummary" FontSize="18" />
+                    <Label x:Name="SkippedSummary" Style="{StaticResource Caption}" IsVisible="False" />
+                    <Label x:Name="TargetsSummary" Text="Nutrition targets imported." Style="{StaticResource Caption}" IsVisible="False" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Button x:Name="ContinueButton" Grid.Row="1" Text="Import" IsVisible="False" Clicked="ContinueClicked" />
+    </Grid>
+</ContentPage>

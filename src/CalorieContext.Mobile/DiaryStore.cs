@@ -5,6 +5,11 @@ namespace CalorieContext.Mobile;
 
 internal sealed class DiaryStore(string databasePath)
 {
+    private const long SchemaVersion = 1;
+    private const string InsertEntry = """
+        INSERT INTO entries (day, meal, name, grams, food_id, calories, protein, carbs, fat, serving, quantity)
+        VALUES ($day, $meal, $name, $grams, $food, $calories, $protein, $carbs, $fat, $serving, $quantity);
+        """;
     private readonly string connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ToString();
 
     internal IReadOnlyList<DiaryEntry> ReadDay(DateOnly day)
@@ -12,7 +17,7 @@ internal sealed class DiaryStore(string databasePath)
         using var db = Open();
         using var command = db.CreateCommand();
         command.CommandText = """
-            SELECT id, meal, name, grams, food_id, calories, protein, carbs, fat
+            SELECT id, meal, name, grams, food_id, calories, protein, carbs, fat, serving, quantity
             FROM entries WHERE day = $day ORDER BY id;
             """;
         command.Parameters.AddWithValue("$day", DayKey(day));
@@ -22,7 +27,11 @@ internal sealed class DiaryStore(string databasePath)
         {
             entries.Add(new DiaryEntry(reader.GetInt64(0), day, reader.GetString(1), reader.GetString(2),
                 Amount(reader, 3), reader.IsDBNull(4) ? null : reader.GetInt32(4),
-                new Nutrition(reader.GetDouble(5), Amount(reader, 6), Amount(reader, 7), Amount(reader, 8))));
+                new Nutrition(Amount(reader, 5), Amount(reader, 6), Amount(reader, 7), Amount(reader, 8)))
+            {
+                Serving = reader.IsDBNull(9) ? null : reader.GetString(9),
+                Quantity = Amount(reader, 10)
+            });
         }
         return entries;
     }
@@ -31,14 +40,72 @@ internal sealed class DiaryStore(string databasePath)
     {
         using var db = Open();
         using var command = db.CreateCommand();
-        command.CommandText = entry.Id == 0 ? """
-            INSERT INTO entries (day, meal, name, grams, food_id, calories, protein, carbs, fat)
-            VALUES ($day, $meal, $name, $grams, $food, $calories, $protein, $carbs, $fat);
-            """ : """
+        command.CommandText = entry.Id == 0 ? InsertEntry : """
             UPDATE entries SET meal = $meal, name = $name, grams = $grams, food_id = $food,
-                calories = $calories, protein = $protein, carbs = $carbs, fat = $fat
+                calories = $calories, protein = $protein, carbs = $carbs, fat = $fat,
+                serving = $serving, quantity = $quantity
             WHERE id = $id AND day = $day;
             """;
+        WriteEntry(command, entry);
+    }
+
+    internal DiaryTargets ReadTargets()
+    {
+        using var db = Open();
+        return DiaryTargets.Read(db);
+    }
+
+    internal ImportPreview PreviewImport(WindowsBackup backup)
+    {
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = "SELECT fingerprint FROM windows_imports;";
+        var imported = new HashSet<string>(StringComparer.Ordinal);
+        using (var rows = command.ExecuteReader())
+            while (rows.Read()) imported.Add(rows.GetString(0));
+
+        int seen = backup.Entries.Count(entry => imported.Contains(entry.Fingerprint));
+        return new ImportPreview(backup.Entries.Count - seen, seen, DiaryTargets.Read(db));
+    }
+
+    internal ImportResult Import(WindowsBackup backup, bool useTargets)
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        using var remember = db.CreateCommand();
+        remember.Transaction = transaction;
+        remember.CommandText = """
+            INSERT INTO windows_imports (fingerprint) VALUES ($fingerprint)
+            ON CONFLICT (fingerprint) DO NOTHING;
+            """;
+        var fingerprint = remember.Parameters.Add("$fingerprint", SqliteType.Text);
+        using var insert = db.CreateCommand();
+        insert.Transaction = transaction;
+        insert.CommandText = InsertEntry;
+
+        int added = 0;
+        DateOnly? latestDay = null;
+        foreach (var item in backup.Entries)
+        {
+            fingerprint.Value = item.Fingerprint;
+            if (remember.ExecuteNonQuery() == 0)
+                continue;
+
+            WriteEntry(insert, item.Entry);
+            added++;
+            latestDay = item.Entry.Day;
+        }
+
+        bool appliedTargets = useTargets && backup.Targets.WouldChange(DiaryTargets.Read(db, transaction));
+        if (appliedTargets)
+            backup.Targets.Save(db, transaction);
+        transaction.Commit();
+        return new ImportResult(added, backup.Entries.Count - added, appliedTargets, latestDay);
+    }
+
+    private static void WriteEntry(SqliteCommand command, DiaryEntry entry)
+    {
+        command.Parameters.Clear();
         if (entry.Id != 0)
             command.Parameters.AddWithValue("$id", entry.Id);
         command.Parameters.AddWithValue("$day", DayKey(entry.Day));
@@ -46,10 +113,12 @@ internal sealed class DiaryStore(string databasePath)
         command.Parameters.AddWithValue("$name", entry.Name);
         command.Parameters.AddWithValue("$grams", (object?)entry.Grams ?? DBNull.Value);
         command.Parameters.AddWithValue("$food", (object?)entry.FoodId ?? DBNull.Value);
-        command.Parameters.AddWithValue("$calories", entry.Nutrition.Calories);
+        command.Parameters.AddWithValue("$calories", (object?)entry.Nutrition.Calories ?? DBNull.Value);
         command.Parameters.AddWithValue("$protein", (object?)entry.Nutrition.Protein ?? DBNull.Value);
         command.Parameters.AddWithValue("$carbs", (object?)entry.Nutrition.Carbs ?? DBNull.Value);
         command.Parameters.AddWithValue("$fat", (object?)entry.Nutrition.Fat ?? DBNull.Value);
+        command.Parameters.AddWithValue("$serving", (object?)entry.Serving ?? DBNull.Value);
+        command.Parameters.AddWithValue("$quantity", (object?)entry.Quantity ?? DBNull.Value);
         command.ExecuteNonQuery();
     }
 
@@ -69,23 +138,7 @@ internal sealed class DiaryStore(string databasePath)
         try
         {
             db.Open();
-            using var command = db.CreateCommand();
-            command.CommandText = """
-                CREATE TABLE IF NOT EXISTS entries (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    day TEXT NOT NULL,
-                    meal TEXT NOT NULL,
-                    name TEXT NOT NULL,
-                    grams REAL,
-                    food_id INTEGER,
-                    calories REAL NOT NULL,
-                    protein REAL,
-                    carbs REAL,
-                    fat REAL
-                );
-                CREATE INDEX IF NOT EXISTS entries_day ON entries(day);
-                """;
-            command.ExecuteNonQuery();
+            EnsureSchema(db);
             return db;
         }
         catch
@@ -93,6 +146,72 @@ internal sealed class DiaryStore(string databasePath)
             db.Dispose();
             throw;
         }
+    }
+
+    private static void EnsureSchema(SqliteConnection db)
+    {
+        using var command = db.CreateCommand();
+        command.CommandText = "PRAGMA user_version;";
+        if (Equals(command.ExecuteScalar(), SchemaVersion))
+            return;
+
+        using var transaction = db.BeginTransaction();
+        command.Transaction = transaction;
+        var version = (long)command.ExecuteScalar()!;
+        if (version == SchemaVersion)
+        {
+            transaction.Commit();
+            return;
+        }
+        if (version != 0)
+            throw new InvalidDataException("This diary requires a newer version of CalorieContext.");
+
+        command.CommandText = "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'entries';";
+        bool hasDiary = command.ExecuteScalar() is not null;
+        if (hasDiary)
+        {
+            command.CommandText = "ALTER TABLE entries RENAME TO entries_v0;";
+            command.ExecuteNonQuery();
+        }
+
+        command.CommandText = """
+            CREATE TABLE entries (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                day TEXT NOT NULL,
+                meal TEXT NOT NULL,
+                name TEXT NOT NULL,
+                grams REAL,
+                food_id INTEGER,
+                calories REAL,
+                protein REAL,
+                carbs REAL,
+                fat REAL,
+                serving TEXT,
+                quantity REAL
+            );
+            CREATE TABLE settings (key TEXT PRIMARY KEY, value REAL NOT NULL);
+            CREATE TABLE windows_imports (fingerprint TEXT PRIMARY KEY);
+            """;
+        command.ExecuteNonQuery();
+
+        if (hasDiary)
+        {
+            command.CommandText = """
+                INSERT INTO entries (id, day, meal, name, grams, food_id, calories, protein, carbs, fat)
+                SELECT id, day, meal, name, grams, food_id, calories, protein, carbs, fat FROM entries_v0;
+                INSERT INTO sqlite_sequence (name, seq)
+                    SELECT 'entries', seq FROM sqlite_sequence WHERE name = 'entries_v0'
+                    AND NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'entries');
+                UPDATE sqlite_sequence SET seq = MAX(seq, COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'entries_v0'), 0))
+                    WHERE name = 'entries';
+                DROP TABLE entries_v0;
+                """;
+            command.ExecuteNonQuery();
+        }
+
+        command.CommandText = $"CREATE INDEX entries_day ON entries (day); PRAGMA user_version = {SchemaVersion};";
+        command.ExecuteNonQuery();
+        transaction.Commit();
     }
 
     private static string DayKey(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

@@ -4,6 +4,10 @@
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.DiaryPage"
              Title="CalorieContext">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Import Windows backup" Order="Secondary" Clicked="ImportBackupClicked" />
+    </ContentPage.ToolbarItems>
+
     <Grid RowDefinitions="*,Auto" Padding="20,10,20,12" RowSpacing="10">
         <ScrollView>
             <VerticalStackLayout Spacing="16">
@@ -19,18 +23,22 @@
                     <VerticalStackLayout Spacing="6">
                         <Label Text="Calories" TextColor="{StaticResource Blush}" />
                         <Label x:Name="CaloriesTotal" AutomationId="CaloriesTotal" TextColor="White" FontSize="38" FontAttributes="Bold" />
+                        <Label x:Name="CaloriesTarget" TextColor="{StaticResource Blush}" FontSize="14" IsVisible="False" />
                         <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10" Margin="0,8,0,0">
                             <VerticalStackLayout>
                                 <Label Text="Protein" FontSize="14" TextColor="{StaticResource Blush}" />
                                 <Label x:Name="ProteinTotal" TextColor="White" />
+                                <Label x:Name="ProteinTarget" TextColor="{StaticResource Blush}" FontSize="14" IsVisible="False" />
                             </VerticalStackLayout>
                             <VerticalStackLayout Grid.Column="1">
                                 <Label Text="Carbs" FontSize="14" TextColor="{StaticResource Blush}" />
                                 <Label x:Name="CarbsTotal" TextColor="White" />
+                                <Label x:Name="CarbsTarget" TextColor="{StaticResource Blush}" FontSize="14" IsVisible="False" />
                             </VerticalStackLayout>
                             <VerticalStackLayout Grid.Column="2">
                                 <Label Text="Fat" FontSize="14" TextColor="{StaticResource Blush}" />
                                 <Label x:Name="FatTotal" TextColor="White" />
+                                <Label x:Name="FatTarget" TextColor="{StaticResource Blush}" FontSize="14" IsVisible="False" />
                             </VerticalStackLayout>
                         </Grid>
                     </VerticalStackLayout>
