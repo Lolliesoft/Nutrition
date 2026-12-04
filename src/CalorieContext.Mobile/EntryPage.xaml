@@ -44,6 +44,7 @@
                                SemanticProperties.Description="Fat in grams, optional" />
                     </VerticalStackLayout>
                 </VerticalStackLayout>
+                <local:SodiumCheckView x:Name="HealthChecks" IsVisible="False" />
                 <local:NutritionFactsView x:Name="Facts" IsVisible="False" />
             </VerticalStackLayout>
         </ScrollView>

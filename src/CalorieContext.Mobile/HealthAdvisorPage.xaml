@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.HealthAdvisorPage"
+             Title="Health Advisor">
+    <Grid Padding="20,16,20,12" RowDefinitions="*,Auto" RowSpacing="12">
+        <ScrollView>
+            <VerticalStackLayout Spacing="14">
+                <Border BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}"
+                        StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="14,10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                            <Label Text="Sodium checks" FontAttributes="Bold" FontSize="19"
+                                   SemanticProperties.HeadingLevel="Level1" />
+                            <Label Text="See how a portion changes the selected day's sodium total." Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Switch x:Name="EnabledSwitch" Grid.Column="1" VerticalOptions="Center"
+                                AutomationId="SodiumChecksEnabled" SemanticProperties.Description="Enable sodium checks"
+                                OnColor="{AppThemeBinding Light={StaticResource Plum}, Dark={StaticResource Blush}}" />
+                    </Grid>
+                </Border>
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Daily sodium target (mg, optional)" Style="{StaticResource Caption}" />
+                    <Entry x:Name="TargetInput" AutomationId="SodiumTargetInput" Keyboard="Numeric" MaxLength="10"
+                           MinimumHeightRequest="48" SemanticProperties.Description="Daily sodium target in milligrams, optional" />
+                </VerticalStackLayout>
+                <Label x:Name="SettingsError" Style="{StaticResource Caption}" IsVisible="False" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <Button x:Name="SaveButton" Grid.Row="1" Text="Save settings" Clicked="SaveClicked" />
+    </Grid>
+</ContentPage>

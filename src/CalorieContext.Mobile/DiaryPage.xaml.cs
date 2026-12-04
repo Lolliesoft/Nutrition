@@ -82,6 +82,26 @@ public partial class DiaryPage : ContentPage
         }
     }
 
+    private async void HealthAdvisorClicked(object? sender, EventArgs e)
+    {
+        if (opening)
+            return;
+        opening = true;
+        try
+        {
+            var settings = diary.ReadHealthAdvisorSettings();
+            await Navigation.PushAsync(new HealthAdvisorPage(diary, settings));
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            await DisplayAlertAsync("Health Advisor unavailable", "The settings could not be loaded. Try again.", "OK");
+        }
+        finally
+        {
+            opening = false;
+        }
+    }
+
     private void SelectImportedDay(DateOnly importedDay)
     {
         var date = importedDay.ToDateTime(TimeOnly.MinValue);

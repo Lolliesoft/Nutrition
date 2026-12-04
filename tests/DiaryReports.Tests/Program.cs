@@ -295,3 +295,4 @@ await CalendarSyncChecks.RunAsync();
 DiaryBackupChecks.Run();
 MobileBackupImportChecks.Run();
 MobileNutritionFactsChecks.Run();
+MobileSodiumChecks.Run();

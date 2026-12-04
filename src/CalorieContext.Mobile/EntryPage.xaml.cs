@@ -1,5 +1,4 @@
 using System.Globalization;
-using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
@@ -10,6 +9,8 @@ public partial class EntryPage : ContentPage
     private readonly DateOnly day;
     private readonly CatalogFood? food;
     private readonly DiaryEntry? original;
+    private LoggedSodium? loggedSodium;
+    private double? sodiumTarget;
     private bool RequiresCalories => original is null || original.Nutrition.Calories.HasValue;
     private bool saving;
 
@@ -32,6 +33,9 @@ public partial class EntryPage : ContentPage
             Grid.SetColumn(SaveButton, 0);
             Grid.SetColumnSpan(SaveButton, 2);
         }
+
+        if (food is not null || original is not null)
+            LoadSodiumCheck();
 
         if (food is not null)
         {
@@ -56,6 +60,7 @@ public partial class EntryPage : ContentPage
                 FoodName.Text = original.Name;
                 Facts.IsVisible = true;
                 Facts.ShowPortion(original.PortionDescription, original.Nutrition, previouslyLogged: true);
+                UpdateSodiumCheck(original.Nutrition.Details.Sodium);
             }
             if (!RequiresCalories)
             {
@@ -75,11 +80,38 @@ public partial class EntryPage : ContentPage
         if (food is null)
             return;
 
-        bool valid = TryAmount(e.NewTextValue, out var grams) && grams > 0;
+        bool valid = Nutrition.TryParseAmount(e.NewTextValue, out var grams) && grams > 0;
+        Nutrition? nutrition = valid ? CatalogNutrition(food, grams) : null;
         SaveButton.IsEnabled = valid;
-        Facts.ShowPortion(valid ? $"{NutritionFact.FormatNumber(grams)} g" : null, valid ? CatalogNutrition(food, grams) : null);
+        Facts.ShowPortion(valid ? $"{NutritionFact.FormatNumber(grams)} g" : null, nutrition);
+        UpdateSodiumCheck(nutrition?.Details.Sodium, valid);
         FormError.Text = "Enter a portion greater than zero grams.";
         FormError.IsVisible = !valid;
+    }
+
+    private void LoadSodiumCheck()
+    {
+        HealthAdvisorSettings settings = default;
+        try
+        {
+            settings = diary.ReadHealthAdvisorSettings();
+            if (settings.Enabled)
+            {
+                loggedSodium = LoggedSodium.ForDay(diary.ReadDay(day), original?.Id);
+                sodiumTarget = settings.SodiumTarget;
+            }
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            if (settings.Enabled)
+                HealthChecks.ShowUnavailable();
+        }
+    }
+
+    private void UpdateSodiumCheck(double? sodium, bool validPortion = true)
+    {
+        if (loggedSodium is { } logged)
+            HealthChecks.Show(new SodiumCheck(logged, sodium, sodiumTarget), day, validPortion);
     }
 
     private void ShortcutClicked(object? sender, EventArgs e)
@@ -105,7 +137,7 @@ public partial class EntryPage : ContentPage
         DiaryEntry entry;
         if (food is not null)
         {
-            if (!TryAmount(Portion.Text, out var grams) || grams <= 0)
+            if (!Nutrition.TryParseAmount(Portion.Text, out var grams) || grams <= 0)
             {
                 ShowError("Enter a portion greater than zero grams.");
                 return;
@@ -190,15 +222,6 @@ public partial class EntryPage : ContentPage
         SemanticScreenReader.Default.Announce(message);
     }
 
-    private static bool TryAmount(string? text, out double value)
-    {
-        const NumberStyles styles = NumberStyles.AllowDecimalPoint;
-        text = text?.Trim();
-        return (double.TryParse(text, styles, CultureInfo.CurrentCulture, out value)
-                || double.TryParse(text, styles, CultureInfo.InvariantCulture, out value))
-            && EnergyBalance.Known(value) is >= 0;
-    }
-
     private static void SetAmount(Entry input, double? amount)
     {
         string? text = amount?.ToString(CultureInfo.CurrentCulture);
@@ -216,7 +239,7 @@ public partial class EntryPage : ContentPage
         value = null;
         if (string.IsNullOrWhiteSpace(text))
             return true;
-        if (!TryAmount(text, out var amount))
+        if (!Nutrition.TryParseAmount(text, out var amount))
             return false;
 
         value = amount;

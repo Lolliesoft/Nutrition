@@ -1,3 +1,6 @@
+using System.Globalization;
+using CalorieContext.Core;
+
 namespace CalorieContext.Mobile;
 
 internal readonly record struct Nutrition(double? Calories, double? Protein, double? Carbs, double? Fat)
@@ -34,6 +37,15 @@ internal readonly record struct Nutrition(double? Calories, double? Protein, dou
 
     internal static string FormatGrams(double? amount) => amount is double known ? $"{known:0.#} g" : "—";
     internal static string FormatCalories(double? amount) => amount is double known ? $"{known:0.#} kcal" : "—";
+
+    internal static bool TryParseAmount(string? text, out double value)
+    {
+        const NumberStyles styles = NumberStyles.AllowDecimalPoint;
+        text = text?.Trim();
+        return (double.TryParse(text, styles, CultureInfo.CurrentCulture, out value)
+                || double.TryParse(text, styles, CultureInfo.InvariantCulture, out value))
+            && EnergyBalance.Known(value) is >= 0;
+    }
 }
 
 internal readonly record struct NutritionDetails(

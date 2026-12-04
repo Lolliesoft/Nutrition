@@ -6,6 +6,7 @@
              Title="CalorieContext">
     <ContentPage.ToolbarItems>
         <ToolbarItem Text="Import Windows backup" Order="Secondary" Clicked="ImportBackupClicked" />
+        <ToolbarItem Text="Health Advisor" Order="Secondary" Clicked="HealthAdvisorClicked" />
     </ContentPage.ToolbarItems>
 
     <Grid RowDefinitions="*,Auto" Padding="20,10,20,12" RowSpacing="10">

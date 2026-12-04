@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
@@ -58,6 +59,37 @@ internal sealed class DiaryStore(string databasePath)
     {
         using var db = Open();
         return DiaryTargets.Read(db);
+    }
+
+    internal HealthAdvisorSettings ReadHealthAdvisorSettings()
+    {
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = """
+            SELECT MAX(CASE WHEN key = 'health_advisor_enabled' THEN value END),
+                   MAX(CASE WHEN key = 'health_sodium_target_mg' THEN value END)
+            FROM settings
+            WHERE key IN ('health_advisor_enabled', 'health_sodium_target_mg')
+                AND typeof(value) IN ('integer', 'real');
+            """;
+        using var row = command.ExecuteReader();
+        row.Read();
+        double? target = EnergyBalance.Known(Amount(row, 1));
+        return new HealthAdvisorSettings(Amount(row, 0) == 1, target is > 0 ? target : null);
+    }
+
+    internal void SaveHealthAdvisorSettings(HealthAdvisorSettings settings)
+    {
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = """
+            INSERT INTO settings (key, value)
+            VALUES ('health_advisor_enabled', $enabled), ('health_sodium_target_mg', $target)
+            ON CONFLICT (key) DO UPDATE SET value = excluded.value;
+            """;
+        command.Parameters.AddWithValue("$enabled", settings.Enabled ? 1 : 0);
+        command.Parameters.AddWithValue("$target", settings.SodiumTarget.GetValueOrDefault());
+        command.ExecuteNonQuery();
     }
 
     internal ImportPreview PreviewImport(WindowsBackup backup)
