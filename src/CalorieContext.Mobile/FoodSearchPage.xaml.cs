@@ -1,3 +1,5 @@
+using Microsoft.Data.Sqlite;
+
 namespace CalorieContext.Mobile;
 
 public partial class FoodSearchPage : ContentPage
@@ -5,6 +7,11 @@ public partial class FoodSearchPage : ContentPage
     private readonly DiaryStore diary;
     private readonly FoodCatalog catalog;
     private readonly DateOnly day;
+    private IReadOnlyList<DiaryEntry> recentFoods = [];
+    private bool recentUnavailable;
+    private bool initialized;
+    private bool showRecent;
+    private int searchVersion;
     private bool opening;
 
     internal FoodSearchPage(DiaryStore diary, FoodCatalog catalog, DateOnly day)
@@ -20,43 +27,103 @@ public partial class FoodSearchPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (!initialized)
+        {
+            try
+            {
+                recentFoods = diary.ReadRecentFoods();
+            }
+            catch (Exception error) when (error is SqliteException or InvalidDataException)
+            {
+                recentUnavailable = true;
+            }
+            SetScope(recentFoods.Count > 0);
+            initialized = true;
+        }
         await RefreshResultsAsync();
     }
 
-    private async void QueryChanged(object? sender, TextChangedEventArgs e) => await RefreshResultsAsync();
+    private async void QueryChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (initialized)
+            await RefreshResultsAsync();
+    }
+
+    private async void RecentClicked(object? sender, EventArgs e) => await ChangeScopeAsync(true);
+
+    private async void AllFoodsClicked(object? sender, EventArgs e) => await ChangeScopeAsync(false);
+
+    private async Task ChangeScopeAsync(bool recent)
+    {
+        if (!initialized || showRecent == recent)
+            return;
+
+        SetScope(recent);
+        Results.ItemsSource = null;
+        await RefreshResultsAsync();
+    }
+
+    private void SetScope(bool recent)
+    {
+        showRecent = recent;
+        var selected = (Style)Resources["SelectedFoodScope"];
+        var unselected = (Style)Resources["FoodScope"];
+        RecentButton.Style = recent ? selected : unselected;
+        AllFoodsButton.Style = recent ? unselected : selected;
+        SemanticProperties.SetDescription(RecentButton, recent ? "Recent foods, selected" : "Recent foods");
+        SemanticProperties.SetDescription(AllFoodsButton, recent ? "All foods" : "All foods, selected");
+        SearchBox.Placeholder = recent ? "Search recent foods" : "Search all foods";
+    }
 
     private async Task RefreshResultsAsync()
     {
+        int request = ++searchVersion;
         var query = Query;
+        if (showRecent)
+        {
+            var words = FoodCatalog.SearchWords(query);
+            var results = recentFoods.Where(entry => FoodCatalog.MatchesWords(entry.Name, words))
+                .Select(entry => new FoodSearchResult(entry)).ToArray();
+            string empty = recentUnavailable ? "Recent foods could not load."
+                : recentFoods.Count == 0 ? "Foods you log will appear here."
+                : "No recent foods match. Try All foods.";
+            ShowResults(results, results.Length == 0 ? empty : null);
+            return;
+        }
+
         try
         {
             var matches = await catalog.SearchAsync(query);
-            if (query != Query)
-                return;
-
-            Results.ItemsSource = matches;
-            SearchStatus.Text = "No foods match your search.";
-            SearchStatus.IsVisible = matches.Count == 0;
+            if (request == searchVersion)
+                ShowResults(matches.Select(food => new FoodSearchResult(food)).ToArray(),
+                    matches.Count == 0 ? "No foods match your search." : "USDA FoodData Central");
         }
         catch (IOException)
         {
-            SearchStatus.Text = "The food catalog could not load. You can still enter food manually.";
-            SearchStatus.IsVisible = true;
+            if (request == searchVersion)
+                ShowResults([], "The food catalog could not load. You can still enter food manually.");
         }
+    }
+
+    private void ShowResults(FoodSearchResult[] results, string? status)
+    {
+        Results.ItemsSource = results;
+        SearchStatus.Text = status;
+        SearchStatus.IsVisible = status is not null;
     }
 
     private async void FoodSelected(object? sender, SelectionChangedEventArgs e)
     {
-        if (e.CurrentSelection.FirstOrDefault() is CatalogFood food)
+        if (e.CurrentSelection.FirstOrDefault() is FoodSearchResult result)
         {
             Results.SelectedItem = null;
-            await OpenEntryAsync(food);
+            await OpenEntryAsync(result.Catalog, result.Recent);
         }
     }
 
     private async void ManualFoodClicked(object? sender, EventArgs e) => await OpenEntryAsync(null);
 
-    private async Task OpenEntryAsync(CatalogFood? food)
+    private async Task OpenEntryAsync(CatalogFood? food, DiaryEntry? recent = null)
     {
         if (opening)
             return;
@@ -65,11 +132,21 @@ public partial class FoodSearchPage : ContentPage
         SearchBox.Unfocus();
         try
         {
-            await Navigation.PushAsync(new EntryPage(diary, day, food));
+            await Navigation.PushAsync(new EntryPage(diary, day, food, recent: recent));
         }
         finally
         {
             opening = false;
         }
     }
+}
+
+internal sealed record FoodSearchResult(string Name, string Portion, string Energy, CatalogFood? Catalog, DiaryEntry? Recent)
+{
+    internal FoodSearchResult(CatalogFood food) : this(food.Name, "Per 100 g",
+        Nutrition.FormatCalories(food.Per100Grams.Calories), food, null) { }
+
+    internal FoodSearchResult(DiaryEntry entry) : this(entry.Name,
+        entry.PortionDescription is string portion ? $"Last portion · {portion}" : "Last logged portion",
+        entry.Energy, null, entry) { }
 }

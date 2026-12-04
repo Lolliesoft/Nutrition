@@ -9,6 +9,9 @@ namespace CalorieContext.Mobile;
 internal sealed class DiaryStore(string databasePath)
 {
     private const long SchemaVersion = 2;
+    private const int RecentFoodLimit = 30;
+    private const string DayFormat = "yyyy-MM-dd";
+    private const string EntryColumns = "id, day, meal, name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
     private const string InsertEntry = """
         INSERT INTO entries (day, meal, name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details)
         VALUES ($day, $meal, $name, $grams, $food, $calories, $protein, $carbs, $fat, $serving, $quantity, $details);
@@ -19,24 +22,55 @@ internal sealed class DiaryStore(string databasePath)
     {
         using var db = Open();
         using var command = db.CreateCommand();
-        command.CommandText = """
-            SELECT id, meal, name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details
+        command.CommandText = $"""
+            SELECT {EntryColumns}
             FROM entries WHERE day = $day ORDER BY id;
             """;
         command.Parameters.AddWithValue("$day", DayKey(day));
+        return ReadEntries(command);
+    }
+
+    internal IReadOnlyList<DiaryEntry> ReadRecentFoods()
+    {
+        using var db = Open();
+        db.CreateCollation("recent_food_name", StringComparer.OrdinalIgnoreCase.Compare);
+        using var command = db.CreateCommand();
+        command.CommandText = $"""
+            WITH uses AS (
+                SELECT id, day, ROW_NUMBER() OVER (
+                    PARTITION BY food_id, (CASE WHEN food_id IS NULL THEN TRIM(name) END) COLLATE recent_food_name
+                    ORDER BY day DESC, id DESC
+                ) AS occurrence
+                FROM entries
+            )
+            SELECT {EntryColumns}
+            FROM entries
+            WHERE id IN (
+                SELECT id FROM uses WHERE occurrence = 1 ORDER BY day DESC, id DESC LIMIT $limit
+            )
+            ORDER BY day DESC, id DESC;
+            """;
+        command.Parameters.AddWithValue("$limit", RecentFoodLimit);
+        return ReadEntries(command);
+    }
+
+    private static IReadOnlyList<DiaryEntry> ReadEntries(SqliteCommand command)
+    {
         using var reader = command.ExecuteReader();
         var entries = new List<DiaryEntry>();
         while (reader.Read())
         {
-            var nutrition = new Nutrition(Amount(reader, 5), Amount(reader, 6), Amount(reader, 7), Amount(reader, 8))
+            if (!DateOnly.TryParseExact(reader.GetString(1), DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+                throw new InvalidDataException("The diary contains an unreadable date.");
+            var nutrition = new Nutrition(Amount(reader, 6), Amount(reader, 7), Amount(reader, 8), Amount(reader, 9))
             {
-                Details = ReadDetails(reader, 11)
+                Details = ReadDetails(reader, 12)
             };
-            entries.Add(new DiaryEntry(reader.GetInt64(0), day, reader.GetString(1), reader.GetString(2),
-                Amount(reader, 3), reader.IsDBNull(4) ? null : reader.GetInt32(4), nutrition)
+            entries.Add(new DiaryEntry(reader.GetInt64(0), day, reader.GetString(2), reader.GetString(3),
+                Amount(reader, 4), reader.IsDBNull(5) ? null : reader.GetInt32(5), nutrition)
             {
-                Serving = reader.IsDBNull(9) ? null : reader.GetString(9),
-                Quantity = Amount(reader, 10)
+                Serving = reader.IsDBNull(10) ? null : reader.GetString(10),
+                Quantity = Amount(reader, 11)
             });
         }
         return entries;
@@ -285,7 +319,7 @@ internal sealed class DiaryStore(string databasePath)
         command.ExecuteNonQuery();
     }
 
-    private static string DayKey(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private static string DayKey(DateOnly day) => day.ToString(DayFormat, CultureInfo.InvariantCulture);
     private static double? Amount(SqliteDataReader reader, int column) => reader.IsDBNull(column) ? null : reader.GetDouble(column);
 }
 

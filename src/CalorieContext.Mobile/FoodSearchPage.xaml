@@ -4,19 +4,40 @@
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.FoodSearchPage"
              Title="Add food">
+    <ContentPage.Resources>
+        <Style x:Key="FoodScope" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="MinimumHeightRequest" Value="44" />
+        </Style>
+        <Style x:Key="SelectedFoodScope" TargetType="Button" BasedOn="{StaticResource FoodScope}">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Plum}, Dark={StaticResource Blush}}" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=White, Dark={StaticResource Plum}}" />
+        </Style>
+    </ContentPage.Resources>
     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Padding="20,12,20,12" RowSpacing="10">
         <SearchBar x:Name="SearchBox" AutomationId="FoodSearch" Placeholder="Search foods" TextChanged="QueryChanged" />
-        <Label Grid.Row="1" Text="USDA FoodData Central" Style="{StaticResource Caption}" />
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button x:Name="RecentButton" Text="Recent" AutomationId="RecentFoods"
+                    Style="{StaticResource FoodScope}" Clicked="RecentClicked" />
+            <Button x:Name="AllFoodsButton" Grid.Column="1" Text="All foods" AutomationId="AllFoods"
+                    Style="{StaticResource SelectedFoodScope}" Clicked="AllFoodsClicked" />
+        </Grid>
         <Label Grid.Row="2" x:Name="SearchStatus" Text="Loading foods…" Style="{StaticResource Caption}" />
         <CollectionView Grid.Row="3" x:Name="Results" SelectionMode="Single" SelectionChanged="FoodSelected">
             <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="local:CatalogFood">
-                    <Border Margin="0,0,0,8" Padding="14,10" StrokeThickness="0" StrokeShape="RoundRectangle 12"
-                            BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}">
-                        <VerticalStackLayout Spacing="3">
-                            <Label Text="{Binding Name}" FontAttributes="Bold" />
-                            <Label Text="{Binding Energy}" Style="{StaticResource Caption}" />
-                        </VerticalStackLayout>
+                <DataTemplate x:DataType="local:FoodSearchResult">
+                    <Border Margin="0,0,0,8" Padding="14,10" StrokeShape="RoundRectangle 12"
+                            Stroke="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}"
+                            BackgroundColor="{AppThemeBinding Light=White, Dark=#2A202B}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                <Label Text="{Binding Portion}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1" Text="{Binding Energy}" Style="{StaticResource Caption}"
+                                   VerticalOptions="Center" HorizontalTextAlignment="End" MaximumWidthRequest="100" />
+                        </Grid>
                     </Border>
                 </DataTemplate>
             </CollectionView.ItemTemplate>

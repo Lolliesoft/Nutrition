@@ -44,6 +44,19 @@
                                SemanticProperties.Description="Fat in grams, optional" />
                     </VerticalStackLayout>
                 </VerticalStackLayout>
+                <Border BackgroundColor="{AppThemeBinding Light=#E9F1E9, Dark=#26382F}" StrokeThickness="0"
+                        StrokeShape="RoundRectangle 14" Padding="14,9">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="5">
+                        <Label x:Name="PreviewDate" Grid.ColumnSpan="2" Style="{StaticResource Caption}" />
+                        <Label Grid.Row="1" Text="This portion" />
+                        <Label x:Name="PortionCalories" Grid.Row="1" Grid.Column="1" AutomationId="PortionCalories"
+                               HorizontalTextAlignment="End" />
+                        <Label x:Name="ProjectionCaption" Grid.Row="2" Text="Diary after adding" FontAttributes="Bold" />
+                        <Label x:Name="ProjectedCalories" Grid.Row="2" Grid.Column="1" AutomationId="ProjectedCalories"
+                               FontAttributes="Bold" HorizontalTextAlignment="End" />
+                        <Label x:Name="ProjectionNote" Grid.Row="3" Grid.ColumnSpan="2" Style="{StaticResource Caption}" IsVisible="False" />
+                    </Grid>
+                </Border>
                 <Border x:Name="HealthChecks" IsVisible="False"
                         BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" StrokeThickness="0"
                         StrokeShape="RoundRectangle 14" Padding="14,8">
@@ -62,8 +75,7 @@
                     <VerticalStackLayout x:Name="CatalogFields" IsVisible="False" Spacing="2">
                         <Label Text="Portion (g)" Style="{StaticResource Caption}" />
                         <Entry x:Name="Portion" AutomationId="PortionGrams" Keyboard="Numeric" MaxLength="10"
-                               MinimumHeightRequest="44" SemanticProperties.Description="Portion in grams"
-                               TextChanged="PortionChanged" />
+                               MinimumHeightRequest="44" SemanticProperties.Description="Portion in grams" />
                     </VerticalStackLayout>
                     <VerticalStackLayout x:Name="MealFields" Grid.Column="1" Spacing="2">
                         <Label Text="Meal" Style="{StaticResource Caption}" />

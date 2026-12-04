@@ -7,14 +7,13 @@ internal readonly record struct Nutrition(double? Calories, double? Protein, dou
 {
     internal NutritionDetails Details { get; init; }
 
-    internal Nutrition ForGrams(double grams)
-    {
-        var factor = grams / 100;
-        return new(Calories * factor, Protein * factor, Carbs * factor, Fat * factor)
+    internal Nutrition ForGrams(double grams) => Scale(grams / 100);
+
+    internal Nutrition Scale(double factor) =>
+        new(Calories * factor, Protein * factor, Carbs * factor, Fat * factor)
         {
             Details = Details.Scale(factor)
         };
-    }
 
     internal static Nutrition Total(IReadOnlyList<DiaryEntry> entries) => new(
         SumKnown(entries.Select(entry => entry.Nutrition.Calories)),

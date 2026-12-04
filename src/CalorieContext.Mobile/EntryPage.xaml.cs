@@ -9,99 +9,145 @@ public partial class EntryPage : ContentPage
     private readonly DateOnly day;
     private readonly CatalogFood? food;
     private readonly DiaryEntry? original;
+    private readonly DiaryEntry? source;
+    private readonly bool usesGrams;
+    private LoggedNutrient? loggedCalories;
     private NutrientCheckView? sodiumCheck;
     private NutrientCheckView? saturatedFatCheck;
-    private bool RequiresCalories => original is null || original.Nutrition.Calories.HasValue;
+    private bool RequiresCalories => source is null || source.Nutrition.Calories.HasValue;
     private bool saving;
 
-    internal EntryPage(DiaryStore diary, DateOnly day, CatalogFood? food = null, DiaryEntry? original = null)
+    internal EntryPage(DiaryStore diary, DateOnly day, CatalogFood? food = null, DiaryEntry? original = null, DiaryEntry? recent = null)
     {
         this.diary = diary;
         this.day = day;
         this.food = food;
         this.original = original;
+        source = original ?? recent;
+        usesGrams = food is not null || (recent?.Grams is double previousGrams && double.IsFinite(previousGrams) && previousGrams > 0);
         InitializeComponent();
 
-        Title = original is not null ? "Edit entry" : food is not null ? "Food details" : "Log food";
-        MealPicker.ItemsSource = original is not null && !DiaryEntry.Meals.Contains(original.Meal)
-            ? DiaryEntry.Meals.Append(original.Meal).ToArray()
+        Title = original is not null ? "Edit entry" : food is not null || recent is not null ? "Food details" : "Log food";
+        string meal = source?.Meal ?? DiaryEntry.Meals[0];
+        MealPicker.ItemsSource = !DiaryEntry.Meals.Contains(meal)
+            ? DiaryEntry.Meals.Append(meal).ToArray()
             : DiaryEntry.Meals.ToArray();
-        MealPicker.SelectedItem = original?.Meal ?? DiaryEntry.Meals[0];
+        MealPicker.SelectedItem = meal;
         DeleteButton.IsVisible = original is not null;
         if (original is null)
         {
             Grid.SetColumn(SaveButton, 0);
             Grid.SetColumnSpan(SaveButton, 2);
+            if (food is not null || recent is not null)
+                SaveButton.Text = "Add to diary";
         }
 
-        if (food is not null || original is not null)
-            LoadHealthChecks();
+        LoadDiaryContext();
 
-        if (food is not null)
+        if (usesGrams)
         {
             CatalogFields.IsVisible = true;
             PortionShortcuts.IsVisible = true;
-            CatalogSource.IsVisible = true;
+            CatalogSource.IsVisible = food is not null || source?.FoodId.HasValue == true;
             Facts.IsVisible = true;
-            FoodName.Text = food.Name;
-            if (original is null)
-                SaveButton.Text = "Add to diary";
-            SetAmount(Portion, original?.Grams ?? 100);
+            FoodName.Text = food?.Name ?? source!.Name;
+            SetAmount(Portion, source?.Grams ?? 100);
+            Portion.TextChanged += (_, _) => UpdateMeasuredPortion();
+            UpdateMeasuredPortion();
         }
         else
         {
             ManualFields.IsVisible = true;
             Grid.SetColumn(MealFields, 0);
             Grid.SetColumnSpan(MealFields, 2);
-            FoodHeading.IsVisible = original is not null;
-            if (original is not null)
+            FoodHeading.IsVisible = source is not null;
+            if (source is not null)
             {
-                NameInput.MaxLength = Math.Max(NameInput.MaxLength, original.Name.Length);
-                FoodName.Text = original.Name;
+                NameInput.MaxLength = Math.Max(NameInput.MaxLength, source.Name.Length);
+                FoodName.Text = source.Name;
                 Facts.IsVisible = true;
-                Facts.ShowPortion(original.PortionDescription, original.Nutrition, previouslyLogged: true);
-                UpdateHealthChecks(original.Nutrition.Details);
+                Facts.ShowPortion(source.PortionDescription, source.Nutrition, previouslyLogged: true);
+                UpdateHealthChecks(source.Nutrition.Details);
             }
             if (!RequiresCalories)
             {
                 CaloriesLabel.Text = "Calories for this portion (kcal, optional)";
                 SemanticProperties.SetDescription(CaloriesInput, "Calories for this portion in kilocalories, optional");
             }
-            NameInput.Text = original?.Name;
-            SetAmount(CaloriesInput, original?.Nutrition.Calories);
-            SetAmount(ProteinInput, original?.Nutrition.Protein);
-            SetAmount(CarbsInput, original?.Nutrition.Carbs);
-            SetAmount(FatInput, original?.Nutrition.Fat);
+            NameInput.Text = source?.Name;
+            SetAmount(CaloriesInput, source?.Nutrition.Calories);
+            SetAmount(ProteinInput, source?.Nutrition.Protein);
+            SetAmount(CarbsInput, source?.Nutrition.Carbs);
+            SetAmount(FatInput, source?.Nutrition.Fat);
+            CaloriesInput.TextChanged += (_, _) => UpdateManualCaloriePreview();
+            UpdateManualCaloriePreview();
         }
     }
 
-    private void PortionChanged(object? sender, TextChangedEventArgs e)
+    private void UpdateMeasuredPortion()
     {
-        if (food is null)
-            return;
-
-        bool valid = Nutrition.TryParseAmount(e.NewTextValue, out var grams) && grams > 0;
-        Nutrition? nutrition = valid ? CatalogNutrition(food, grams) : null;
+        bool valid = TryReadGrams(Portion.Text, out var grams);
+        Nutrition? nutrition = valid ? NutritionForPortion(grams) : null;
         SaveButton.IsEnabled = valid;
         Facts.ShowPortion(valid ? $"{NutritionFact.FormatNumber(grams)} g" : null, nutrition);
         UpdateHealthChecks(nutrition?.Details ?? default, valid);
+        UpdateCaloriePreview(nutrition?.Calories);
         FormError.Text = "Enter a portion greater than zero grams.";
         FormError.IsVisible = !valid;
     }
 
-    private void LoadHealthChecks()
+    private void LoadDiaryContext()
     {
-        HealthAdvisorSettings settings = default;
         IReadOnlyList<DiaryEntry>? entries = null;
         try
         {
-            settings = diary.ReadHealthAdvisorSettings();
-            if (settings.Sodium.Enabled || settings.SaturatedFat.Enabled)
-                entries = diary.ReadDay(day);
+            entries = diary.ReadDay(day);
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
-            // Enabled checks can show that diary totals are unavailable while the food remains editable.
+            // The portion remains editable when diary totals are unavailable.
+        }
+
+        if (entries is not null)
+            loggedCalories = LoggedNutrient.ForDay(entries, nutrition => nutrition.Calories, original?.Id);
+
+        PreviewDate.Text = day.ToString("D", CultureInfo.CurrentCulture);
+        bool partial = loggedCalories is { IsComplete: false };
+        ProjectionCaption.Text = (partial ? "Known calories" : "Diary") + (original is null ? " after adding" : " after saving");
+        ProjectionNote.Text = loggedCalories switch
+        {
+            null => "The diary total could not be loaded.",
+            { IsComplete: false } total => $"{total.KnownEntries:N0} of {total.EntryCount:N0} logged entries have calorie values.",
+            _ => null
+        };
+        ProjectionNote.IsVisible = ProjectionNote.Text is not null;
+        if (food is not null || source is not null)
+            LoadHealthChecks(entries);
+    }
+
+    private void UpdateManualCaloriePreview()
+    {
+        bool valid = TryOptionalAmount(CaloriesInput.Text, source?.Nutrition.Calories, out var calories);
+        UpdateCaloriePreview(valid ? calories : null);
+    }
+
+    private void UpdateCaloriePreview(double? calories)
+    {
+        var projection = new NutrientCheck(loggedCalories.GetValueOrDefault(), calories, null);
+        PortionCalories.Text = Nutrition.FormatCalories(projection.KnownPortion);
+        ProjectedCalories.Text = Nutrition.FormatCalories(loggedCalories.HasValue ? projection.Projected : null);
+    }
+
+    private void LoadHealthChecks(IReadOnlyList<DiaryEntry>? entries)
+    {
+        HealthAdvisorSettings settings;
+        try
+        {
+            settings = diary.ReadHealthAdvisorSettings();
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            return;
         }
 
         if (settings.Sodium.Enabled)
@@ -135,10 +181,22 @@ public partial class EntryPage : ContentPage
         }
     }
 
-    private Nutrition CatalogNutrition(CatalogFood item, double grams) =>
-        original is { Grams: double existingGrams } && existingGrams == grams
-            ? original.Nutrition
-            : item.Per100Grams.ForGrams(grams);
+    private bool TryReadGrams(string? text, out double grams)
+    {
+        bool valid = TryOptionalAmount(text, source?.Grams, out var amount);
+        grams = amount.GetValueOrDefault();
+        return valid && grams > 0;
+    }
+
+    private Nutrition NutritionForPortion(double grams)
+    {
+        if (source is { Grams: double savedGrams } && grams == savedGrams)
+            return source.Nutrition;
+
+        return food is not null
+            ? food.Per100Grams.ForGrams(grams)
+            : source!.Nutrition.Scale(grams / source.Grams!.Value);
+    }
 
     private async void SaveClicked(object? sender, EventArgs e)
     {
@@ -147,14 +205,14 @@ public partial class EntryPage : ContentPage
 
         var id = original?.Id ?? 0;
         DiaryEntry entry;
-        if (food is not null)
+        if (usesGrams)
         {
-            if (!Nutrition.TryParseAmount(Portion.Text, out var grams) || grams <= 0)
+            if (!TryReadGrams(Portion.Text, out var grams))
             {
                 ShowError("Enter a portion greater than zero grams.");
                 return;
             }
-            entry = new(id, day, meal, food.Name, grams, food.Id, CatalogNutrition(food, grams));
+            entry = new(id, day, meal, food?.Name ?? source!.Name, grams, food?.Id ?? source?.FoodId, NutritionForPortion(grams));
         }
         else
         {
@@ -164,26 +222,26 @@ public partial class EntryPage : ContentPage
                 ShowError("Enter a food name.");
                 return;
             }
-            if (!TryOptionalAmount(CaloriesInput.Text, original?.Nutrition.Calories, out var calories) || (RequiresCalories && calories is null))
+            if (!TryOptionalAmount(CaloriesInput.Text, source?.Nutrition.Calories, out var calories) || (RequiresCalories && calories is null))
             {
                 ShowError("Enter a calorie amount of zero or more.");
                 return;
             }
-            if (!TryOptionalAmount(ProteinInput.Text, original?.Nutrition.Protein, out var protein)
-                || !TryOptionalAmount(CarbsInput.Text, original?.Nutrition.Carbs, out var carbs)
-                || !TryOptionalAmount(FatInput.Text, original?.Nutrition.Fat, out var fat))
+            if (!TryOptionalAmount(ProteinInput.Text, source?.Nutrition.Protein, out var protein)
+                || !TryOptionalAmount(CarbsInput.Text, source?.Nutrition.Carbs, out var carbs)
+                || !TryOptionalAmount(FatInput.Text, source?.Nutrition.Fat, out var fat))
             {
                 ShowError("Enter zero or more grams for each macro, or leave its field blank.");
                 return;
             }
             var nutrition = new Nutrition(calories, protein, carbs, fat)
             {
-                Details = original?.Nutrition.Details ?? default
+                Details = source?.Nutrition.Details ?? default
             };
-            entry = new(id, day, meal, name, original?.Grams, original?.FoodId, nutrition)
+            entry = new(id, day, meal, name, source?.Grams, source?.FoodId, nutrition)
             {
-                Serving = original?.Serving,
-                Quantity = original?.Quantity
+                Serving = source?.Serving,
+                Quantity = source?.Quantity
             };
         }
 

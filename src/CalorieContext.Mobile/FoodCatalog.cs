@@ -2,10 +2,7 @@ using System.Globalization;
 
 namespace CalorieContext.Mobile;
 
-internal sealed record CatalogFood(int Id, string Name, Nutrition Per100Grams)
-{
-    public string Energy => $"{Per100Grams.Calories:0.#} kcal / 100 g";
-}
+internal sealed record CatalogFood(int Id, string Name, Nutrition Per100Grams);
 
 internal sealed class FoodCatalog
 {
@@ -19,16 +16,22 @@ internal sealed class FoodCatalog
     internal async Task<IReadOnlyList<CatalogFood>> SearchAsync(string query)
     {
         var catalog = await foods.Value;
-        var words = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var words = SearchWords(query);
         if (words.Length == 0)
             return catalog.Where(food => SuggestedFoodIds.Contains(food.Id)).ToArray();
 
         return catalog
-            .Where(food => words.All(word => food.Name.Contains(word, StringComparison.OrdinalIgnoreCase)))
+            .Where(food => MatchesWords(food.Name, words))
             .OrderByDescending(food => food.Name.StartsWith(query, StringComparison.OrdinalIgnoreCase))
             .Take(ResultLimit)
             .ToArray();
     }
+
+    internal static string[] SearchWords(string query) =>
+        query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+    internal static bool MatchesWords(string name, IEnumerable<string> words) =>
+        words.All(word => name.Contains(word, StringComparison.OrdinalIgnoreCase));
 
     private static async Task<List<CatalogFood>> LoadAsync()
     {
