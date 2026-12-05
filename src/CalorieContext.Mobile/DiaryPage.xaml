@@ -7,6 +7,7 @@
     <ContentPage.ToolbarItems>
         <ToolbarItem Text="Import Windows backup" Order="Secondary" Clicked="ImportBackupClicked" />
         <ToolbarItem Text="Health Advisor" Order="Secondary" Clicked="HealthAdvisorClicked" />
+        <ToolbarItem Text="Meal planner" Order="Secondary" Clicked="MealPlannerClicked" />
     </ContentPage.ToolbarItems>
 
     <Grid RowDefinitions="Auto,*,Auto" Padding="20,8,20,12" RowSpacing="10">

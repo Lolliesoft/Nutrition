@@ -8,21 +8,28 @@ public partial class SavedMealPage : ContentPage
     private readonly DateOnly day;
     private readonly SavedMeal saved;
     private readonly string preferredMeal;
+    private readonly EntryDestination destination;
     private IReadOnlyList<DiaryEntry> dayEntries = [];
     private NutrientCheckView? carbCheck;
     private double? portionCarbs;
     private bool working;
     private bool loaded;
 
-    internal SavedMealPage(DiaryStore diary, DateOnly day, SavedMeal saved, string? preferredMeal)
+    internal SavedMealPage(DiaryStore diary, DateOnly day, SavedMeal saved, string? preferredMeal, EntryDestination destination)
     {
         this.diary = diary;
         this.day = day;
         this.saved = saved;
         this.preferredMeal = preferredMeal ?? saved.SourceMeal;
+        this.destination = destination;
         InitializeComponent();
         MealName.Text = saved.Name;
         DiaryDate.Text = day.ToString("D");
+        if (destination == EntryDestination.Draft)
+        {
+            DiaryDate.Text = $"Draft for {DiaryDate.Text}";
+            AddButton.Text = "Add meal to draft";
+        }
     }
 
     private bool IsTopPage => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);
@@ -37,7 +44,7 @@ public partial class SavedMealPage : ContentPage
         try
         {
             var snapshot = await Task.Run(() => (Foods: diary.ReadSavedMealEntries(saved, day),
-                Entries: diary.ReadDay(day), Advisor: diary.ReadHealthAdvisorSettings()));
+                Entries: diary.ReadEntryContext(day, destination), Advisor: diary.ReadHealthAdvisorSettings()));
             if (!IsTopPage)
                 return;
             if (snapshot.Foods.Count == 0)
@@ -70,7 +77,7 @@ public partial class SavedMealPage : ContentPage
     {
         var carbs = LoggedNutrient.ForDay(foods, AdvisorNutrient.MealCarbs);
         portionCarbs = carbs.IsComplete ? carbs.Subtotal : null;
-        carbCheck = new NutrientCheckView(AdvisorNutrient.MealCarbs, null, target, day);
+        carbCheck = new NutrientCheckView(AdvisorNutrient.MealCarbs, null, target, day, includesDraft: destination == EntryDestination.Draft);
         AdvisorRows.Insert(1, carbCheck);
         CarbCoverage.Text = $"{carbs.KnownEntries:N0} of {carbs.EntryCount:N0} foods in this saved meal have carb values.";
         CarbCoverage.IsVisible = !carbs.IsComplete;
@@ -95,10 +102,10 @@ public partial class SavedMealPage : ContentPage
         bool retry = true;
         try
         {
-            await Task.Run(() => diary.AddSavedMeal(saved.Id, day, meal));
+            await Task.Run(() => diary.AddSavedMeal(saved.Id, day, meal, destination));
             retry = false;
             if (IsTopPage)
-                await Navigation.PopToRootAsync();
+                await EntryPage.ReturnToDestinationAsync(Navigation, destination);
         }
         catch (InvalidOperationException error)
         {

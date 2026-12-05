@@ -10,10 +10,17 @@ public partial class DiaryProgressView : ContentView
         RingCanvas.Drawable = ring;
     }
 
-    internal void Show(DiaryDaySummary? day)
+    internal void Show(DiaryDaySummary? day, bool projected = false)
     {
         var calories = day?.Calories;
-        CaloriesCaption.Text = calories is { Logged.IsComplete: false } ? "Known calories" : "Calories logged";
+        bool partial = calories is { Logged.IsComplete: false };
+        CaloriesCaption.Text = (projected, partial) switch
+        {
+            (true, true) => "Known projected calories",
+            (true, false) => "Projected calories",
+            (false, true) => "Known calories",
+            _ => "Calories logged"
+        };
         CaloriesTotal.Text = Nutrition.FormatCalories(calories?.Logged.Subtotal);
         SetNote(CaloriesTarget, TargetNote(calories?.Target, "kcal"));
         SetNote(CaloriesCoverage, CoverageNote(calories));

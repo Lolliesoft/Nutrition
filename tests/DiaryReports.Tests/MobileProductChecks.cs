@@ -41,7 +41,7 @@ internal static class MobileProductChecks
         {
             db.Open();
             using var command = db.CreateCommand();
-            command.CommandText = "DROP TABLE saved_products; PRAGMA user_version = 3;";
+            command.CommandText = "DROP TABLE planned_entries; DROP TABLE saved_products; PRAGMA user_version = 3;";
             command.ExecuteNonQuery();
         }
 

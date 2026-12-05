@@ -9,18 +9,27 @@ public partial class DiaryCalendarPage : ContentPage
     private readonly DiaryStore diary;
     private readonly DateOnly selectedDay;
     private readonly Action<DateOnly> selectDay;
+    private readonly EntryDestination destination;
     private readonly Dictionary<DateOnly, (Button Button, BoxView Marker)> cells = [];
     private DateOnly month;
     private int loadVersion;
     private bool closing;
 
-    internal DiaryCalendarPage(DiaryStore diary, DateOnly selectedDay, Action<DateOnly> selectDay)
+    internal DiaryCalendarPage(DiaryStore diary, DateOnly selectedDay, Action<DateOnly> selectDay,
+        EntryDestination destination = EntryDestination.Diary)
     {
         this.diary = diary;
         this.selectedDay = selectedDay;
         this.selectDay = selectDay;
+        this.destination = destination;
         month = new DateOnly(selectedDay.Year, selectedDay.Month, 1);
         InitializeComponent();
+        if (destination == EntryDestination.Draft)
+        {
+            Title = "Plan calendar";
+            DayLegend.Text = "Saved draft";
+            SemanticProperties.SetDescription(JumpPicker, "Jump to plan date");
+        }
 
         var date = selectedDay.ToDateTime(TimeOnly.MinValue);
         if (date < JumpPicker.MinimumDate)
@@ -51,16 +60,17 @@ public partial class DiaryCalendarPage : ContentPage
         int request = ++loadVersion;
         month = requestedMonth;
         RenderCalendar();
-        ShowStatus("Loading logged days…");
+        bool planning = destination == EntryDestination.Draft;
+        ShowStatus(planning ? "Loading saved drafts…" : "Loading logged days…");
         try
         {
-            var logged = await Task.Run(() => diary.ReadLoggedDays(requestedMonth));
+            var marked = await Task.Run(() => planning ? diary.ReadDraftDays(requestedMonth) : diary.ReadLoggedDays(requestedMonth));
             if (request != loadVersion || closing)
                 return;
 
             foreach (var (date, cell) in cells)
             {
-                cell.Marker.IsVisible = logged.Contains(date);
+                cell.Marker.IsVisible = marked.Contains(date);
                 DescribeDay(cell.Button, date, cell.Marker.IsVisible);
             }
             ShowStatus(null);
@@ -68,7 +78,8 @@ public partial class DiaryCalendarPage : ContentPage
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
             if (request == loadVersion && !closing)
-                ShowStatus("Logged days could not load. You can still choose a date.");
+                ShowStatus(planning ? "Saved drafts could not load. You can still choose a date."
+                    : "Logged days could not load. You can still choose a date.");
         }
     }
 
@@ -119,7 +130,7 @@ public partial class DiaryCalendarPage : ContentPage
             AutomationId = "CalendarDay" + date.ToString("yyyyMMdd", CultureInfo.InvariantCulture),
             Style = (Style)Resources[selected ? "SelectedCalendarDay" : "CalendarDay"]
         };
-        DescribeDay(button, date, logged: false);
+        DescribeDay(button, date, marked: false);
         button.Clicked += async (_, _) => await ChooseDayAsync(date);
         var marker = new BoxView
         {
@@ -138,13 +149,13 @@ public partial class DiaryCalendarPage : ContentPage
         cells.Add(date, (button, marker));
     }
 
-    private void DescribeDay(Button button, DateOnly date, bool logged)
+    private void DescribeDay(Button button, DateOnly date, bool marked)
     {
         string description = date.ToString("D", CultureInfo.CurrentCulture);
         if (date == selectedDay)
             description += ", selected";
-        if (logged)
-            description += ", food logged";
+        if (marked)
+            description += destination == EntryDestination.Draft ? ", saved draft" : ", food logged";
         SemanticProperties.SetDescription(button, description);
     }
 

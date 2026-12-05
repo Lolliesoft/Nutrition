@@ -3,6 +3,8 @@ using CalorieContext.Core;
 
 namespace CalorieContext.Mobile;
 
+internal enum EntryDestination { Diary, Draft }
+
 internal readonly record struct Nutrition(double? Calories, double? Protein, double? Carbs, double? Fat)
 {
     internal NutritionDetails Details { get; init; }

@@ -8,17 +8,21 @@ public partial class BarcodePage : ContentPage
     private readonly DiaryStore diary;
     private readonly DateOnly day;
     private readonly string? meal;
+    private readonly EntryDestination destination;
     private string? resolvedBarcode;
     private SavedProduct? product;
     private bool busy;
 
-    internal BarcodePage(DiaryStore diary, DateOnly day, string? meal)
+    internal BarcodePage(DiaryStore diary, DateOnly day, string? meal, EntryDestination destination)
     {
         this.diary = diary;
         this.day = day;
         this.meal = meal;
+        this.destination = destination;
         InitializeComponent();
         DiaryContext.Text = meal is null ? day.ToString("D") : $"{meal} · {day:D}";
+        if (destination == EntryDestination.Draft)
+            DiaryContext.Text = $"Draft for {DiaryContext.Text}";
     }
 
     private bool IsTopPage => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);
@@ -108,7 +112,7 @@ public partial class BarcodePage : ContentPage
     private async void LogClicked(object? sender, EventArgs e)
     {
         if (product is { } saved)
-            await OpenPageAsync(() => new EntryPage(diary, day, meal: meal, product: saved));
+            await OpenPageAsync(() => new EntryPage(diary, day, meal: meal, product: saved, destination: destination));
     }
 
     private async Task OpenPageAsync(Func<ContentPage> createPage)

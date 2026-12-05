@@ -11,8 +11,13 @@ public partial class EntryPage : ContentPage
     private readonly SavedProduct? product;
     private readonly DiaryEntry? original;
     private readonly DiaryEntry? source;
+    private readonly EntryDestination destination;
     private readonly bool measured;
-    private string PortionError => product is null ? "Enter a portion greater than zero grams." : "Enter a number of servings greater than zero.";
+    private readonly bool savedServing;
+    private bool Planning => destination == EntryDestination.Draft;
+    private bool UsesServings => product is not null || savedServing;
+    private double? ServingAmount => product is not null ? 1 : source?.Quantity;
+    private string PortionError => UsesServings ? "Enter a number of servings greater than zero." : "Enter a portion greater than zero grams.";
     private LoggedNutrient? loggedCalories;
     private NutrientCheckView? sodiumCheck;
     private NutrientCheckView? saturatedFatCheck;
@@ -23,16 +28,19 @@ public partial class EntryPage : ContentPage
     private bool saving;
 
     internal EntryPage(DiaryStore diary, DateOnly day, CatalogFood? food = null, DiaryEntry? original = null,
-        DiaryEntry? recent = null, string? meal = null, SavedProduct? product = null)
+        DiaryEntry? recent = null, string? meal = null, SavedProduct? product = null, EntryDestination destination = EntryDestination.Diary)
     {
         this.diary = diary;
         this.day = day;
         this.food = food;
         this.product = product;
         this.original = original;
+        this.destination = destination;
         source = original ?? recent;
-        measured = product is not null || food is not null ||
-            (recent?.Grams is double previousGrams && double.IsFinite(previousGrams) && previousGrams > 0);
+        bool savedGrams = (Planning ? source : recent)?.Grams is double grams && double.IsFinite(grams) && grams > 0;
+        savedServing = Planning && source is { Grams: null, Serving.Length: > 0, Quantity: double quantity }
+            && double.IsFinite(quantity) && quantity > 0;
+        measured = product is not null || food is not null || savedGrams || savedServing;
         InitializeComponent();
 
         Title = original is not null ? "Edit entry" : measured || recent is not null ? "Food details" : "Log food";
@@ -45,24 +53,32 @@ public partial class EntryPage : ContentPage
             if (measured || recent is not null)
                 SaveButton.Text = "Add to diary";
         }
+        if (Planning)
+        {
+            if (original is not null || source is null && !measured)
+                Title = original is not null ? "Edit draft food" : "Plan food";
+            DeleteButton.Text = "Remove";
+            SaveButton.Text = original is null ? "Add to draft" : "Save draft food";
+        }
 
         LoadDiaryContext(selectedMeal);
 
         if (measured)
         {
             CatalogFields.IsVisible = true;
-            PortionShortcuts.IsVisible = product is null;
+            PortionShortcuts.IsVisible = !UsesServings;
             CatalogSource.IsVisible = product is not null || food is not null || source?.FoodId.HasValue == true;
             Facts.IsVisible = true;
             FoodName.Text = product?.Name ?? food?.Name ?? source!.Name;
-            Portion.AutomationId = product is null ? "PortionGrams" : "ProductServings";
+            Portion.AutomationId = product is not null ? "ProductServings" : savedServing ? "PortionServings" : "PortionGrams";
             if (product is not null)
-            {
                 CatalogSource.Text = "Saved package label";
+            if (UsesServings)
+            {
                 PortionLabel.Text = "Servings";
-                SemanticProperties.SetDescription(Portion, "Number of label servings");
+                SemanticProperties.SetDescription(Portion, product is not null ? "Number of label servings" : "Number of servings");
             }
-            SetAmount(Portion, product is null ? source?.Grams ?? 100 : 1);
+            SetAmount(Portion, UsesServings ? ServingAmount : source?.Grams ?? 100);
             Portion.TextChanged += (_, _) => UpdateMeasuredPortion();
             UpdateMeasuredPortion();
         }
@@ -77,7 +93,7 @@ public partial class EntryPage : ContentPage
                 NameInput.MaxLength = Math.Max(NameInput.MaxLength, source.Name.Length);
                 FoodName.Text = source.Name;
                 Facts.IsVisible = true;
-                Facts.ShowPortion(source.PortionDescription, source.Nutrition, previouslyLogged: true);
+                Facts.ShowPortion(source.PortionDescription, source.Nutrition, previouslyLogged: !Planning || original is null);
                 UpdateHealthChecks(source.Nutrition);
             }
             if (!RequiresCalories)
@@ -107,7 +123,8 @@ public partial class EntryPage : ContentPage
         bool valid = TryReadPortion(out var amount);
         Nutrition? nutrition = valid ? NutritionForPortion(amount) : null;
         SaveButton.IsEnabled = valid;
-        string? serving = product is null ? $"{NutritionFact.FormatNumber(amount)} g" : DiaryEntry.DescribeServing(product.Serving, amount);
+        string? serving = UsesServings ? DiaryEntry.DescribeServing(product?.Serving ?? source?.Serving, amount)
+            : $"{NutritionFact.FormatNumber(amount)} g";
         Facts.ShowPortion(valid ? serving : null, nutrition);
         UpdateHealthChecks(nutrition, valid);
         SetMealCarbPortion(nutrition?.Carbs, valid);
@@ -121,7 +138,7 @@ public partial class EntryPage : ContentPage
         IReadOnlyList<DiaryEntry>? entries = null;
         try
         {
-            entries = diary.ReadDay(day);
+            entries = diary.ReadEntryContext(day, destination, original?.Id);
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
@@ -132,15 +149,17 @@ public partial class EntryPage : ContentPage
         MealPicker.SelectedItem = selectedMeal;
 
         if (entries is not null)
-            loggedCalories = LoggedNutrient.ForDay(entries, nutrition => nutrition.Calories, original?.Id);
+            loggedCalories = LoggedNutrient.ForDay(entries, nutrition => nutrition.Calories);
 
         PreviewDate.Text = day.ToString("D", CultureInfo.CurrentCulture);
         bool partial = loggedCalories is { IsComplete: false };
-        ProjectionCaption.Text = (partial ? "Known calories" : "Diary") + (original is null ? " after adding" : " after saving");
+        ProjectionCaption.Text = Planning ? (partial ? "Known projected calories" : "Projected calories")
+            : (partial ? "Known calories" : "Diary") + (original is null ? " after adding" : " after saving");
+        string entryKind = Planning ? "draft or logged" : "logged";
         ProjectionNote.Text = loggedCalories switch
         {
-            null => "The diary total could not be loaded.",
-            { IsComplete: false } total => $"{total.KnownEntries:N0} of {total.EntryCount:N0} logged entries have calorie values.",
+            null => Planning ? "The projected total could not be loaded." : "The diary total could not be loaded.",
+            { IsComplete: false } total => $"{total.KnownEntries:N0} of {total.EntryCount:N0} {entryKind} entries have calorie values.",
             _ => null
         };
         ProjectionNote.IsVisible = ProjectionNote.Text is not null;
@@ -182,7 +201,7 @@ public partial class EntryPage : ContentPage
         if (settings.MealCarbs.Enabled)
         {
             entriesForCarbCheck = entries;
-            mealCarbCheck = new NutrientCheckView(AdvisorNutrient.MealCarbs, null, settings.MealCarbs.Target, day);
+            mealCarbCheck = new NutrientCheckView(AdvisorNutrient.MealCarbs, null, settings.MealCarbs.Target, day, includesDraft: Planning);
             HealthCheckRows.Add(mealCarbCheck);
         }
 
@@ -191,8 +210,8 @@ public partial class EntryPage : ContentPage
 
     private NutrientCheckView AddCheck(AdvisorNutrient nutrient, double? target, IReadOnlyList<DiaryEntry>? entries)
     {
-        LoggedNutrient? logged = entries is null ? null : LoggedNutrient.ForDay(entries, nutrient, original?.Id);
-        var view = new NutrientCheckView(nutrient, logged, target, day);
+        LoggedNutrient? logged = entries is null ? null : LoggedNutrient.ForDay(entries, nutrient);
+        var view = new NutrientCheckView(nutrient, logged, target, day, includesDraft: Planning);
         HealthCheckRows.Add(view);
         return view;
     }
@@ -220,7 +239,7 @@ public partial class EntryPage : ContentPage
         if (mealCarbCheck is null || MealPicker.SelectedItem is not string meal)
             return;
         LoggedNutrient? logged = entriesForCarbCheck is not null
-            ? LoggedNutrient.ForMealCarbs(entriesForCarbCheck, meal, original?.Id) : null;
+            ? LoggedNutrient.ForMealCarbs(entriesForCarbCheck, meal) : null;
         mealCarbCheck.ShowForMeal(meal, logged, carbPortion.Amount, carbPortion.IsValid);
     }
 
@@ -235,7 +254,7 @@ public partial class EntryPage : ContentPage
 
     private bool TryReadPortion(out double amount)
     {
-        bool valid = Nutrition.TryParseOptionalAmount(Portion.Text, source?.Grams, out var parsed);
+        bool valid = Nutrition.TryParseOptionalAmount(Portion.Text, UsesServings ? ServingAmount : source?.Grams, out var parsed);
         amount = parsed.GetValueOrDefault();
         return valid && amount > 0;
     }
@@ -244,6 +263,8 @@ public partial class EntryPage : ContentPage
     {
         if (product is not null)
             return product.Nutrition.Scale(amount);
+        if (savedServing)
+            return source!.Nutrition.Scale(amount / source.Quantity!.Value);
         if (source is { Grams: double savedGrams } && amount == savedGrams)
             return source.Nutrition;
 
@@ -266,8 +287,12 @@ public partial class EntryPage : ContentPage
                 ShowError(PortionError);
                 return;
             }
-            entry = product is not null ? product.ForDiary(day, meal, amount)
-                : new(id, day, meal, food?.Name ?? source!.Name, amount, food?.Id ?? source?.FoodId, NutritionForPortion(amount));
+            if (product is not null)
+                entry = product.ForDiary(day, meal, amount);
+            else if (savedServing)
+                entry = source! with { Id = id, Day = day, Meal = meal, Quantity = amount, Nutrition = NutritionForPortion(amount) };
+            else
+                entry = new(id, day, meal, food?.Name ?? source!.Name, amount, food?.Id ?? source?.FoodId, NutritionForPortion(amount));
         }
         else
         {
@@ -303,12 +328,12 @@ public partial class EntryPage : ContentPage
         saving = true;
         try
         {
-            diary.Save(entry);
-            await Navigation.PopToRootAsync();
+            diary.Save(entry, destination);
+            await ReturnToDestinationAsync(Navigation, destination);
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
-            ShowError("The entry could not be saved. Try again.");
+            ShowError(Planning ? "The draft food could not be saved. Try again." : "The entry could not be saved. Try again.");
         }
         finally
         {
@@ -324,15 +349,16 @@ public partial class EntryPage : ContentPage
         saving = true;
         try
         {
-            if (await DisplayAlertAsync("Delete this entry?", original.Name, "Delete", "Cancel"))
+            if (await DisplayAlertAsync(Planning ? "Remove this draft food?" : "Delete this entry?", original.Name,
+                Planning ? "Remove" : "Delete", "Cancel"))
             {
-                diary.Delete(original);
-                await Navigation.PopToRootAsync();
+                diary.Delete(original, destination);
+                await ReturnToDestinationAsync(Navigation, destination);
             }
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
-            ShowError("The entry could not be deleted. Try again.");
+            ShowError(Planning ? "The draft food could not be removed. Try again." : "The entry could not be deleted. Try again.");
         }
         finally
         {
@@ -352,5 +378,19 @@ public partial class EntryPage : ContentPage
         string? text = amount?.ToString(CultureInfo.CurrentCulture);
         input.MaxLength = Math.Max(input.MaxLength, text?.Length ?? 0);
         input.Text = text;
+    }
+
+    internal static Task ReturnToDestinationAsync(INavigation navigation, EntryDestination destination)
+    {
+        if (destination == EntryDestination.Diary)
+            return navigation.PopToRootAsync();
+
+        var stack = navigation.NavigationStack.ToArray();
+        int planner = Array.FindLastIndex(stack, page => page is MealPlanPage);
+        if (planner < 0 || planner == stack.Length - 1)
+            return Task.CompletedTask;
+        for (int index = stack.Length - 2; index > planner; index--)
+            navigation.RemovePage(stack[index]);
+        return navigation.PopAsync();
     }
 }

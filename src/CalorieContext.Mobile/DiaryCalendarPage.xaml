@@ -45,7 +45,7 @@
             </Border>
             <HorizontalStackLayout Padding="6,0" Spacing="8">
                 <BoxView Style="{StaticResource DayMarker}" VerticalOptions="Center" />
-                <Label Text="Food logged" Style="{StaticResource Caption}" />
+                <Label x:Name="DayLegend" Text="Food logged" Style="{StaticResource Caption}" />
             </HorizontalStackLayout>
             <Label x:Name="CalendarStatus" Style="{StaticResource Caption}" IsVisible="False" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">

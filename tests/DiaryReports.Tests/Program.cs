@@ -302,3 +302,4 @@ MobileDiaryChecks.Run();
 MobileSavedMealChecks.Run();
 MobileProductChecks.Run();
 MobileTrendChecks.Run();
+await MobileMealPlanChecks.RunAsync();

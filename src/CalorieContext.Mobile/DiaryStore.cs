@@ -10,15 +10,11 @@ internal readonly record struct ProfileSettings(DiaryTargets Targets, HealthAdvi
 
 internal sealed partial class DiaryStore(string databasePath)
 {
-    private const long SchemaVersion = 4;
+    private const long SchemaVersion = 5;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
     private const string EntryColumns = "id, day, meal, " + FoodColumns;
-    private const string InsertEntry = $"""
-        INSERT INTO entries (day, meal, {FoodColumns})
-        VALUES ($day, $meal, $name, $grams, $food, $calories, $protein, $carbs, $fat, $serving, $quantity, $details);
-        """;
     private readonly string connectionString = new SqliteConnectionStringBuilder
     {
         DataSource = databasePath,
@@ -55,13 +51,15 @@ internal sealed partial class DiaryStore(string databasePath)
         return DiaryWeek.Create(end, entries, DiaryTargets.Read(db, transaction));
     }
 
-    internal IReadOnlySet<DateOnly> ReadLoggedDays(DateOnly month)
+    internal IReadOnlySet<DateOnly> ReadLoggedDays(DateOnly month) => ReadEntryDays(month, EntryDestination.Diary);
+
+    private IReadOnlySet<DateOnly> ReadEntryDays(DateOnly month, EntryDestination destination)
     {
         var first = new DateOnly(month.Year, month.Month, 1);
         var last = new DateOnly(month.Year, month.Month, DateTime.DaysInMonth(month.Year, month.Month));
         using var db = Open();
         using var command = db.CreateCommand();
-        command.CommandText = "SELECT DISTINCT day FROM entries WHERE day BETWEEN $first AND $last;";
+        command.CommandText = $"SELECT DISTINCT day FROM {EntryTable(destination)} WHERE day BETWEEN $first AND $last;";
         command.Parameters.AddWithValue("$first", DayKey(first));
         command.Parameters.AddWithValue("$last", DayKey(last));
         using var reader = command.ExecuteReader();
@@ -71,13 +69,14 @@ internal sealed partial class DiaryStore(string databasePath)
         return days;
     }
 
-    private static IReadOnlyList<DiaryEntry> ReadDay(SqliteConnection db, DateOnly day, SqliteTransaction? transaction = null)
+    private static IReadOnlyList<DiaryEntry> ReadDay(SqliteConnection db, DateOnly day, SqliteTransaction? transaction = null,
+        EntryDestination destination = EntryDestination.Diary)
     {
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = $"""
             SELECT {EntryColumns}
-            FROM entries WHERE day = $day ORDER BY id;
+            FROM {EntryTable(destination)} WHERE day = $day ORDER BY id;
             """;
         command.Parameters.AddWithValue("$day", DayKey(day));
         return ReadEntries(command);
@@ -124,12 +123,12 @@ internal sealed partial class DiaryStore(string databasePath)
         return entries;
     }
 
-    internal void Save(DiaryEntry entry)
+    internal void Save(DiaryEntry entry, EntryDestination destination = EntryDestination.Diary)
     {
         using var db = Open();
         using var command = db.CreateCommand();
-        command.CommandText = entry.Id == 0 ? InsertEntry : """
-            UPDATE entries SET meal = $meal, name = $name, grams = $grams, food_id = $food,
+        command.CommandText = entry.Id == 0 ? InsertEntry(destination) : $"""
+            UPDATE {EntryTable(destination)} SET meal = $meal, name = $name, grams = $grams, food_id = $food,
                 calories = $calories, protein = $protein, carbs = $carbs, fat = $fat,
                 serving = $serving, quantity = $quantity, nutrition_details = $details
             WHERE id = $id AND day = $day;
@@ -274,7 +273,7 @@ internal sealed partial class DiaryStore(string databasePath)
         var fingerprint = remember.Parameters.Add("$fingerprint", SqliteType.Text);
         using var insert = db.CreateCommand();
         insert.Transaction = transaction;
-        insert.CommandText = InsertEntry;
+        insert.CommandText = InsertEntry(EntryDestination.Diary);
 
         int added = 0;
         DateOnly? latestDay = null;
@@ -344,15 +343,23 @@ internal sealed partial class DiaryStore(string databasePath)
         }
     }
 
-    internal void Delete(DiaryEntry entry)
+    internal void Delete(DiaryEntry entry, EntryDestination destination = EntryDestination.Diary)
     {
         using var db = Open();
         using var command = db.CreateCommand();
-        command.CommandText = "DELETE FROM entries WHERE id = $id AND day = $day;";
+        command.CommandText = $"DELETE FROM {EntryTable(destination)} WHERE id = $id AND day = $day;";
         command.Parameters.AddWithValue("$id", entry.Id);
         command.Parameters.AddWithValue("$day", DayKey(entry.Day));
         command.ExecuteNonQuery();
     }
+
+    private static string EntryTable(EntryDestination destination) => destination == EntryDestination.Draft
+        ? "planned_entries" : "entries";
+
+    private static string InsertEntry(EntryDestination destination) => $"""
+        INSERT INTO {EntryTable(destination)} (day, meal, {FoodColumns})
+        VALUES ($day, $meal, $name, $grams, $food, $calories, $protein, $carbs, $fat, $serving, $quantity, $details);
+        """;
 
     private SqliteConnection Open()
     {
@@ -393,6 +400,8 @@ internal sealed partial class DiaryStore(string databasePath)
             CreateSavedMealTables(command);
         if (version < 4)
             CreateSavedProductTable(command);
+        if (version < 5)
+            CreatePlannedEntryTable(command);
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();

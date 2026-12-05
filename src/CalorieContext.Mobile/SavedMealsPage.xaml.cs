@@ -7,16 +7,20 @@ public partial class SavedMealsPage : ContentPage
     private readonly DiaryStore diary;
     private readonly DateOnly day;
     private readonly string? preferredMeal;
+    private readonly EntryDestination destination;
     private int loadVersion;
     private bool opening;
 
-    internal SavedMealsPage(DiaryStore diary, DateOnly day, string? preferredMeal = null)
+    internal SavedMealsPage(DiaryStore diary, DateOnly day, string? preferredMeal = null,
+        EntryDestination destination = EntryDestination.Diary)
     {
         this.diary = diary;
         this.day = day;
         this.preferredMeal = preferredMeal;
+        this.destination = destination;
         InitializeComponent();
-        Destination.Text = preferredMeal is null ? $"Diary for {day:D}" : $"{preferredMeal} · {day:D}";
+        string context = destination == EntryDestination.Draft ? "Draft" : "Diary";
+        Destination.Text = preferredMeal is null ? $"{context} for {day:D}" : $"{preferredMeal} · {day:D}";
     }
 
     protected override async void OnAppearing()
@@ -56,7 +60,7 @@ public partial class SavedMealsPage : ContentPage
         Meals.SelectedItem = null;
         try
         {
-            await Navigation.PushAsync(new SavedMealPage(diary, day, meal, preferredMeal));
+            await Navigation.PushAsync(new SavedMealPage(diary, day, meal, preferredMeal, destination));
         }
         finally
         {

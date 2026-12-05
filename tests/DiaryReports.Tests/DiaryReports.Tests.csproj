@@ -12,6 +12,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/DiaryEntry.cs" Link="Mobile/DiaryEntry.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryWeek.cs" Link="Mobile/DiaryWeek.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.cs" Link="Mobile/DiaryStore.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.MealPlans.cs" Link="Mobile/DiaryStore.MealPlans.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.SavedMeals.cs" Link="Mobile/DiaryStore.SavedMeals.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.SavedProducts.cs" Link="Mobile/DiaryStore.SavedProducts.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryTargets.cs" Link="Mobile/DiaryTargets.cs" />

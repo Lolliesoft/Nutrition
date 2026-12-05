@@ -9,6 +9,7 @@ public partial class FoodSearchPage : ContentPage
     private readonly FoodCatalog catalog;
     private readonly DateOnly day;
     private readonly string? meal;
+    private readonly EntryDestination destination;
     private IReadOnlyList<DiaryEntry> recentFoods = [];
     private bool recentUnavailable;
     private bool initialized;
@@ -16,15 +17,22 @@ public partial class FoodSearchPage : ContentPage
     private int searchVersion;
     private bool opening;
 
-    internal FoodSearchPage(DiaryStore diary, FoodCatalog catalog, DateOnly day, string? meal = null)
+    internal FoodSearchPage(DiaryStore diary, FoodCatalog catalog, DateOnly day, string? meal = null,
+        EntryDestination destination = EntryDestination.Diary)
     {
         this.diary = diary;
         this.catalog = catalog;
         this.day = day;
         this.meal = meal;
+        this.destination = destination;
         InitializeComponent();
         LoggingContext.Text = meal is not null ? $"{meal} · {day.ToString("MMM d, yyyy", CultureInfo.CurrentCulture)}"
             : day != DateOnly.FromDateTime(DateTime.Today) ? day.ToString("D", CultureInfo.CurrentCulture) : null;
+        if (destination == EntryDestination.Draft)
+        {
+            Title = "Add food to plan";
+            LoggingContext.Text = $"Draft for {LoggingContext.Text ?? day.ToString("D", CultureInfo.CurrentCulture)}";
+        }
         LoggingContext.IsVisible = LoggingContext.Text is not null;
     }
 
@@ -130,13 +138,13 @@ public partial class FoodSearchPage : ContentPage
     private async void ManualFoodClicked(object? sender, EventArgs e) => await OpenEntryAsync(null);
 
     private async void SavedMealsClicked(object? sender, EventArgs e) =>
-        await OpenPageAsync(() => new SavedMealsPage(diary, day, meal));
+        await OpenPageAsync(() => new SavedMealsPage(diary, day, meal, destination));
 
     private async void BarcodeClicked(object? sender, EventArgs e) =>
-        await OpenPageAsync(() => new BarcodePage(diary, day, meal));
+        await OpenPageAsync(() => new BarcodePage(diary, day, meal, destination));
 
     private Task OpenEntryAsync(CatalogFood? food, DiaryEntry? recent = null) =>
-        OpenPageAsync(() => new EntryPage(diary, day, food, recent: recent, meal: meal));
+        OpenPageAsync(() => new EntryPage(diary, day, food, recent: recent, meal: meal, destination: destination));
 
     private async Task OpenPageAsync(Func<ContentPage> createPage)
     {

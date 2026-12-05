@@ -9,12 +9,14 @@ public partial class NutrientCheckView : ContentView
     private readonly LoggedNutrient? logged;
     private readonly double? target;
     private readonly string title;
+    private readonly bool includesDraft;
 
-    internal NutrientCheckView(AdvisorNutrient nutrient, LoggedNutrient? logged, double? target, DateOnly day)
+    internal NutrientCheckView(AdvisorNutrient nutrient, LoggedNutrient? logged, double? target, DateOnly day, bool includesDraft = false)
     {
         this.nutrient = nutrient;
         this.logged = logged;
         this.target = target;
+        this.includesDraft = includesDraft;
         title = char.ToUpperInvariant(nutrient.Name[0]) + nutrient.Name[1..];
         InitializeComponent();
 
@@ -39,7 +41,8 @@ public partial class NutrientCheckView : ContentView
         WhyButton.IsVisible = loggedTotal.HasValue;
         if (loggedTotal is not { } logged)
         {
-            Summary.Text = $"{prefix}Logged {nutrient.Name} could not be loaded.";
+            Summary.Text = includesDraft ? $"{prefix}Draft and diary totals could not be loaded."
+                : $"{prefix}Logged {nutrient.Name} could not be loaded.";
             Details.IsVisible = false;
             return;
         }
@@ -62,13 +65,20 @@ public partial class NutrientCheckView : ContentView
             ? $"{prefix}{FormatAmount(mealComparison.Projected)} projected · {summary}"
             : prefix + summary;
 
-        LoggedCaption.Text = logged.IsComplete ? $"Logged {name}" : "Known logged subtotal";
+        LoggedCaption.Text = (includesDraft, logged.IsComplete) switch
+        {
+            (true, true) => "Draft and diary",
+            (true, false) => "Known draft and diary subtotal",
+            (false, true) => $"Logged {name}",
+            _ => "Known logged subtotal"
+        };
         LoggedAmount.Text = FormatAmount(logged.Subtotal);
         PortionAmount.Text = FormatAmount(check.KnownPortion);
         ProjectedCaption.Text = logged.IsComplete ? "Projected total" : "Known projected subtotal";
         ProjectedAmount.Text = FormatAmount(check.Projected);
         Coverage.IsVisible = !logged.IsComplete;
-        Coverage.Text = $"{logged.KnownEntries:N0} of {logged.EntryCount:N0} logged entries have {name} values.";
+        string entryKind = includesDraft ? "draft or logged" : "logged";
+        Coverage.Text = $"{logged.KnownEntries:N0} of {logged.EntryCount:N0} {entryKind} entries have {name} values.";
         Outcome.Text = comparison switch
         {
             { Remaining: < 0 } budget => $"{FormatAmount(-budget.Remaining)} over your target.",

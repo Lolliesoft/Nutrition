@@ -133,6 +133,21 @@ public partial class DiaryPage : ContentPage
         }
     }
 
+    private async void MealPlannerClicked(object? sender, EventArgs e)
+    {
+        if (opening)
+            return;
+        opening = true;
+        try
+        {
+            await Navigation.PushAsync(new MealPlanPage(diary, catalog, day, SelectDay));
+        }
+        finally
+        {
+            opening = false;
+        }
+    }
+
     private async void ImportBackupClicked(object? sender, EventArgs e)
     {
         if (opening)
