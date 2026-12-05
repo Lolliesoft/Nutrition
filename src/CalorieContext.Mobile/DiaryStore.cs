@@ -6,6 +6,8 @@ using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
+internal readonly record struct ProfileSettings(DiaryTargets Targets, HealthAdvisorSettings Advisor);
+
 internal sealed class DiaryStore(string databasePath)
 {
     private const long SchemaVersion = 2;
@@ -21,7 +23,20 @@ internal sealed class DiaryStore(string databasePath)
     internal IReadOnlyList<DiaryEntry> ReadDay(DateOnly day)
     {
         using var db = Open();
+        return ReadDay(db, day);
+    }
+
+    internal (IReadOnlyList<DiaryEntry> Entries, DiaryTargets Targets) ReadDayWithTargets(DateOnly day)
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction(deferred: true);
+        return (ReadDay(db, day, transaction), DiaryTargets.Read(db, transaction));
+    }
+
+    private static IReadOnlyList<DiaryEntry> ReadDay(SqliteConnection db, DateOnly day, SqliteTransaction? transaction = null)
+    {
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = $"""
             SELECT {EntryColumns}
             FROM entries WHERE day = $day ORDER BY id;
@@ -109,7 +124,45 @@ internal sealed class DiaryStore(string databasePath)
     internal HealthAdvisorSettings ReadHealthAdvisorSettings()
     {
         using var db = Open();
+        return ReadHealthAdvisorSettings(db);
+    }
+
+    internal ProfileSettings ReadProfileSettings()
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction(deferred: true);
+        return new ProfileSettings(DiaryTargets.Read(db, transaction), ReadHealthAdvisorSettings(db, transaction));
+    }
+
+    internal void SaveProfileSettings(ProfileSettings original, ProfileSettings edited)
+    {
+        if (edited == original)
+            return;
+
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        if (edited.Targets != original.Targets)
+            edited.Targets.Save(db, transaction, beforeEdit: original.Targets);
+        if (edited.Advisor != original.Advisor)
+        {
+            var current = ReadHealthAdvisorSettings(db, transaction);
+            var advisor = new HealthAdvisorSettings(
+                MergeCheck(current.Sodium, original.Advisor.Sodium, edited.Advisor.Sodium),
+                MergeCheck(current.SaturatedFat, original.Advisor.SaturatedFat, edited.Advisor.SaturatedFat));
+            SaveHealthAdvisorSettings(db, advisor, transaction);
+        }
+        transaction.Commit();
+    }
+
+    private static NutrientCheckSettings MergeCheck(NutrientCheckSettings current, NutrientCheckSettings original,
+        NutrientCheckSettings edited) => new(
+        original.Enabled == edited.Enabled ? current.Enabled : edited.Enabled,
+        original.Target == edited.Target ? current.Target : edited.Target);
+
+    private static HealthAdvisorSettings ReadHealthAdvisorSettings(SqliteConnection db, SqliteTransaction? transaction = null)
+    {
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = """
             SELECT MAX(CASE WHEN key = 'health_advisor_enabled' THEN value END),
                    MAX(CASE WHEN key = 'health_sodium_target_mg' THEN value END),
@@ -134,7 +187,14 @@ internal sealed class DiaryStore(string databasePath)
     internal void SaveHealthAdvisorSettings(HealthAdvisorSettings settings)
     {
         using var db = Open();
+        SaveHealthAdvisorSettings(db, settings);
+    }
+
+    private static void SaveHealthAdvisorSettings(SqliteConnection db, HealthAdvisorSettings settings,
+        SqliteTransaction? transaction = null)
+    {
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = """
             INSERT INTO settings (key, value)
             VALUES ('health_advisor_enabled', $sodiumEnabled), ('health_sodium_target_mg', $sodiumTarget),

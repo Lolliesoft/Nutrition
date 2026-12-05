@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
@@ -6,17 +5,13 @@ namespace CalorieContext.Mobile;
 public partial class HealthAdvisorPage : ContentPage
 {
     private readonly DiaryStore diary;
-    private readonly HealthAdvisorSettings original;
 
     internal HealthAdvisorPage(DiaryStore diary, HealthAdvisorSettings settings)
     {
         this.diary = diary;
-        original = settings;
         InitializeComponent();
-        SodiumSwitch.IsToggled = settings.Sodium.Enabled;
-        SodiumTarget.Text = settings.Sodium.Target?.ToString(CultureInfo.CurrentCulture);
-        SaturatedFatSwitch.IsToggled = settings.SaturatedFat.Enabled;
-        SaturatedFatTarget.Text = settings.SaturatedFat.Target?.ToString(CultureInfo.CurrentCulture);
+        AdvisorEditor.Load(settings);
+        AdvisorEditor.Edited += (_, _) => SettingsError.IsVisible = false;
     }
 
     private async void SaveClicked(object? sender, EventArgs e)
@@ -24,23 +19,16 @@ public partial class HealthAdvisorPage : ContentPage
         if (!SaveButton.IsEnabled)
             return;
 
-        if (!DiaryTargets.TryParseOptional(SodiumTarget.Text, original.Sodium.Target, out var sodiumTarget))
+        if (!AdvisorEditor.TryRead(out var settings, out var message))
         {
-            ShowError("Enter a sodium target greater than zero, or leave it blank.");
-            return;
-        }
-        if (!DiaryTargets.TryParseOptional(SaturatedFatTarget.Text, original.SaturatedFat.Target, out var saturatedFatTarget))
-        {
-            ShowError("Enter a saturated fat target greater than zero, or leave it blank.");
+            ShowError(message);
             return;
         }
 
         SaveButton.IsEnabled = false;
         try
         {
-            diary.SaveHealthAdvisorSettings(new HealthAdvisorSettings(
-                new NutrientCheckSettings(SodiumSwitch.IsToggled, sodiumTarget),
-                new NutrientCheckSettings(SaturatedFatSwitch.IsToggled, saturatedFatTarget)));
+            diary.SaveHealthAdvisorSettings(settings);
             await Navigation.PopAsync();
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)

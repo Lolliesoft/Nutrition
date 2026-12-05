@@ -6,7 +6,7 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
-## CalorieContext v0.7.6 for Android
+## CalorieContext v0.7.7 for Android
 
 The development builds include a local food diary, manual entries, and an offline catalog of 7,793 USDA SR Legacy foods. Catalog amounts are recorded per 100 g and scaled to the logged portion. [USDA FoodData Central datasets](https://fdc.nal.usda.gov/download-datasets/)
 
@@ -14,7 +14,7 @@ In **Add food**, **Recent** lists foods from your diary with the last recorded p
 
 Choose a catalog food to see its Nutrition Facts. The mobile label uses the desktop section colors, puts amounts beside their nutrient names, and shades the % Daily Value column. The amounts update with the portion and are recorded when you log the food. Earlier diary entries display their saved amounts. A dash means an amount is unavailable. [FDA Daily Values](https://www.fda.gov/food/nutrition-facts-label/daily-value-nutrition-and-supplement-facts-labels)
 
-Open **Profile** from the food diary to review your daily targets and Health Advisor settings. **Daily targets → Edit** opens the saved calorie, protein, carb, and fat targets, including any brought over from Windows. Leave a field blank to clear it, then save to update the diary totals card.
+Open **Profile → Set up profile** from the food diary for guided setup. Daily targets start with any saved values, including targets imported from Windows. Choose your Health Advisor checks on the next screen, then review and save both sections together. **Set up later** leaves your saved settings intact. You can still use **Edit** on either Profile card to change one section.
 
 Edit **Health Advisor** in Profile or from the diary's **⋮** menu to turn on sodium or saturated fat checks and optionally enter a daily target for each. In food details, **Why?** shows the logged amount, the selected portion, and the projected total for that diary date. When some entries have missing amounts, the check shows a known subtotal and how many entries include that nutrient.
 

@@ -18,14 +18,7 @@ public partial class ProfilePage : ContentPage
         base.OnAppearing();
         try
         {
-            var targets = diary.ReadTargets();
-            var advisor = diary.ReadHealthAdvisorSettings();
-            CaloriesValue.Text = TargetText(targets.Calories, "kcal");
-            ProteinValue.Text = TargetText(targets.Protein, "g");
-            CarbsValue.Text = TargetText(targets.Carbs, "g");
-            FatValue.Text = TargetText(targets.Fat, "g");
-            SodiumValue.Text = CheckText(advisor.Sodium, "mg");
-            SaturatedFatValue.Text = CheckText(advisor.SaturatedFat, "g");
+            Summary.Show(diary.ReadProfileSettings());
             ProfileCards.IsVisible = true;
             ProfileError.IsVisible = false;
         }
@@ -36,15 +29,8 @@ public partial class ProfilePage : ContentPage
         }
     }
 
-    private static string TargetText(double? value, string unit) =>
-        value is double known ? DiaryTargets.Format(known, unit) : "Not set";
-
-    private static string CheckText(NutrientCheckSettings settings, string unit)
-    {
-        if (!settings.Enabled)
-            return "Off";
-        return settings.Target is double target ? $"On · {DiaryTargets.Format(target, unit)}" : "On";
-    }
+    private async void SetUpProfileClicked(object? sender, EventArgs e) =>
+        await OpenEditorAsync(() => new ProfileSetupPage(diary, diary.ReadProfileSettings()));
 
     private async void EditTargetsClicked(object? sender, EventArgs e) =>
         await OpenEditorAsync(() => new DailyTargetsPage(diary, diary.ReadTargets()));

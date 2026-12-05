@@ -10,8 +10,9 @@ internal static class MobileProfileChecks
         try
         {
             CheckTargetEdits(Path.Combine(folder.FullName, "diary.sqlite"));
+            CheckGuidedProfileSave(Path.Combine(folder.FullName, "setup.sqlite"));
             CheckTargetParsing();
-            Console.WriteLine("Android Profile checks passed for imported targets, local edits, clearing, and rollback.");
+            Console.WriteLine("Android Profile checks passed for imported targets, individual edits, and atomic guided setup saves.");
         }
         finally
         {
@@ -55,8 +56,48 @@ internal static class MobileProfileChecks
 
         Execute(path, "DROP TRIGGER reject_fat_setting;");
         diary.SaveTargetEdits(edited, default);
-        Require(anotherConnection.ReadTargets() == default && anotherConnection.ReadHealthAdvisorSettings() == advisor
-            && anotherConnection.ReadDay(day).Single().Name == entry.Name, "Clearing targets leaves the diary and advisor settings intact.");
+        var snapshot = anotherConnection.ReadDayWithTargets(day);
+        Require(snapshot.Targets == default && anotherConnection.ReadHealthAdvisorSettings() == advisor
+            && snapshot.Entries.Single().Name == entry.Name, "Clearing targets leaves the diary and advisor settings intact.");
+    }
+
+    private static void CheckGuidedProfileSave(string path)
+    {
+        var diary = new DiaryStore(path);
+        Require(diary.ReadProfileSettings() == default, "A new guided setup starts with optional targets and disabled checks.");
+
+        var original = new ProfileSettings(new(2000, 120, 245, 60), new(new(true, 350), new(false, 18)));
+        diary.Import(new WindowsBackup([], original.Targets), useTargets: true);
+        diary.SaveHealthAdvisorSettings(original.Advisor);
+        Require(diary.ReadProfileSettings() == original, "Guided setup loads imported targets and saved advisor preferences together.");
+
+        var draft = new ProfileSettings(original.Targets with { Calories = 2150.25, Protein = null },
+            new(original.Advisor.Sodium with { Enabled = false }, new(true, null)));
+        var anotherConnection = new DiaryStore(path);
+        var latest = new ProfileSettings(original.Targets with { Carbs = 250 },
+            original.Advisor with { Sodium = new(true, 450) });
+        anotherConnection.Import(new WindowsBackup([], new DiaryTargets(null, null, 250, null)), useTargets: true);
+        anotherConnection.SaveHealthAdvisorSettings(latest.Advisor);
+        Execute(path, """
+            CREATE TRIGGER reject_advisor_setting BEFORE UPDATE ON settings WHEN NEW.key = 'health_saturated_fat_target_g'
+                BEGIN SELECT RAISE(ABORT, 'Test advisor write failure'); END;
+            """);
+
+        try
+        {
+            diary.SaveProfileSettings(original, draft);
+            throw new InvalidOperationException("A failed guided setup save should report a storage error.");
+        }
+        catch (SqliteException) { }
+        Require(anotherConnection.ReadProfileSettings() == latest,
+            "A failed advisor write rolls back the daily targets and all advisor edits.");
+
+        Execute(path, "DROP TRIGGER reject_advisor_setting;");
+        diary.SaveProfileSettings(original, draft);
+        var expected = new ProfileSettings(draft.Targets with { Carbs = 250 },
+            draft.Advisor with { Sodium = new(false, 450) });
+        Require(anotherConnection.ReadProfileSettings() == expected,
+            "Guided setup saves both groups and preserves fields updated elsewhere without a conflicting edit.");
     }
 
     private static void CheckTargetParsing()

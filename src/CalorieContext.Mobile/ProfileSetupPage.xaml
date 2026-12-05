@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.ProfileSetupPage"
+             Title="Profile setup" NavigationPage.HasBackButton="False" HideSoftInputOnTapped="True">
+    <Grid RowDefinitions="*,Auto" RowSpacing="12" Padding="20,16,20,12">
+        <ScrollView x:Name="SetupScroll">
+            <VerticalStackLayout Spacing="16">
+                <VerticalStackLayout Spacing="8">
+                    <Label x:Name="StepCounter" AutomationId="ProfileSetupStep" Style="{StaticResource Caption}" />
+                    <ProgressBar x:Name="SetupProgress" ProgressColor="{AppThemeBinding Light=#466855, Dark=#A9D1B6}"
+                                 AutomationProperties.IsInAccessibleTree="False" />
+                </VerticalStackLayout>
+                <Label x:Name="StepHeading" FontSize="30" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                <local:DailyTargetsEditor x:Name="TargetsEditor" />
+                <local:HealthAdvisorEditor x:Name="AdvisorEditor" IsVisible="False" />
+                <local:ProfileSummaryView x:Name="Review" IsVisible="False"
+                                          EditTargets="EditTargetsClicked" EditAdvisor="EditAdvisorClicked" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="1" Spacing="6">
+            <Label x:Name="SetupError" AutomationId="ProfileSetupError" Style="{StaticResource Caption}" IsVisible="False" />
+            <Button x:Name="ContinueButton" Text="Continue" AutomationId="ContinueProfileSetup" Clicked="ContinueClicked" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button x:Name="BackButton" Text="Back" AutomationId="BackProfileSetup" Clicked="BackClicked"
+                        IsVisible="False" Style="{StaticResource SecondaryButton}" />
+                <Button x:Name="LaterButton" Text="Set up later" AutomationId="SkipProfileSetup" Clicked="LaterClicked"
+                        Style="{StaticResource SecondaryButton}" />
+            </Grid>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

@@ -7,6 +7,8 @@ public partial class DiaryPage : ContentPage
     private readonly DiaryStore diary;
     private readonly FoodCatalog catalog;
     private bool opening;
+    private int refreshVersion;
+    private DateOnly? displayedDay;
 
     internal DiaryPage(DiaryStore diary, FoodCatalog catalog)
     {
@@ -14,39 +16,58 @@ public partial class DiaryPage : ContentPage
         this.diary = diary;
         this.catalog = catalog;
         DayPicker.Date = DateTime.Today;
-        DayPicker.DateSelected += (_, _) => RefreshDiary();
+        DayPicker.DateSelected += async (_, _) => await RefreshDiaryAsync();
     }
 
     private DateOnly Day => DateOnly.FromDateTime(DayPicker.Date ?? DateTime.Today);
 
-    protected override void OnAppearing()
+    protected override async void OnAppearing()
     {
         base.OnAppearing();
-        RefreshDiary();
+        await RefreshDiaryAsync();
     }
 
-    private void RefreshDiary()
+    private async Task RefreshDiaryAsync()
     {
+        var day = Day;
+        int request = ++refreshVersion;
+        if (displayedDay != day)
+        {
+            displayedDay = null;
+            ShowDiary([], default, default, "Loading diary…");
+        }
+
         IReadOnlyList<DiaryEntry> entries = [];
         DiaryTargets targets = default;
         Nutrition total = default;
+        string status = "No foods logged for this day.";
         try
         {
-            entries = diary.ReadDay(Day);
-            targets = diary.ReadTargets();
-            total = Nutrition.Total(entries);
-            DiaryStatus.Text = "No foods logged for this day.";
+            (entries, targets, total) = await Task.Run(() =>
+            {
+                var snapshot = diary.ReadDayWithTargets(day);
+                return (snapshot.Entries, snapshot.Targets, Nutrition.Total(snapshot.Entries));
+            });
         }
         catch (InvalidDataException error)
         {
-            DiaryStatus.Text = error.Message;
+            status = error.Message;
         }
         catch (SqliteException)
         {
-            entries = [];
-            DiaryStatus.Text = "The diary could not load. Reopen CalorieContext and try again.";
+            status = "The diary could not load. Reopen CalorieContext and try again.";
         }
 
+        if (request != refreshVersion)
+            return;
+
+        displayedDay = day;
+        ShowDiary(entries, targets, total, status);
+    }
+
+    private void ShowDiary(IReadOnlyList<DiaryEntry> entries, DiaryTargets targets, Nutrition total, string status)
+    {
+        DiaryStatus.Text = status;
         DiaryStatus.IsVisible = entries.Count == 0;
         BindableLayout.SetItemsSource(Entries, entries);
         CaloriesTotal.Text = Nutrition.FormatCalories(total.Calories);
