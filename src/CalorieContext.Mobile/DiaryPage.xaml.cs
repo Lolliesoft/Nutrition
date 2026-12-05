@@ -155,6 +155,56 @@ public partial class DiaryPage : ContentPage
 
     private async void AddFoodClicked(object? sender, EventArgs e) => await OpenFoodSearchAsync();
 
+    private async void SavedMealsClicked(object? sender, EventArgs e)
+    {
+        if (opening)
+            return;
+        opening = true;
+        try
+        {
+            await Navigation.PushAsync(new SavedMealsPage(diary, day));
+        }
+        finally
+        {
+            opening = false;
+        }
+    }
+
+    private async void SaveMealClicked(object? sender, EventArgs e)
+    {
+        if (opening || displayedDay != day || sender is not Button { CommandParameter: string meal })
+            return;
+        opening = true;
+        try
+        {
+            var selectedDay = day;
+            string? name = await DisplayPromptAsync("Save meal", $"Name the foods logged for {meal} on {selectedDay:m}.",
+                "Save", "Cancel", "Meal name", SavedMeal.MaxNameLength);
+            if (name is null)
+                return;
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                await DisplayAlertAsync("Meal name needed", "Enter a name for the saved meal.", "OK");
+                return;
+            }
+
+            await Task.Run(() => diary.SaveMeal(selectedDay, meal, name));
+            await Navigation.PushAsync(new SavedMealsPage(diary, selectedDay));
+        }
+        catch (InvalidOperationException error)
+        {
+            await DisplayAlertAsync("Meal could not be saved", error.Message, "OK");
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            await DisplayAlertAsync("Meal could not be saved", "Try saving the meal again.", "OK");
+        }
+        finally
+        {
+            opening = false;
+        }
+    }
+
     private async void AddMealFoodClicked(object? sender, EventArgs e)
     {
         if (sender is Button { CommandParameter: string meal })

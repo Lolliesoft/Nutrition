@@ -45,6 +45,11 @@
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
-        <Button Grid.Row="4" Text="Enter food manually" AutomationId="ManualFood" Clicked="ManualFoodClicked" />
+        <Grid Grid.Row="4" ColumnDefinitions="*,1.2*" ColumnSpacing="8">
+            <Button Text="Saved meals" AutomationId="SearchSavedMeals" Clicked="SavedMealsClicked"
+                    Style="{StaticResource SecondaryButton}" FontSize="14" Padding="6,0" />
+            <Button Grid.Column="1" Text="Enter food manually" AutomationId="ManualFood" Clicked="ManualFoodClicked"
+                    FontSize="14" Padding="6,0" />
+        </Grid>
     </Grid>
 </ContentPage>

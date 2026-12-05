@@ -22,48 +22,60 @@ public partial class NutrientCheckView : ContentView
         WhyButton.AutomationId = $"Why{nutrient.AutomationName}";
         SemanticProperties.SetDescription(WhyButton, $"Explain {nutrient.Name} check");
         DiaryDate.Text = day.ToString("D", CultureInfo.CurrentCulture);
-        TargetCaption.Text = $"Your daily {nutrient.Name} target";
+        TargetCaption.Text = nutrient == AdvisorNutrient.MealCarbs ? "Your carb target per meal or snack" : $"Your daily {nutrient.Name} target";
         TargetRow.IsVisible = target.HasValue;
-        DailyTarget.Text = FormatAmount(target);
-        if (logged is null)
-        {
-            Summary.Text = $"Diary {nutrient.Name} could not be loaded.";
-            WhyButton.IsVisible = false;
-        }
+        TargetAmount.Text = FormatAmount(target);
     }
 
-    internal void Show(NutritionDetails portion, bool validPortion = true)
+    internal void Show(Nutrition? portion, bool validPortion = true) =>
+        Render(logged, portion is { } amount ? nutrient.Read(amount) : null, validPortion, meal: null);
+
+    internal void ShowForMeal(string meal, LoggedNutrient? logged, double? portion, bool validPortion = true) =>
+        Render(logged, portion, validPortion, meal);
+
+    private void Render(LoggedNutrient? loggedTotal, double? portion, bool validPortion, string? meal)
     {
-        if (logged is not { } dayTotal)
+        var prefix = meal is null ? "" : $"{meal} · ";
+        WhyButton.IsVisible = loggedTotal.HasValue;
+        if (loggedTotal is not { } logged)
+        {
+            Summary.Text = $"{prefix}Logged {nutrient.Name} could not be loaded.";
+            Details.IsVisible = false;
             return;
+        }
 
         string name = nutrient.Name;
-        var check = new NutrientCheck(dayTotal, nutrient.Read(portion), target);
+        string targetNoun = meal is null ? name : "carb";
+        var check = new NutrientCheck(logged, portion, target);
         var comparison = check.Comparison;
-        Summary.Text = (validPortion, check.KnownPortion, dayTotal.IsComplete, comparison?.Status) switch
+        var summary = (validPortion, check.KnownPortion, logged.IsComplete, comparison?.Status) switch
         {
             (false, _, _, _) => $"Enter a portion to check {name}",
             (_, null, _, _) => $"{title} unavailable for this portion",
-            (_, _, false, _) => $"Partial {name} total",
-            (_, _, _, PortionHealthStatus.OverTarget) => $"Over {name} target",
-            (_, _, _, PortionHealthStatus.Review) => $"Review {name} portion",
-            (_, _, _, PortionHealthStatus.WithinTarget) => $"Within {name} target",
+            (_, _, false, _) => $"Partial {targetNoun} total",
+            (_, _, _, PortionHealthStatus.OverTarget) => $"Over {targetNoun} target",
+            (_, _, _, PortionHealthStatus.Review) => $"Review {targetNoun} portion",
+            (_, _, _, PortionHealthStatus.WithinTarget) => $"Within {targetNoun} target",
             _ => check.Projected is double projected ? $"{FormatAmount(projected)} projected {name}" : $"{title} total unavailable"
         };
+        Summary.Text = meal is not null && comparison is { } mealComparison
+            ? $"{prefix}{FormatAmount(mealComparison.Projected)} projected · {summary}"
+            : prefix + summary;
 
-        LoggedCaption.Text = dayTotal.IsComplete ? $"Logged {name}" : "Known logged subtotal";
-        LoggedAmount.Text = FormatAmount(dayTotal.Subtotal);
+        LoggedCaption.Text = logged.IsComplete ? $"Logged {name}" : "Known logged subtotal";
+        LoggedAmount.Text = FormatAmount(logged.Subtotal);
         PortionAmount.Text = FormatAmount(check.KnownPortion);
-        ProjectedCaption.Text = dayTotal.IsComplete ? "Projected total" : "Known projected subtotal";
+        ProjectedCaption.Text = logged.IsComplete ? "Projected total" : "Known projected subtotal";
         ProjectedAmount.Text = FormatAmount(check.Projected);
-        Coverage.IsVisible = !dayTotal.IsComplete;
-        Coverage.Text = $"{dayTotal.KnownEntries:N0} of {dayTotal.EntryCount:N0} logged entries have {name} values.";
+        Coverage.IsVisible = !logged.IsComplete;
+        Coverage.Text = $"{logged.KnownEntries:N0} of {logged.EntryCount:N0} logged entries have {name} values.";
         Outcome.Text = comparison switch
         {
             { Remaining: < 0 } budget => $"{FormatAmount(-budget.Remaining)} over your target.",
-            { Remaining: 0 } => $"At your {name} target.",
+            { Remaining: 0 } => $"At your {targetNoun} target.",
             { } budget => $"{FormatAmount(budget.Remaining)} left after this portion.",
-            null when target.HasValue && !dayTotal.IsComplete => "A complete total is needed to compare with your target.",
+            null when target.HasValue && (!logged.IsComplete || check.KnownPortion is null) =>
+                "A complete total is needed to compare with your target.",
             _ => null
         };
         Outcome.IsVisible = Outcome.Text is not null;

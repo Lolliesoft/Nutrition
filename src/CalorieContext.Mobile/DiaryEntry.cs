@@ -63,6 +63,9 @@ internal sealed record DiaryEntry(long Id, DateOnly Day, string Meal, string Nam
     internal static IReadOnlyList<string> Meals { get; } =
         ["Breakfast", "Morning snack", "Lunch", "Afternoon snack", "Dinner", "Evening snack", "Snacks"];
 
+    internal static string[] MealChoices(IEnumerable<DiaryEntry>? entries, params string[] additional) =>
+        Meals.Concat(entries?.Select(entry => entry.Meal) ?? []).Concat(additional).Distinct(StringComparer.Ordinal).ToArray();
+
     internal string? Serving { get; init; }
     internal double? Quantity { get; init; }
 

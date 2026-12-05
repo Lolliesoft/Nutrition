@@ -8,17 +8,22 @@ namespace CalorieContext.Mobile;
 
 internal readonly record struct ProfileSettings(DiaryTargets Targets, HealthAdvisorSettings Advisor);
 
-internal sealed class DiaryStore(string databasePath)
+internal sealed partial class DiaryStore(string databasePath)
 {
-    private const long SchemaVersion = 2;
+    private const long SchemaVersion = 3;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
-    private const string EntryColumns = "id, day, meal, name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
-    private const string InsertEntry = """
-        INSERT INTO entries (day, meal, name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details)
+    private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
+    private const string EntryColumns = "id, day, meal, " + FoodColumns;
+    private const string InsertEntry = $"""
+        INSERT INTO entries (day, meal, {FoodColumns})
         VALUES ($day, $meal, $name, $grams, $food, $calories, $protein, $carbs, $fat, $serving, $quantity, $details);
         """;
-    private readonly string connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ToString();
+    private readonly string connectionString = new SqliteConnectionStringBuilder
+    {
+        DataSource = databasePath,
+        ForeignKeys = true
+    }.ToString();
 
     internal IReadOnlyList<DiaryEntry> ReadDay(DateOnly day)
     {
@@ -163,7 +168,8 @@ internal sealed class DiaryStore(string databasePath)
             var current = ReadHealthAdvisorSettings(db, transaction);
             var advisor = new HealthAdvisorSettings(
                 MergeCheck(current.Sodium, original.Advisor.Sodium, edited.Advisor.Sodium),
-                MergeCheck(current.SaturatedFat, original.Advisor.SaturatedFat, edited.Advisor.SaturatedFat));
+                MergeCheck(current.SaturatedFat, original.Advisor.SaturatedFat, edited.Advisor.SaturatedFat),
+                MergeCheck(current.MealCarbs, original.Advisor.MealCarbs, edited.Advisor.MealCarbs));
             SaveHealthAdvisorSettings(db, advisor, transaction);
         }
         transaction.Commit();
@@ -182,15 +188,18 @@ internal sealed class DiaryStore(string databasePath)
             SELECT MAX(CASE WHEN key = 'health_advisor_enabled' THEN value END),
                    MAX(CASE WHEN key = 'health_sodium_target_mg' THEN value END),
                    MAX(CASE WHEN key = 'health_saturated_fat_enabled' THEN value END),
-                   MAX(CASE WHEN key = 'health_saturated_fat_target_g' THEN value END)
+                   MAX(CASE WHEN key = 'health_saturated_fat_target_g' THEN value END),
+                   MAX(CASE WHEN key = 'health_meal_carbs_enabled' THEN value END),
+                   MAX(CASE WHEN key = 'health_meal_carb_target_g' THEN value END)
             FROM settings
             WHERE key IN ('health_advisor_enabled', 'health_sodium_target_mg',
-                          'health_saturated_fat_enabled', 'health_saturated_fat_target_g')
+                          'health_saturated_fat_enabled', 'health_saturated_fat_target_g',
+                          'health_meal_carbs_enabled', 'health_meal_carb_target_g')
                 AND typeof(value) IN ('integer', 'real');
             """;
         using var row = command.ExecuteReader();
         row.Read();
-        return new HealthAdvisorSettings(ReadCheck(0, 1), ReadCheck(2, 3));
+        return new HealthAdvisorSettings(ReadCheck(0, 1), ReadCheck(2, 3), ReadCheck(4, 5));
 
         NutrientCheckSettings ReadCheck(int enabledColumn, int targetColumn)
         {
@@ -213,13 +222,16 @@ internal sealed class DiaryStore(string databasePath)
         command.CommandText = """
             INSERT INTO settings (key, value)
             VALUES ('health_advisor_enabled', $sodiumEnabled), ('health_sodium_target_mg', $sodiumTarget),
-                   ('health_saturated_fat_enabled', $saturatedFatEnabled), ('health_saturated_fat_target_g', $saturatedFatTarget)
+                   ('health_saturated_fat_enabled', $saturatedFatEnabled), ('health_saturated_fat_target_g', $saturatedFatTarget),
+                   ('health_meal_carbs_enabled', $mealCarbsEnabled), ('health_meal_carb_target_g', $mealCarbTarget)
             ON CONFLICT (key) DO UPDATE SET value = excluded.value;
             """;
         command.Parameters.AddWithValue("$sodiumEnabled", settings.Sodium.Enabled ? 1 : 0);
         command.Parameters.AddWithValue("$sodiumTarget", settings.Sodium.Target.GetValueOrDefault());
         command.Parameters.AddWithValue("$saturatedFatEnabled", settings.SaturatedFat.Enabled ? 1 : 0);
         command.Parameters.AddWithValue("$saturatedFatTarget", settings.SaturatedFat.Target.GetValueOrDefault());
+        command.Parameters.AddWithValue("$mealCarbsEnabled", settings.MealCarbs.Enabled ? 1 : 0);
+        command.Parameters.AddWithValue("$mealCarbTarget", settings.MealCarbs.Target.GetValueOrDefault());
         command.ExecuteNonQuery();
     }
 
@@ -350,9 +362,13 @@ internal sealed class DiaryStore(string databasePath)
             UpgradeLegacyDiary(command);
         if (version < 2)
         {
-            command.CommandText = $"ALTER TABLE entries ADD COLUMN nutrition_details TEXT; PRAGMA user_version = {SchemaVersion};";
+            command.CommandText = "ALTER TABLE entries ADD COLUMN nutrition_details TEXT;";
             command.ExecuteNonQuery();
         }
+        if (version < 3)
+            CreateSavedMealTables(command);
+        command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
+        command.ExecuteNonQuery();
         transaction.Commit();
     }
 

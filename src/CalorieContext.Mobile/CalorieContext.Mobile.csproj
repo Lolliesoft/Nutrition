@@ -11,8 +11,8 @@
     <Nullable>enable</Nullable>
     <ApplicationTitle>CalorieContext</ApplicationTitle>
     <ApplicationId>com.lolliesoft.caloriecontext</ApplicationId>
-    <ApplicationDisplayVersion>0.7.8</ApplicationDisplayVersion>
-    <ApplicationVersion>9</ApplicationVersion>
+    <ApplicationDisplayVersion>0.7.9</ApplicationDisplayVersion>
+    <ApplicationVersion>10</ApplicationVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <AndroidPackageFormats>apk</AndroidPackageFormats>

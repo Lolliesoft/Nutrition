@@ -20,7 +20,7 @@
             </Grid>
             <Grid x:Name="TargetRow" ColumnDefinitions="*,Auto" ColumnSpacing="10">
                 <Label x:Name="TargetCaption" />
-                <Label x:Name="DailyTarget" Grid.Column="1" HorizontalTextAlignment="End" />
+                <Label x:Name="TargetAmount" Grid.Column="1" HorizontalTextAlignment="End" />
             </Grid>
             <Label x:Name="Coverage" Style="{StaticResource Caption}" />
             <Label x:Name="Outcome" Style="{StaticResource Caption}" />

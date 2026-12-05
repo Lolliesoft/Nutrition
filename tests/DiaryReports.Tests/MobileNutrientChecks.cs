@@ -10,7 +10,7 @@ internal static class MobileNutrientChecks
         try
         {
             CheckDiary(Path.Combine(folder.FullName, "diary.sqlite"));
-            Console.WriteLine("Android sodium and saturated fat checks passed for opt-in, saved targets, coverage, and edited portions.");
+            Console.WriteLine("Android sodium, saturated fat, and meal carb checks passed for opt-in, targets, coverage, and edits.");
         }
         finally
         {
@@ -37,11 +37,11 @@ internal static class MobileNutrientChecks
         }
         var reopened = new DiaryStore(path);
         Require(reopened.ReadHealthAdvisorSettings() == new HealthAdvisorSettings(new(true, 2000), default),
-            "Older sodium settings still load, with saturated fat initially disabled.");
+            "Older sodium settings still load, with saturated fat and meal carb checks initially disabled.");
 
-        HealthAdvisorSettings settings = new(new(true, 2000), new(true, 10.25));
+        HealthAdvisorSettings settings = new(new(true, 2000), new(true, 10.25), new(true, 40));
         diary.SaveHealthAdvisorSettings(settings);
-        Require(reopened.ReadHealthAdvisorSettings() == settings, "Both toggles and targets persist together.");
+        Require(reopened.ReadHealthAdvisorSettings() == settings, "All check toggles and targets persist together.");
 
         var entries = reopened.ReadDay(day);
         var logged = LoggedNutrient.ForDay(entries, AdvisorNutrient.Sodium);
@@ -91,6 +91,7 @@ internal static class MobileNutrientChecks
         Require(diary.ReadHealthAdvisorSettings() == cleared
             && diary.ReadTargets() == backup.Targets, "Clearing the saturated fat target preserves the other goals.");
         Require(diary.ReadDay(day).Count == 4, "Preferences do not modify diary entries.");
+        CheckMealCarbs(diary, day, settings.MealCarbs.Target);
     }
 
     private static void CheckSaturatedFat(DiaryStore diary, DateOnly day, IReadOnlyList<DiaryEntry> entries, long originalId)
@@ -99,7 +100,7 @@ internal static class MobileNutrientChecks
         Require(logged == new LoggedNutrient(6.5, 2, 2), "Saturated fat uses the saved grams on the selected day.");
 
         var portion = entries.Single(entry => entry.Id == originalId).Nutrition.ForGrams(75);
-        var check = new NutrientCheck(logged, AdvisorNutrient.SaturatedFat.Read(portion.Details), 10.25);
+        var check = new NutrientCheck(logged, AdvisorNutrient.SaturatedFat.Read(portion), 10.25);
         Require(check.KnownPortion == 4.875 && check.Comparison == new PortionBudget(11.375, -1.125, PortionHealthStatus.OverTarget),
             "The scaled portion is compared with the daily saturated fat target in grams.");
         Require((check with { Target = null }).Comparison is null && (check with { Target = null }).Projected == 11.375,
@@ -116,6 +117,35 @@ internal static class MobileNutrientChecks
             "Missing saturated fat is excluded and the projected amount is only a subtotal.");
         Require(LoggedNutrient.ForDay(updatedEntries, AdvisorNutrient.Sodium).IsComplete,
             "Coverage for each nutrient is independent.");
+    }
+
+    private static void CheckMealCarbs(DiaryStore diary, DateOnly day, double? target)
+    {
+        diary.Save(new(0, day, "Breakfast", "Oats", null, null, new(160, 5, 24, 3)));
+        diary.Save(new(0, day, "After workout", "Plain tea", null, null, new(0, 0, 0, 0)));
+        diary.Save(new(0, day, "After workout", "Imported snack", null, null, new(100, null, null, null)));
+        var entries = diary.ReadDay(day);
+
+        var breakfast = LoggedNutrient.ForMealCarbs(entries, "Breakfast");
+        var check = new NutrientCheck(breakfast, 20, target);
+        Require(breakfast == new LoggedNutrient(24, 1, 1)
+            && check.Comparison == new PortionBudget(44, -4, PortionHealthStatus.OverTarget),
+            "A meal check compares only the selected group even when the daily target is different.");
+        var dinner = check with { Logged = LoggedNutrient.ForMealCarbs(entries, "Dinner") };
+        Require(dinner.Projected == 20 && dinner.Comparison?.Status == PortionHealthStatus.WithinTarget,
+            "Switching to an empty destination starts its total at zero.");
+        long oatsId = entries.Single(entry => entry.Name == "Oats").Id;
+        var editing = check with { Logged = LoggedNutrient.ForMealCarbs(entries, "Breakfast", oatsId) };
+        Require(editing.Projected == 20, "Editing replaces the original amount in the destination group.");
+        var snack = check with { Logged = LoggedNutrient.ForMealCarbs(entries, "After workout", oatsId) };
+        Require(snack.Logged == new LoggedNutrient(0, 1, 2) && snack.Projected == 20 && snack.Comparison is null,
+            "A custom meal retains known zero while an unknown entry blocks its target comparison.");
+        long importedId = entries.Single(entry => entry.Name == "Imported snack").Id;
+        var corrected = snack with { Logged = LoggedNutrient.ForMealCarbs(entries, "After workout", importedId) };
+        Require(corrected.Logged.IsComplete && corrected.Comparison is not null
+            && (corrected with { Portion = null }).Comparison is null
+            && (corrected with { Target = null }).Comparison is null,
+            "Filling in an unknown carb amount can complete the total, and the target remains optional.");
     }
 
     private static DiaryEntry Entry(DateOnly day, string name, double? sodium, double? saturatedFat)

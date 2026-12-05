@@ -47,12 +47,15 @@
                     <Button Grid.Column="1" Text="Edit" AutomationId="EditHealthAdvisor" Clicked="EditHealthAdvisorClicked"
                             Style="{StaticResource SecondaryButton}" SemanticProperties.Description="Edit Health Advisor" />
                 </Grid>
-                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8">
                     <Label Text="Sodium checks" VerticalOptions="Center" />
                     <Label x:Name="SodiumValue" Grid.Column="1" AutomationId="ProfileSodium" HorizontalTextAlignment="End"
                            VerticalOptions="Center" FontAttributes="Bold" />
                     <Label Grid.Row="1" Text="Saturated fat checks" VerticalOptions="Center" />
                     <Label x:Name="SaturatedFatValue" Grid.Row="1" Grid.Column="1" AutomationId="ProfileSaturatedFat"
+                           HorizontalTextAlignment="End" VerticalOptions="Center" FontAttributes="Bold" />
+                    <Label Grid.Row="2" Text="Meal carb checks" VerticalOptions="Center" />
+                    <Label x:Name="MealCarbsValue" Grid.Row="2" Grid.Column="1" AutomationId="ProfileMealCarbs"
                            HorizontalTextAlignment="End" VerticalOptions="Center" FontAttributes="Bold" />
                 </Grid>
             </VerticalStackLayout>

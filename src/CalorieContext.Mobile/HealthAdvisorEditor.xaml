@@ -2,9 +2,16 @@
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="CalorieContext.Mobile.HealthAdvisorEditor">
+    <ContentView.Resources>
+        <Style x:Key="AdvisorCheckCard" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" />
+            <Setter Property="StrokeThickness" Value="0" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 16" />
+            <Setter Property="Padding" Value="14,10" />
+        </Style>
+    </ContentView.Resources>
     <VerticalStackLayout Spacing="14">
-        <Border BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}"
-                StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="14,10">
+        <Border Style="{StaticResource AdvisorCheckCard}">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <VerticalStackLayout Spacing="4" VerticalOptions="Center">
                     <Label Text="Sodium checks" FontAttributes="Bold" FontSize="19"
@@ -21,8 +28,7 @@
             <Entry x:Name="SodiumTarget" AutomationId="SodiumTargetInput" Keyboard="Numeric" MaxLength="10"
                    MinimumHeightRequest="48" SemanticProperties.Description="Daily sodium target in milligrams, optional" />
         </VerticalStackLayout>
-        <Border BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}"
-                StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="14,10">
+        <Border Style="{StaticResource AdvisorCheckCard}">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <VerticalStackLayout Spacing="4" VerticalOptions="Center">
                     <Label Text="Saturated fat checks" FontAttributes="Bold" FontSize="19"
@@ -38,6 +44,23 @@
             <Label Text="Daily saturated fat target (g, optional)" Style="{StaticResource Caption}" />
             <Entry x:Name="SaturatedFatTarget" AutomationId="SaturatedFatTargetInput" Keyboard="Numeric" MaxLength="10"
                    MinimumHeightRequest="48" SemanticProperties.Description="Daily saturated fat target in grams, optional" />
+        </VerticalStackLayout>
+        <Border Style="{StaticResource AdvisorCheckCard}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                    <Label Text="Meal carb checks" FontAttributes="Bold" FontSize="19"
+                           SemanticProperties.HeadingLevel="Level1" />
+                    <Label Text="See the projected total carbs for the selected meal or snack." Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+                <Switch x:Name="MealCarbsSwitch" Grid.Column="1" VerticalOptions="Center"
+                        AutomationId="MealCarbChecksEnabled" SemanticProperties.Description="Enable meal carb checks"
+                        OnColor="{AppThemeBinding Light={StaticResource Plum}, Dark={StaticResource Blush}}" />
+            </Grid>
+        </Border>
+        <VerticalStackLayout x:Name="MealCarbTargetField" Spacing="4">
+            <Label Text="Carb target per meal or snack (g, optional)" Style="{StaticResource Caption}" />
+            <Entry x:Name="MealCarbTarget" AutomationId="MealCarbTargetInput" Keyboard="Numeric" MaxLength="10"
+                   MinimumHeightRequest="48" SemanticProperties.Description="Carb target per meal or snack in grams, optional" />
         </VerticalStackLayout>
     </VerticalStackLayout>
 </ContentView>

@@ -72,10 +72,10 @@ internal static class MobileProfileChecks
         Require(diary.ReadProfileSettings() == original, "Guided setup loads imported targets and saved advisor preferences together.");
 
         var draft = new ProfileSettings(original.Targets with { Calories = 2150.25, Protein = null },
-            new(original.Advisor.Sodium with { Enabled = false }, new(true, null)));
+            new(original.Advisor.Sodium with { Enabled = false }, new(true, null), new(true, null)));
         var anotherConnection = new DiaryStore(path);
         var latest = new ProfileSettings(original.Targets with { Carbs = 250 },
-            original.Advisor with { Sodium = new(true, 450) });
+            original.Advisor with { Sodium = new(true, 450), MealCarbs = new(false, 47.5) });
         anotherConnection.Import(new WindowsBackup([], new DiaryTargets(null, null, 250, null)), useTargets: true);
         anotherConnection.SaveHealthAdvisorSettings(latest.Advisor);
         Execute(path, """
@@ -95,7 +95,7 @@ internal static class MobileProfileChecks
         Execute(path, "DROP TRIGGER reject_advisor_setting;");
         diary.SaveProfileSettings(original, draft);
         var expected = new ProfileSettings(draft.Targets with { Carbs = 250 },
-            draft.Advisor with { Sodium = new(false, 450) });
+            draft.Advisor with { Sodium = new(false, 450), MealCarbs = new(true, 47.5) });
         Require(anotherConnection.ReadProfileSettings() == expected,
             "Guided setup saves both groups and preserves fields updated elsewhere without a conflicting edit.");
     }

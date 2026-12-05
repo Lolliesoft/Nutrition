@@ -129,6 +129,22 @@ public partial class FoodSearchPage : ContentPage
 
     private async void ManualFoodClicked(object? sender, EventArgs e) => await OpenEntryAsync(null);
 
+    private async void SavedMealsClicked(object? sender, EventArgs e)
+    {
+        if (opening)
+            return;
+        opening = true;
+        SearchBox.Unfocus();
+        try
+        {
+            await Navigation.PushAsync(new SavedMealsPage(diary, day, meal));
+        }
+        finally
+        {
+            opening = false;
+        }
+    }
+
     private async Task OpenEntryAsync(CatalogFood? food, DiaryEntry? recent = null)
     {
         if (opening)

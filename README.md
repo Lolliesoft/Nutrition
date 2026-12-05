@@ -6,11 +6,13 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
-## CalorieContext v0.7.8 for Android
+## CalorieContext v0.7.9 for Android
 
 The development builds include a local food diary, manual entries, and an offline catalog of 7,793 USDA SR Legacy foods. Catalog amounts are recorded per 100 g and scaled to the logged portion. [USDA FoodData Central datasets](https://fdc.nal.usda.gov/download-datasets/)
 
 The food diary compares the selected day's calories and macros with your saved targets. When some entries are missing a nutrient, the diary shows the known subtotal and how many entries contribute to it. Tap the date to open the calendar. Dots mark days with food logged. Use **+ Add** beside a meal to preselect that meal and date, including meals named in a Windows backup.
+
+Tap **Save** beside a logged meal to capture its foods, portions, and recorded nutrition under one name. Open **Saved meals** from the diary or **Add food**, pick a saved meal, and choose where to add it on the selected date. Each food becomes a separate, editable diary entry.
 
 In **Add food**, **Recent** lists foods from your diary with the last recorded portion. Pick one to reuse its amount. The general **Add food** button also prefills the food's last meal. Choose **All foods** to search the USDA catalog. A portion recorded in grams can be resized. Manual foods and imported servings without grams open with their saved amounts. The calorie preview shows the portion and the projected total for the selected diary date. If some entries lack calories, it shows a known subtotal and the number of entries included.
 
@@ -19,6 +21,8 @@ Choose a catalog food to see its Nutrition Facts. The mobile label uses the desk
 Open **Profile → Set up profile** from the food diary for guided setup. Daily targets start with any saved values, including targets imported from Windows. Choose your Health Advisor checks on the next screen, then review and save both sections together. **Set up later** leaves your saved settings intact. You can still use **Edit** on either Profile card to change one section.
 
 Edit **Health Advisor** in Profile or from the diary's **⋮** menu to turn on sodium or saturated fat checks and optionally enter a daily target for each. In food details, **Why?** shows the logged amount, the selected portion, and the projected total for that diary date. When some entries have missing amounts, the check shows a known subtotal and how many entries include that nutrient.
+
+Turn on **Meal carb checks** in Health Advisor to see how much total carbohydrate a food or saved meal adds to the selected meal or snack. You can enter a separate carb target per meal or snack. Use **Why?** to see the calculation and which logged entries contribute to the total.
 
 On Windows, use **File → Backup and restore → Create backup**. Copy the ZIP to the Android device and open **⋮ → Import Windows backup** from the food diary. Review the date range and counts, then choose whether to include calorie, protein, carb, and fat targets. The import adds food diary entries and skips entries already imported from Windows.
 

@@ -14,6 +14,9 @@ public partial class EntryPage : ContentPage
     private LoggedNutrient? loggedCalories;
     private NutrientCheckView? sodiumCheck;
     private NutrientCheckView? saturatedFatCheck;
+    private NutrientCheckView? mealCarbCheck;
+    private IReadOnlyList<DiaryEntry>? entriesForCarbCheck;
+    private (double? Amount, bool IsValid) carbPortion;
     private bool RequiresCalories => source is null || source.Nutrition.Calories.HasValue;
     private bool saving;
 
@@ -64,7 +67,7 @@ public partial class EntryPage : ContentPage
                 FoodName.Text = source.Name;
                 Facts.IsVisible = true;
                 Facts.ShowPortion(source.PortionDescription, source.Nutrition, previouslyLogged: true);
-                UpdateHealthChecks(source.Nutrition.Details);
+                UpdateHealthChecks(source.Nutrition);
             }
             if (!RequiresCalories)
             {
@@ -78,7 +81,14 @@ public partial class EntryPage : ContentPage
             SetAmount(FatInput, source?.Nutrition.Fat);
             CaloriesInput.TextChanged += (_, _) => UpdateManualCaloriePreview();
             UpdateManualCaloriePreview();
+            if (mealCarbCheck is not null)
+            {
+                CarbsInput.TextChanged += (_, _) => UpdateManualMealCarbPortion();
+                UpdateManualMealCarbPortion();
+            }
         }
+        if (mealCarbCheck is not null)
+            MealPicker.SelectedIndexChanged += (_, _) => UpdateMealCarbCheck();
     }
 
     private void UpdateMeasuredPortion()
@@ -87,7 +97,8 @@ public partial class EntryPage : ContentPage
         Nutrition? nutrition = valid ? NutritionForPortion(grams) : null;
         SaveButton.IsEnabled = valid;
         Facts.ShowPortion(valid ? $"{NutritionFact.FormatNumber(grams)} g" : null, nutrition);
-        UpdateHealthChecks(nutrition?.Details ?? default, valid);
+        UpdateHealthChecks(nutrition, valid);
+        SetMealCarbPortion(nutrition?.Carbs, valid);
         UpdateCaloriePreview(nutrition?.Calories);
         FormError.Text = "Enter a portion greater than zero grams.";
         FormError.IsVisible = !valid;
@@ -105,10 +116,7 @@ public partial class EntryPage : ContentPage
             // The portion remains editable when diary totals are unavailable.
         }
 
-        var meals = DiaryEntry.Meals.Concat(entries?.Select(entry => entry.Meal) ?? []).Append(selectedMeal);
-        if (source is not null)
-            meals = meals.Append(source.Meal);
-        MealPicker.ItemsSource = meals.Distinct(StringComparer.Ordinal).ToArray();
+        MealPicker.ItemsSource = DiaryEntry.MealChoices(entries, selectedMeal, source?.Meal ?? selectedMeal);
         MealPicker.SelectedItem = selectedMeal;
 
         if (entries is not null)
@@ -124,8 +132,7 @@ public partial class EntryPage : ContentPage
             _ => null
         };
         ProjectionNote.IsVisible = ProjectionNote.Text is not null;
-        if (food is not null || source is not null)
-            LoadHealthChecks(entries);
+        LoadHealthChecks(entries);
     }
 
     private void UpdateManualCaloriePreview()
@@ -153,12 +160,21 @@ public partial class EntryPage : ContentPage
             return;
         }
 
-        if (settings.Sodium.Enabled)
-            sodiumCheck = AddCheck(AdvisorNutrient.Sodium, settings.Sodium.Target, entries);
-        if (settings.SaturatedFat.Enabled)
-            saturatedFatCheck = AddCheck(AdvisorNutrient.SaturatedFat, settings.SaturatedFat.Target, entries);
+        if (food is not null || source is not null)
+        {
+            if (settings.Sodium.Enabled)
+                sodiumCheck = AddCheck(AdvisorNutrient.Sodium, settings.Sodium.Target, entries);
+            if (settings.SaturatedFat.Enabled)
+                saturatedFatCheck = AddCheck(AdvisorNutrient.SaturatedFat, settings.SaturatedFat.Target, entries);
+        }
+        if (settings.MealCarbs.Enabled)
+        {
+            entriesForCarbCheck = entries;
+            mealCarbCheck = new NutrientCheckView(AdvisorNutrient.MealCarbs, null, settings.MealCarbs.Target, day);
+            HealthCheckRows.Add(mealCarbCheck);
+        }
 
-        HealthChecks.IsVisible = sodiumCheck is not null || saturatedFatCheck is not null;
+        HealthChecks.IsVisible = sodiumCheck is not null || saturatedFatCheck is not null || mealCarbCheck is not null;
     }
 
     private NutrientCheckView AddCheck(AdvisorNutrient nutrient, double? target, IReadOnlyList<DiaryEntry>? entries)
@@ -169,10 +185,31 @@ public partial class EntryPage : ContentPage
         return view;
     }
 
-    private void UpdateHealthChecks(NutritionDetails portion, bool validPortion = true)
+    private void UpdateHealthChecks(Nutrition? portion, bool validPortion = true)
     {
         sodiumCheck?.Show(portion, validPortion);
         saturatedFatCheck?.Show(portion, validPortion);
+    }
+
+    private void UpdateManualMealCarbPortion()
+    {
+        bool valid = TryOptionalAmount(CarbsInput.Text, source?.Nutrition.Carbs, out var carbs);
+        SetMealCarbPortion(valid ? carbs : null, valid);
+    }
+
+    private void SetMealCarbPortion(double? carbs, bool valid)
+    {
+        carbPortion = (carbs, valid);
+        UpdateMealCarbCheck();
+    }
+
+    private void UpdateMealCarbCheck()
+    {
+        if (mealCarbCheck is null || MealPicker.SelectedItem is not string meal)
+            return;
+        LoggedNutrient? logged = entriesForCarbCheck is not null
+            ? LoggedNutrient.ForMealCarbs(entriesForCarbCheck, meal, original?.Id) : null;
+        mealCarbCheck.ShowForMeal(meal, logged, carbPortion.Amount, carbPortion.IsValid);
     }
 
     private void ShortcutClicked(object? sender, EventArgs e)

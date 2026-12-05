@@ -37,12 +37,16 @@
                     <Border Margin="0,8,0,2" Padding="14,6,8,6" StrokeShape="RoundRectangle 14"
                             Stroke="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}"
                             BackgroundColor="{AppThemeBinding Light=White, Dark=#2A202B}">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
                             <VerticalStackLayout Spacing="2" VerticalOptions="Center">
                                 <Label Text="{Binding Name}" FontSize="18" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                                 <Label Text="{Binding Energy}" Style="{StaticResource Caption}" IsVisible="{Binding HasEntries}" />
                             </VerticalStackLayout>
-                            <Button Grid.Column="1" Text="+ Add" Style="{StaticResource SecondaryButton}" Padding="8,0"
+                            <Button Grid.Column="1" Text="Save" Style="{StaticResource SecondaryButton}" Padding="8,0"
+                                    IsVisible="{Binding HasEntries}" AutomationId="SaveDiaryMeal"
+                                    SemanticProperties.Description="{Binding SaveDescription}"
+                                    CommandParameter="{Binding Name}" Clicked="SaveMealClicked" />
+                            <Button Grid.Column="2" Text="+ Add" Style="{StaticResource SecondaryButton}" Padding="8,0"
                                     AutomationId="AddMealFood" SemanticProperties.Description="{Binding AddDescription}"
                                     CommandParameter="{Binding Name}" Clicked="AddMealFoodClicked" />
                         </Grid>
@@ -64,6 +68,10 @@
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
-        <Button Grid.Row="2" Text="Add food" AutomationId="AddFood" Clicked="AddFoodClicked" />
+        <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button Text="Saved meals" AutomationId="OpenSavedMeals" Clicked="SavedMealsClicked"
+                    Style="{StaticResource SecondaryButton}" />
+            <Button Grid.Column="1" Text="Add food" AutomationId="AddFood" Clicked="AddFoodClicked" />
+        </Grid>
     </Grid>
 </ContentPage>

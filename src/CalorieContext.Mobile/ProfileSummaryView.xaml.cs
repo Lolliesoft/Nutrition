@@ -15,6 +15,7 @@ public partial class ProfileSummaryView : ContentView
         FatValue.Text = TargetText(profile.Targets.Fat, "g");
         SodiumValue.Text = CheckText(profile.Advisor.Sodium, "mg");
         SaturatedFatValue.Text = CheckText(profile.Advisor.SaturatedFat, "g");
+        MealCarbsValue.Text = CheckText(profile.Advisor.MealCarbs, "g per meal or snack");
     }
 
     private static string TargetText(double? value, string unit) =>

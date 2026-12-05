@@ -43,6 +43,7 @@ internal sealed class DiaryMeal : List<DiaryEntry>
 
     public string Name { get; }
     public string AddDescription => $"Add food to {Name}";
+    public string SaveDescription => $"Save {Name} as a meal";
     public string? Energy { get; }
     public bool HasEntries => Count > 0;
 }

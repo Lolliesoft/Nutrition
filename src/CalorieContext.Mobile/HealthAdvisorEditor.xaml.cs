@@ -12,8 +12,9 @@ public partial class HealthAdvisorEditor : ContentView
         InitializeComponent();
         SodiumSwitch.Toggled += (_, _) => ChecksChanged();
         SaturatedFatSwitch.Toggled += (_, _) => ChecksChanged();
-        SodiumTarget.TextChanged += (_, _) => Edited?.Invoke(this, EventArgs.Empty);
-        SaturatedFatTarget.TextChanged += (_, _) => Edited?.Invoke(this, EventArgs.Empty);
+        MealCarbsSwitch.Toggled += (_, _) => ChecksChanged();
+        foreach (var target in new[] { SodiumTarget, SaturatedFatTarget, MealCarbTarget })
+            target.TextChanged += (_, _) => Edited?.Invoke(this, EventArgs.Empty);
     }
 
     internal event EventHandler? Edited;
@@ -26,6 +27,8 @@ public partial class HealthAdvisorEditor : ContentView
         SodiumTarget.Text = settings.Sodium.Target?.ToString(CultureInfo.CurrentCulture);
         SaturatedFatSwitch.IsToggled = settings.SaturatedFat.Enabled;
         SaturatedFatTarget.Text = settings.SaturatedFat.Target?.ToString(CultureInfo.CurrentCulture);
+        MealCarbsSwitch.IsToggled = settings.MealCarbs.Enabled;
+        MealCarbTarget.Text = settings.MealCarbs.Target?.ToString(CultureInfo.CurrentCulture);
         ShowTargetFields();
     }
 
@@ -42,9 +45,14 @@ public partial class HealthAdvisorEditor : ContentView
             error = "Enter a saturated fat target greater than zero, or leave it blank.";
             return false;
         }
+        if (!TryReadTarget(MealCarbTarget, MealCarbsSwitch.IsToggled, loaded.MealCarbs.Target, out var mealCarbTarget))
+        {
+            error = "Enter a carb target per meal or snack greater than zero, or leave it blank.";
+            return false;
+        }
 
         settings = new HealthAdvisorSettings(new(SodiumSwitch.IsToggled, sodiumTarget),
-            new(SaturatedFatSwitch.IsToggled, saturatedFatTarget));
+            new(SaturatedFatSwitch.IsToggled, saturatedFatTarget), new(MealCarbsSwitch.IsToggled, mealCarbTarget));
         error = "";
         return true;
     }
@@ -68,5 +76,6 @@ public partial class HealthAdvisorEditor : ContentView
     {
         SodiumTargetField.IsVisible = !onlyEnabledTargets || SodiumSwitch.IsToggled;
         SaturatedFatTargetField.IsVisible = !onlyEnabledTargets || SaturatedFatSwitch.IsToggled;
+        MealCarbTargetField.IsVisible = !onlyEnabledTargets || MealCarbsSwitch.IsToggled;
     }
 }

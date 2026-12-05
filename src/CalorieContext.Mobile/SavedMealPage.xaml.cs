@@ -1,0 +1,148 @@
+using Microsoft.Data.Sqlite;
+
+namespace CalorieContext.Mobile;
+
+public partial class SavedMealPage : ContentPage
+{
+    private readonly DiaryStore diary;
+    private readonly DateOnly day;
+    private readonly SavedMeal saved;
+    private readonly string preferredMeal;
+    private IReadOnlyList<DiaryEntry> dayEntries = [];
+    private NutrientCheckView? carbCheck;
+    private double? portionCarbs;
+    private bool working;
+    private bool loaded;
+
+    internal SavedMealPage(DiaryStore diary, DateOnly day, SavedMeal saved, string? preferredMeal)
+    {
+        this.diary = diary;
+        this.day = day;
+        this.saved = saved;
+        this.preferredMeal = preferredMeal ?? saved.SourceMeal;
+        InitializeComponent();
+        MealName.Text = saved.Name;
+        DiaryDate.Text = day.ToString("D");
+    }
+
+    private bool IsTopPage => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        if (loaded)
+            return;
+        loaded = true;
+
+        try
+        {
+            var snapshot = await Task.Run(() => (Foods: diary.ReadSavedMealEntries(saved, day),
+                Entries: diary.ReadDay(day), Advisor: diary.ReadHealthAdvisorSettings()));
+            if (!IsTopPage)
+                return;
+            if (snapshot.Foods.Count == 0)
+            {
+                ShowStatus("This saved meal is no longer available.");
+                return;
+            }
+
+            dayEntries = snapshot.Entries;
+            MealPicker.ItemsSource = DiaryEntry.MealChoices(dayEntries, preferredMeal, saved.SourceMeal);
+            MealPicker.SelectedItem = preferredMeal;
+            var calories = LoggedNutrient.ForDay(snapshot.Foods, nutrition => nutrition.Calories);
+            TotalCalories.Text = calories.Subtotal is double total
+                ? Nutrition.FormatCalories(total) + (calories.IsComplete ? "" : " known")
+                : "Calories unavailable";
+            BindableLayout.SetItemsSource(Foods, snapshot.Foods);
+            if (snapshot.Advisor.MealCarbs is { Enabled: true } check)
+                SetUpCarbCheck(snapshot.Foods, check.Target);
+            DestinationCard.IsVisible = true;
+            AddButton.IsEnabled = true;
+            Status.IsVisible = false;
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            ShowStatus("This saved meal could not load. Open it again to retry.");
+        }
+    }
+
+    private void SetUpCarbCheck(IReadOnlyList<DiaryEntry> foods, double? target)
+    {
+        var carbs = LoggedNutrient.ForDay(foods, AdvisorNutrient.MealCarbs);
+        portionCarbs = carbs.IsComplete ? carbs.Subtotal : null;
+        carbCheck = new NutrientCheckView(AdvisorNutrient.MealCarbs, null, target, day);
+        AdvisorRows.Insert(1, carbCheck);
+        CarbCoverage.Text = $"{carbs.KnownEntries:N0} of {carbs.EntryCount:N0} foods in this saved meal have carb values.";
+        CarbCoverage.IsVisible = !carbs.IsComplete;
+        AdvisorCard.IsVisible = true;
+        ShowCarbCheck();
+    }
+
+    private void MealChanged(object? sender, EventArgs e) => ShowCarbCheck();
+
+    private void ShowCarbCheck()
+    {
+        if (carbCheck is not null && MealPicker.SelectedItem is string meal)
+            carbCheck.ShowForMeal(meal, LoggedNutrient.ForMealCarbs(dayEntries, meal), portionCarbs);
+    }
+
+    private async void AddClicked(object? sender, EventArgs e)
+    {
+        if (working || !AddButton.IsEnabled || MealPicker.SelectedItem is not string meal)
+            return;
+        working = true;
+        AddButton.IsEnabled = false;
+        bool retry = true;
+        try
+        {
+            await Task.Run(() => diary.AddSavedMeal(saved.Id, day, meal));
+            retry = false;
+            if (IsTopPage)
+                await Navigation.PopToRootAsync();
+        }
+        catch (InvalidOperationException error)
+        {
+            retry = false;
+            ShowStatus(error.Message);
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            ShowStatus("The saved meal could not be added. Try again.");
+        }
+        finally
+        {
+            working = false;
+            AddButton.IsEnabled = retry;
+        }
+    }
+
+    private async void RemoveClicked(object? sender, EventArgs e)
+    {
+        if (working)
+            return;
+        working = true;
+        try
+        {
+            if (!await DisplayAlertAsync("Remove this saved meal?", saved.Name, "Remove", "Cancel"))
+                return;
+            await Task.Run(() => diary.DeleteSavedMeal(saved.Id));
+            if (IsTopPage)
+                await Navigation.PopAsync();
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            ShowStatus("The saved meal could not be removed. Try again.");
+        }
+        finally
+        {
+            working = false;
+        }
+    }
+
+    private void ShowStatus(string text)
+    {
+        Status.Text = text;
+        Status.IsVisible = true;
+        SemanticScreenReader.Default.Announce(text);
+    }
+}
