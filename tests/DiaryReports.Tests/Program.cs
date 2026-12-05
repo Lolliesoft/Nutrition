@@ -301,3 +301,4 @@ MobileProfileChecks.Run();
 MobileDiaryChecks.Run();
 MobileSavedMealChecks.Run();
 MobileProductChecks.Run();
+MobileTrendChecks.Run();

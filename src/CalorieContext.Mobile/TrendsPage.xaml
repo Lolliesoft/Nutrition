@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.TrendsPage"
+             Title="Trends">
+    <ContentPage.Resources>
+        <Style x:Key="TrendCard" TargetType="Border">
+            <Setter Property="Padding" Value="14" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 18" />
+            <Setter Property="Stroke" Value="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}" />
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark=#2A202B}" />
+        </Style>
+        <Style x:Key="WeekArrow" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="MinimumWidthRequest" Value="48" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" />
+        </Style>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,*" Padding="20,10,20,12" RowSpacing="12">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+            <Button x:Name="PreviousWeek" Text="‹" AutomationId="PreviousTrendWeek" Clicked="PreviousClicked"
+                    SemanticProperties.Description="Previous seven days" Style="{StaticResource WeekArrow}" />
+            <Label x:Name="WeekRange" Grid.Column="1" AutomationId="TrendWeekRange" FontAttributes="Bold"
+                   FontSize="17" HorizontalTextAlignment="Center" VerticalOptions="Center"
+                   SemanticProperties.HeadingLevel="Level1" />
+            <Button x:Name="NextWeek" Grid.Column="2" Text="›" AutomationId="NextTrendWeek" Clicked="NextClicked"
+                    SemanticProperties.Description="Next seven days" Style="{StaticResource WeekArrow}" />
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="12">
+                <Label x:Name="Status" Text="Loading diary…" AutomationId="TrendStatus" Style="{StaticResource Caption}" />
+                <Border x:Name="CalorieCard" Style="{StaticResource TrendCard}" IsVisible="False">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <Label Text="Calories" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label x:Name="LoggedDays" Grid.Column="1" AutomationId="TrendLoggedDays" Style="{StaticResource Caption}"
+                                   HorizontalTextAlignment="End" VerticalOptions="Center" />
+                        </Grid>
+                        <VerticalStackLayout x:Name="CalorieAverage" Spacing="1" IsVisible="False">
+                            <Label x:Name="AverageCalories" AutomationId="TrendAverageCalories" FontSize="27" FontAttributes="Bold" />
+                            <Label x:Name="CalorieAverageDays" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Grid x:Name="ChartDays" ColumnDefinitions="*,*,*,*,*,*,*" HeightRequest="196">
+                            <GraphicsView x:Name="Chart" Grid.ColumnSpan="7" InputTransparent="True"
+                                          AutomationProperties.IsInAccessibleTree="False" />
+                        </Grid>
+                        <Label x:Name="TargetNote" AutomationId="TrendCalorieTarget" Style="{StaticResource Caption}" IsVisible="False" />
+                        <Label x:Name="CalorieCoverage" AutomationId="TrendCalorieCoverage" Style="{StaticResource Caption}" IsVisible="False" />
+                        <Label Text="Tap a day to open its diary." Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border x:Name="MacroCard" Style="{StaticResource TrendCard}" IsVisible="False">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Daily macro averages" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                        <Label Text="Averages use complete daily values for each nutrient." Style="{StaticResource Caption}" />
+                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="Protein" FontAttributes="Bold" />
+                                <Label x:Name="ProteinDays" AutomationId="TrendProteinDays" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                            <Label x:Name="AverageProtein" Grid.Column="1" AutomationId="TrendAverageProtein" FontAttributes="Bold" VerticalOptions="Center" />
+                            <VerticalStackLayout Grid.Row="1" Spacing="2">
+                                <Label Text="Carbs" FontAttributes="Bold" />
+                                <Label x:Name="CarbDays" AutomationId="TrendCarbDays" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                            <Label x:Name="AverageCarbs" Grid.Row="1" Grid.Column="1" AutomationId="TrendAverageCarbs" FontAttributes="Bold" VerticalOptions="Center" />
+                            <VerticalStackLayout Grid.Row="2" Spacing="2">
+                                <Label Text="Fat" FontAttributes="Bold" />
+                                <Label x:Name="FatDays" AutomationId="TrendFatDays" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                            <Label x:Name="AverageFat" Grid.Row="2" Grid.Column="1" AutomationId="TrendAverageFat" FontAttributes="Bold" VerticalOptions="Center" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

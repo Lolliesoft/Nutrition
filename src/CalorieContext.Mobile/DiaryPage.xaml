@@ -11,10 +11,12 @@
 
     <Grid RowDefinitions="Auto,*,Auto" Padding="20,8,20,12" RowSpacing="10">
         <VerticalStackLayout Spacing="4">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
                 <Label Text="Food diary" FontSize="30" FontAttributes="Bold" VerticalOptions="Center"
                        SemanticProperties.HeadingLevel="Level1" />
-                <Button Grid.Column="1" Text="Profile" AutomationId="OpenProfile" Clicked="ProfileClicked"
+                <Button Grid.Column="1" Text="Trends" AutomationId="OpenTrends" Clicked="TrendsClicked"
+                        Style="{StaticResource SecondaryButton}" Padding="6,0" />
+                <Button Grid.Column="2" Text="Profile" AutomationId="OpenProfile" Clicked="ProfileClicked"
                         Style="{StaticResource SecondaryButton}" Padding="8,0" />
             </Grid>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">

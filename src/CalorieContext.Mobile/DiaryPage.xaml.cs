@@ -118,6 +118,21 @@ public partial class DiaryPage : ContentPage
         }
     }
 
+    private async void TrendsClicked(object? sender, EventArgs e)
+    {
+        if (opening)
+            return;
+        opening = true;
+        try
+        {
+            await Navigation.PushAsync(new TrendsPage(diary, day, SelectDay));
+        }
+        finally
+        {
+            opening = false;
+        }
+    }
+
     private async void ImportBackupClicked(object? sender, EventArgs e)
     {
         if (opening)

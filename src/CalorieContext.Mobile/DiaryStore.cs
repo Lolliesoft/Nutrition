@@ -38,6 +38,23 @@ internal sealed partial class DiaryStore(string databasePath)
         return (ReadDay(db, day, transaction), DiaryTargets.Read(db, transaction));
     }
 
+    internal DiaryWeek ReadWeek(DateOnly end)
+    {
+        end = DiaryWeek.ClampEnd(end);
+        using var db = Open();
+        using var transaction = db.BeginTransaction(deferred: true);
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"""
+            SELECT {EntryColumns}
+            FROM entries WHERE day BETWEEN $first AND $last ORDER BY day, id;
+            """;
+        command.Parameters.AddWithValue("$first", DayKey(DiaryWeek.FirstDay(end)));
+        command.Parameters.AddWithValue("$last", DayKey(end));
+        var entries = ReadEntries(command);
+        return DiaryWeek.Create(end, entries, DiaryTargets.Read(db, transaction));
+    }
+
     internal IReadOnlySet<DateOnly> ReadLoggedDays(DateOnly month)
     {
         var first = new DateOnly(month.Year, month.Month, 1);
