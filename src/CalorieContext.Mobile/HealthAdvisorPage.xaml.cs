@@ -6,10 +6,12 @@ namespace CalorieContext.Mobile;
 public partial class HealthAdvisorPage : ContentPage
 {
     private readonly DiaryStore diary;
+    private readonly HealthAdvisorSettings original;
 
     internal HealthAdvisorPage(DiaryStore diary, HealthAdvisorSettings settings)
     {
         this.diary = diary;
+        original = settings;
         InitializeComponent();
         SodiumSwitch.IsToggled = settings.Sodium.Enabled;
         SodiumTarget.Text = settings.Sodium.Target?.ToString(CultureInfo.CurrentCulture);
@@ -22,12 +24,12 @@ public partial class HealthAdvisorPage : ContentPage
         if (!SaveButton.IsEnabled)
             return;
 
-        if (!TryOptionalTarget(SodiumTarget.Text, out var sodiumTarget))
+        if (!DiaryTargets.TryParseOptional(SodiumTarget.Text, original.Sodium.Target, out var sodiumTarget))
         {
             ShowError("Enter a sodium target greater than zero, or leave it blank.");
             return;
         }
-        if (!TryOptionalTarget(SaturatedFatTarget.Text, out var saturatedFatTarget))
+        if (!DiaryTargets.TryParseOptional(SaturatedFatTarget.Text, original.SaturatedFat.Target, out var saturatedFatTarget))
         {
             ShowError("Enter a saturated fat target greater than zero, or leave it blank.");
             return;
@@ -49,18 +51,6 @@ public partial class HealthAdvisorPage : ContentPage
         {
             SaveButton.IsEnabled = true;
         }
-    }
-
-    private static bool TryOptionalTarget(string? text, out double? target)
-    {
-        target = null;
-        if (string.IsNullOrWhiteSpace(text))
-            return true;
-        if (!Nutrition.TryParseAmount(text, out var amount) || amount <= 0)
-            return false;
-
-        target = amount;
-        return true;
     }
 
     private void ShowError(string message)

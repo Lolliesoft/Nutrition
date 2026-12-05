@@ -95,6 +95,17 @@ internal sealed class DiaryStore(string databasePath)
         return DiaryTargets.Read(db);
     }
 
+    internal void SaveTargetEdits(DiaryTargets original, DiaryTargets edited)
+    {
+        if (edited == original)
+            return;
+
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        edited.Save(db, transaction, beforeEdit: original);
+        transaction.Commit();
+    }
+
     internal HealthAdvisorSettings ReadHealthAdvisorSettings()
     {
         using var db = Open();

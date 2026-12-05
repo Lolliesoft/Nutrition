@@ -62,10 +62,25 @@ public partial class DiaryPage : ContentPage
     private static void ShowTarget(Label label, double? target, string unit)
     {
         label.IsVisible = target.HasValue;
-        label.Text = target is double amount ? $"Target {amount:0.#} {unit}" : "";
+        label.Text = target is double amount ? $"Target {DiaryTargets.Format(amount, unit)}" : "";
     }
 
     private void TodayClicked(object? sender, EventArgs e) => DayPicker.Date = DateTime.Today;
+
+    private async void ProfileClicked(object? sender, EventArgs e)
+    {
+        if (opening)
+            return;
+        opening = true;
+        try
+        {
+            await Navigation.PushAsync(new ProfilePage(diary));
+        }
+        finally
+        {
+            opening = false;
+        }
+    }
 
     private async void ImportBackupClicked(object? sender, EventArgs e)
     {

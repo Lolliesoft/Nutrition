@@ -297,3 +297,4 @@ MobileBackupImportChecks.Run();
 MobileNutritionFactsChecks.Run();
 MobileNutrientChecks.Run();
 MobileRecentFoodsChecks.Run();
+MobileProfileChecks.Run();

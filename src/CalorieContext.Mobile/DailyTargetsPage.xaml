@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.DailyTargetsPage"
+             Title="Daily targets">
+    <Grid Padding="20,16,20,12" RowDefinitions="*,Auto" RowSpacing="12">
+        <ScrollView>
+            <VerticalStackLayout Spacing="14">
+                <Label Text="Leave a field blank to clear that target." Style="{StaticResource Caption}" />
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="14" RowSpacing="12">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Calories (kcal)" />
+                        <Entry x:Name="CaloriesInput" AutomationId="DailyCaloriesTarget" Keyboard="Numeric"
+                               MinimumHeightRequest="48" SemanticProperties.Description="Daily calories in kilocalories, optional" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="4">
+                        <Label Text="Protein (g)" />
+                        <Entry x:Name="ProteinInput" AutomationId="DailyProteinTarget" Keyboard="Numeric"
+                               MinimumHeightRequest="48" SemanticProperties.Description="Daily protein in grams, optional" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Row="1" Spacing="4">
+                        <Label Text="Carbs (g)" />
+                        <Entry x:Name="CarbsInput" AutomationId="DailyCarbsTarget" Keyboard="Numeric"
+                               MinimumHeightRequest="48" SemanticProperties.Description="Daily carbs in grams, optional" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="4">
+                        <Label Text="Fat (g)" />
+                        <Entry x:Name="FatInput" AutomationId="DailyFatTarget" Keyboard="Numeric"
+                               MinimumHeightRequest="48" SemanticProperties.Description="Daily fat in grams, optional" />
+                    </VerticalStackLayout>
+                </Grid>
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="1" Spacing="8">
+            <Label x:Name="SaveError" AutomationId="DailyTargetError" Style="{StaticResource Caption}" IsVisible="False" />
+            <Button x:Name="SaveButton" Text="Save targets" AutomationId="SaveDailyTargets" Clicked="SaveClicked" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>
