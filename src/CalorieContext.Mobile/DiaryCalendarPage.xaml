@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.DiaryCalendarPage"
+             Title="Diary calendar">
+    <ContentPage.Resources>
+        <Style x:Key="MonthArrow" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontSize" Value="26" />
+        </Style>
+        <Style x:Key="CalendarDay" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Padding" Value="0,0,0,4" />
+            <Setter Property="FontSize" Value="15" />
+        </Style>
+        <Style x:Key="SelectedCalendarDay" TargetType="Button" BasedOn="{StaticResource CalendarDay}">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Plum}, Dark={StaticResource Blush}}" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=White, Dark={StaticResource Plum}}" />
+        </Style>
+        <Style x:Key="DayMarker" TargetType="BoxView">
+            <Setter Property="Color" Value="{AppThemeBinding Light=#507460, Dark=#9CC8A9}" />
+            <Setter Property="WidthRequest" Value="6" />
+            <Setter Property="HeightRequest" Value="6" />
+            <Setter Property="CornerRadius" Value="3" />
+        </Style>
+        <Style x:Key="SelectedDayMarker" TargetType="BoxView" BasedOn="{StaticResource DayMarker}">
+            <Setter Property="Color" Value="{AppThemeBinding Light=#B7D8B9, Dark=#3E5F47}" />
+        </Style>
+    </ContentPage.Resources>
+    <ScrollView>
+        <VerticalStackLayout Padding="16,16,16,12" Spacing="12">
+            <Border Padding="8,8,8,10" StrokeShape="RoundRectangle 20"
+                    Stroke="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}"
+                    BackgroundColor="{AppThemeBinding Light=White, Dark=#2A202B}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="48,*,48">
+                        <Button x:Name="PreviousMonth" Text="‹" AutomationId="PreviousMonth" Style="{StaticResource MonthArrow}"
+                                SemanticProperties.Description="Previous month" Clicked="PreviousMonthClicked" />
+                        <Label x:Name="MonthTitle" Grid.Column="1" AutomationId="CalendarMonth" FontSize="21" FontAttributes="Bold"
+                               SemanticProperties.HeadingLevel="Level1" HorizontalTextAlignment="Center" VerticalOptions="Center" />
+                        <Button x:Name="NextMonth" Grid.Column="2" Text="›" AutomationId="NextMonth" Style="{StaticResource MonthArrow}"
+                                SemanticProperties.Description="Next month" Clicked="NextMonthClicked" />
+                    </Grid>
+                    <Grid x:Name="MonthGrid" ColumnDefinitions="*,*,*,*,*,*,*" ColumnSpacing="2" RowSpacing="2" />
+                </VerticalStackLayout>
+            </Border>
+            <HorizontalStackLayout Padding="6,0" Spacing="8">
+                <BoxView Style="{StaticResource DayMarker}" VerticalOptions="Center" />
+                <Label Text="Food logged" Style="{StaticResource Caption}" />
+            </HorizontalStackLayout>
+            <Label x:Name="CalendarStatus" Style="{StaticResource Caption}" IsVisible="False" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="Jump to date" Style="{StaticResource Caption}" />
+                    <DatePicker x:Name="JumpPicker" AutomationId="CalendarJumpDate" Format="MMM d, yyyy"
+                                SemanticProperties.Description="Jump to diary date" MinimumHeightRequest="48"
+                                TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}" />
+                </VerticalStackLayout>
+                <Button Grid.Column="1" Text="Today" AutomationId="CalendarToday" VerticalOptions="End"
+                        Style="{StaticResource SecondaryButton}" Clicked="TodayClicked" />
+            </Grid>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -66,7 +66,7 @@ internal sealed record DiaryEntry(long Id, DateOnly Day, string Meal, string Nam
     internal string? Serving { get; init; }
     internal double? Quantity { get; init; }
 
-    internal string? PortionDescription => (Grams, Serving, Quantity) switch
+    public string? PortionDescription => (Grams, Serving, Quantity) switch
     {
         (double grams, _, _) => $"{grams:0.##} g",
         (_, string serving, 1) => serving,
@@ -74,6 +74,7 @@ internal sealed record DiaryEntry(long Id, DateOnly Day, string Meal, string Nam
         _ => null
     };
 
+    public bool HasPortion => Grams.HasValue || (Serving is not null && Quantity.HasValue);
     public string Description => PortionDescription is string portion ? $"{Meal} · {portion}" : Meal;
     public string Energy => Nutrition.FormatCalories(Nutrition.Calories);
 }

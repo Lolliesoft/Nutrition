@@ -9,69 +9,61 @@
         <ToolbarItem Text="Health Advisor" Order="Secondary" Clicked="HealthAdvisorClicked" />
     </ContentPage.ToolbarItems>
 
-    <Grid RowDefinitions="*,Auto" Padding="20,10,20,12" RowSpacing="10">
-        <ScrollView>
-            <VerticalStackLayout Spacing="16">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <Label Text="Food diary" FontSize="30" FontAttributes="Bold" VerticalOptions="Center"
-                           SemanticProperties.HeadingLevel="Level1" />
-                    <Button Grid.Column="1" Text="Profile" AutomationId="OpenProfile" Clicked="ProfileClicked"
-                            Style="{StaticResource SecondaryButton}" Padding="8,0" />
-                </Grid>
-                <Grid ColumnDefinitions="*,Auto">
-                    <DatePicker x:Name="DayPicker" AutomationId="DiaryDate" Format="ddd, MMM d, yyyy"
-                                SemanticProperties.Description="Diary date" MinimumHeightRequest="48"
-                                TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}" />
-                    <Button Grid.Column="1" Text="Today" Style="{StaticResource SecondaryButton}" Clicked="TodayClicked" />
-                </Grid>
+    <Grid RowDefinitions="Auto,*,Auto" Padding="20,8,20,12" RowSpacing="10">
+        <VerticalStackLayout Spacing="4">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Label Text="Food diary" FontSize="30" FontAttributes="Bold" VerticalOptions="Center"
+                       SemanticProperties.HeadingLevel="Level1" />
+                <Button Grid.Column="1" Text="Profile" AutomationId="OpenProfile" Clicked="ProfileClicked"
+                        Style="{StaticResource SecondaryButton}" Padding="8,0" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <Button x:Name="DateButton" AutomationId="DiaryDate" Clicked="CalendarClicked" HorizontalOptions="Start"
+                        Padding="12,0" Style="{StaticResource SecondaryButton}"
+                        BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" />
+                <Button Grid.Column="1" Text="Today" Style="{StaticResource SecondaryButton}" Clicked="TodayClicked" />
+            </Grid>
+        </VerticalStackLayout>
 
-                <Border BackgroundColor="{StaticResource Plum}" StrokeThickness="0" StrokeShape="RoundRectangle 20" Padding="20,16">
-                    <VerticalStackLayout Spacing="6">
-                        <Label Text="Calories" TextColor="{StaticResource Blush}" />
-                        <Label x:Name="CaloriesTotal" AutomationId="CaloriesTotal" TextColor="White" FontSize="38" FontAttributes="Bold" />
-                        <Label x:Name="CaloriesTarget" TextColor="{StaticResource Blush}" FontSize="14" IsVisible="False" />
-                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10" Margin="0,8,0,0">
-                            <VerticalStackLayout>
-                                <Label Text="Protein" FontSize="14" TextColor="{StaticResource Blush}" />
-                                <Label x:Name="ProteinTotal" TextColor="White" />
-                                <Label x:Name="ProteinTarget" TextColor="{StaticResource Blush}" FontSize="14" IsVisible="False" />
-                            </VerticalStackLayout>
-                            <VerticalStackLayout Grid.Column="1">
-                                <Label Text="Carbs" FontSize="14" TextColor="{StaticResource Blush}" />
-                                <Label x:Name="CarbsTotal" TextColor="White" />
-                                <Label x:Name="CarbsTarget" TextColor="{StaticResource Blush}" FontSize="14" IsVisible="False" />
-                            </VerticalStackLayout>
-                            <VerticalStackLayout Grid.Column="2">
-                                <Label Text="Fat" FontSize="14" TextColor="{StaticResource Blush}" />
-                                <Label x:Name="FatTotal" TextColor="White" />
-                                <Label x:Name="FatTarget" TextColor="{StaticResource Blush}" FontSize="14" IsVisible="False" />
-                            </VerticalStackLayout>
-                        </Grid>
-                    </VerticalStackLayout>
-                </Border>
-
-                <Label x:Name="DiaryStatus" Style="{StaticResource Caption}" IsVisible="False" />
-                <VerticalStackLayout x:Name="Entries" Spacing="8">
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="local:DiaryEntry">
-                            <Border BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}"
-                                    StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="14,10">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Tapped="EditTapped" />
-                                </Border.GestureRecognizers>
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                    <VerticalStackLayout>
-                                        <Label Text="{Binding Name}" FontAttributes="Bold" />
-                                        <Label Text="{Binding Description}" Style="{StaticResource Caption}" />
-                                    </VerticalStackLayout>
-                                    <Label Grid.Column="1" Text="{Binding Energy}" VerticalOptions="Center" />
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
+        <CollectionView x:Name="Meals" Grid.Row="1" IsGrouped="True" SelectionMode="None">
+            <CollectionView.Header>
+                <VerticalStackLayout Spacing="10" Margin="0,0,0,4">
+                    <local:DiaryProgressView x:Name="Progress" />
+                    <Label x:Name="DiaryStatus" Style="{StaticResource Caption}" IsVisible="False" />
                 </VerticalStackLayout>
-            </VerticalStackLayout>
-        </ScrollView>
-        <Button Grid.Row="1" Text="Add food" AutomationId="AddFood" Clicked="AddFoodClicked" />
+            </CollectionView.Header>
+            <CollectionView.GroupHeaderTemplate>
+                <DataTemplate x:DataType="local:DiaryMeal">
+                    <Border Margin="0,8,0,2" Padding="14,6,8,6" StrokeShape="RoundRectangle 14"
+                            Stroke="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}"
+                            BackgroundColor="{AppThemeBinding Light=White, Dark=#2A202B}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                <Label Text="{Binding Name}" FontSize="18" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                                <Label Text="{Binding Energy}" Style="{StaticResource Caption}" IsVisible="{Binding HasEntries}" />
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1" Text="+ Add" Style="{StaticResource SecondaryButton}" Padding="8,0"
+                                    AutomationId="AddMealFood" SemanticProperties.Description="{Binding AddDescription}"
+                                    CommandParameter="{Binding Name}" Clicked="AddMealFoodClicked" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.GroupHeaderTemplate>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:DiaryEntry">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Padding="14,9">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="EditTapped" />
+                        </Grid.GestureRecognizers>
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="{Binding Name}" FontAttributes="Bold" />
+                            <Label Text="{Binding PortionDescription}" Style="{StaticResource Caption}" IsVisible="{Binding HasPortion}" />
+                        </VerticalStackLayout>
+                        <Label Grid.Column="1" Text="{Binding Energy}" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <Button Grid.Row="2" Text="Add food" AutomationId="AddFood" Clicked="AddFoodClicked" />
     </Grid>
 </ContentPage>

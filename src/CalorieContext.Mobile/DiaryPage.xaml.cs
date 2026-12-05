@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
@@ -8,6 +9,7 @@ public partial class DiaryPage : ContentPage
     private readonly FoodCatalog catalog;
     private bool opening;
     private int refreshVersion;
+    private DateOnly day;
     private DateOnly? displayedDay;
 
     internal DiaryPage(DiaryStore diary, FoodCatalog catalog)
@@ -15,11 +17,8 @@ public partial class DiaryPage : ContentPage
         InitializeComponent();
         this.diary = diary;
         this.catalog = catalog;
-        DayPicker.Date = DateTime.Today;
-        DayPicker.DateSelected += async (_, _) => await RefreshDiaryAsync();
+        SelectDay(DateOnly.FromDateTime(DateTime.Today));
     }
-
-    private DateOnly Day => DateOnly.FromDateTime(DayPicker.Date ?? DateTime.Today);
 
     protected override async void OnAppearing()
     {
@@ -29,25 +28,25 @@ public partial class DiaryPage : ContentPage
 
     private async Task RefreshDiaryAsync()
     {
-        var day = Day;
+        var selected = day;
         int request = ++refreshVersion;
-        if (displayedDay != day)
+        if (displayedDay != selected)
         {
             displayedDay = null;
-            ShowDiary([], default, default, "Loading diary…");
+            ShowDiary(null, "Loading diary…");
         }
 
-        IReadOnlyList<DiaryEntry> entries = [];
-        DiaryTargets targets = default;
-        Nutrition total = default;
-        string status = "No foods logged for this day.";
+        DiaryDaySummary? summary = null;
+        string? status = null;
         try
         {
-            (entries, targets, total) = await Task.Run(() =>
+            summary = await Task.Run(() =>
             {
-                var snapshot = diary.ReadDayWithTargets(day);
-                return (snapshot.Entries, snapshot.Targets, Nutrition.Total(snapshot.Entries));
+                var snapshot = diary.ReadDayWithTargets(selected);
+                return DiaryDaySummary.Create(snapshot.Entries, snapshot.Targets);
             });
+            if (summary.Calories.Logged.EntryCount == 0)
+                status = "No foods logged for this day.";
         }
         catch (InvalidDataException error)
         {
@@ -61,32 +60,48 @@ public partial class DiaryPage : ContentPage
         if (request != refreshVersion)
             return;
 
-        displayedDay = day;
-        ShowDiary(entries, targets, total, status);
+        displayedDay = selected;
+        ShowDiary(summary, status);
     }
 
-    private void ShowDiary(IReadOnlyList<DiaryEntry> entries, DiaryTargets targets, Nutrition total, string status)
+    private void ShowDiary(DiaryDaySummary? summary, string? status)
     {
         DiaryStatus.Text = status;
-        DiaryStatus.IsVisible = entries.Count == 0;
-        BindableLayout.SetItemsSource(Entries, entries);
-        CaloriesTotal.Text = Nutrition.FormatCalories(total.Calories);
-        ProteinTotal.Text = Nutrition.FormatGrams(total.Protein);
-        CarbsTotal.Text = Nutrition.FormatGrams(total.Carbs);
-        FatTotal.Text = Nutrition.FormatGrams(total.Fat);
-        ShowTarget(CaloriesTarget, targets.Calories, "kcal");
-        ShowTarget(ProteinTarget, targets.Protein, "g");
-        ShowTarget(CarbsTarget, targets.Carbs, "g");
-        ShowTarget(FatTarget, targets.Fat, "g");
+        DiaryStatus.IsVisible = status is not null;
+        Progress.Show(summary);
+        Meals.ItemsSource = summary?.Meals;
     }
 
-    private static void ShowTarget(Label label, double? target, string unit)
+    private void SelectDay(DateOnly selected)
     {
-        label.IsVisible = target.HasValue;
-        label.Text = target is double amount ? $"Target {DiaryTargets.Format(amount, unit)}" : "";
+        day = selected;
+        DateButton.Text = day.ToString("ddd, MMM d, yyyy", CultureInfo.CurrentCulture) + "  ▾";
+        SemanticProperties.SetDescription(DateButton, $"Choose diary date, {day:D}");
     }
 
-    private void TodayClicked(object? sender, EventArgs e) => DayPicker.Date = DateTime.Today;
+    private async void TodayClicked(object? sender, EventArgs e)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (opening || today == day)
+            return;
+        SelectDay(today);
+        await RefreshDiaryAsync();
+    }
+
+    private async void CalendarClicked(object? sender, EventArgs e)
+    {
+        if (opening)
+            return;
+        opening = true;
+        try
+        {
+            await Navigation.PushAsync(new DiaryCalendarPage(diary, day, SelectDay));
+        }
+        finally
+        {
+            opening = false;
+        }
+    }
 
     private async void ProfileClicked(object? sender, EventArgs e)
     {
@@ -110,7 +125,7 @@ public partial class DiaryPage : ContentPage
         opening = true;
         try
         {
-            await Navigation.PushAsync(new BackupImportPage(diary, SelectImportedDay));
+            await Navigation.PushAsync(new BackupImportPage(diary, SelectDay));
         }
         finally
         {
@@ -138,24 +153,22 @@ public partial class DiaryPage : ContentPage
         }
     }
 
-    private void SelectImportedDay(DateOnly importedDay)
+    private async void AddFoodClicked(object? sender, EventArgs e) => await OpenFoodSearchAsync();
+
+    private async void AddMealFoodClicked(object? sender, EventArgs e)
     {
-        var date = importedDay.ToDateTime(TimeOnly.MinValue);
-        if (date < DayPicker.MinimumDate)
-            DayPicker.MinimumDate = date;
-        if (date > DayPicker.MaximumDate)
-            DayPicker.MaximumDate = date;
-        DayPicker.Date = date;
+        if (sender is Button { CommandParameter: string meal })
+            await OpenFoodSearchAsync(meal);
     }
 
-    private async void AddFoodClicked(object? sender, EventArgs e)
+    private async Task OpenFoodSearchAsync(string? meal = null)
     {
         if (opening)
             return;
         opening = true;
         try
         {
-            await Navigation.PushAsync(new FoodSearchPage(diary, catalog, Day));
+            await Navigation.PushAsync(new FoodSearchPage(diary, catalog, day, meal));
         }
         finally
         {

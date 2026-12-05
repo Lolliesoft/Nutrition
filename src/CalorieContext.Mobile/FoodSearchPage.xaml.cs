@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using System.Globalization;
 
 namespace CalorieContext.Mobile;
 
@@ -7,6 +8,7 @@ public partial class FoodSearchPage : ContentPage
     private readonly DiaryStore diary;
     private readonly FoodCatalog catalog;
     private readonly DateOnly day;
+    private readonly string? meal;
     private IReadOnlyList<DiaryEntry> recentFoods = [];
     private bool recentUnavailable;
     private bool initialized;
@@ -14,12 +16,16 @@ public partial class FoodSearchPage : ContentPage
     private int searchVersion;
     private bool opening;
 
-    internal FoodSearchPage(DiaryStore diary, FoodCatalog catalog, DateOnly day)
+    internal FoodSearchPage(DiaryStore diary, FoodCatalog catalog, DateOnly day, string? meal = null)
     {
         this.diary = diary;
         this.catalog = catalog;
         this.day = day;
+        this.meal = meal;
         InitializeComponent();
+        LoggingContext.Text = meal is not null ? $"{meal} · {day.ToString("MMM d, yyyy", CultureInfo.CurrentCulture)}"
+            : day != DateOnly.FromDateTime(DateTime.Today) ? day.ToString("D", CultureInfo.CurrentCulture) : null;
+        LoggingContext.IsVisible = LoggingContext.Text is not null;
     }
 
     private string Query => SearchBox.Text?.Trim() ?? string.Empty;
@@ -132,7 +138,7 @@ public partial class FoodSearchPage : ContentPage
         SearchBox.Unfocus();
         try
         {
-            await Navigation.PushAsync(new EntryPage(diary, day, food, recent: recent));
+            await Navigation.PushAsync(new EntryPage(diary, day, food, recent: recent, meal: meal));
         }
         finally
         {

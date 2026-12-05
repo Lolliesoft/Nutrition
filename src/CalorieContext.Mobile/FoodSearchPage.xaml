@@ -16,7 +16,10 @@
         </Style>
     </ContentPage.Resources>
     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Padding="20,12,20,12" RowSpacing="10">
-        <SearchBar x:Name="SearchBox" AutomationId="FoodSearch" Placeholder="Search foods" TextChanged="QueryChanged" />
+        <VerticalStackLayout>
+            <Label x:Name="LoggingContext" AutomationId="AddFoodContext" Style="{StaticResource Caption}" IsVisible="False" />
+            <SearchBar x:Name="SearchBox" AutomationId="FoodSearch" Placeholder="Search foods" TextChanged="QueryChanged" />
+        </VerticalStackLayout>
         <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8">
             <Button x:Name="RecentButton" Text="Recent" AutomationId="RecentFoods"
                     Style="{StaticResource FoodScope}" Clicked="RecentClicked" />

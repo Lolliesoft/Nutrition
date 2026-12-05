@@ -33,6 +33,22 @@ internal sealed class DiaryStore(string databasePath)
         return (ReadDay(db, day, transaction), DiaryTargets.Read(db, transaction));
     }
 
+    internal IReadOnlySet<DateOnly> ReadLoggedDays(DateOnly month)
+    {
+        var first = new DateOnly(month.Year, month.Month, 1);
+        var last = new DateOnly(month.Year, month.Month, DateTime.DaysInMonth(month.Year, month.Month));
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = "SELECT DISTINCT day FROM entries WHERE day BETWEEN $first AND $last;";
+        command.Parameters.AddWithValue("$first", DayKey(first));
+        command.Parameters.AddWithValue("$last", DayKey(last));
+        using var reader = command.ExecuteReader();
+        var days = new HashSet<DateOnly>();
+        while (reader.Read())
+            days.Add(ReadDayKey(reader.GetString(0)));
+        return days;
+    }
+
     private static IReadOnlyList<DiaryEntry> ReadDay(SqliteConnection db, DateOnly day, SqliteTransaction? transaction = null)
     {
         using var command = db.CreateCommand();
@@ -75,8 +91,7 @@ internal sealed class DiaryStore(string databasePath)
         var entries = new List<DiaryEntry>();
         while (reader.Read())
         {
-            if (!DateOnly.TryParseExact(reader.GetString(1), DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
-                throw new InvalidDataException("The diary contains an unreadable date.");
+            var day = ReadDayKey(reader.GetString(1));
             var nutrition = new Nutrition(Amount(reader, 6), Amount(reader, 7), Amount(reader, 8), Amount(reader, 9))
             {
                 Details = ReadDetails(reader, 12)
@@ -391,6 +406,9 @@ internal sealed class DiaryStore(string databasePath)
     }
 
     private static string DayKey(DateOnly day) => day.ToString(DayFormat, CultureInfo.InvariantCulture);
+    private static DateOnly ReadDayKey(string value) =>
+        DateOnly.TryParseExact(value, DayFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+            ? day : throw new InvalidDataException("The diary contains an unreadable date.");
     private static double? Amount(SqliteDataReader reader, int column) => reader.IsDBNull(column) ? null : reader.GetDouble(column);
 }
 

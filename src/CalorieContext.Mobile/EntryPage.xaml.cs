@@ -17,7 +17,8 @@ public partial class EntryPage : ContentPage
     private bool RequiresCalories => source is null || source.Nutrition.Calories.HasValue;
     private bool saving;
 
-    internal EntryPage(DiaryStore diary, DateOnly day, CatalogFood? food = null, DiaryEntry? original = null, DiaryEntry? recent = null)
+    internal EntryPage(DiaryStore diary, DateOnly day, CatalogFood? food = null, DiaryEntry? original = null,
+        DiaryEntry? recent = null, string? meal = null)
     {
         this.diary = diary;
         this.day = day;
@@ -28,11 +29,7 @@ public partial class EntryPage : ContentPage
         InitializeComponent();
 
         Title = original is not null ? "Edit entry" : food is not null || recent is not null ? "Food details" : "Log food";
-        string meal = source?.Meal ?? DiaryEntry.Meals[0];
-        MealPicker.ItemsSource = !DiaryEntry.Meals.Contains(meal)
-            ? DiaryEntry.Meals.Append(meal).ToArray()
-            : DiaryEntry.Meals.ToArray();
-        MealPicker.SelectedItem = meal;
+        string selectedMeal = original?.Meal ?? meal ?? recent?.Meal ?? DiaryEntry.Meals[0];
         DeleteButton.IsVisible = original is not null;
         if (original is null)
         {
@@ -42,7 +39,7 @@ public partial class EntryPage : ContentPage
                 SaveButton.Text = "Add to diary";
         }
 
-        LoadDiaryContext();
+        LoadDiaryContext(selectedMeal);
 
         if (usesGrams)
         {
@@ -96,7 +93,7 @@ public partial class EntryPage : ContentPage
         FormError.IsVisible = !valid;
     }
 
-    private void LoadDiaryContext()
+    private void LoadDiaryContext(string selectedMeal)
     {
         IReadOnlyList<DiaryEntry>? entries = null;
         try
@@ -107,6 +104,12 @@ public partial class EntryPage : ContentPage
         {
             // The portion remains editable when diary totals are unavailable.
         }
+
+        var meals = DiaryEntry.Meals.Concat(entries?.Select(entry => entry.Meal) ?? []).Append(selectedMeal);
+        if (source is not null)
+            meals = meals.Append(source.Meal);
+        MealPicker.ItemsSource = meals.Distinct(StringComparer.Ordinal).ToArray();
+        MealPicker.SelectedItem = selectedMeal;
 
         if (entries is not null)
             loggedCalories = LoggedNutrient.ForDay(entries, nutrition => nutrition.Calories, original?.Id);
