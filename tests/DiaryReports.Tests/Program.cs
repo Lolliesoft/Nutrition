@@ -300,3 +300,4 @@ MobileRecentFoodsChecks.Run();
 MobileProfileChecks.Run();
 MobileDiaryChecks.Run();
 MobileSavedMealChecks.Run();
+MobileProductChecks.Run();

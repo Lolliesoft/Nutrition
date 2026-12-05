@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.ProductLabelPage"
+             Title="Package label">
+    <ContentPage.Resources>
+        <Style x:Key="AmountField" TargetType="Entry">
+            <Setter Property="Keyboard" Value="Numeric" />
+            <Setter Property="MinimumHeightRequest" Value="48" />
+            <Setter Property="MaxLength" Value="10" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid Padding="20,14,20,12" RowDefinitions="*,Auto,Auto" RowSpacing="10">
+        <ScrollView>
+            <VerticalStackLayout Spacing="12">
+                <Label x:Name="Barcode" AutomationId="ProductGtin" Style="{StaticResource Caption}" />
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Product name" Style="{StaticResource Caption}" />
+                    <Entry x:Name="NameInput" AutomationId="ProductNameInput" SemanticProperties.Description="Product name"
+                           MaxLength="120" MinimumHeightRequest="48" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Serving size on the label" Style="{StaticResource Caption}" />
+                    <Entry x:Name="ServingInput" AutomationId="ProductServingInput" SemanticProperties.Description="Serving size on the label"
+                           Placeholder="e.g. 1 bar (40 g)" MaxLength="80" MinimumHeightRequest="48" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="4" Margin="0,4,0,0">
+                    <Label Text="Nutrition per serving" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <Label Text="Enter calories and any other amounts listed on the label." Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="14" RowSpacing="8">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="Calories (kcal)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="Calories" Style="{StaticResource AmountField}" AutomationId="ProductCaloriesInput"
+                               SemanticProperties.Description="Calories per serving" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="2">
+                        <Label Text="Protein (g)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="Protein" Style="{StaticResource AmountField}" AutomationId="ProductProteinInput"
+                               SemanticProperties.Description="Protein per serving in grams, optional" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Row="1" Spacing="2">
+                        <Label Text="Total carbs (g)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="Carbs" Style="{StaticResource AmountField}" AutomationId="ProductCarbsInput"
+                               SemanticProperties.Description="Total carbs per serving in grams, optional" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="2">
+                        <Label Text="Total fat (g)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="Fat" Style="{StaticResource AmountField}" AutomationId="ProductFatInput"
+                               SemanticProperties.Description="Total fat per serving in grams, optional" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Row="2" Spacing="2">
+                        <Label Text="Sodium (mg)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="Sodium" Style="{StaticResource AmountField}" AutomationId="ProductSodiumInput"
+                               SemanticProperties.Description="Sodium per serving in milligrams, optional" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Row="2" Grid.Column="1" Spacing="2">
+                        <Label Text="Saturated fat (g)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="SaturatedFat" Style="{StaticResource AmountField}" AutomationId="ProductSaturatedFatInput"
+                               SemanticProperties.Description="Saturated fat per serving in grams, optional" />
+                    </VerticalStackLayout>
+                </Grid>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Label x:Name="Status" Grid.Row="1" AutomationId="ProductLabelStatus" Style="{StaticResource Caption}" IsVisible="False" />
+        <Button x:Name="SaveButton" Grid.Row="2" Text="Save label" AutomationId="SaveProductLabel" Clicked="SaveClicked" />
+    </Grid>
+</ContentPage>

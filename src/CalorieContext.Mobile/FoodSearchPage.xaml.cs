@@ -129,23 +129,16 @@ public partial class FoodSearchPage : ContentPage
 
     private async void ManualFoodClicked(object? sender, EventArgs e) => await OpenEntryAsync(null);
 
-    private async void SavedMealsClicked(object? sender, EventArgs e)
-    {
-        if (opening)
-            return;
-        opening = true;
-        SearchBox.Unfocus();
-        try
-        {
-            await Navigation.PushAsync(new SavedMealsPage(diary, day, meal));
-        }
-        finally
-        {
-            opening = false;
-        }
-    }
+    private async void SavedMealsClicked(object? sender, EventArgs e) =>
+        await OpenPageAsync(() => new SavedMealsPage(diary, day, meal));
 
-    private async Task OpenEntryAsync(CatalogFood? food, DiaryEntry? recent = null)
+    private async void BarcodeClicked(object? sender, EventArgs e) =>
+        await OpenPageAsync(() => new BarcodePage(diary, day, meal));
+
+    private Task OpenEntryAsync(CatalogFood? food, DiaryEntry? recent = null) =>
+        OpenPageAsync(() => new EntryPage(diary, day, food, recent: recent, meal: meal));
+
+    private async Task OpenPageAsync(Func<ContentPage> createPage)
     {
         if (opening)
             return;
@@ -154,7 +147,7 @@ public partial class FoodSearchPage : ContentPage
         SearchBox.Unfocus();
         try
         {
-            await Navigation.PushAsync(new EntryPage(diary, day, food, recent: recent, meal: meal));
+            await Navigation.PushAsync(createPage());
         }
         finally
         {

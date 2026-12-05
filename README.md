@@ -6,7 +6,7 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
-## CalorieContext v0.7.9 for Android
+## CalorieContext v0.7.10 for Android
 
 The development builds include a local food diary, manual entries, and an offline catalog of 7,793 USDA SR Legacy foods. Catalog amounts are recorded per 100 g and scaled to the logged portion. [USDA FoodData Central datasets](https://fdc.nal.usda.gov/download-datasets/)
 
@@ -15,6 +15,8 @@ The food diary compares the selected day's calories and macros with your saved t
 Tap **Save** beside a logged meal to capture its foods, portions, and recorded nutrition under one name. Open **Saved meals** from the diary or **Add food**, pick a saved meal, and choose where to add it on the selected date. Each food becomes a separate, editable diary entry.
 
 In **Add food**, **Recent** lists foods from your diary with the last recorded portion. Pick one to reuse its amount. The general **Add food** button also prefills the food's last meal. Choose **All foods** to search the USDA catalog. A portion recorded in grams can be resized. Manual foods and imported servings without grams open with their saved amounts. The calorie preview shows the portion and the projected total for the selected diary date. If some entries lack calories, it shows a known subtotal and the number of entries included.
+
+Open **Add food → Barcode** to scan a package or enter its barcode number. For a new barcode, enter and save the package's per-serving nutrition. On later lookups, choose how many servings to log. Barcode lookup uses the labels saved on your device. Editing a label updates future portions, and earlier diary entries keep the nutrition recorded when you logged them.
 
 Choose a catalog food to see its Nutrition Facts. The mobile label uses the desktop section colors, puts amounts beside their nutrient names, and shades the % Daily Value column. The amounts update with the portion and are recorded when you log the food. Earlier diary entries display their saved amounts. A dash means an amount is unavailable. [FDA Daily Values](https://www.fda.gov/food/nutrition-facts-label/daily-value-nutrition-and-supplement-facts-labels)
 

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.BarcodePage"
+             Title="Barcode lookup">
+    <ScrollView>
+        <VerticalStackLayout Padding="20,16,20,18" Spacing="14">
+            <Label x:Name="DiaryContext" Style="{StaticResource Caption}" />
+            <Button Text="Scan with camera" AutomationId="ScanBarcode" Clicked="ScanClicked" />
+            <VerticalStackLayout Spacing="4">
+                <Label Text="Barcode number" Style="{StaticResource Caption}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Entry x:Name="BarcodeInput" AutomationId="BarcodeNumber" Keyboard="Numeric" MaxLength="32"
+                           ReturnType="Search" MinimumHeightRequest="48" SemanticProperties.Description="Barcode number"
+                           Completed="LookUpClicked" TextChanged="BarcodeChanged" />
+                    <Button Grid.Column="1" Text="Look up" AutomationId="LookUpBarcode" Clicked="LookUpClicked"
+                            Style="{StaticResource SecondaryButton}" Padding="10,0" />
+                </Grid>
+            </VerticalStackLayout>
+            <Label x:Name="Status" AutomationId="BarcodeStatus" Style="{StaticResource Caption}" IsVisible="False" />
+            <Button x:Name="NewLabelButton" Text="Enter package label" AutomationId="NewProductLabel"
+                    Clicked="EditLabelClicked" IsVisible="False" />
+            <Border x:Name="MatchCard" IsVisible="False" StrokeShape="RoundRectangle 16" Padding="16"
+                    Stroke="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}"
+                    BackgroundColor="{AppThemeBinding Light=White, Dark=#2A202B}">
+                <VerticalStackLayout Spacing="8">
+                    <Label x:Name="ProductName" AutomationId="BarcodeProductName" FontSize="21" FontAttributes="Bold"
+                           SemanticProperties.HeadingLevel="Level1" />
+                    <Label x:Name="LabelServing" AutomationId="BarcodeProductServing" Style="{StaticResource Caption}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,4,0,0">
+                        <Button Text="Edit label" AutomationId="EditProductLabel" Clicked="EditLabelClicked"
+                                Style="{StaticResource SecondaryButton}" Padding="6,0" />
+                        <Button Grid.Column="1" Text="Choose portion" AutomationId="ChooseProductPortion"
+                                Clicked="LogClicked" FontSize="14" Padding="6,0" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

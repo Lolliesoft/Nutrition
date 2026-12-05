@@ -45,6 +45,23 @@ internal readonly record struct Nutrition(double? Calories, double? Protein, dou
                 || double.TryParse(text, styles, CultureInfo.InvariantCulture, out value))
             && EnergyBalance.Known(value) is >= 0;
     }
+
+    internal static bool TryParseOptionalAmount(string? text, double? original, out double? value)
+    {
+        if (original is double unchanged && text == unchanged.ToString(CultureInfo.CurrentCulture))
+        {
+            value = unchanged;
+            return true;
+        }
+        value = null;
+        if (string.IsNullOrWhiteSpace(text))
+            return true;
+        if (!TryParseAmount(text, out var amount))
+            return false;
+
+        value = amount;
+        return true;
+    }
 }
 
 internal readonly record struct NutritionDetails(
@@ -69,11 +86,12 @@ internal sealed record DiaryEntry(long Id, DateOnly Day, string Meal, string Nam
     internal string? Serving { get; init; }
     internal double? Quantity { get; init; }
 
-    public string? PortionDescription => (Grams, Serving, Quantity) switch
+    public string? PortionDescription => Grams is double grams ? $"{grams:0.##} g" : DescribeServing(Serving, Quantity);
+
+    internal static string? DescribeServing(string? serving, double? quantity) => (serving, quantity) switch
     {
-        (double grams, _, _) => $"{grams:0.##} g",
-        (_, string serving, 1) => serving,
-        (_, string serving, double quantity) => $"{quantity:0.##} × {serving}",
+        (string label, 1) => label,
+        (string label, double amount) => $"{amount:0.##} × {label}",
         _ => null
     };
 

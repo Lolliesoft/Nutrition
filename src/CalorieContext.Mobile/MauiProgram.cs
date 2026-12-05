@@ -1,5 +1,6 @@
 using Microsoft.Maui.Handlers;
 using Microsoft.Maui.Platform;
+using ZXing.Net.Maui.Controls;
 
 namespace CalorieContext.Mobile;
 
@@ -7,7 +8,7 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
-        var app = MauiApp.CreateBuilder().UseMauiApp<App>().Build();
+        var app = MauiApp.CreateBuilder().UseMauiApp<App>().UseBarcodeReader().Build();
 
         ToolbarHandler.Mapper.AppendToMapping(nameof(Toolbar.ToolbarItems), (handler, view) =>
         {

@@ -1,18 +1,13 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 namespace NutritionDiary.Wpf;
 
 // GTIN identifiers are strings: leading zeroes are significant for display.
 public static class ProductIdentity
 {
-    public static string? Gtin(string? value)
-    {
-        var s=Regex.Replace(value??"",@"[\s-]", "");
-        if(s.Length is not (8 or 12 or 13 or 14)||s.Any(c=>c<'0'||c>'9')||s.All(c=>c=='0'))return null;
-        int sum=0;for(int i=s.Length-2,weight=3;i>=0;i--,weight=4-weight)sum+=(s[i]-'0')*weight;
-        return (10-sum%10)%10==s[^1]-'0'?s.PadLeft(14,'0'):null;
-    }
+    public static string? Gtin(string? value) => GlobalTradeItemNumber.Normalize(value);
     public static string? Publication(string? value)=>DateTime.TryParseExact(value?.Trim(),"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out var date)?date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture):null;
     static readonly string[] MetadataFields = ["gtin", "published", "ingredients", "market_country"];
 

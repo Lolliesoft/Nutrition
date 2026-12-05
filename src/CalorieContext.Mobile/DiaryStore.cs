@@ -10,7 +10,7 @@ internal readonly record struct ProfileSettings(DiaryTargets Targets, HealthAdvi
 
 internal sealed partial class DiaryStore(string databasePath)
 {
-    private const long SchemaVersion = 3;
+    private const long SchemaVersion = 4;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
@@ -97,12 +97,8 @@ internal sealed partial class DiaryStore(string databasePath)
         while (reader.Read())
         {
             var day = ReadDayKey(reader.GetString(1));
-            var nutrition = new Nutrition(Amount(reader, 6), Amount(reader, 7), Amount(reader, 8), Amount(reader, 9))
-            {
-                Details = ReadDetails(reader, 12)
-            };
             entries.Add(new DiaryEntry(reader.GetInt64(0), day, reader.GetString(2), reader.GetString(3),
-                Amount(reader, 4), reader.IsDBNull(5) ? null : reader.GetInt32(5), nutrition)
+                Amount(reader, 4), reader.IsDBNull(5) ? null : reader.GetInt32(5), ReadNutrition(reader, 6, 12))
             {
                 Serving = reader.IsDBNull(10) ? null : reader.GetString(10),
                 Quantity = Amount(reader, 11)
@@ -293,18 +289,29 @@ internal sealed partial class DiaryStore(string databasePath)
         command.Parameters.AddWithValue("$name", entry.Name);
         command.Parameters.AddWithValue("$grams", (object?)entry.Grams ?? DBNull.Value);
         command.Parameters.AddWithValue("$food", (object?)entry.FoodId ?? DBNull.Value);
-        command.Parameters.AddWithValue("$calories", (object?)entry.Nutrition.Calories ?? DBNull.Value);
-        command.Parameters.AddWithValue("$protein", (object?)entry.Nutrition.Protein ?? DBNull.Value);
-        command.Parameters.AddWithValue("$carbs", (object?)entry.Nutrition.Carbs ?? DBNull.Value);
-        command.Parameters.AddWithValue("$fat", (object?)entry.Nutrition.Fat ?? DBNull.Value);
         command.Parameters.AddWithValue("$serving", (object?)entry.Serving ?? DBNull.Value);
         command.Parameters.AddWithValue("$quantity", (object?)entry.Quantity ?? DBNull.Value);
-        var details = entry.Nutrition.Details;
+        BindNutrition(command, entry.Nutrition);
+        command.ExecuteNonQuery();
+    }
+
+    private static void BindNutrition(SqliteCommand command, Nutrition nutrition)
+    {
+        command.Parameters.AddWithValue("$calories", (object?)nutrition.Calories ?? DBNull.Value);
+        command.Parameters.AddWithValue("$protein", (object?)nutrition.Protein ?? DBNull.Value);
+        command.Parameters.AddWithValue("$carbs", (object?)nutrition.Carbs ?? DBNull.Value);
+        command.Parameters.AddWithValue("$fat", (object?)nutrition.Fat ?? DBNull.Value);
+        var details = nutrition.Details;
         command.Parameters.AddWithValue("$details", details == default
             ? DBNull.Value
             : JsonSerializer.Serialize(details, DiaryJsonContext.Default.NutritionDetails));
-        command.ExecuteNonQuery();
     }
+
+    private static Nutrition ReadNutrition(SqliteDataReader reader, int start, int details) =>
+        new(Amount(reader, start), Amount(reader, start + 1), Amount(reader, start + 2), Amount(reader, start + 3))
+        {
+            Details = ReadDetails(reader, details)
+        };
 
     private static NutritionDetails ReadDetails(SqliteDataReader reader, int column)
     {
@@ -367,6 +374,8 @@ internal sealed partial class DiaryStore(string databasePath)
         }
         if (version < 3)
             CreateSavedMealTables(command);
+        if (version < 4)
+            CreateSavedProductTable(command);
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();

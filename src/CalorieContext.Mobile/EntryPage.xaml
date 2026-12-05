@@ -73,8 +73,8 @@
             <VerticalStackLayout Spacing="8">
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                     <VerticalStackLayout x:Name="CatalogFields" IsVisible="False" Spacing="2">
-                        <Label Text="Portion (g)" Style="{StaticResource Caption}" />
-                        <Entry x:Name="Portion" AutomationId="PortionGrams" Keyboard="Numeric" MaxLength="10"
+                        <Label x:Name="PortionLabel" Text="Portion (g)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="Portion" Keyboard="Numeric" MaxLength="10"
                                MinimumHeightRequest="44" SemanticProperties.Description="Portion in grams" />
                     </VerticalStackLayout>
                     <VerticalStackLayout x:Name="MealFields" Grid.Column="1" Spacing="2">
