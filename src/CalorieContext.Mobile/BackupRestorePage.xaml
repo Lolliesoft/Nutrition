@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.BackupRestorePage"
+             Title="Restore Android backup">
+    <Grid Padding="20,14,20,12" RowDefinitions="*,Auto" RowSpacing="12">
+        <ScrollView>
+            <VerticalStackLayout Spacing="14">
+                <Label x:Name="Heading" Text="Choose a backup" FontSize="28" FontAttributes="Bold"
+                       SemanticProperties.HeadingLevel="Level1" />
+                <Label x:Name="Instructions" Text="Choose a ZIP saved with Export Android backup to recover your diary on this device."
+                       Style="{StaticResource Caption}" />
+                <Button x:Name="ChooseButton" AutomationId="ChooseRestoreZip" Text="Choose backup ZIP" Clicked="PickClicked" />
+                <ActivityIndicator x:Name="Activity" IsVisible="False" />
+                <Label x:Name="Status" AutomationId="BackupRestoreStatus" Style="{StaticResource Caption}" IsVisible="False" />
+
+                <Border x:Name="Review" IsVisible="False" Padding="16" StrokeShape="RoundRectangle 16"
+                        Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label x:Name="FileName" FontAttributes="Bold" MaxLines="2" LineBreakMode="TailTruncation" />
+                        <Label x:Name="Created" Style="{StaticResource Caption}" />
+                        <Label x:Name="DateRange" AutomationId="RestoreDiaryDates" Style="{StaticResource Caption}" />
+                        <BoxView HeightRequest="1" Margin="0,4" Color="{DynamicResource Divider}" />
+                        <Grid x:Name="PreviewRows" ColumnDefinitions="*,Auto" ColumnSpacing="12" RowSpacing="7" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <VerticalStackLayout x:Name="Result" IsVisible="False" Spacing="8">
+                    <Label Text="Your diary and settings were restored." />
+                    <Label x:Name="RecoverySaved" IsVisible="False" Style="{StaticResource Caption}"
+                           Text="The recovery copy was saved to the folder you chose." />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Button x:Name="ContinueButton" Grid.Row="1" IsVisible="False" Text="Restore backup"
+                AutomationId="RestoreBackup" Clicked="ContinueClicked" />
+    </Grid>
+</ContentPage>

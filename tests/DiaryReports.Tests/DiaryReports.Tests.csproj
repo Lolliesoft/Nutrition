@@ -16,6 +16,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Backup.cs" Link="Mobile/DiaryStore.Backup.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.CheckIns.cs" Link="Mobile/DiaryStore.CheckIns.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.MealPlans.cs" Link="Mobile/DiaryStore.MealPlans.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Restore.cs" Link="Mobile/DiaryStore.Restore.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.SavedMeals.cs" Link="Mobile/DiaryStore.SavedMeals.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.SavedProducts.cs" Link="Mobile/DiaryStore.SavedProducts.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryTargets.cs" Link="Mobile/DiaryTargets.cs" />

@@ -33,13 +33,19 @@ public static class DiaryBackupArchive
         database.CopyTo(snapshot);
     }
 
-    public static DateTimeOffset Extract(Stream archive, Stream database)
+    public static DateTimeOffset Extract(Stream archive, Stream database) => Extract(archive, database, Format);
+
+    public static DateTimeOffset ExtractAndroid(Stream archive, Stream database) => Extract(archive, database, AndroidFormat);
+
+    private static DateTimeOffset Extract(Stream archive, Stream database, string format)
     {
         using var zip = new ZipArchive(archive, ZipArchiveMode.Read, leaveOpen: true);
         var metadata = zip.GetEntry(ManifestName);
         var snapshot = zip.GetEntry(DatabaseName);
         if (zip.Entries.Count != 2 || metadata is null || metadata.Length is < 1 or > 16_384 || snapshot is null)
-            throw new InvalidDataException("Choose a ZIP created by CalorieContext's Create backup command.");
+            throw new InvalidDataException(format == AndroidFormat
+                ? "Choose a ZIP created by Export Android backup."
+                : "Choose a ZIP created by CalorieContext's Create backup command.");
 
         byte[] bytes = new byte[(int)metadata.Length];
         using (var entry = metadata.Open())
@@ -58,9 +64,11 @@ public static class DiaryBackupArchive
         {
             throw new InvalidDataException("The backup details are damaged.", error);
         }
-        if (manifest?.Kind == AndroidFormat)
+        if (manifest?.Kind == AndroidFormat && format == Format)
             throw new InvalidDataException("This ZIP is a CalorieContext Android backup. Choose a Windows backup ZIP.");
-        if (manifest is null || manifest.Kind != Format || manifest.Version != FormatVersion)
+        if (manifest?.Kind == Format && format == AndroidFormat)
+            throw new InvalidDataException("This is a Windows backup. Use Import Windows backup from the food diary menu.");
+        if (manifest is null || manifest.Kind != format || manifest.Version != FormatVersion)
             throw new InvalidDataException("Use a version of CalorieContext that supports this backup.");
         if (manifest.DatabaseBytes < 1 || snapshot.Length != manifest.DatabaseBytes || manifest.CreatedAt == default)
             throw new InvalidDataException("The backup is incomplete or damaged.");

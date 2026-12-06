@@ -1,0 +1,228 @@
+using CalorieContext.Core;
+using Microsoft.Data.Sqlite;
+
+namespace CalorieContext.Mobile;
+
+internal sealed record AndroidBackupSummary(DateTimeOffset CreatedAt, DateOnly? FirstDay, DateOnly? LastDay,
+    long Entries, long SavedMeals, long DraftDays, long Products, long Weights, long Activities,
+    DiaryTargets Targets, bool HasAdvisorSettings);
+
+internal sealed class PreparedAndroidBackup(DirectoryInfo workspace, AndroidBackupSummary summary) : IDisposable
+{
+    internal string DatabasePath => Path.Combine(workspace.FullName, "diary.sqlite");
+    internal AndroidBackupSummary Summary { get; } = summary;
+
+    public void Dispose() => DeleteWorkspace(workspace);
+
+    internal static void DeleteWorkspace(DirectoryInfo workspace)
+    {
+        try { workspace.Delete(recursive: true); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+}
+
+internal sealed partial class DiaryStore
+{
+    // The parent table precedes its items so both inserts and reverse-order deletes satisfy foreign keys.
+    private static readonly (string Name, string Columns)[] BackupTables =
+    [
+        ("entries", EntryColumns),
+        ("settings", "key, value"),
+        ("windows_imports", "fingerprint"),
+        ("saved_meals", "id, name, source_meal"),
+        ("saved_meal_items", "meal_id, position, " + FoodColumns),
+        ("saved_products", "barcode, name, serving, calories, protein, carbs, fat, nutrition_details"),
+        ("planned_entries", EntryColumns),
+        ("weight_checkins", "day, amount, unit"),
+        ("activity_checkins", "id, day, name, minutes")
+    ];
+
+    internal static PreparedAndroidBackup PrepareAndroidBackup(Stream archive, string cacheDirectory)
+    {
+        var workspace = Directory.CreateDirectory(Path.Combine(cacheDirectory, $"android-restore-{Guid.NewGuid():N}"));
+        string snapshotPath = Path.Combine(workspace.FullName, "diary.sqlite");
+        try
+        {
+            DateTimeOffset createdAt;
+            using (var snapshot = new FileStream(snapshotPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                if (archive.CanSeek)
+                {
+                    createdAt = DiaryBackupArchive.ExtractAndroid(archive, snapshot);
+                }
+                else
+                {
+                    using var stagedZip = new FileStream(Path.Combine(workspace.FullName, "backup.zip"), FileMode.CreateNew,
+                        FileAccess.ReadWrite, FileShare.None, bufferSize: 65536, options: FileOptions.DeleteOnClose);
+                    archive.CopyTo(stagedZip);
+                    stagedZip.Position = 0;
+                    createdAt = DiaryBackupArchive.ExtractAndroid(stagedZip, snapshot);
+                }
+            }
+            return new PreparedAndroidBackup(workspace, PreviewAndroidBackup(snapshotPath, createdAt));
+        }
+        catch
+        {
+            PreparedAndroidBackup.DeleteWorkspace(workspace);
+            throw;
+        }
+    }
+
+    private static AndroidBackupSummary PreviewAndroidBackup(string path, DateTimeOffset createdAt)
+    {
+        using var source = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = path,
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false
+        }.ToString());
+        source.Open();
+        using var command = source.CreateCommand();
+        command.CommandText = "PRAGMA trusted_schema=OFF;";
+        command.ExecuteNonQuery();
+        command.CommandText = "PRAGMA user_version;";
+        if (!Equals(command.ExecuteScalar(), SchemaVersion))
+            throw new InvalidDataException("This Android backup uses a diary format this version of CalorieContext cannot restore.");
+
+        command.CommandText = "PRAGMA quick_check(1);";
+        if (!Equals(command.ExecuteScalar(), "ok"))
+            throw new InvalidDataException("The diary database in this backup is damaged.");
+
+        command.CommandText = "SELECT name FROM pragma_table_list WHERE schema = 'main' AND type = 'table';";
+        var tables = new HashSet<string>(StringComparer.Ordinal);
+        using (var rows = command.ExecuteReader())
+            while (rows.Read()) tables.Add(rows.GetString(0));
+        if (!tables.Contains("sqlite_sequence") || BackupTables.Any(table => !tables.Contains(table.Name)))
+            throw new InvalidDataException("This backup is missing Android diary or settings tables.");
+
+        foreach (var (table, columns) in BackupTables)
+        {
+            command.CommandText = $"SELECT {columns} FROM main.{table} LIMIT 0;";
+            command.ExecuteNonQuery();
+        }
+        ValidateBackupRecords(command);
+
+        var targets = DiaryTargets.Read(source);
+        command.CommandText = """
+            SELECT COUNT(*), MIN(day), MAX(day),
+                   (SELECT COUNT(*) FROM saved_meals),
+                   (SELECT COUNT(DISTINCT day) FROM planned_entries),
+                   (SELECT COUNT(*) FROM saved_products),
+                   (SELECT COUNT(*) FROM weight_checkins),
+                   (SELECT COUNT(*) FROM activity_checkins),
+                   EXISTS(SELECT 1 FROM settings WHERE key GLOB 'health_*')
+            FROM entries;
+            """;
+        using var summary = command.ExecuteReader();
+        summary.Read();
+        return new AndroidBackupSummary(createdAt,
+            summary.IsDBNull(1) ? null : ReadDayKey(summary.GetString(1)),
+            summary.IsDBNull(2) ? null : ReadDayKey(summary.GetString(2)),
+            summary.GetInt64(0), summary.GetInt64(3), summary.GetInt64(4), summary.GetInt64(5),
+            summary.GetInt64(6), summary.GetInt64(7), targets, summary.GetBoolean(8));
+    }
+
+    private static void ValidateBackupRecords(SqliteCommand command)
+    {
+        command.CommandText = "PRAGMA foreign_key_check;";
+        if (command.ExecuteScalar() is not null)
+            throw new InvalidDataException("Some saved meal foods in this backup are missing their meal.");
+
+        command.CommandText = """
+            SELECT 1 FROM (
+                SELECT day FROM entries
+                UNION ALL SELECT day FROM planned_entries
+                UNION ALL SELECT day FROM weight_checkins
+                UNION ALL SELECT day FROM activity_checkins
+            )
+            WHERE day IS NULL OR day NOT BETWEEN '0001-01-01' AND '9999-12-31' OR date(day, '+0 days') IS NOT day
+            LIMIT 1;
+            """;
+        if (command.ExecuteScalar() is not null)
+            throw new InvalidDataException("The backup contains an unreadable diary, plan, or check-in date.");
+
+        command.CommandText = "SELECT amount, unit FROM weight_checkins;";
+        using (var weights = command.ExecuteReader())
+            while (weights.Read())
+                if (!WeightCheckIn.IsValidAmount(weights.GetDouble(0), ReadWeightUnit(weights.GetString(1))))
+                    throw new InvalidDataException("The backup contains an unreadable weight.");
+
+        command.CommandText = """
+            SELECT nutrition_details FROM entries WHERE nutrition_details IS NOT NULL
+            UNION ALL SELECT nutrition_details FROM planned_entries WHERE nutrition_details IS NOT NULL
+            UNION ALL SELECT nutrition_details FROM saved_meal_items WHERE nutrition_details IS NOT NULL
+            UNION ALL SELECT nutrition_details FROM saved_products WHERE nutrition_details IS NOT NULL;
+            """;
+        using var details = command.ExecuteReader();
+        while (details.Read())
+            ReadDetails(details, 0);
+    }
+
+    internal bool HasBackupData()
+    {
+        using var db = Open();
+        using var command = db.CreateCommand();
+        return HasBackupData(command);
+    }
+
+    private static bool HasBackupData(SqliteCommand command)
+    {
+        command.CommandText = "SELECT " + string.Join(" OR ", BackupTables.Select(table => $"EXISTS(SELECT 1 FROM main.{table.Name})")) + ";";
+        return Equals(command.ExecuteScalar(), 1L);
+    }
+
+    internal void RestoreAndroidBackup(PreparedAndroidBackup backup, string cacheDirectory, Action<Stream>? saveRecovery)
+    {
+        // Attached databases must leave with this connection, including on a failed restore.
+        using var db = Open(pooling: false);
+        using var command = db.CreateCommand();
+        command.CommandText = "PRAGMA trusted_schema=OFF;";
+        command.ExecuteNonQuery();
+        command.CommandText = "ATTACH DATABASE $snapshot AS backup;";
+        command.Parameters.AddWithValue("$snapshot", backup.DatabasePath);
+        command.ExecuteNonQuery();
+        command.Parameters.Clear();
+
+        // Reserve the writer while the existing export code reads the committed diary on a separate connection.
+        using var transaction = db.BeginTransaction(deferred: false);
+        command.Transaction = transaction;
+        if (saveRecovery is not null)
+        {
+            string path = Path.Combine(cacheDirectory, $"android-recovery-{Guid.NewGuid():N}.zip");
+            using var archive = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
+                bufferSize: 65536, options: FileOptions.DeleteOnClose);
+            ExportBackup(archive, cacheDirectory, DateTimeOffset.UtcNow);
+            archive.Position = 0;
+            saveRecovery(archive);
+        }
+        else if (HasBackupData(command))
+        {
+            throw new InvalidDataException("Save a recovery copy of the current diary before restoring.");
+        }
+
+        foreach (var (table, _) in BackupTables.Reverse())
+        {
+            command.CommandText = $"DELETE FROM main.{table};";
+            command.ExecuteNonQuery();
+        }
+
+        // Keep the original counters for deleted records as well as those still in the archive.
+        command.CommandText = """
+            DELETE FROM main.sqlite_sequence WHERE name IN ('entries', 'saved_meals', 'planned_entries', 'activity_checkins');
+            INSERT INTO main.sqlite_sequence (name, seq)
+                SELECT name, MAX(seq) FROM backup.sqlite_sequence
+                WHERE name IN ('entries', 'saved_meals', 'planned_entries', 'activity_checkins')
+                    AND typeof(seq) = 'integer' AND seq >= 0
+                GROUP BY name;
+            """;
+        command.ExecuteNonQuery();
+
+        foreach (var (table, columns) in BackupTables)
+        {
+            command.CommandText = $"INSERT INTO main.{table} ({columns}) SELECT {columns} FROM backup.{table};";
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
+}

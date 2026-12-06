@@ -1,5 +1,4 @@
 using Android.Content;
-using Android.Provider;
 using Microsoft.Data.Sqlite;
 using AndroidUri = Android.Net.Uri;
 
@@ -66,12 +65,8 @@ public partial class BackupImportPage : ContentPage
 
     private static (string Name, WindowsBackup Contents) ReadBackup(AndroidUri document, string cache)
     {
-        var resolver = Android.App.Application.Context.ContentResolver
-            ?? throw new IOException("The Android file provider is unavailable.");
-        using var metadata = resolver.Query(document, [IOpenableColumns.DisplayName], null, null, null);
-        string name = metadata?.MoveToFirst() == true ? metadata.GetString(0) ?? "Selected backup" : "Selected backup";
-        using var stream = resolver.OpenInputStream(document)
-            ?? throw new IOException("The backup could not be opened.");
+        var (name, contents) = AndroidBackupDocument.Open(document);
+        using var stream = contents;
         return (name, WindowsBackupReader.Read(stream, cache));
     }
 

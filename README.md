@@ -6,7 +6,7 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
-## CalorieContext v0.7.15 for Android
+## CalorieContext v0.7.16 for Android
 
 The development builds include a local food diary, manual entries, and an offline catalog of 7,793 USDA SR Legacy foods. Catalog amounts are recorded per 100 g and scaled to the logged portion. [USDA FoodData Central datasets](https://fdc.nal.usda.gov/download-datasets/)
 
@@ -37,6 +37,8 @@ Turn on **Meal carb checks** in Health Advisor to see how much total carbohydrat
 On Windows, use **File → Backup and restore → Create backup**. Copy the ZIP to the Android device and open **⋮ → Import Windows backup** from the food diary. Review the date range and counts, then choose whether to include calorie, protein, carb, and fat targets. The import adds food diary entries and skips entries already imported from Windows.
 
 To make an Android backup, open **⋮ → Export Android backup** from the food diary. Tap **Save backup ZIP** and choose a folder in Android's file picker. The ZIP contains a copy of your Android diary, targets, Health Advisor settings, saved meals, meal drafts, barcode labels, and weight and activity check-ins.
+
+To use that ZIP on a new phone or after a reinstall, open **⋮ → Restore Android backup**. Choose the ZIP and review its saved date, diary date range, and record counts. Confirm to replace the diary and saved settings with the backup. If this device already has data, choose a folder for the recovery ZIP before the restore starts. You can open that recovery ZIP through the same restore screen.
 
 Use a .NET 10 SDK with the `maui-android` workload, Android SDK platform 36, and JDK 21. Open [CalorieContext.Mobile.csproj](src/CalorieContext.Mobile/CalorieContext.Mobile.csproj) in Visual Studio, or build it from the repository root.
 

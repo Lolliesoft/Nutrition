@@ -16,6 +16,7 @@
         <ToolbarItem Text="Themes" Order="Secondary" Clicked="ThemesClicked" />
         <ToolbarItem Text="Import Windows backup" Order="Secondary" Clicked="ImportBackupClicked" />
         <ToolbarItem Text="Export Android backup" Order="Secondary" Clicked="ExportBackupClicked" />
+        <ToolbarItem Text="Restore Android backup" Order="Secondary" Clicked="RestoreBackupClicked" />
         <ToolbarItem Text="Health Advisor" Order="Secondary" Clicked="HealthAdvisorClicked" />
         <ToolbarItem Text="Meal planner" Order="Secondary" Clicked="MealPlannerClicked" />
         <ToolbarItem Text="Check-ins" Order="Secondary" Clicked="CheckInsClicked" />

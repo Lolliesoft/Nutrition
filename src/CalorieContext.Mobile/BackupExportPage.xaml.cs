@@ -1,8 +1,6 @@
 using System.Globalization;
 using Android.Content;
-using Android.Provider;
 using Microsoft.Data.Sqlite;
-using AndroidUri = Android.Net.Uri;
 
 namespace CalorieContext.Mobile;
 
@@ -49,7 +47,7 @@ public partial class BackupExportPage : ContentPage
             }
 
             ShowStatus("Saving backup…");
-            await Task.Run(() => SaveDocument(document, archive));
+            await Task.Run(() => AndroidBackupDocument.Save(document, archive));
             ShowStatus("Backup saved.");
         }
         catch (InvalidDataException error)
@@ -69,28 +67,6 @@ public partial class BackupExportPage : ContentPage
         finally
         {
             SetBusy(false);
-        }
-    }
-
-    private static void SaveDocument(AndroidUri document, Stream archive)
-    {
-        var resolver = Android.App.Application.Context.ContentResolver
-            ?? throw new IOException("The Android file provider is unavailable.");
-        try
-        {
-            archive.Position = 0;
-            using var output = resolver.OpenOutputStream(document, "wt")
-                ?? throw new IOException("The selected location could not be opened for writing.");
-            archive.CopyTo(output);
-            output.Flush();
-        }
-        catch
-        {
-            // The create-document picker returns a new file for this export.
-            try { DocumentsContract.DeleteDocument(resolver, document); }
-            catch (Exception error) when (error is Java.IO.IOException or Java.Lang.RuntimeException
-                or IOException or UnauthorizedAccessException) { }
-            throw;
         }
     }
 

@@ -208,6 +208,21 @@ public partial class DiaryPage : ContentPage
         }
     }
 
+    private async void RestoreBackupClicked(object? sender, EventArgs e)
+    {
+        if (opening)
+            return;
+        opening = true;
+        try
+        {
+            await Navigation.PushAsync(new BackupRestorePage(diary, SelectDay));
+        }
+        finally
+        {
+            opening = false;
+        }
+    }
+
     private async void HealthAdvisorClicked(object? sender, EventArgs e)
     {
         if (opening)

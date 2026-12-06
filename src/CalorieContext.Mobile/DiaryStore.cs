@@ -371,9 +371,10 @@ internal sealed partial class DiaryStore(string databasePath)
         VALUES ($day, $meal, $name, $grams, $food, $calories, $protein, $carbs, $fat, $serving, $quantity, $details);
         """;
 
-    private SqliteConnection Open()
+    private SqliteConnection Open(bool pooling = true)
     {
-        var db = new SqliteConnection(connectionString);
+        string settings = pooling ? connectionString : new SqliteConnectionStringBuilder(connectionString) { Pooling = false }.ToString();
+        var db = new SqliteConnection(settings);
         try
         {
             db.Open();
