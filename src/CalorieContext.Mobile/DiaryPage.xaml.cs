@@ -178,6 +178,21 @@ public partial class DiaryPage : ContentPage
         }
     }
 
+    private async void ExportBackupClicked(object? sender, EventArgs e)
+    {
+        if (opening)
+            return;
+        opening = true;
+        try
+        {
+            await Navigation.PushAsync(new BackupExportPage(diary));
+        }
+        finally
+        {
+            opening = false;
+        }
+    }
+
     private async void HealthAdvisorClicked(object? sender, EventArgs e)
     {
         if (opening)

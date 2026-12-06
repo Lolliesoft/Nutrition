@@ -25,16 +25,29 @@ public sealed class MainActivity : MauiAppCompatActivity
 
     internal async Task<AndroidUri?> PickBackupAsync()
     {
+        using var intent = new Intent(Intent.ActionOpenDocument);
+        intent.AddCategory(Intent.CategoryOpenable);
+        intent.SetType("*/*");
+        intent.PutExtra(Intent.ExtraMimeTypes, new[] { "application/zip", "application/x-zip-compressed", "application/octet-stream" });
+        return await OpenBackupPickerAsync(intent);
+    }
+
+    internal async Task<AndroidUri?> CreateBackupDocumentAsync(string fileName)
+    {
+        using var intent = new Intent(Intent.ActionCreateDocument);
+        intent.AddCategory(Intent.CategoryOpenable);
+        intent.SetType("application/zip");
+        intent.PutExtra(Intent.ExtraTitle, fileName);
+        return await OpenBackupPickerAsync(intent);
+    }
+
+    private async Task<AndroidUri?> OpenBackupPickerAsync(Intent intent)
+    {
         if (pendingBackup is not null)
             return null;
-
         pendingBackup = new(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
-            using var intent = new Intent(Intent.ActionOpenDocument);
-            intent.AddCategory(Intent.CategoryOpenable);
-            intent.SetType("*/*");
-            intent.PutExtra(Intent.ExtraMimeTypes, new[] { "application/zip", "application/x-zip-compressed", "application/octet-stream" });
             backupPicker.Launch(intent);
             return await pendingBackup.Task;
         }

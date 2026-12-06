@@ -8,14 +8,21 @@ namespace CalorieContext.Core;
 public static class DiaryBackupArchive
 {
     private const string Format = "CalorieContext.DiaryBackup";
+    private const string AndroidFormat = "CalorieContext.AndroidBackup";
     private const int FormatVersion = 1;
     private const string ManifestName = "backup.json";
     private const string DatabaseName = "diary.sqlite";
 
-    public static void Write(Stream database, Stream archive, DateTimeOffset createdAt)
+    public static void Write(Stream database, Stream archive, DateTimeOffset createdAt) =>
+        Write(database, archive, createdAt, Format);
+
+    public static void WriteAndroid(Stream database, Stream archive, DateTimeOffset createdAt) =>
+        Write(database, archive, createdAt, AndroidFormat);
+
+    private static void Write(Stream database, Stream archive, DateTimeOffset createdAt, string format)
     {
         database.Position = 0;
-        var manifest = new DiaryBackupManifest(Format, FormatVersion, createdAt, database.Length,
+        var manifest = new DiaryBackupManifest(format, FormatVersion, createdAt, database.Length,
             Convert.ToHexString(SHA256.HashData(database)));
         database.Position = 0;
 
@@ -51,6 +58,8 @@ public static class DiaryBackupArchive
         {
             throw new InvalidDataException("The backup details are damaged.", error);
         }
+        if (manifest?.Kind == AndroidFormat)
+            throw new InvalidDataException("This ZIP is a CalorieContext Android backup. Choose a Windows backup ZIP.");
         if (manifest is null || manifest.Kind != Format || manifest.Version != FormatVersion)
             throw new InvalidDataException("Use a version of CalorieContext that supports this backup.");
         if (manifest.DatabaseBytes < 1 || snapshot.Length != manifest.DatabaseBytes || manifest.CreatedAt == default)
