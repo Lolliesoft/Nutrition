@@ -28,13 +28,8 @@ public partial class App : Application
         ApplyAppearance(RequestedTheme);
     }
 
-    protected override Window CreateWindow(IActivationState? activationState)
-    {
-        var navigation = new NavigationPage(new DiaryPage(diary, catalog));
-        navigation.SetDynamicResource(NavigationPage.BarBackgroundColorProperty, "ToolbarBackground");
-        navigation.SetDynamicResource(NavigationPage.BarTextColorProperty, "ToolbarText");
-        return new Window(navigation);
-    }
+    protected override Window CreateWindow(IActivationState? activationState) =>
+        new DailyNavigation(diary, catalog).CreateWindow();
 
     private void ApplyAppearance(AppTheme theme)
     {
@@ -56,6 +51,8 @@ public partial class App : Application
         Resources["PageSurface"] = page;
         Resources["CardSurface"] = card;
         Resources["AccentSurface"] = Mix(page, accent, isDark ? 0.16f : 0.085f);
+        Resources["WaterSurface"] = Mix(page, Color.FromArgb("#398994"), isDark ? 0.23f : 0.10f);
+        Resources["WaterAccent"] = Color.FromArgb(isDark ? "#A8DDE3" : "#285F68");
         Resources["CardStroke"] = new SolidColorBrush(Mix(card, accent, isDark ? 0.27f : 0.18f));
         Resources["Divider"] = Mix(card, accent, isDark ? 0.22f : 0.11f);
         Resources["ProgressTrack"] = Mix(card, accent, isDark ? 0.33f : 0.24f);

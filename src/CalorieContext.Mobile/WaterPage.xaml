@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.WaterPage"
+             Title="Water">
+    <ScrollView>
+        <VerticalStackLayout Padding="20,14,20,18" Spacing="14">
+            <Label x:Name="WaterDate" AutomationId="WaterDate" FontSize="18" FontAttributes="Bold"
+                   SemanticProperties.HeadingLevel="Level1" />
+            <Border Padding="14" StrokeThickness="0" StrokeShape="RoundRectangle 16"
+                    BackgroundColor="{DynamicResource WaterSurface}">
+                <VerticalStackLayout Spacing="7">
+                    <Label Text="Water logged" Style="{StaticResource Caption}" />
+                    <Label x:Name="Total" AutomationId="WaterDayTotal" FontSize="30" FontAttributes="Bold" />
+                    <ProgressBar x:Name="GoalProgress" ProgressColor="{DynamicResource WaterAccent}" IsVisible="False" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <Label x:Name="Goal" AutomationId="WaterGoal" VerticalOptions="Center" Style="{StaticResource Caption}" />
+                        <Button x:Name="GoalButton" Grid.Column="1" Text="Set goal" AutomationId="EditWaterGoal"
+                                Style="{StaticResource SecondaryButton}" Clicked="GoalClicked" Padding="8,0"
+                                TextColor="{DynamicResource WaterAccent}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Text="+ 250 mL" AutomationId="AddWater250" CommandParameter="250" Clicked="PresetClicked"
+                        Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" />
+                <Button Grid.Column="1" Text="+ 500 mL" AutomationId="AddWater500" CommandParameter="500" Clicked="PresetClicked"
+                        Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Entry x:Name="CustomAmount" AutomationId="CustomWaterAmount" Placeholder="Custom amount (mL)"
+                       Keyboard="Numeric" MaxLength="4" Completed="CustomClicked" ReturnType="Done"
+                       SemanticProperties.Description="Custom amount in millilitres" />
+                <Button Grid.Column="1" Text="Log water" AutomationId="SaveCustomWater" Clicked="CustomClicked" />
+            </Grid>
+            <Label x:Name="Status" Text="Loading water…" AutomationId="WaterStatus" Style="{StaticResource Caption}" />
+
+            <VerticalStackLayout Spacing="5">
+                <Label Text="Water entries" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                <Label x:Name="EmptyEntries" Text="No water logged for this day." Style="{StaticResource Caption}" IsVisible="False" />
+                <VerticalStackLayout x:Name="Entries" Spacing="6">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="local:WaterEntry">
+                            <Border Padding="12,4,5,4" StrokeShape="RoundRectangle 12" Stroke="{DynamicResource CardStroke}"
+                                    BackgroundColor="{DynamicResource CardSurface}">
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="3">
+                                    <VerticalStackLayout VerticalOptions="Center" Spacing="2">
+                                        <Label Text="{Binding Amount}" FontAttributes="Bold" />
+                                        <Label Text="{Binding TimeAdded}" Style="{StaticResource Caption}" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1" Text="Edit" AutomationId="EditWaterEntry" Padding="7,0"
+                                            Style="{StaticResource SecondaryButton}" Clicked="EditClicked"
+                                            SemanticProperties.Description="{Binding EditDescription}" CommandParameter="{Binding .}" />
+                                    <Button Grid.Column="2" Text="Remove" AutomationId="RemoveWaterEntry" Padding="7,0"
+                                            Style="{StaticResource SecondaryButton}" Clicked="RemoveClicked"
+                                            SemanticProperties.Description="{Binding RemoveDescription}" CommandParameter="{Binding .}" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

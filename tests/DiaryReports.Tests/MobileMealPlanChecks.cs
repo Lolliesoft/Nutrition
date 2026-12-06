@@ -36,7 +36,13 @@ internal static class MobileMealPlanChecks
         seeded.SaveTargetEdits(default, targets);
         seeded.SaveHealthAdvisorSettings(advisor);
         seeded.SaveProduct(product, editing: false);
-        RunSql(path, "DROP TABLE activity_checkins; DROP TABLE weight_checkins; DROP TABLE planned_entries; PRAGMA user_version = 4;");
+        RunSql(path, """
+            DROP TABLE water_entries;
+            DROP TABLE activity_checkins;
+            DROP TABLE weight_checkins;
+            DROP TABLE planned_entries;
+            PRAGMA user_version = 4;
+            """);
 
         var diary = new DiaryStore(path);
         var plan = diary.ReadMealPlan(day);

@@ -1,0 +1,192 @@
+namespace CalorieContext.Mobile;
+
+internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
+{
+    private const string TabKey = "diary_open_tab";
+    private const string DateKey = "diary_open_date";
+    private DiaryLocation location = DiaryLocation.Restore(Preferences.Default.Get(TabKey, ""), Preferences.Default.Get(DateKey, ""));
+    private DateOnly lastLocalDay = Today;
+    private NavigationPage? navigation;
+    private bool opening;
+
+    internal static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+    internal DateOnly Day => location.Day(Today);
+
+    internal Window CreateWindow()
+    {
+        navigation = new NavigationPage(CreatePage(location.Tab));
+        navigation.SetDynamicResource(NavigationPage.BarBackgroundColorProperty, "ToolbarBackground");
+        navigation.SetDynamicResource(NavigationPage.BarTextColorProperty, "ToolbarText");
+        var window = new Window(navigation);
+        window.Resumed += ResumeVisibleDay;
+        return window;
+    }
+
+    internal void SelectDay(DateOnly day)
+    {
+        location = location.SelectDay(day, Today);
+        if (location.SavedDay is string date)
+            Preferences.Default.Set(DateKey, date);
+        else
+            Preferences.Default.Remove(DateKey);
+    }
+
+    internal Task OpenDiaryAsync(ContentPage from, DateOnly day) =>
+        SelectTabAsync(from, DailyTab.Diary, day);
+
+    private async Task SelectTabAsync(ContentPage from, DailyTab tab, DateOnly? day = null)
+    {
+        if (opening || location.Tab == tab || !IsCurrentRoot(from))
+            return;
+
+        opening = true;
+        try
+        {
+            if (day is DateOnly selected)
+                SelectDay(selected);
+            await navigation!.PushAsync(CreatePage(tab), animated: false);
+            navigation.Navigation.RemovePage(from);
+            location = location with { Tab = tab };
+            Preferences.Default.Set(TabKey, tab.ToString());
+        }
+        finally
+        {
+            opening = false;
+        }
+    }
+
+    private ContentPage CreatePage(DailyTab tab)
+    {
+        ContentPage page = tab switch
+        {
+            DailyTab.Food => new FoodSearchPage(diary, catalog, Day, mainNavigation: this),
+            DailyTab.Health => new HealthPage(diary, this),
+            DailyTab.Trends => new TrendsPage(diary, this),
+            _ => new DiaryPage(diary, catalog, this)
+        };
+        NavigationPage.SetHasBackButton(page, false);
+        var content = page.Content ?? throw new InvalidOperationException("A main tab requires page content.");
+        page.Content = null;
+        var grid = new Grid { RowDefinitions = [new(GridLength.Star), new(GridLength.Auto)] };
+        grid.Add(content);
+        grid.Add(CreateBar(page, tab), 0, 1);
+        page.Content = grid;
+        return page;
+    }
+
+    private View CreateBar(ContentPage page, DailyTab selected)
+    {
+        var bar = new Grid
+        {
+            Padding = new Thickness(6, 3, 6, 4),
+            ColumnSpacing = 2,
+            ColumnDefinitions = [new(GridLength.Star), new(GridLength.Star), new(GridLength.Star),
+                new(GridLength.Star), new(GridLength.Star)]
+        };
+        bar.SetDynamicResource(VisualElement.BackgroundColorProperty, "CardSurface");
+        AddTab(DailyTab.Diary, 0);
+        AddTab(DailyTab.Food, 1);
+        var quick = new Button
+        {
+            Text = "+",
+            AutomationId = "DailyQuickAdd",
+            FontSize = 26,
+            CornerRadius = 12,
+            Padding = 0,
+            WidthRequest = 48,
+            MinimumWidthRequest = 0,
+            HorizontalOptions = LayoutOptions.Center
+        };
+        SemanticProperties.SetDescription(quick, "Quick add");
+        quick.Clicked += async (_, _) => await QuickAddAsync(page);
+        bar.Add(quick, 2, 0);
+        AddTab(DailyTab.Health, 3);
+        AddTab(DailyTab.Trends, 4);
+
+        var rule = new BoxView { HeightRequest = 1 };
+        rule.SetDynamicResource(BoxView.ColorProperty, "Divider");
+        return new VerticalStackLayout { Children = { rule, bar } };
+
+        void AddTab(DailyTab tab, int column)
+        {
+            bool active = tab == selected;
+            var button = new Button
+            {
+                Text = tab.ToString(),
+                AutomationId = $"DailyTab{tab}",
+                FontSize = 13,
+                Padding = 0,
+                MinimumWidthRequest = 0,
+                CornerRadius = 10
+            };
+            button.SetDynamicResource(Button.TextColorProperty, "Accent");
+            if (active)
+                button.SetDynamicResource(VisualElement.BackgroundColorProperty, "AccentSurface");
+            else
+                button.BackgroundColor = Colors.Transparent;
+            SemanticProperties.SetDescription(button, active ? $"{tab}, selected" : tab.ToString());
+            button.Clicked += async (_, _) => await SelectTabAsync(page, tab);
+            bar.Add(button, column, 0);
+        }
+    }
+
+    private bool IsCurrentRoot(ContentPage page) => navigation is { } stack && ReferenceEquals(stack.CurrentPage, page)
+        && stack.Navigation.NavigationStack.Count == 1 && stack.Navigation.ModalStack.Count == 0;
+
+    private async Task QuickAddAsync(ContentPage from)
+    {
+        if (opening || !IsCurrentRoot(from))
+            return;
+
+        opening = true;
+        try
+        {
+            var day = Day;
+            string choice = await from.DisplayActionSheetAsync($"Quick add · {day:MMM d}", "Cancel", null,
+                "Find food", "Scan barcode", "Log water", "Add a check-in");
+            if (!IsCurrentRoot(from))
+                return;
+            ContentPage? page = choice switch
+            {
+                "Find food" => new FoodSearchPage(diary, catalog, day),
+                "Scan barcode" => new BarcodePage(diary, day, null, EntryDestination.Diary),
+                "Log water" => new WaterPage(diary, day),
+                "Add a check-in" => new CheckInPage(diary, day),
+                _ => null
+            };
+            if (page is null)
+                return;
+            await from.Navigation.PushAsync(page);
+            if (page is BarcodePage barcode)
+                await barcode.BeginScanAsync();
+        }
+        finally
+        {
+            opening = false;
+        }
+    }
+
+    private async void ResumeVisibleDay(object? sender, EventArgs e)
+    {
+        var today = Today;
+        if (today == lastLocalDay)
+            return;
+        lastLocalDay = today;
+
+        switch (navigation?.CurrentPage)
+        {
+            case DiaryPage diaryPage:
+                await diaryPage.RefreshSelectedDayAsync();
+                break;
+            case HealthPage health:
+                await health.RefreshSelectedDayAsync();
+                break;
+            case TrendsPage trends:
+                await trends.RefreshSelectedDayAsync();
+                break;
+            case FoodSearchPage food:
+                food.ShowLoggingContext();
+                break;
+        }
+    }
+}

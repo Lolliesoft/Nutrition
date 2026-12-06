@@ -42,7 +42,11 @@ internal sealed partial class DiaryStore
         return new CheckInDay(weight, activities, unit);
     }
 
-    internal IReadOnlySet<DateOnly> ReadCheckInDays(DateOnly month)
+    internal IReadOnlySet<DateOnly> ReadCheckInDays(DateOnly month) => ReadCheckInDays(month, includeDiary: false);
+
+    internal IReadOnlySet<DateOnly> ReadHealthDays(DateOnly month) => ReadCheckInDays(month, includeDiary: true);
+
+    private IReadOnlySet<DateOnly> ReadCheckInDays(DateOnly month, bool includeDiary)
     {
         var first = new DateOnly(month.Year, month.Month, 1);
         var last = new DateOnly(month.Year, month.Month, DateTime.DaysInMonth(month.Year, month.Month));
@@ -51,8 +55,10 @@ internal sealed partial class DiaryStore
         command.CommandText = """
             SELECT day FROM weight_checkins WHERE day BETWEEN $first AND $last
             UNION
-            SELECT day FROM activity_checkins WHERE day BETWEEN $first AND $last;
+            SELECT day FROM activity_checkins WHERE day BETWEEN $first AND $last
             """;
+        if (includeDiary)
+            command.CommandText += "\nUNION SELECT day FROM entries WHERE day BETWEEN $first AND $last";
         BindDateRange(command, first, last);
         return ReadDayKeys(command);
     }

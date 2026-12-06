@@ -111,7 +111,9 @@ public partial class BackupRestorePage : ContentPage
             ("Meal draft days", summary.DraftDays.ToString("N0")),
             ("Barcode labels", summary.Products.ToString("N0")),
             ("Weight check-ins", summary.Weights.ToString("N0")),
-            ("Activity check-ins", summary.Activities.ToString("N0"))
+            ("Activity check-ins", summary.Activities.ToString("N0")),
+            ("Water entries", summary.WaterEntries.ToString("N0")),
+            ("Daily water goal", summary.WaterGoal is int goal ? WaterEntry.Format(goal) : "None")
         ];
         PreviewRows.Children.Clear();
         PreviewRows.RowDefinitions.Clear();
@@ -133,7 +135,7 @@ public partial class BackupRestorePage : ContentPage
             return;
         if (restored is not null)
         {
-            if (restored.LastDay is DateOnly day)
+            if (restored.LatestDiaryDay is DateOnly day)
                 selectDay(day);
             await Navigation.PopAsync();
             return;
@@ -233,7 +235,7 @@ public partial class BackupRestorePage : ContentPage
         Status.IsVisible = false;
         RecoverySaved.IsVisible = recoverySaved;
         Result.IsVisible = true;
-        ContinueButton.Text = restored.LastDay is DateOnly day ? $"View {day:MMM d} diary" : "Back to diary";
+        ContinueButton.Text = restored.LatestDiaryDay is DateOnly day ? $"View {day:MMM d} diary" : "Back to diary";
         SemanticScreenReader.Default.Announce("Restore complete.");
     }
 

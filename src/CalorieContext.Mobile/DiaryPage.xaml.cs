@@ -7,28 +7,38 @@ public partial class DiaryPage : ContentPage
 {
     private readonly DiaryStore diary;
     private readonly FoodCatalog catalog;
+    private readonly DailyNavigation mainNavigation;
     private bool opening;
     private int refreshVersion;
     private DateOnly day;
     private DateOnly? displayedDay;
 
-    internal DiaryPage(DiaryStore diary, FoodCatalog catalog)
+    internal DiaryPage(DiaryStore diary, FoodCatalog catalog, DailyNavigation mainNavigation)
     {
         InitializeComponent();
         this.diary = diary;
         this.catalog = catalog;
-        SelectDay(DateOnly.FromDateTime(DateTime.Today));
+        this.mainNavigation = mainNavigation;
+        ShowDate(mainNavigation.Day, DailyNavigation.Today);
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        await RefreshDiaryAsync();
+        await RefreshSelectedDayAsync();
     }
 
-    private async Task RefreshDiaryAsync()
+    protected override void OnDisappearing()
     {
-        var selected = day;
+        refreshVersion++;
+        base.OnDisappearing();
+    }
+
+    internal async Task RefreshSelectedDayAsync()
+    {
+        var selected = mainNavigation.Day;
+        var today = DailyNavigation.Today;
+        ShowDate(selected, today);
         int request = ++refreshVersion;
         if (displayedDay != selected)
         {
@@ -36,16 +46,12 @@ public partial class DiaryPage : ContentPage
             ShowDiary(null, "Loading diary…");
         }
 
-        DiaryDaySummary? summary = null;
+        DailyOverview? summary = null;
         string? status = null;
         try
         {
-            summary = await Task.Run(() =>
-            {
-                var snapshot = diary.ReadDayWithTargets(selected);
-                return DiaryDaySummary.Create(snapshot.Entries, snapshot.Targets);
-            });
-            if (summary.Calories.Logged.EntryCount == 0)
+            summary = await Task.Run(() => diary.ReadDailyOverview(selected, today));
+            if (summary.Food.Calories.Logged.EntryCount == 0)
                 status = "No foods logged for this day.";
         }
         catch (InvalidDataException error)
@@ -64,28 +70,37 @@ public partial class DiaryPage : ContentPage
         ShowDiary(summary, status);
     }
 
-    private void ShowDiary(DiaryDaySummary? summary, string? status)
+    private void ShowDiary(DailyOverview? summary, string? status)
     {
         DiaryStatus.Text = status;
         DiaryStatus.IsVisible = status is not null;
-        Progress.Show(summary);
-        Meals.ItemsSource = summary?.Meals;
+        Progress.Show(summary?.Food);
+        Meals.ItemsSource = summary?.Food.Meals;
+        WaterCard.IsVisible = summary is not null;
+        WaterTotal.Text = summary?.Water is { } water
+            ? water.Goal is int goal ? $"{WaterEntry.Format(water.Millilitres)} / {WaterEntry.Format(goal)}"
+                : $"{WaterEntry.Format(water.Millilitres)} logged"
+            : null;
+        StreakSummary.IsVisible = summary?.Streak is not null;
+        StreakSummary.Text = summary?.Streak is { } streak
+            ? $"Streak {DiaryStreak.Format(streak.Current)} · Longest {DiaryStreak.Format(streak.Longest)}" : null;
     }
 
-    private void SelectDay(DateOnly selected)
+    private void ShowDate(DateOnly selected, DateOnly today)
     {
         day = selected;
+        DiaryHeading.Text = day == today ? "Today" : "Food diary";
+        TodayButton.IsVisible = day != today;
         DateButton.Text = day.ToString("ddd, MMM d, yyyy", CultureInfo.CurrentCulture) + "  ▾";
         SemanticProperties.SetDescription(DateButton, $"Choose diary date, {day:D}");
     }
 
     private async void TodayClicked(object? sender, EventArgs e)
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        if (opening || today == day)
+        if (opening)
             return;
-        SelectDay(today);
-        await RefreshDiaryAsync();
+        mainNavigation.SelectDay(DailyNavigation.Today);
+        await RefreshSelectedDayAsync();
     }
 
     private async void CalendarClicked(object? sender, EventArgs e)
@@ -95,7 +110,7 @@ public partial class DiaryPage : ContentPage
         opening = true;
         try
         {
-            await Navigation.PushAsync(new DiaryCalendarPage(diary, day, SelectDay));
+            await Navigation.PushAsync(new DiaryCalendarPage(diary, day, mainNavigation.SelectDay));
         }
         finally
         {
@@ -103,14 +118,14 @@ public partial class DiaryPage : ContentPage
         }
     }
 
-    private async void ProfileClicked(object? sender, EventArgs e)
+    private async void WaterClicked(object? sender, EventArgs e)
     {
         if (opening)
             return;
         opening = true;
         try
         {
-            await Navigation.PushAsync(new ProfilePage(diary));
+            await Navigation.PushAsync(new WaterPage(diary, day));
         }
         finally
         {
@@ -118,14 +133,30 @@ public partial class DiaryPage : ContentPage
         }
     }
 
-    private async void TrendsClicked(object? sender, EventArgs e)
+    private async void StreakClicked(object? sender, EventArgs e)
     {
         if (opening)
             return;
         opening = true;
         try
         {
-            await Navigation.PushAsync(new TrendsPage(diary, day, SelectDay));
+            bool visible = await Task.Run(diary.IsStreakVisible);
+            if (!ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
+                return;
+            bool accepted = await DisplayAlertAsync("Diary streak",
+                "Each day with food logged counts toward your streak. Your current and longest streaks appear on Today.",
+                visible ? "Hide streak" : "Show streak", "Cancel");
+            if (accepted)
+            {
+                await Task.Run(() => diary.SetStreakVisible(!visible));
+                if (ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
+                    await RefreshSelectedDayAsync();
+            }
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            if (ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
+                await DisplayAlertAsync("Diary streak unavailable", "Try changing the setting again.", "OK");
         }
         finally
         {
@@ -140,22 +171,7 @@ public partial class DiaryPage : ContentPage
         opening = true;
         try
         {
-            await Navigation.PushAsync(new MealPlanPage(diary, catalog, day, SelectDay));
-        }
-        finally
-        {
-            opening = false;
-        }
-    }
-
-    private async void CheckInsClicked(object? sender, EventArgs e)
-    {
-        if (opening)
-            return;
-        opening = true;
-        try
-        {
-            await Navigation.PushAsync(new CheckInPage(diary, day));
+            await Navigation.PushAsync(new MealPlanPage(diary, catalog, day, mainNavigation.SelectDay));
         }
         finally
         {
@@ -185,7 +201,7 @@ public partial class DiaryPage : ContentPage
         opening = true;
         try
         {
-            await Navigation.PushAsync(new BackupImportPage(diary, SelectDay));
+            await Navigation.PushAsync(new BackupImportPage(diary, mainNavigation.SelectDay));
         }
         finally
         {
@@ -215,35 +231,13 @@ public partial class DiaryPage : ContentPage
         opening = true;
         try
         {
-            await Navigation.PushAsync(new BackupRestorePage(diary, SelectDay));
+            await Navigation.PushAsync(new BackupRestorePage(diary, mainNavigation.SelectDay));
         }
         finally
         {
             opening = false;
         }
     }
-
-    private async void HealthAdvisorClicked(object? sender, EventArgs e)
-    {
-        if (opening)
-            return;
-        opening = true;
-        try
-        {
-            var settings = diary.ReadHealthAdvisorSettings();
-            await Navigation.PushAsync(new HealthAdvisorPage(diary, settings));
-        }
-        catch (Exception error) when (error is SqliteException or InvalidDataException)
-        {
-            await DisplayAlertAsync("Health Advisor unavailable", "The settings could not be loaded. Try again.", "OK");
-        }
-        finally
-        {
-            opening = false;
-        }
-    }
-
-    private async void AddFoodClicked(object? sender, EventArgs e) => await OpenFoodSearchAsync();
 
     private async void SavedMealsClicked(object? sender, EventArgs e)
     {
@@ -279,7 +273,8 @@ public partial class DiaryPage : ContentPage
             }
 
             await Task.Run(() => diary.SaveMeal(selectedDay, meal, name));
-            await Navigation.PushAsync(new SavedMealsPage(diary, selectedDay));
+            if (ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
+                await Navigation.PushAsync(new SavedMealsPage(diary, selectedDay));
         }
         catch (InvalidOperationException error)
         {
@@ -327,7 +322,8 @@ public partial class DiaryPage : ContentPage
             CatalogFood? food = null;
             if (entry.FoodId is int id)
                 food = await catalog.GetAsync(id);
-            await Navigation.PushAsync(new EntryPage(diary, entry.Day, food, entry));
+            if (ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
+                await Navigation.PushAsync(new EntryPage(diary, entry.Day, food, entry));
         }
         catch (IOException)
         {

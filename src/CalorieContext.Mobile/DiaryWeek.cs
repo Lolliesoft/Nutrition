@@ -25,12 +25,13 @@ internal sealed class DiaryWeek
     internal const int DaysInWeek = 7;
     internal static readonly DateOnly FirstWeekEnd = DateOnly.MinValue.AddDays(DaysInWeek - 1);
 
-    private DiaryWeek(TrendDay[] days, double? calorieTarget, WeekCheckIns checkIns)
+    private DiaryWeek(TrendDay[] days, double? calorieTarget, WeekCheckIns checkIns, IReadOnlyList<WaterDayTotal> water)
     {
         Days = days;
         LoggedDays = days.Count(day => day.HasEntries);
         CalorieTarget = calorieTarget;
         CheckIns = checkIns;
+        Water = water;
         Calories = Average(days, static day => day.Calories);
         Protein = Average(days, static day => day.Protein);
         Carbs = Average(days, static day => day.Carbs);
@@ -45,13 +46,15 @@ internal sealed class DiaryWeek
     internal TrendAverage Carbs { get; }
     internal TrendAverage Fat { get; }
     internal WeekCheckIns CheckIns { get; }
+    internal IReadOnlyList<WaterDayTotal> Water { get; }
 
     internal static DateOnly ClampEnd(DateOnly date) => date < FirstWeekEnd ? FirstWeekEnd : date;
     internal static DateOnly FirstDay(DateOnly end) => ClampEnd(end).AddDays(1 - DaysInWeek);
     internal static DateOnly Shift(DateOnly end, int weeks) => DateOnly.FromDayNumber((int)
         Math.Clamp(end.DayNumber + (long)weeks * DaysInWeek, FirstWeekEnd.DayNumber, DateOnly.MaxValue.DayNumber));
 
-    internal static DiaryWeek Create(DateOnly end, IEnumerable<DiaryEntry> entries, DiaryTargets targets, WeekCheckIns? checkIns = null)
+    internal static DiaryWeek Create(DateOnly end, IEnumerable<DiaryEntry> entries, DiaryTargets targets,
+        WeekCheckIns? checkIns = null, IReadOnlyList<WaterDayTotal>? water = null)
     {
         var start = FirstDay(end);
         var byDay = entries.ToLookup(entry => entry.Day);
@@ -62,7 +65,7 @@ internal sealed class DiaryWeek
             days[index] = TrendDay.Create(date, byDay[date]);
         }
         double? target = targets.Calories is double amount && double.IsFinite(amount) && amount > 0 ? amount : null;
-        return new DiaryWeek(days, target, checkIns ?? WeekCheckIns.Empty);
+        return new DiaryWeek(days, target, checkIns ?? WeekCheckIns.Empty, water ?? []);
     }
 
     private static TrendAverage Average(IEnumerable<TrendDay> days, Func<TrendDay, LoggedNutrient> read)

@@ -8,18 +8,20 @@ internal sealed record TrendCheckInRow(string Date, string Value);
 public partial class TrendsPage : ContentPage
 {
     private readonly DiaryStore diary;
-    private readonly Action<DateOnly> selectDay;
+    private readonly DailyNavigation mainNavigation;
     private readonly WeekCalorieChart drawable = new();
     private readonly Button[] dayButtons = new Button[DiaryWeek.DaysInWeek];
     private DateOnly end;
+    private DateOnly anchor;
     private int loadVersion;
     private bool closing;
 
-    internal TrendsPage(DiaryStore diary, DateOnly selected, Action<DateOnly> selectDay)
+    internal TrendsPage(DiaryStore diary, DailyNavigation mainNavigation)
     {
         this.diary = diary;
-        this.selectDay = selectDay;
-        end = DiaryWeek.ClampEnd(selected);
+        this.mainNavigation = mainNavigation;
+        anchor = mainNavigation.Day;
+        end = DiaryWeek.ClampEnd(anchor);
         InitializeComponent();
         Chart.Drawable = drawable;
         for (int index = 0; index < dayButtons.Length; index++)
@@ -42,7 +44,7 @@ public partial class TrendsPage : ContentPage
         base.OnAppearing();
         if (Application.Current is { } app)
             app.RequestedThemeChanged += ThemeChanged;
-        await LoadWeekAsync(end);
+        await RefreshSelectedDayAsync();
     }
 
     protected override void OnDisappearing()
@@ -54,6 +56,17 @@ public partial class TrendsPage : ContentPage
     }
 
     private void ThemeChanged(object? sender, AppThemeChangedEventArgs e) => Chart.Invalidate();
+
+    internal Task RefreshSelectedDayAsync()
+    {
+        var selected = mainNavigation.Day;
+        if (selected != anchor)
+        {
+            anchor = selected;
+            end = DiaryWeek.ClampEnd(anchor);
+        }
+        return LoadWeekAsync(end);
+    }
 
     private async void PreviousClicked(object? sender, EventArgs e) => await LoadWeekAsync(DiaryWeek.Shift(end, -1));
     private async void NextClicked(object? sender, EventArgs e) => await LoadWeekAsync(DiaryWeek.Shift(end, 1));
@@ -70,7 +83,7 @@ public partial class TrendsPage : ContentPage
             + " – " + end.ToString("MMM d, yyyy", culture);
         PreviousWeek.IsEnabled = end > DiaryWeek.FirstWeekEnd;
         NextWeek.IsEnabled = end < DateOnly.MaxValue;
-        CalorieCard.IsVisible = MacroCard.IsVisible = CheckInsCard.IsVisible = false;
+        CalorieCard.IsVisible = MacroCard.IsVisible = CheckInsCard.IsVisible = WaterCard.IsVisible = false;
         ShowStatus("Loading diary…");
 
         try
@@ -125,6 +138,13 @@ public partial class TrendsPage : ContentPage
         CalorieCard.IsVisible = true;
         MacroCard.IsVisible = week.LoggedDays != 0;
         ShowCheckIns(week.CheckIns);
+        WaterCard.IsVisible = week.Water.Count > 0;
+        if (WaterCard.IsVisible)
+        {
+            TotalWater.Text = $"{WaterEntry.Format(week.Water.Sum(day => day.Millilitres))} logged";
+            BindableLayout.SetItemsSource(WaterRows, week.Water.Select(day =>
+                new TrendCheckInRow(FormatCheckInDate(day.Day), WaterEntry.Format(day.Millilitres))).ToArray());
+        }
         Chart.Invalidate();
         ShowStatus(week.LoggedDays == 0 ? "No foods logged in these seven days." : null);
     }
@@ -167,8 +187,8 @@ public partial class TrendsPage : ContentPage
         if (closing || sender is not Button { CommandParameter: DateOnly selected })
             return;
         closing = true;
-        selectDay(selected);
-        await Navigation.PopAsync();
+        try { await mainNavigation.OpenDiaryAsync(this, selected); }
+        finally { closing = false; }
     }
 
     private void ShowStatus(string? text)

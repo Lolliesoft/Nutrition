@@ -5,11 +5,15 @@ namespace CalorieContext.Mobile;
 
 internal sealed record AndroidBackupSummary(DateTimeOffset CreatedAt, DateOnly? FirstDay, DateOnly? LastDay,
     long Entries, long SavedMeals, long DraftDays, long Products, long Weights, long Activities,
-    DiaryTargets Targets, bool HasAdvisorSettings);
+    DiaryTargets Targets, bool HasAdvisorSettings, long WaterEntries, DateOnly? LastWaterDay, int? WaterGoal)
+{
+    internal DateOnly? LatestDiaryDay => LastDay is null || LastWaterDay > LastDay ? LastWaterDay : LastDay;
+}
 
-internal sealed class PreparedAndroidBackup(DirectoryInfo workspace, AndroidBackupSummary summary) : IDisposable
+internal sealed class PreparedAndroidBackup(DirectoryInfo workspace, long schemaVersion, AndroidBackupSummary summary) : IDisposable
 {
     internal string DatabasePath => Path.Combine(workspace.FullName, "diary.sqlite");
+    internal long SchemaVersion { get; } = schemaVersion;
     internal AndroidBackupSummary Summary { get; } = summary;
 
     public void Dispose() => DeleteWorkspace(workspace);
@@ -24,6 +28,10 @@ internal sealed class PreparedAndroidBackup(DirectoryInfo workspace, AndroidBack
 
 internal sealed partial class DiaryStore
 {
+    private const long OldestAndroidBackupSchemaVersion = 6;
+    private const string BackupIdTables = "'entries', 'saved_meals', 'planned_entries', 'activity_checkins'";
+    private const string BackupIdTablesWithWater = BackupIdTables + ", '" + WaterTable + "'";
+
     // The parent table precedes its items so both inserts and reverse-order deletes satisfy foreign keys.
     private static readonly (string Name, string Columns)[] BackupTables =
     [
@@ -35,8 +43,12 @@ internal sealed partial class DiaryStore
         ("saved_products", "barcode, name, serving, calories, protein, carbs, fat, nutrition_details"),
         ("planned_entries", EntryColumns),
         ("weight_checkins", "day, amount, unit"),
-        ("activity_checkins", "id, day, name, minutes")
+        ("activity_checkins", "id, day, name, minutes"),
+        (WaterTable, WaterColumns)
     ];
+
+    private static IEnumerable<(string Name, string Columns)> BackupSourceTables(long version) =>
+        version >= WaterSchemaVersion ? BackupTables : BackupTables.Where(table => table.Name != WaterTable);
 
     internal static PreparedAndroidBackup PrepareAndroidBackup(Stream archive, string cacheDirectory)
     {
@@ -60,7 +72,8 @@ internal sealed partial class DiaryStore
                     createdAt = DiaryBackupArchive.ExtractAndroid(stagedZip, snapshot);
                 }
             }
-            return new PreparedAndroidBackup(workspace, PreviewAndroidBackup(snapshotPath, createdAt));
+            var (version, summary) = PreviewAndroidBackup(snapshotPath, createdAt);
+            return new PreparedAndroidBackup(workspace, version, summary);
         }
         catch
         {
@@ -69,7 +82,7 @@ internal sealed partial class DiaryStore
         }
     }
 
-    private static AndroidBackupSummary PreviewAndroidBackup(string path, DateTimeOffset createdAt)
+    private static (long Version, AndroidBackupSummary Summary) PreviewAndroidBackup(string path, DateTimeOffset createdAt)
     {
         using var source = new SqliteConnection(new SqliteConnectionStringBuilder
         {
@@ -82,7 +95,7 @@ internal sealed partial class DiaryStore
         command.CommandText = "PRAGMA trusted_schema=OFF;";
         command.ExecuteNonQuery();
         command.CommandText = "PRAGMA user_version;";
-        if (!Equals(command.ExecuteScalar(), SchemaVersion))
+        if (command.ExecuteScalar() is not long version || version is < OldestAndroidBackupSchemaVersion or > SchemaVersion)
             throw new InvalidDataException("This Android backup uses a diary format this version of CalorieContext cannot restore.");
 
         command.CommandText = "PRAGMA quick_check(1);";
@@ -93,10 +106,11 @@ internal sealed partial class DiaryStore
         var tables = new HashSet<string>(StringComparer.Ordinal);
         using (var rows = command.ExecuteReader())
             while (rows.Read()) tables.Add(rows.GetString(0));
-        if (!tables.Contains("sqlite_sequence") || BackupTables.Any(table => !tables.Contains(table.Name)))
+        var sourceTables = BackupSourceTables(version);
+        if (!tables.Contains("sqlite_sequence") || sourceTables.Any(table => !tables.Contains(table.Name)))
             throw new InvalidDataException("This backup is missing Android diary or settings tables.");
 
-        foreach (var (table, columns) in BackupTables)
+        foreach (var (table, columns) in sourceTables)
         {
             command.CommandText = $"SELECT {columns} FROM main.{table} LIMIT 0;";
             command.ExecuteNonQuery();
@@ -104,6 +118,8 @@ internal sealed partial class DiaryStore
         ValidateBackupRecords(command);
 
         var targets = DiaryTargets.Read(source);
+        var water = version >= WaterSchemaVersion ? ReadBackupWater(command) : default;
+        int? waterGoal = version >= WaterSchemaVersion ? ReadWaterGoal(source) : null;
         command.CommandText = """
             SELECT COUNT(*), MIN(day), MAX(day),
                    (SELECT COUNT(*) FROM saved_meals),
@@ -116,11 +132,30 @@ internal sealed partial class DiaryStore
             """;
         using var summary = command.ExecuteReader();
         summary.Read();
-        return new AndroidBackupSummary(createdAt,
+        return (version, new AndroidBackupSummary(createdAt,
             summary.IsDBNull(1) ? null : ReadDayKey(summary.GetString(1)),
             summary.IsDBNull(2) ? null : ReadDayKey(summary.GetString(2)),
             summary.GetInt64(0), summary.GetInt64(3), summary.GetInt64(4), summary.GetInt64(5),
-            summary.GetInt64(6), summary.GetInt64(7), targets, summary.GetBoolean(8));
+            summary.GetInt64(6), summary.GetInt64(7), targets, summary.GetBoolean(8), water.Count, water.LastDay, waterGoal));
+    }
+
+    private static (long Count, DateOnly? LastDay) ReadBackupWater(SqliteCommand command)
+    {
+        command.CommandText = $"""
+            SELECT 1 FROM main.{WaterTable}
+            WHERE typeof(id) <> 'integer' OR id <= 0 OR typeof(day) <> 'text'
+                OR day NOT BETWEEN '0001-01-01' AND '9999-12-31' OR date(day, '+0 days') IS NOT day
+                OR typeof(millilitres) <> 'integer' OR millilitres NOT BETWEEN 1 AND {WaterEntry.MaxMillilitres}
+                OR typeof(minute_added) <> 'integer' OR minute_added NOT BETWEEN 0 AND 1439
+            LIMIT 1;
+            """;
+        if (command.ExecuteScalar() is not null)
+            throw new InvalidDataException("The backup contains an unreadable water entry.");
+
+        command.CommandText = $"SELECT COUNT(*), MAX(day) FROM main.{WaterTable};";
+        using var row = command.ExecuteReader();
+        row.Read();
+        return (row.GetInt64(0), row.IsDBNull(1) ? null : ReadDayKey(row.GetString(1)));
     }
 
     private static void ValidateBackupRecords(SqliteCommand command)
@@ -208,17 +243,18 @@ internal sealed partial class DiaryStore
         }
 
         // Keep the original counters for deleted records as well as those still in the archive.
-        command.CommandText = """
-            DELETE FROM main.sqlite_sequence WHERE name IN ('entries', 'saved_meals', 'planned_entries', 'activity_checkins');
+        string sourceIdTables = backup.SchemaVersion >= WaterSchemaVersion ? BackupIdTablesWithWater : BackupIdTables;
+        command.CommandText = $"""
+            DELETE FROM main.sqlite_sequence WHERE name IN ({BackupIdTablesWithWater});
             INSERT INTO main.sqlite_sequence (name, seq)
                 SELECT name, MAX(seq) FROM backup.sqlite_sequence
-                WHERE name IN ('entries', 'saved_meals', 'planned_entries', 'activity_checkins')
+                WHERE name IN ({sourceIdTables})
                     AND typeof(seq) = 'integer' AND seq >= 0
                 GROUP BY name;
             """;
         command.ExecuteNonQuery();
 
-        foreach (var (table, columns) in BackupTables)
+        foreach (var (table, columns) in BackupSourceTables(backup.SchemaVersion))
         {
             command.CommandText = $"INSERT INTO main.{table} ({columns}) SELECT {columns} FROM backup.{table};";
             command.ExecuteNonQuery();

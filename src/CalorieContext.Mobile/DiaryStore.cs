@@ -10,7 +10,8 @@ internal readonly record struct ProfileSettings(DiaryTargets Targets, HealthAdvi
 
 internal sealed partial class DiaryStore(string databasePath)
 {
-    private const long SchemaVersion = 6;
+    private const long WaterSchemaVersion = 7;
+    private const long SchemaVersion = WaterSchemaVersion;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
@@ -36,10 +37,15 @@ internal sealed partial class DiaryStore(string databasePath)
 
     internal DiaryWeek ReadWeek(DateOnly end)
     {
-        end = DiaryWeek.ClampEnd(end);
-        var first = DiaryWeek.FirstDay(end);
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: true);
+        return ReadWeek(db, transaction, end);
+    }
+
+    private static DiaryWeek ReadWeek(SqliteConnection db, SqliteTransaction transaction, DateOnly end)
+    {
+        end = DiaryWeek.ClampEnd(end);
+        var first = DiaryWeek.FirstDay(end);
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = $"""
@@ -48,7 +54,8 @@ internal sealed partial class DiaryStore(string databasePath)
             """;
         BindDateRange(command, first, end);
         var entries = ReadEntries(command);
-        return DiaryWeek.Create(end, entries, DiaryTargets.Read(db, transaction), ReadWeekCheckIns(db, transaction, first, end));
+        return DiaryWeek.Create(end, entries, DiaryTargets.Read(db, transaction),
+            ReadWeekCheckIns(db, transaction, first, end), ReadWeekWater(db, transaction, first, end));
     }
 
     internal IReadOnlySet<DateOnly> ReadLoggedDays(DateOnly month) => ReadEntryDays(month, EntryDestination.Diary);
@@ -415,6 +422,8 @@ internal sealed partial class DiaryStore(string databasePath)
             CreatePlannedEntryTable(command);
         if (version < 6)
             CreateCheckInTables(command);
+        if (version < WaterSchemaVersion)
+            CreateWaterTable(command);
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();

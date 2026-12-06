@@ -54,7 +54,7 @@ internal static class MobileBackupRestoreChecks
         using (var pickerStream = new NonSeekableArchive(archive.ToArray()))
         using (var prepared = DiaryStore.PrepareAndroidBackup(pickerStream, cache))
         {
-            Require(prepared.Summary == new AndroidBackupSummary(SavedAt, Day.AddDays(-1), Day, 2, 1, 1, 1, 1, 1, Targets, true),
+            Require(prepared.Summary == new AndroidBackupSummary(SavedAt, Day.AddDays(-1), Day, 2, 1, 1, 1, 1, 1, Targets, true, 0, null, null),
                 "Preview reports the exact dates, counts, and presence of settings in the archive.");
 
             var fresh = new DiaryStore(Path.Combine(root, "fresh.sqlite"));
@@ -142,7 +142,7 @@ internal static class MobileBackupRestoreChecks
         invalidDates.Position = 0;
         Reject<InvalidDataException>(() => DiaryStore.PrepareAndroidBackup(invalidDates, cache), "unreadable");
 
-        Execute(archivedPath, "PRAGMA user_version = 7;");
+        Execute(archivedPath, "PRAGMA user_version = 8;");
         using var futureVersion = new MemoryStream();
         using (var snapshot = File.Open(archivedPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             DiaryBackupArchive.WriteAndroid(snapshot, futureVersion, SavedAt);

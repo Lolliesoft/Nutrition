@@ -6,39 +6,45 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
-## CalorieContext v0.7.16 for Android
+## CalorieContext v0.7.17 for Android
 
 The development builds include a local food diary, manual entries, and an offline catalog of 7,793 USDA SR Legacy foods. Catalog amounts are recorded per 100 g and scaled to the logged portion. [USDA FoodData Central datasets](https://fdc.nal.usda.gov/download-datasets/)
 
-The food diary compares the selected day's calories and macros with your saved targets. The calorie ring and macro bars show an empty track when a target or complete data is missing. When some entries are missing a nutrient, the diary shows the known subtotal and how many entries contribute to it. Tap the date to open the calendar. Dots mark days with food logged. Use **+ Add** beside a meal to preselect that meal and date, including meals named in a Windows backup.
+Use **Diary**, **Food**, **Health**, or **Trends** in the bottom bar. The app remembers your last tab and selected diary date. Choose **Today** in Diary to follow the current date. The **+** menu shows the date and offers **Find food**, **Scan barcode**, **Log water**, and **Add a check-in**.
+
+The diary compares the selected day's calories and macros with your saved targets. The calorie ring and macro bars show an empty track when a target or complete data is missing. When some entries are missing a nutrient, the diary shows the known subtotal and how many entries contribute to it. Tap the date to open the calendar. Dots mark days with food logged. Use **+ Add** beside a meal to preselect that meal and date, including meals named in a Windows backup.
+
+Tap **Log water** in Diary or the **+** menu. Add 250 mL, 500 mL, or a custom amount. You can edit or remove each entry. Use **Set goal** or **Edit goal** to enter your own daily water goal. Save a blank goal to clear it. **Trends** shows water amounts for the dates with entries and their seven-day total.
+
+Choose **Diary → ⋮ → Diary streak** to show or hide your current and longest streaks on Today. Each date with food logged earns one day, including imported dates. Yesterday's streak can still be extended today.
 
 Open **⋮ → Themes** to choose among the ten CalorieContext brand colours. Dark Plum is the default. The selected palette updates the app, the centered splash logo, and the adaptive Android launcher icon. The app follows Android's Light and Dark settings. Some launchers may require adding the new app icon to the home screen again after a palette change.
 
-Open **Trends** in the diary for the seven days ending on the selected date. Tap a day in the calorie chart to open it in the diary. A dashed line marks your current calorie target when set. Empty days leave a gap, a dot shows a recorded zero, and an outline marks a known subtotal when some calorie values are missing. The calorie and macro averages show how many logged days had complete totals for each nutrient.
+Open **Trends** for the seven days ending on the selected date. Tap a day in the calorie chart to open it in the diary. A dashed line marks your current calorie target when set. Empty days leave a gap, a dot shows a recorded zero, and an outline marks a known subtotal when some calorie values are missing. The calorie and macro averages show how many logged days had complete totals for each nutrient.
 
-Open **⋮ → Check-ins** from the food diary. Choose a date to record a weight in kg or lb and add activities with a name and duration in minutes. You can edit or remove individual records. In **Trends**, **Weight & activity** lists recorded weights in the most recent measurement's unit for that week and shows recorded activity minutes by date and for the week.
+Open **+ → Add a check-in** or **Health → Check-ins**. Choose a date to record a weight in kg or lb and add activities with a name and duration in minutes. You can edit or remove individual records. In **Trends**, **Weight & activity** lists recorded weights in the most recent measurement's unit for that week and shows recorded activity minutes by date and for the week.
 
 Open **⋮ → Meal planner** from the food diary. Pick a date and add individual foods or saved meals. Draft changes save automatically, and dots in the plan calendar mark dates with drafts. Projected totals combine draft foods with foods already in the diary and show coverage when a nutrient is missing. Tap **Add plan to diary** to move that draft into individually editable entries for the selected date.
 
-Tap **Save** beside a logged meal to capture its foods, portions, and recorded nutrition under one name. Open **Saved meals** from the diary or **Add food**, pick a saved meal, and choose where to add it on the selected date. Each food becomes a separate, editable diary entry.
+Tap **Save** beside a logged meal to capture its foods, portions, and recorded nutrition under one name. Open **Saved meals** from Food or the diary's **⋮** menu, pick a saved meal, and choose where to add it on the selected date. Each food becomes a separate, editable diary entry.
 
 In **Add food**, **Recent** lists foods from your diary with the last recorded portion. Pick one to reuse its amount. The general **Add food** button also prefills the food's last meal. Choose **All foods** to search the USDA catalog. A portion recorded in grams can be resized. Manual foods and imported servings without grams open with their saved amounts. The calorie preview shows the portion and the projected total for the selected diary date. If some entries lack calories, it shows a known subtotal and the number of entries included.
 
-Open **Add food → Barcode** to scan a package or enter its barcode number. For a new barcode, enter and save the package's per-serving nutrition. On later lookups, choose how many servings to log. Barcode lookup uses the labels saved on your device. Editing a label updates future portions, and earlier diary entries keep the nutrition recorded when you logged them.
+Open **Food → Barcode** to scan a package or enter its barcode number. **+ → Scan barcode** goes directly to the scanner when the camera is available. For a new barcode, enter and save the package's per-serving nutrition. On later lookups, choose how many servings to log. Barcode lookup uses the labels saved on your device. Editing a label updates future portions, and earlier diary entries keep the nutrition recorded when you logged them.
 
 Choose a catalog food to see its Nutrition Facts. The mobile label uses the desktop section colors, puts amounts beside their nutrient names, and shades the % Daily Value column. The amounts update with the portion and are recorded when you log the food. Earlier diary entries display their saved amounts. A dash means an amount is unavailable. [FDA Daily Values](https://www.fda.gov/food/nutrition-facts-label/daily-value-nutrition-and-supplement-facts-labels)
 
-Open **Profile → Set up profile** from the food diary for guided setup. Daily targets start with any saved values, including targets imported from Windows. Choose your Health Advisor checks on the next screen, then review and save both sections together. **Set up later** leaves your saved settings intact. You can still use **Edit** on either Profile card to change one section.
+Open **Health → Profile → Set up profile** for guided setup. Daily targets start with any saved values, including targets imported from Windows. Choose your Health Advisor checks on the next screen, then review and save both sections together. **Set up later** leaves your saved settings intact. You can still use **Edit** on either Profile card to change one section.
 
-Edit **Health Advisor** in Profile or from the diary's **⋮** menu to turn on sodium or saturated fat checks and optionally enter a daily target for each. In food details, **Why?** shows the logged amount, the selected portion, and the projected total for that diary date. When some entries have missing amounts, the check shows a known subtotal and how many entries include that nutrient.
+**Health** shows the selected date's diary summary with nutrient coverage and seven days of food and check-in history. Open a history date in the diary or use the Health calendar to find a different week. Choose **Edit checks** to turn on sodium or saturated fat checks and optionally enter a daily target for each. In food details, **Why?** shows the logged amount, the selected portion, and the projected total for that diary date. When some entries have missing amounts, the check shows a known subtotal and how many entries include that nutrient.
 
 Turn on **Meal carb checks** in Health Advisor to see how much total carbohydrate a food or saved meal adds to the selected meal or snack. You can enter a separate carb target per meal or snack. Use **Why?** to see the calculation and which logged entries contribute to the total.
 
 On Windows, use **File → Backup and restore → Create backup**. Copy the ZIP to the Android device and open **⋮ → Import Windows backup** from the food diary. Review the date range and counts, then choose whether to include calorie, protein, carb, and fat targets. The import adds food diary entries and skips entries already imported from Windows.
 
-To make an Android backup, open **⋮ → Export Android backup** from the food diary. Tap **Save backup ZIP** and choose a folder in Android's file picker. The ZIP contains a copy of your Android diary, targets, Health Advisor settings, saved meals, meal drafts, barcode labels, and weight and activity check-ins.
+To make an Android backup, open **⋮ → Export Android backup** from the food diary. Tap **Save backup ZIP** and choose a folder in Android's file picker. The ZIP contains a copy of your Android diary, targets, Health Advisor settings, saved meals, meal drafts, barcode labels, weight and activity check-ins, water entries and goal, and the diary streak setting.
 
-To use that ZIP on a new phone or after a reinstall, open **⋮ → Restore Android backup**. Choose the ZIP and review its saved date, diary date range, and record counts. Confirm to replace the diary and saved settings with the backup. If this device already has data, choose a folder for the recovery ZIP before the restore starts. You can open that recovery ZIP through the same restore screen.
+To use that ZIP on a new phone or after a reinstall, open **⋮ → Restore Android backup**. Earlier Android ZIPs are supported. Choose the ZIP and review its saved date, diary date range, and record counts. Confirm to replace the diary and saved settings with the backup. If this device already has data, choose a folder for the recovery ZIP before the restore starts. You can open that recovery ZIP through the same restore screen.
 
 Use a .NET 10 SDK with the `maui-android` workload, Android SDK platform 36, and JDK 21. Open [CalorieContext.Mobile.csproj](src/CalorieContext.Mobile/CalorieContext.Mobile.csproj) in Visual Studio, or build it from the repository root.
 

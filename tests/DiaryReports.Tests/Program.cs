@@ -304,5 +304,6 @@ MobileProductChecks.Run();
 MobileTrendChecks.Run();
 await MobileMealPlanChecks.RunAsync();
 MobileCheckInChecks.Run();
+MobileDailyOverviewChecks.Run();
 MobileBackupExportChecks.Run();
 MobileBackupRestoreChecks.Run();

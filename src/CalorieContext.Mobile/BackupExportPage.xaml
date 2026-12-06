@@ -14,6 +14,7 @@
                     <Label Text="Food diary and nutrition targets" />
                     <Label Text="Saved meals, meal drafts, and barcode labels" />
                     <Label Text="Health Advisor settings, weight, and activity" />
+                    <Label Text="Water entries, daily water goal, and diary streak setting" />
                 </VerticalStackLayout>
             </Border>
             <Button x:Name="SaveButton" Text="Save backup ZIP" AutomationId="SaveBackupZip" Clicked="SaveClicked" />

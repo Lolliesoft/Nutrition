@@ -17,26 +17,21 @@
         <ToolbarItem Text="Import Windows backup" Order="Secondary" Clicked="ImportBackupClicked" />
         <ToolbarItem Text="Export Android backup" Order="Secondary" Clicked="ExportBackupClicked" />
         <ToolbarItem Text="Restore Android backup" Order="Secondary" Clicked="RestoreBackupClicked" />
-        <ToolbarItem Text="Health Advisor" Order="Secondary" Clicked="HealthAdvisorClicked" />
         <ToolbarItem Text="Meal planner" Order="Secondary" Clicked="MealPlannerClicked" />
-        <ToolbarItem Text="Check-ins" Order="Secondary" Clicked="CheckInsClicked" />
+        <ToolbarItem Text="Saved meals" Order="Secondary" Clicked="SavedMealsClicked" />
+        <ToolbarItem Text="Diary streak" Order="Secondary" Clicked="StreakClicked" />
     </ContentPage.ToolbarItems>
 
-    <Grid RowDefinitions="Auto,*,Auto" Padding="20,8,20,12" RowSpacing="10">
+    <Grid RowDefinitions="Auto,*" Padding="20,8,20,8" RowSpacing="10">
         <VerticalStackLayout Spacing="4">
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
-                <Label Text="Food diary" FontSize="30" FontAttributes="Bold" VerticalOptions="Center"
-                       SemanticProperties.HeadingLevel="Level1" />
-                <Button Grid.Column="1" Text="Trends" AutomationId="OpenTrends" Clicked="TrendsClicked"
-                        Style="{StaticResource SecondaryButton}" Padding="6,0" />
-                <Button Grid.Column="2" Text="Profile" AutomationId="OpenProfile" Clicked="ProfileClicked"
-                        Style="{StaticResource SecondaryButton}" Padding="8,0" />
-            </Grid>
+            <Label x:Name="DiaryHeading" Text="Today" AutomationId="DiaryHeading" FontSize="30" FontAttributes="Bold"
+                   SemanticProperties.HeadingLevel="Level1" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                 <Button x:Name="DateButton" AutomationId="DiaryDate" Clicked="CalendarClicked" HorizontalOptions="Start"
                         Padding="12,0" Style="{StaticResource SecondaryButton}"
                         BackgroundColor="{DynamicResource AccentSurface}" />
-                <Button Grid.Column="1" Text="Today" Style="{StaticResource SecondaryButton}" Clicked="TodayClicked" />
+                <Button x:Name="TodayButton" Grid.Column="1" Text="Today" AutomationId="OpenToday"
+                        Style="{StaticResource SecondaryButton}" Clicked="TodayClicked" IsVisible="False" />
             </Grid>
         </VerticalStackLayout>
 
@@ -44,6 +39,19 @@
             <CollectionView.Header>
                 <VerticalStackLayout Spacing="10" Margin="0,0,0,4">
                     <local:DiaryProgressView x:Name="Progress" />
+                    <Border x:Name="WaterCard" IsVisible="False" Padding="12,4" StrokeShape="RoundRectangle 14"
+                            StrokeThickness="0" BackgroundColor="{DynamicResource WaterSurface}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <VerticalStackLayout VerticalOptions="Center" Spacing="2">
+                                <Label Text="Water" FontAttributes="Bold" />
+                                <Label x:Name="WaterTotal" AutomationId="DiaryWaterTotal" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1" Text="Log water" AutomationId="OpenDiaryWater" Clicked="WaterClicked"
+                                    TextColor="{DynamicResource WaterAccent}" Style="{StaticResource SecondaryButton}" Padding="8,0" />
+                        </Grid>
+                    </Border>
+                    <Label x:Name="StreakSummary" AutomationId="DiaryStreakSummary" IsVisible="False"
+                           TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
                     <Label x:Name="DiaryStatus" Style="{StaticResource Caption}" IsVisible="False" />
                 </VerticalStackLayout>
             </CollectionView.Header>
@@ -83,10 +91,5 @@
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
-        <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8">
-            <Button Text="Saved meals" AutomationId="OpenSavedMeals" Clicked="SavedMealsClicked"
-                    Style="{StaticResource SecondaryButton}" />
-            <Button Grid.Column="1" Text="Add food" AutomationId="AddFood" Clicked="AddFoodClicked" />
-        </Grid>
     </Grid>
 </ContentPage>

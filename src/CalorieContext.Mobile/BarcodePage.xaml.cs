@@ -61,9 +61,11 @@ public partial class BarcodePage : ContentPage
         }
     }
 
-    private async void ScanClicked(object? sender, EventArgs e)
+    private async void ScanClicked(object? sender, EventArgs e) => await BeginScanAsync();
+
+    internal async Task BeginScanAsync()
     {
-        if (busy)
+        if (busy || !IsTopPage)
             return;
         BarcodeInput.Unfocus();
         if (!ZXing.Net.Maui.BarcodeScanning.IsSupported)

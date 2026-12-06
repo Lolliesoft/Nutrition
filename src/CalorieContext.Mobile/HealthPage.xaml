@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.HealthPage"
+             Title="Health">
+    <ContentPage.Resources>
+        <Style x:Key="HealthCard" TargetType="Border">
+            <Setter Property="Padding" Value="14" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 14" />
+            <Setter Property="Stroke" Value="{DynamicResource CardStroke}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource CardSurface}" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid RowDefinitions="Auto,*" Padding="20,10,20,8" RowSpacing="10">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <Button x:Name="DateButton" AutomationId="HealthDate" Clicked="DateClicked" HorizontalOptions="Start"
+                    Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" Padding="10,0" />
+            <Button Grid.Column="1" Text="Profile" AutomationId="OpenProfile" Clicked="ProfileClicked"
+                    Style="{StaticResource SecondaryButton}" Padding="8,0" />
+        </Grid>
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="12">
+                <Label x:Name="Status" Text="Loading health summary…" Style="{StaticResource Caption}" />
+                <Border x:Name="SummaryCard" Style="{StaticResource HealthCard}" IsVisible="False">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Diary summary" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                        <Label x:Name="FoodCount" AutomationId="HealthFoodCount" Style="{StaticResource Caption}" />
+                        <VerticalStackLayout x:Name="Nutrients" Spacing="10">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="local:HealthNutrientRow">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                        <VerticalStackLayout Spacing="1">
+                                            <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                            <Label Text="{Binding Coverage}" Style="{StaticResource Caption}" />
+                                            <Label Text="{Binding Target}" IsVisible="{Binding HasTarget}" Style="{StaticResource Caption}" />
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="1" Text="{Binding Amount}" FontAttributes="Bold"
+                                               HorizontalTextAlignment="End" VerticalOptions="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource HealthCard}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Health Advisor" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                        <Label Text="Choose sodium, saturated fat, and meal carb checks." Style="{StaticResource Caption}" />
+                        <Button x:Name="AdvisorButton" Text="Edit checks" AutomationId="OpenHealthAdvisor"
+                                Clicked="AdvisorClicked" HorizontalOptions="Start" Style="{StaticResource SecondaryButton}" Padding="6,0" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border x:Name="HistoryCard" Style="{StaticResource HealthCard}" IsVisible="False">
+                    <VerticalStackLayout Spacing="7">
+                        <Label Text="Food &amp; check-in history" FontSize="19" FontAttributes="Bold"
+                               SemanticProperties.HeadingLevel="Level2" />
+                        <Label x:Name="HistoryRange" AutomationId="HealthHistoryRange" Style="{StaticResource Caption}" />
+                        <Label x:Name="EmptyHistory" Text="No food or check-ins recorded in this period."
+                               Style="{StaticResource Caption}" IsVisible="False" />
+                        <VerticalStackLayout x:Name="History" Spacing="7">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="local:HealthHistoryDay">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                            <Label Text="{Binding Date}" FontAttributes="Bold" />
+                                            <Label Text="{Binding Summary}" Style="{StaticResource Caption}" />
+                                        </VerticalStackLayout>
+                                        <Button Grid.Column="1" Text="Diary" AutomationId="OpenHealthHistoryDay"
+                                                Style="{StaticResource SecondaryButton}" Padding="8,0" Clicked="HistoryDayClicked"
+                                                SemanticProperties.Description="{Binding OpenDescription}" CommandParameter="{Binding .}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                        <Button Text="Check-ins" AutomationId="OpenCheckIns" Clicked="CheckInsClicked"
+                                HorizontalOptions="Start" Style="{StaticResource SecondaryButton}" Padding="6,0" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>
