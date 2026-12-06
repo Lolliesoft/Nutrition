@@ -163,6 +163,21 @@ public partial class DiaryPage : ContentPage
         }
     }
 
+    private async void ThemesClicked(object? sender, EventArgs e)
+    {
+        if (opening || Application.Current is not App app)
+            return;
+        opening = true;
+        try
+        {
+            await Navigation.PushAsync(new ThemesPage(app));
+        }
+        finally
+        {
+            opening = false;
+        }
+    }
+
     private async void ImportBackupClicked(object? sender, EventArgs e)
     {
         if (opening)

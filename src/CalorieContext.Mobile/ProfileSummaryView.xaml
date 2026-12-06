@@ -4,9 +4,9 @@
              x:Class="CalorieContext.Mobile.ProfileSummaryView">
     <ContentView.Resources>
         <Style x:Key="ProfileCard" TargetType="Border">
-            <Setter Property="Stroke" Value="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}" />
+            <Setter Property="Stroke" Value="{DynamicResource CardStroke}" />
             <Setter Property="StrokeShape" Value="RoundRectangle 18" />
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark=#2A202B}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource CardSurface}" />
             <Setter Property="Padding" Value="16,10,16,16" />
         </Style>
     </ContentView.Resources>

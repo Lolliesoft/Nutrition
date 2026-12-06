@@ -6,8 +6,9 @@ internal readonly record struct DiaryProgress(LoggedNutrient Logged, double? Tar
 
     internal double? Remaining => Target - ComparableTotal;
 
-    private double? ComparableTotal => Logged.IsComplete && Target is double target && double.IsFinite(target) && target > 0
-        ? Logged.Subtotal : null;
+    internal bool HasTarget => Target is double target && double.IsFinite(target) && target > 0;
+
+    private double? ComparableTotal => Logged.IsComplete && HasTarget ? Logged.Subtotal : null;
 }
 
 internal sealed record DiaryDaySummary(IReadOnlyList<DiaryMeal> Meals, DiaryProgress Calories, DiaryProgress Protein,

@@ -14,8 +14,8 @@
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="local:SavedMeal">
                     <Border Margin="0,0,0,8" Padding="14,10" StrokeShape="RoundRectangle 14"
-                            Stroke="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}"
-                            BackgroundColor="{AppThemeBinding Light=White, Dark=#2A202B}">
+                            Stroke="{DynamicResource CardStroke}"
+                            BackgroundColor="{DynamicResource CardSurface}">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinimumHeightRequest="46">
                             <VerticalStackLayout Spacing="4" VerticalOptions="Center">
                                 <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="18" />

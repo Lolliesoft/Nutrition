@@ -6,8 +6,8 @@
     <ScrollView>
         <VerticalStackLayout Padding="20,14,20,12" Spacing="16">
             <Border Padding="16" StrokeShape="RoundRectangle 16"
-                    Stroke="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}"
-                    BackgroundColor="{AppThemeBinding Light=White, Dark=#2A202B}">
+                    Stroke="{DynamicResource CardStroke}"
+                    BackgroundColor="{DynamicResource CardSurface}">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Included in your backup" FontAttributes="Bold" FontSize="20"
                            SemanticProperties.HeadingLevel="Level1" />

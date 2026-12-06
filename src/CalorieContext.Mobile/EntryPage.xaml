@@ -5,7 +5,7 @@
              x:Class="CalorieContext.Mobile.EntryPage">
     <ContentPage.Resources>
         <Style x:Key="PortionShortcut" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
             <Setter Property="FontSize" Value="14" />
             <Setter Property="MinimumHeightRequest" Value="44" />
         </Style>
@@ -58,7 +58,7 @@
                     </Grid>
                 </Border>
                 <Border x:Name="HealthChecks" IsVisible="False"
-                        BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" StrokeThickness="0"
+                        BackgroundColor="{DynamicResource AccentSurface}" StrokeThickness="0"
                         StrokeShape="RoundRectangle 14" Padding="14,8">
                     <VerticalStackLayout x:Name="HealthCheckRows">
                         <Label Text="Health checks" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />

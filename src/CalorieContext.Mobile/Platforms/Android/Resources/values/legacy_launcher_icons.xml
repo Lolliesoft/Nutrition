@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 7 uses the same art without an adaptive mask. -->
+    <item name="launcher_dark_plum" type="drawable">@drawable/brand_dark_plum</item>
+    <item name="launcher_soft_blush" type="drawable">@drawable/brand_soft_blush</item>
+    <item name="launcher_deep_teal" type="drawable">@drawable/brand_deep_teal</item>
+    <item name="launcher_midnight_blue" type="drawable">@drawable/brand_midnight_blue</item>
+    <item name="launcher_royal_purple" type="drawable">@drawable/brand_royal_purple</item>
+    <item name="launcher_forest_green" type="drawable">@drawable/brand_forest_green</item>
+    <item name="launcher_sage_cream" type="drawable">@drawable/brand_sage_cream</item>
+    <item name="launcher_charcoal_gold" type="drawable">@drawable/brand_charcoal_gold</item>
+    <item name="launcher_ocean_blue" type="drawable">@drawable/brand_ocean_blue</item>
+    <item name="launcher_terracotta" type="drawable">@drawable/brand_terracotta</item>
+</resources>

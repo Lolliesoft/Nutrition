@@ -16,7 +16,7 @@
 
                 <VerticalStackLayout x:Name="Review" IsVisible="False" Spacing="12">
                     <Label x:Name="FileName" Style="{StaticResource Caption}" LineBreakMode="WordWrap" />
-                    <Border BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}"
+                    <Border BackgroundColor="{DynamicResource AccentSurface}"
                             StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
                         <VerticalStackLayout Spacing="8">
                             <Label Text="Diary entries" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
@@ -33,7 +33,7 @@
                             </Grid>
                         </VerticalStackLayout>
                     </Border>
-                    <Border BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}"
+                    <Border BackgroundColor="{DynamicResource AccentSurface}"
                             StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
                         <VerticalStackLayout Spacing="8">
                             <Label Text="Nutrition targets" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />

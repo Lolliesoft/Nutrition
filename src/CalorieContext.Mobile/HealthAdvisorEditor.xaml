@@ -4,7 +4,7 @@
              x:Class="CalorieContext.Mobile.HealthAdvisorEditor">
     <ContentView.Resources>
         <Style x:Key="AdvisorCheckCard" TargetType="Border">
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
             <Setter Property="StrokeThickness" Value="0" />
             <Setter Property="StrokeShape" Value="RoundRectangle 16" />
             <Setter Property="Padding" Value="14,10" />
@@ -20,7 +20,7 @@
                 </VerticalStackLayout>
                 <Switch x:Name="SodiumSwitch" Grid.Column="1" VerticalOptions="Center"
                         AutomationId="SodiumChecksEnabled" SemanticProperties.Description="Enable sodium checks"
-                        OnColor="{AppThemeBinding Light={StaticResource Plum}, Dark={StaticResource Blush}}" />
+                        OnColor="{DynamicResource Accent}" />
             </Grid>
         </Border>
         <VerticalStackLayout x:Name="SodiumTargetField" Spacing="4">
@@ -37,7 +37,7 @@
                 </VerticalStackLayout>
                 <Switch x:Name="SaturatedFatSwitch" Grid.Column="1" VerticalOptions="Center"
                         AutomationId="SaturatedFatChecksEnabled" SemanticProperties.Description="Enable saturated fat checks"
-                        OnColor="{AppThemeBinding Light={StaticResource Plum}, Dark={StaticResource Blush}}" />
+                        OnColor="{DynamicResource Accent}" />
             </Grid>
         </Border>
         <VerticalStackLayout x:Name="SaturatedFatTargetField" Spacing="4">
@@ -54,7 +54,7 @@
                 </VerticalStackLayout>
                 <Switch x:Name="MealCarbsSwitch" Grid.Column="1" VerticalOptions="Center"
                         AutomationId="MealCarbChecksEnabled" SemanticProperties.Description="Enable meal carb checks"
-                        OnColor="{AppThemeBinding Light={StaticResource Plum}, Dark={StaticResource Blush}}" />
+                        OnColor="{DynamicResource Accent}" />
             </Grid>
         </Border>
         <VerticalStackLayout x:Name="MealCarbTargetField" Spacing="4">

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_splash">#FFF7E6</color>
+
+    <color name="brand_dark_plum">#590632</color>
+    <color name="brand_dark_plum_ring">#FFB4C1</color>
+    <color name="brand_dark_plum_primary">#FFF7E6</color>
+
+    <color name="brand_soft_blush">#F9CED3</color>
+    <color name="brand_soft_blush_ring">#792347</color>
+    <color name="brand_soft_blush_primary">#590632</color>
+    <color name="brand_soft_blush_leaf">#A64C70</color>
+
+    <color name="brand_deep_teal">#064C48</color>
+    <color name="brand_deep_teal_ring">#95DFC9</color>
+    <color name="brand_deep_teal_primary">#FFF7E6</color>
+
+    <color name="brand_midnight_blue">#17345C</color>
+    <color name="brand_midnight_blue_ring">#88C8EF</color>
+    <color name="brand_midnight_blue_primary">#FFFFFF</color>
+
+    <color name="brand_royal_purple">#493267</color>
+    <color name="brand_royal_purple_ring">#D0B6EE</color>
+    <color name="brand_royal_purple_primary">#FFF7E6</color>
+
+    <color name="brand_forest_green">#294936</color>
+    <color name="brand_forest_green_ring">#BAD5A5</color>
+    <color name="brand_forest_green_primary">#FFF9ED</color>
+
+    <color name="brand_sage_cream">#FFF5DE</color>
+    <color name="brand_sage_cream_ring">#81996D</color>
+    <color name="brand_sage_cream_primary">#38553C</color>
+    <color name="brand_sage_cream_leaf">#9B9567</color>
+
+    <color name="brand_charcoal_gold">#25272C</color>
+    <color name="brand_charcoal_gold_ring">#D8B471</color>
+    <color name="brand_charcoal_gold_primary">#FFF5E2</color>
+
+    <color name="brand_ocean_blue">#104C69</color>
+    <color name="brand_ocean_blue_ring">#6EDDD7</color>
+    <color name="brand_ocean_blue_primary">#FFFFFF</color>
+
+    <color name="brand_terracotta">#984D3E</color>
+    <color name="brand_terracotta_ring">#F4BE9F</color>
+    <color name="brand_terracotta_primary">#FFF4DF</color>
+</resources>

@@ -4,5 +4,85 @@
   <uses-feature android:name="android.hardware.camera" android:required="false" />
   <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
   <application android:allowBackup="false" android:supportsRtl="true"
-               android:icon="@mipmap/caloriecontext_icon" android:roundIcon="@mipmap/caloriecontext_icon_round" />
+               android:icon="@drawable/launcher_dark_plum" android:roundIcon="@drawable/launcher_dark_plum">
+    <!-- The target must precede its launcher aliases. The default retains the original component name. -->
+    <activity android:name="com.lolliesoft.caloriecontext.MainActivity"
+              android:configChanges="density|orientation|smallestScreenSize|screenLayout|screenSize|uiMode"
+              android:exported="true"
+              android:launchMode="singleTop" android:theme="@style/CalorieContextTheme" />
+    <activity android:name="com.lolliesoft.caloriecontext.LauncherActivity"
+              android:exported="false" android:noHistory="true" android:excludeFromRecents="true"
+              android:taskAffinity="com.lolliesoft.caloriecontext.launcher"
+              android:theme="@android:style/Theme.NoDisplay" />
+    <activity-alias android:name="crc64206274a52335acc2.MainActivity" android:targetActivity="com.lolliesoft.caloriecontext.LauncherActivity"
+                    android:icon="@drawable/launcher_dark_plum" android:enabled="true" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".launcher.soft_blush" android:targetActivity="com.lolliesoft.caloriecontext.LauncherActivity"
+                    android:icon="@drawable/launcher_soft_blush" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".launcher.deep_teal" android:targetActivity="com.lolliesoft.caloriecontext.LauncherActivity"
+                    android:icon="@drawable/launcher_deep_teal" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".launcher.midnight_blue" android:targetActivity="com.lolliesoft.caloriecontext.LauncherActivity"
+                    android:icon="@drawable/launcher_midnight_blue" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".launcher.royal_purple" android:targetActivity="com.lolliesoft.caloriecontext.LauncherActivity"
+                    android:icon="@drawable/launcher_royal_purple" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".launcher.forest_green" android:targetActivity="com.lolliesoft.caloriecontext.LauncherActivity"
+                    android:icon="@drawable/launcher_forest_green" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".launcher.sage_cream" android:targetActivity="com.lolliesoft.caloriecontext.LauncherActivity"
+                    android:icon="@drawable/launcher_sage_cream" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".launcher.charcoal_gold" android:targetActivity="com.lolliesoft.caloriecontext.LauncherActivity"
+                    android:icon="@drawable/launcher_charcoal_gold" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".launcher.ocean_blue" android:targetActivity="com.lolliesoft.caloriecontext.LauncherActivity"
+                    android:icon="@drawable/launcher_ocean_blue" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".launcher.terracotta" android:targetActivity="com.lolliesoft.caloriecontext.LauncherActivity"
+                    android:icon="@drawable/launcher_terracotta" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+  </application>
 </manifest>

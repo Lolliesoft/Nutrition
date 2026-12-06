@@ -25,27 +25,33 @@ public partial class DiaryProgressView : ContentView
         SetNote(CaloriesTarget, TargetNote(calories?.Target, "kcal"));
         SetNote(CaloriesCoverage, CoverageNote(calories));
         var balance = calories?.Remaining;
-        CalorieRing.IsVisible = balance.HasValue;
-        if (balance is double remaining)
+        CalorieRing.IsVisible = calories.HasValue;
+        CaloriesRemaining.IsVisible = balance.HasValue;
+        CaloriesRemaining.Text = balance is double remaining ? $"{Math.Abs(remaining):0.#}" : null;
+        RemainingCaption.Text = balance switch
         {
-            CaloriesRemaining.Text = $"{Math.Abs(remaining):0.#}";
-            RemainingCaption.Text = remaining < 0 ? "kcal over" : "kcal left";
-            ring.Fraction = calories!.Value.Fraction!.Value;
-            ring.OverTarget = remaining < 0;
-            RingCanvas.Invalidate();
-        }
+            < 0 => "kcal over",
+            not null => "kcal left",
+            _ when calories is { HasTarget: true } => "Partial data",
+            _ => "No target"
+        };
+        ring.Fraction = calories?.Fraction ?? 0;
+        ring.OverTarget = balance < 0;
+        RingCanvas.Invalidate();
 
-        ShowMacro(ProteinTotal, ProteinNote, ProteinBar, day?.Protein);
-        ShowMacro(CarbsTotal, CarbsNote, CarbsBar, day?.Carbs);
-        ShowMacro(FatTotal, FatNote, FatBar, day?.Fat);
+        ShowMacro(ProteinTotal, ProteinNote, ProteinBar, ProteinFill, day?.Protein);
+        ShowMacro(CarbsTotal, CarbsNote, CarbsBar, CarbsFill, day?.Carbs);
+        ShowMacro(FatTotal, FatNote, FatBar, FatFill, day?.Fat);
     }
 
-    private static void ShowMacro(Label value, Label note, ProgressBar bar, DiaryProgress? metric)
+    private static void ShowMacro(Label value, Label note, Grid bar, BoxView fill, DiaryProgress? metric)
     {
         value.Text = Nutrition.FormatGrams(metric?.Logged.Subtotal);
-        double? fraction = metric?.Fraction;
-        bar.IsVisible = fraction.HasValue;
-        bar.Progress = fraction.GetValueOrDefault();
+        double fraction = Math.Clamp(metric?.Fraction ?? 0, 0, 1);
+        bar.IsVisible = metric.HasValue;
+        fill.IsVisible = fraction > 0;
+        bar.ColumnDefinitions[0].Width = new GridLength(fraction, GridUnitType.Star);
+        bar.ColumnDefinitions[1].Width = new GridLength(1 - fraction, GridUnitType.Star);
         var notes = new[] { CoverageNote(metric), TargetNote(metric?.Target, "g") };
         SetNote(note, string.Join('\n', notes.OfType<string>()));
     }
@@ -64,7 +70,7 @@ public partial class DiaryProgressView : ContentView
 
     private sealed class ProgressRing : IDrawable
     {
-        private static readonly Color Track = Color.FromArgb("#38948197");
+        private static readonly Color Track = Color.FromArgb("#608A8690");
         private static readonly Color Fill = Color.FromArgb("#668971");
         private static readonly Color Over = Color.FromArgb("#BC7451");
 

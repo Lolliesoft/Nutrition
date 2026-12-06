@@ -13,8 +13,8 @@
                 <Label x:Name="MealName" FontSize="25" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
                 <Label x:Name="Status" Text="Loading saved meal…" Style="{StaticResource Caption}" />
                 <Border x:Name="DestinationCard" IsVisible="False" StrokeShape="RoundRectangle 14" Padding="14,10"
-                        Stroke="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}"
-                        BackgroundColor="{AppThemeBinding Light=White, Dark=#2A202B}">
+                        Stroke="{DynamicResource CardStroke}"
+                        BackgroundColor="{DynamicResource CardSurface}">
                     <VerticalStackLayout Spacing="6">
                         <Label x:Name="DiaryDate" AutomationId="SavedMealDate" Style="{StaticResource Caption}" />
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
@@ -26,7 +26,7 @@
                         <Label x:Name="TotalCalories" FontAttributes="Bold" />
                     </VerticalStackLayout>
                 </Border>
-                <Border x:Name="AdvisorCard" IsVisible="False" BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}"
+                <Border x:Name="AdvisorCard" IsVisible="False" BackgroundColor="{DynamicResource AccentSurface}"
                         StrokeThickness="0" StrokeShape="RoundRectangle 14" Padding="14,8">
                     <VerticalStackLayout x:Name="AdvisorRows" Spacing="4">
                         <Label Text="Health Advisor" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />

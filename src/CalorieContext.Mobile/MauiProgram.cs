@@ -10,12 +10,15 @@ public static class MauiProgram
     {
         var app = MauiApp.CreateBuilder().UseMauiApp<App>().UseBarcodeReader().Build();
 
-        ToolbarHandler.Mapper.AppendToMapping(nameof(Toolbar.ToolbarItems), (handler, view) =>
-        {
-            if (view is Toolbar { BarTextColor: { } textColor } && handler.PlatformView.OverflowIcon is { } icon)
-                icon.Mutate().SetTint(textColor.ToPlatform());
-        });
+        ToolbarHandler.Mapper.AppendToMapping(nameof(Toolbar.ToolbarItems), TintOverflow);
+        ToolbarHandler.Mapper.AppendToMapping(nameof(Toolbar.BarTextColor), TintOverflow);
 
         return app;
+    }
+
+    private static void TintOverflow(IToolbarHandler handler, IToolbar view)
+    {
+        if (view is Toolbar { BarTextColor: { } textColor } && handler.PlatformView.OverflowIcon is { } icon)
+            icon.Mutate().SetTint(textColor.ToPlatform());
     }
 }

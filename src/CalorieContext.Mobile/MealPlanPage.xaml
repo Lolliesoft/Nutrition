@@ -7,7 +7,7 @@
     <ContentPage.Resources>
         <Style x:Key="PlannerAction" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="Padding" Value="8,0" />
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
         </Style>
     </ContentPage.Resources>
     <Grid RowDefinitions="Auto,*,Auto" Padding="20,10,20,12" RowSpacing="10">
@@ -37,8 +37,8 @@
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="local:DiaryEntry">
                     <Border Margin="0,0,0,6" Padding="12,4,6,4" StrokeShape="RoundRectangle 14"
-                            Stroke="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}"
-                            BackgroundColor="{AppThemeBinding Light=White, Dark=#2A202B}">
+                            Stroke="{DynamicResource CardStroke}"
+                            BackgroundColor="{DynamicResource CardSurface}">
                         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                             <VerticalStackLayout Spacing="2" VerticalOptions="Center">
                                 <Label Text="{Binding Name}" FontAttributes="Bold" />

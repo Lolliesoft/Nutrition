@@ -6,10 +6,18 @@
         <Style x:Key="MetricNote" TargetType="Label" BasedOn="{StaticResource Caption}">
             <Setter Property="FontSize" Value="12" />
         </Style>
+        <Style x:Key="MacroBar" TargetType="Grid">
+            <Setter Property="HeightRequest" Value="5" />
+            <Setter Property="IsVisible" Value="False" />
+            <Setter Property="AutomationProperties.IsInAccessibleTree" Value="False" />
+        </Style>
+        <Style x:Key="MacroBarSegment" TargetType="BoxView">
+            <Setter Property="CornerRadius" Value="2.5" />
+        </Style>
     </ContentView.Resources>
     <Border Padding="16,14" StrokeShape="RoundRectangle 20"
-            Stroke="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}"
-            BackgroundColor="{AppThemeBinding Light=White, Dark=#2A202B}">
+            Stroke="{DynamicResource CardStroke}"
+            BackgroundColor="{DynamicResource CardSurface}">
         <VerticalStackLayout Spacing="14">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                 <VerticalStackLayout VerticalOptions="Center" Spacing="3">
@@ -27,27 +35,33 @@
                     </VerticalStackLayout>
                 </Grid>
             </Grid>
-            <BoxView HeightRequest="1" Color="{AppThemeBinding Light=#EEE6EC, Dark=#50404F}" />
+            <BoxView HeightRequest="1" Color="{DynamicResource Divider}" />
             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
                 <VerticalStackLayout Spacing="4">
                     <Label Text="Protein" Style="{StaticResource Caption}" />
                     <Label x:Name="ProteinTotal" AutomationId="ProteinTotal" Text="—" FontAttributes="Bold" />
-                    <ProgressBar x:Name="ProteinBar" IsVisible="False" AutomationProperties.IsInAccessibleTree="False"
-                                 ProgressColor="{AppThemeBinding Light=#507460, Dark=#9CC8A9}" />
+                    <Grid x:Name="ProteinBar" Style="{StaticResource MacroBar}" ColumnDefinitions="0,*">
+                        <BoxView Grid.ColumnSpan="2" Style="{StaticResource MacroBarSegment}" Color="{DynamicResource ProgressTrack}" />
+                        <BoxView x:Name="ProteinFill" Style="{StaticResource MacroBarSegment}" Color="{AppThemeBinding Light=#507460, Dark=#9CC8A9}" />
+                    </Grid>
                     <Label x:Name="ProteinNote" Style="{StaticResource MetricNote}" IsVisible="False" />
                 </VerticalStackLayout>
                 <VerticalStackLayout Grid.Column="1" Spacing="4">
                     <Label Text="Carbs" Style="{StaticResource Caption}" />
                     <Label x:Name="CarbsTotal" AutomationId="CarbsTotal" Text="—" FontAttributes="Bold" />
-                    <ProgressBar x:Name="CarbsBar" IsVisible="False" AutomationProperties.IsInAccessibleTree="False"
-                                 ProgressColor="{AppThemeBinding Light=#A66C22, Dark=#E7B873}" />
+                    <Grid x:Name="CarbsBar" Style="{StaticResource MacroBar}" ColumnDefinitions="0,*">
+                        <BoxView Grid.ColumnSpan="2" Style="{StaticResource MacroBarSegment}" Color="{DynamicResource ProgressTrack}" />
+                        <BoxView x:Name="CarbsFill" Style="{StaticResource MacroBarSegment}" Color="{AppThemeBinding Light=#A66C22, Dark=#E7B873}" />
+                    </Grid>
                     <Label x:Name="CarbsNote" Style="{StaticResource MetricNote}" IsVisible="False" />
                 </VerticalStackLayout>
                 <VerticalStackLayout Grid.Column="2" Spacing="4">
                     <Label Text="Fat" Style="{StaticResource Caption}" />
                     <Label x:Name="FatTotal" AutomationId="FatTotal" Text="—" FontAttributes="Bold" />
-                    <ProgressBar x:Name="FatBar" IsVisible="False" AutomationProperties.IsInAccessibleTree="False"
-                                 ProgressColor="{AppThemeBinding Light=#885685, Dark=#D4A8CD}" />
+                    <Grid x:Name="FatBar" Style="{StaticResource MacroBar}" ColumnDefinitions="0,*">
+                        <BoxView Grid.ColumnSpan="2" Style="{StaticResource MacroBarSegment}" Color="{DynamicResource ProgressTrack}" />
+                        <BoxView x:Name="FatFill" Style="{StaticResource MacroBarSegment}" Color="{AppThemeBinding Light=#885685, Dark=#D4A8CD}" />
+                    </Grid>
                     <Label x:Name="FatNote" Style="{StaticResource MetricNote}" IsVisible="False" />
                 </VerticalStackLayout>
             </Grid>

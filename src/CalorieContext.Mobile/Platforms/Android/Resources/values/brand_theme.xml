@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="CalorieContextTheme" parent="Maui.MainTheme.NoActionBar">
+        <item name="android:windowBackground">@color/brand_splash</item>
+        <item name="android:windowSplashScreenBackground">@color/brand_splash</item>
+        <!-- The diary activity displays the selected logo after its window is attached. -->
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/startup_blank</item>
+    </style>
+</resources>

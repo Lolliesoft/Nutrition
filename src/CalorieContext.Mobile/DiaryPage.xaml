@@ -4,7 +4,16 @@
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.DiaryPage"
              Title="CalorieContext">
+    <NavigationPage.TitleView>
+        <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+            <Image Source="{DynamicResource ToolbarLogo}" WidthRequest="28" HeightRequest="28"
+                   AutomationProperties.IsInAccessibleTree="False" />
+            <Label Text="CalorieContext" FontSize="20" VerticalOptions="Center"
+                   TextColor="{DynamicResource ToolbarText}" MaxLines="1" LineBreakMode="TailTruncation" />
+        </HorizontalStackLayout>
+    </NavigationPage.TitleView>
     <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Themes" Order="Secondary" Clicked="ThemesClicked" />
         <ToolbarItem Text="Import Windows backup" Order="Secondary" Clicked="ImportBackupClicked" />
         <ToolbarItem Text="Export Android backup" Order="Secondary" Clicked="ExportBackupClicked" />
         <ToolbarItem Text="Health Advisor" Order="Secondary" Clicked="HealthAdvisorClicked" />
@@ -25,7 +34,7 @@
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                 <Button x:Name="DateButton" AutomationId="DiaryDate" Clicked="CalendarClicked" HorizontalOptions="Start"
                         Padding="12,0" Style="{StaticResource SecondaryButton}"
-                        BackgroundColor="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" />
+                        BackgroundColor="{DynamicResource AccentSurface}" />
                 <Button Grid.Column="1" Text="Today" Style="{StaticResource SecondaryButton}" Clicked="TodayClicked" />
             </Grid>
         </VerticalStackLayout>
@@ -40,8 +49,8 @@
             <CollectionView.GroupHeaderTemplate>
                 <DataTemplate x:DataType="local:DiaryMeal">
                     <Border Margin="0,8,0,2" Padding="14,6,8,6" StrokeShape="RoundRectangle 14"
-                            Stroke="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}"
-                            BackgroundColor="{AppThemeBinding Light=White, Dark=#2A202B}">
+                            Stroke="{DynamicResource CardStroke}"
+                            BackgroundColor="{DynamicResource CardSurface}">
                         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
                             <VerticalStackLayout Spacing="2" VerticalOptions="Center">
                                 <Label Text="{Binding Name}" FontSize="18" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />

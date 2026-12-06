@@ -8,14 +8,14 @@
         <Style x:Key="TrendCard" TargetType="Border">
             <Setter Property="Padding" Value="14" />
             <Setter Property="StrokeShape" Value="RoundRectangle 18" />
-            <Setter Property="Stroke" Value="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}" />
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark=#2A202B}" />
+            <Setter Property="Stroke" Value="{DynamicResource CardStroke}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource CardSurface}" />
         </Style>
         <Style x:Key="WeekArrow" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="FontSize" Value="26" />
             <Setter Property="MinimumWidthRequest" Value="48" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
         </Style>
         <DataTemplate x:Key="CheckInTrendRow" x:DataType="local:TrendCheckInRow">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Padding="0,4">
@@ -92,7 +92,7 @@
                                                  BindableLayout.ItemTemplate="{StaticResource CheckInTrendRow}" />
                         </VerticalStackLayout>
                         <BoxView x:Name="CheckInDivider" HeightRequest="1"
-                                 Color="{AppThemeBinding Light=#EEE6EC, Dark=#50404F}" />
+                                 Color="{DynamicResource Divider}" />
                         <VerticalStackLayout x:Name="ActivityTrend" Spacing="6">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                 <Label Text="Activity" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level3" VerticalOptions="Center" />

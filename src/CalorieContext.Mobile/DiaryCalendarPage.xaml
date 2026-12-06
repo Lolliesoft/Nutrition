@@ -13,8 +13,8 @@
             <Setter Property="FontSize" Value="15" />
         </Style>
         <Style x:Key="SelectedCalendarDay" TargetType="Button" BasedOn="{StaticResource CalendarDay}">
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Plum}, Dark={StaticResource Blush}}" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light=White, Dark={StaticResource Plum}}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource Accent}" />
+            <Setter Property="TextColor" Value="{DynamicResource AccentText}" />
         </Style>
         <Style x:Key="DayMarker" TargetType="BoxView">
             <Setter Property="Color" Value="{AppThemeBinding Light=#507460, Dark=#9CC8A9}" />
@@ -29,8 +29,8 @@
     <ScrollView>
         <VerticalStackLayout Padding="16,16,16,12" Spacing="12">
             <Border Padding="8,8,8,10" StrokeShape="RoundRectangle 20"
-                    Stroke="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}"
-                    BackgroundColor="{AppThemeBinding Light=White, Dark=#2A202B}">
+                    Stroke="{DynamicResource CardStroke}"
+                    BackgroundColor="{DynamicResource CardSurface}">
                 <VerticalStackLayout Spacing="8">
                     <Grid ColumnDefinitions="48,*,48">
                         <Button x:Name="PreviousMonth" Text="‹" AutomationId="PreviousMonth" Style="{StaticResource MonthArrow}"

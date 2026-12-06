@@ -6,13 +6,13 @@
              Title="Add food">
     <ContentPage.Resources>
         <Style x:Key="FoodScope" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
             <Setter Property="FontSize" Value="14" />
             <Setter Property="MinimumHeightRequest" Value="44" />
         </Style>
         <Style x:Key="SelectedFoodScope" TargetType="Button" BasedOn="{StaticResource FoodScope}">
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource Plum}, Dark={StaticResource Blush}}" />
-            <Setter Property="TextColor" Value="{AppThemeBinding Light=White, Dark={StaticResource Plum}}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource Accent}" />
+            <Setter Property="TextColor" Value="{DynamicResource AccentText}" />
         </Style>
     </ContentPage.Resources>
     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Padding="20,12,20,12" RowSpacing="10">
@@ -35,8 +35,8 @@
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="local:FoodSearchResult">
                     <Border Margin="0,0,0,8" Padding="14,10" StrokeShape="RoundRectangle 12"
-                            Stroke="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}"
-                            BackgroundColor="{AppThemeBinding Light=White, Dark=#2A202B}">
+                            Stroke="{DynamicResource CardStroke}"
+                            BackgroundColor="{DynamicResource CardSurface}">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <VerticalStackLayout Spacing="3">
                                 <Label Text="{Binding Name}" FontAttributes="Bold" />

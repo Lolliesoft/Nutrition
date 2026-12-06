@@ -7,13 +7,13 @@
     <ContentPage.Resources>
         <Style x:Key="CheckInAction" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="Padding" Value="10,0" />
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
         </Style>
         <Style x:Key="CheckInCard" TargetType="Border">
             <Setter Property="Padding" Value="14" />
             <Setter Property="StrokeShape" Value="RoundRectangle 16" />
-            <Setter Property="Stroke" Value="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}" />
-            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark=#2A202B}" />
+            <Setter Property="Stroke" Value="{DynamicResource CardStroke}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource CardSurface}" />
         </Style>
     </ContentPage.Resources>
     <Grid RowDefinitions="Auto,*" Padding="20,10,20,12" RowSpacing="14">
