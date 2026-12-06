@@ -148,6 +148,21 @@ public partial class DiaryPage : ContentPage
         }
     }
 
+    private async void CheckInsClicked(object? sender, EventArgs e)
+    {
+        if (opening)
+            return;
+        opening = true;
+        try
+        {
+            await Navigation.PushAsync(new CheckInPage(diary, day));
+        }
+        finally
+        {
+            opening = false;
+        }
+    }
+
     private async void ImportBackupClicked(object? sender, EventArgs e)
     {
         if (opening)

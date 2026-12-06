@@ -25,11 +25,12 @@ internal sealed class DiaryWeek
     internal const int DaysInWeek = 7;
     internal static readonly DateOnly FirstWeekEnd = DateOnly.MinValue.AddDays(DaysInWeek - 1);
 
-    private DiaryWeek(TrendDay[] days, double? calorieTarget)
+    private DiaryWeek(TrendDay[] days, double? calorieTarget, WeekCheckIns checkIns)
     {
         Days = days;
         LoggedDays = days.Count(day => day.HasEntries);
         CalorieTarget = calorieTarget;
+        CheckIns = checkIns;
         Calories = Average(days, static day => day.Calories);
         Protein = Average(days, static day => day.Protein);
         Carbs = Average(days, static day => day.Carbs);
@@ -43,13 +44,14 @@ internal sealed class DiaryWeek
     internal TrendAverage Protein { get; }
     internal TrendAverage Carbs { get; }
     internal TrendAverage Fat { get; }
+    internal WeekCheckIns CheckIns { get; }
 
     internal static DateOnly ClampEnd(DateOnly date) => date < FirstWeekEnd ? FirstWeekEnd : date;
     internal static DateOnly FirstDay(DateOnly end) => ClampEnd(end).AddDays(1 - DaysInWeek);
     internal static DateOnly Shift(DateOnly end, int weeks) => DateOnly.FromDayNumber((int)
         Math.Clamp(end.DayNumber + (long)weeks * DaysInWeek, FirstWeekEnd.DayNumber, DateOnly.MaxValue.DayNumber));
 
-    internal static DiaryWeek Create(DateOnly end, IEnumerable<DiaryEntry> entries, DiaryTargets targets)
+    internal static DiaryWeek Create(DateOnly end, IEnumerable<DiaryEntry> entries, DiaryTargets targets, WeekCheckIns? checkIns = null)
     {
         var start = FirstDay(end);
         var byDay = entries.ToLookup(entry => entry.Day);
@@ -60,7 +62,7 @@ internal sealed class DiaryWeek
             days[index] = TrendDay.Create(date, byDay[date]);
         }
         double? target = targets.Calories is double amount && double.IsFinite(amount) && amount > 0 ? amount : null;
-        return new DiaryWeek(days, target);
+        return new DiaryWeek(days, target, checkIns ?? WeekCheckIns.Empty);
     }
 
     private static TrendAverage Average(IEnumerable<TrendDay> days, Func<TrendDay, LoggedNutrient> read)

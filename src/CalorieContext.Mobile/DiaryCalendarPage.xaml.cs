@@ -3,33 +3,41 @@ using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
+internal enum CalendarMode { Diary, Plan, CheckIns }
+
 public partial class DiaryCalendarPage : ContentPage
 {
     private static readonly DateOnly LastMonth = new(9999, 12, 1);
-    private readonly DiaryStore diary;
     private readonly DateOnly selectedDay;
     private readonly Action<DateOnly> selectDay;
-    private readonly EntryDestination destination;
+    private readonly Func<DateOnly, IReadOnlySet<DateOnly>> readMarkedDays;
+    private readonly string markerDescription;
+    private readonly string markerNoun;
     private readonly Dictionary<DateOnly, (Button Button, BoxView Marker)> cells = [];
     private DateOnly month;
     private int loadVersion;
     private bool closing;
 
     internal DiaryCalendarPage(DiaryStore diary, DateOnly selectedDay, Action<DateOnly> selectDay,
-        EntryDestination destination = EntryDestination.Diary)
+        CalendarMode mode = CalendarMode.Diary)
     {
-        this.diary = diary;
         this.selectedDay = selectedDay;
         this.selectDay = selectDay;
-        this.destination = destination;
         month = new DateOnly(selectedDay.Year, selectedDay.Month, 1);
         InitializeComponent();
-        if (destination == EntryDestination.Draft)
+        (string Title, string Legend, string Markers, string JumpDescription, Func<DateOnly, IReadOnlySet<DateOnly>> ReadDays) calendar =
+            mode switch
         {
-            Title = "Plan calendar";
-            DayLegend.Text = "Saved draft";
-            SemanticProperties.SetDescription(JumpPicker, "Jump to plan date");
-        }
+            CalendarMode.Plan => ("Plan calendar", "Saved draft", "saved drafts", "Jump to plan date", diary.ReadDraftDays),
+            CalendarMode.CheckIns => ("Check-in calendar", "Check-in recorded", "check-ins", "Jump to check-in date", diary.ReadCheckInDays),
+            _ => ("Diary calendar", "Food logged", "logged days", "Jump to diary date", diary.ReadLoggedDays)
+        };
+        Title = calendar.Title;
+        DayLegend.Text = calendar.Legend;
+        markerNoun = calendar.Markers;
+        markerDescription = calendar.Legend.ToLowerInvariant();
+        readMarkedDays = calendar.ReadDays;
+        SemanticProperties.SetDescription(JumpPicker, calendar.JumpDescription);
 
         var date = selectedDay.ToDateTime(TimeOnly.MinValue);
         if (date < JumpPicker.MinimumDate)
@@ -60,11 +68,10 @@ public partial class DiaryCalendarPage : ContentPage
         int request = ++loadVersion;
         month = requestedMonth;
         RenderCalendar();
-        bool planning = destination == EntryDestination.Draft;
-        ShowStatus(planning ? "Loading saved drafts…" : "Loading logged days…");
+        ShowStatus($"Loading {markerNoun}…");
         try
         {
-            var marked = await Task.Run(() => planning ? diary.ReadDraftDays(requestedMonth) : diary.ReadLoggedDays(requestedMonth));
+            var marked = await Task.Run(() => readMarkedDays(requestedMonth));
             if (request != loadVersion || closing)
                 return;
 
@@ -78,8 +85,7 @@ public partial class DiaryCalendarPage : ContentPage
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
             if (request == loadVersion && !closing)
-                ShowStatus(planning ? "Saved drafts could not load. You can still choose a date."
-                    : "Logged days could not load. You can still choose a date.");
+                ShowStatus($"Could not load {markerNoun}. You can still choose a date.");
         }
     }
 
@@ -155,7 +161,7 @@ public partial class DiaryCalendarPage : ContentPage
         if (date == selectedDay)
             description += ", selected";
         if (marked)
-            description += destination == EntryDestination.Draft ? ", saved draft" : ", food logged";
+            description += $", {markerDescription}";
         SemanticProperties.SetDescription(button, description);
     }
 

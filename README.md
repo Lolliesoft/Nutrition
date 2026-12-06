@@ -6,13 +6,15 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
-## CalorieContext v0.7.12 for Android
+## CalorieContext v0.7.13 for Android
 
 The development builds include a local food diary, manual entries, and an offline catalog of 7,793 USDA SR Legacy foods. Catalog amounts are recorded per 100 g and scaled to the logged portion. [USDA FoodData Central datasets](https://fdc.nal.usda.gov/download-datasets/)
 
 The food diary compares the selected day's calories and macros with your saved targets. When some entries are missing a nutrient, the diary shows the known subtotal and how many entries contribute to it. Tap the date to open the calendar. Dots mark days with food logged. Use **+ Add** beside a meal to preselect that meal and date, including meals named in a Windows backup.
 
 Open **Trends** in the diary for the seven days ending on the selected date. Tap a day in the calorie chart to open it in the diary. A dashed line marks your current calorie target when set. Empty days leave a gap, a dot shows a recorded zero, and an outline marks a known subtotal when some calorie values are missing. The calorie and macro averages show how many logged days had complete totals for each nutrient.
+
+Open **⋮ → Check-ins** from the food diary. Choose a date to record a weight in kg or lb and add activities with a name and duration in minutes. You can edit or remove individual records. In **Trends**, **Weight & activity** lists recorded weights in the most recent measurement's unit for that week and shows recorded activity minutes by date and for the week.
 
 Open **⋮ → Meal planner** from the food diary. Pick a date and add individual foods or saved meals. Draft changes save automatically, and dots in the plan calendar mark dates with drafts. Projected totals combine draft foods with foods already in the diary and show coverage when a nutrient is missing. Tap **Add plan to diary** to move that draft into individually editable entries for the selected date.
 

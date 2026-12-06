@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.TrendsPage"
              Title="Trends">
     <ContentPage.Resources>
@@ -16,6 +17,12 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" />
         </Style>
+        <DataTemplate x:Key="CheckInTrendRow" x:DataType="local:TrendCheckInRow">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Padding="0,4">
+                <Label Text="{Binding Date}" Style="{StaticResource Caption}" />
+                <Label Grid.Column="1" Text="{Binding Value}" FontAttributes="Bold" HorizontalTextAlignment="End" />
+            </Grid>
+        </DataTemplate>
     </ContentPage.Resources>
 
     <Grid RowDefinitions="Auto,*" Padding="20,10,20,12" RowSpacing="12">
@@ -74,6 +81,27 @@
                             </VerticalStackLayout>
                             <Label x:Name="AverageFat" Grid.Row="2" Grid.Column="1" AutomationId="TrendAverageFat" FontAttributes="Bold" VerticalOptions="Center" />
                         </Grid>
+                    </VerticalStackLayout>
+                </Border>
+                <Border x:Name="CheckInsCard" Style="{StaticResource TrendCard}" IsVisible="False">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="Weight &amp; activity" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                        <VerticalStackLayout x:Name="WeightTrend" Spacing="6">
+                            <Label Text="Weight" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level3" />
+                            <VerticalStackLayout x:Name="WeightRows"
+                                                 BindableLayout.ItemTemplate="{StaticResource CheckInTrendRow}" />
+                        </VerticalStackLayout>
+                        <BoxView x:Name="CheckInDivider" HeightRequest="1"
+                                 Color="{AppThemeBinding Light=#EEE6EC, Dark=#50404F}" />
+                        <VerticalStackLayout x:Name="ActivityTrend" Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <Label Text="Activity" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level3" VerticalOptions="Center" />
+                                <Label x:Name="TotalActivity" Grid.Column="1" AutomationId="TrendActivityMinutes"
+                                       Style="{StaticResource Caption}" HorizontalTextAlignment="End" />
+                            </Grid>
+                            <VerticalStackLayout x:Name="ActivityRows"
+                                                 BindableLayout.ItemTemplate="{StaticResource CheckInTrendRow}" />
+                        </VerticalStackLayout>
                     </VerticalStackLayout>
                 </Border>
             </VerticalStackLayout>

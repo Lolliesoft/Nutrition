@@ -10,7 +10,7 @@ internal readonly record struct ProfileSettings(DiaryTargets Targets, HealthAdvi
 
 internal sealed partial class DiaryStore(string databasePath)
 {
-    private const long SchemaVersion = 5;
+    private const long SchemaVersion = 6;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
@@ -37,6 +37,7 @@ internal sealed partial class DiaryStore(string databasePath)
     internal DiaryWeek ReadWeek(DateOnly end)
     {
         end = DiaryWeek.ClampEnd(end);
+        var first = DiaryWeek.FirstDay(end);
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: true);
         using var command = db.CreateCommand();
@@ -45,10 +46,9 @@ internal sealed partial class DiaryStore(string databasePath)
             SELECT {EntryColumns}
             FROM entries WHERE day BETWEEN $first AND $last ORDER BY day, id;
             """;
-        command.Parameters.AddWithValue("$first", DayKey(DiaryWeek.FirstDay(end)));
-        command.Parameters.AddWithValue("$last", DayKey(end));
+        BindDateRange(command, first, end);
         var entries = ReadEntries(command);
-        return DiaryWeek.Create(end, entries, DiaryTargets.Read(db, transaction));
+        return DiaryWeek.Create(end, entries, DiaryTargets.Read(db, transaction), ReadWeekCheckIns(db, transaction, first, end));
     }
 
     internal IReadOnlySet<DateOnly> ReadLoggedDays(DateOnly month) => ReadEntryDays(month, EntryDestination.Diary);
@@ -60,8 +60,18 @@ internal sealed partial class DiaryStore(string databasePath)
         using var db = Open();
         using var command = db.CreateCommand();
         command.CommandText = $"SELECT DISTINCT day FROM {EntryTable(destination)} WHERE day BETWEEN $first AND $last;";
+        BindDateRange(command, first, last);
+        return ReadDayKeys(command);
+    }
+
+    private static void BindDateRange(SqliteCommand command, DateOnly first, DateOnly last)
+    {
         command.Parameters.AddWithValue("$first", DayKey(first));
         command.Parameters.AddWithValue("$last", DayKey(last));
+    }
+
+    private static IReadOnlySet<DateOnly> ReadDayKeys(SqliteCommand command)
+    {
         using var reader = command.ExecuteReader();
         var days = new HashSet<DateOnly>();
         while (reader.Read())
@@ -402,6 +412,8 @@ internal sealed partial class DiaryStore(string databasePath)
             CreateSavedProductTable(command);
         if (version < 5)
             CreatePlannedEntryTable(command);
+        if (version < 6)
+            CreateCheckInTables(command);
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();

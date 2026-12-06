@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.CheckInPage"
+             Title="Check-ins">
+    <ContentPage.Resources>
+        <Style x:Key="CheckInAction" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#F4EAF1, Dark=#352639}" />
+        </Style>
+        <Style x:Key="CheckInCard" TargetType="Border">
+            <Setter Property="Padding" Value="14" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 16" />
+            <Setter Property="Stroke" Value="{AppThemeBinding Light=#E2D6DF, Dark=#50404F}" />
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=White, Dark=#2A202B}" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid RowDefinitions="Auto,*" Padding="20,10,20,12" RowSpacing="14">
+        <Button x:Name="DateButton" AutomationId="CheckInDate" Clicked="CalendarClicked" Style="{StaticResource CheckInAction}"
+                HorizontalOptions="Start" />
+        <CollectionView x:Name="Activities" Grid.Row="1" SelectionMode="None">
+            <CollectionView.Header>
+                <VerticalStackLayout Spacing="12" Margin="0,0,0,8">
+                    <Label x:Name="Status" Text="Loading check-ins…" AutomationId="CheckInStatus" Style="{StaticResource Caption}" />
+                    <Border x:Name="WeightCard" Style="{StaticResource CheckInCard}" IsVisible="False">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                                <Label Text="Weight" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                                <Label x:Name="WeightValue" AutomationId="CheckInWeight" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                            <Button x:Name="WeightButton" Grid.Column="1" Text="Record weight" AutomationId="OpenWeightEditor"
+                                    Clicked="WeightClicked" Style="{StaticResource CheckInAction}" VerticalOptions="Center" />
+                        </Grid>
+                    </Border>
+                    <Grid x:Name="ActivityHeading" ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="0,4,0,0" IsVisible="False">
+                        <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                            <Label Text="Activity" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                            <Label x:Name="ActivityTotal" AutomationId="CheckInActivityTotal" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="Add activity" AutomationId="AddActivity" Clicked="AddActivityClicked"
+                                Style="{StaticResource CheckInAction}" VerticalOptions="Center" />
+                    </Grid>
+                </VerticalStackLayout>
+            </CollectionView.Header>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:ActivityCheckIn">
+                    <Border Style="{StaticResource CheckInCard}" Margin="0,0,0,8" Padding="12,4,6,4">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <Label Text="{Binding Name}" FontAttributes="Bold" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="{Binding Duration}" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                            <Button Grid.Column="2" Text="Edit" AutomationId="EditActivity" CommandParameter="{Binding .}"
+                                    SemanticProperties.Description="{Binding Name, StringFormat='Edit {0}'}" Clicked="EditActivityClicked"
+                                    Style="{StaticResource SecondaryButton}" FontSize="14" Padding="6,0" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

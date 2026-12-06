@@ -80,7 +80,7 @@ public partial class MealPlanPage : ContentPage
     }
 
     private async void CalendarClicked(object? sender, EventArgs e) =>
-        await OpenPageAsync(() => new DiaryCalendarPage(diary, day, SelectDay, EntryDestination.Draft));
+        await OpenPageAsync(() => new DiaryCalendarPage(diary, day, SelectDay, CalendarMode.Plan));
 
     private async void AddFoodClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new FoodSearchPage(diary, catalog, day, destination: EntryDestination.Draft));

@@ -3,6 +3,8 @@ using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
+internal sealed record TrendCheckInRow(string Date, string Value);
+
 public partial class TrendsPage : ContentPage
 {
     private readonly DiaryStore diary;
@@ -68,7 +70,7 @@ public partial class TrendsPage : ContentPage
             + " – " + end.ToString("MMM d, yyyy", culture);
         PreviousWeek.IsEnabled = end > DiaryWeek.FirstWeekEnd;
         NextWeek.IsEnabled = end < DateOnly.MaxValue;
-        CalorieCard.IsVisible = MacroCard.IsVisible = false;
+        CalorieCard.IsVisible = MacroCard.IsVisible = CheckInsCard.IsVisible = false;
         ShowStatus("Loading diary…");
 
         try
@@ -122,9 +124,34 @@ public partial class TrendsPage : ContentPage
         drawable.Week = week;
         CalorieCard.IsVisible = true;
         MacroCard.IsVisible = week.LoggedDays != 0;
+        ShowCheckIns(week.CheckIns);
         Chart.Invalidate();
         ShowStatus(week.LoggedDays == 0 ? "No foods logged in these seven days." : null);
     }
+
+    private void ShowCheckIns(WeekCheckIns checkIns)
+    {
+        bool hasWeight = checkIns.Weights.Count != 0;
+        bool hasActivity = checkIns.ActivityDays.Count != 0;
+        WeightTrend.IsVisible = hasWeight;
+        ActivityTrend.IsVisible = hasActivity;
+        CheckInDivider.IsVisible = hasWeight && hasActivity;
+        CheckInsCard.IsVisible = hasWeight || hasActivity;
+        if (hasWeight)
+        {
+            var unit = checkIns.Weights[^1].Unit;
+            BindableLayout.SetItemsSource(WeightRows, checkIns.Weights.Select(weight =>
+                new TrendCheckInRow(FormatCheckInDate(weight.Day), weight.Format(unit))).ToArray());
+        }
+        if (hasActivity)
+        {
+            TotalActivity.Text = $"{ActivityCheckIn.FormatMinutes(checkIns.ActivityMinutes)} logged";
+            BindableLayout.SetItemsSource(ActivityRows, checkIns.ActivityDays.Select(day =>
+                new TrendCheckInRow(FormatCheckInDate(day.Day), ActivityCheckIn.FormatMinutes(day.Minutes))).ToArray());
+        }
+    }
+
+    private static string FormatCheckInDate(DateOnly date) => date.ToString("ddd, MMM d", CultureInfo.CurrentCulture);
 
     private static string Coverage(TrendAverage metric, int loggedDays) =>
         $"{metric.Days} of {loggedDays} logged {(loggedDays == 1 ? "day" : "days")}";
