@@ -44,6 +44,8 @@ internal static class MobileDailyOverviewChecks
     private static void CheckDailyOverview(string path)
     {
         var store = new DiaryStore(path);
+        Require(store.IsStreakVisible() && store.ReadDailyOverview(Today, Today).Streak == new DiaryStreak(0, 0),
+            "A fresh diary shows a zero-day streak on Today.");
         foreach (int offset in new[] { -5, -4, -2, -1, 0, 3 })
             store.Save(Lunch with { Day = Today.AddDays(offset) });
         store.Save(Lunch with { Name = "Unknown package", Nutrition = new Nutrition(90, null, null, null) });
@@ -57,8 +59,8 @@ internal static class MobileDailyOverviewChecks
 
         var reopened = new DiaryStore(path);
         var current = reopened.ReadDailyOverview(Today, Today);
-        Require(current.Water.Goal == 1800 && current.Water.Millilitres == 750 && current.Streak is null,
-            "Water survives reopening and the streak starts hidden.");
+        Require(current.Water.Goal == 1800 && current.Water.Millilitres == 750,
+            "Water survives reopening.");
         var first = current.Water.Entries[0];
         reopened.SaveWater(first with { Millilitres = 350 });
         reopened.DeleteWater(current.Water.Entries[1]);
@@ -73,9 +75,9 @@ internal static class MobileDailyOverviewChecks
         Require(reopened.ReadWaterDay(Today).Goal is null && reopened.ReadWaterDay(Today).Millilitres == 350,
             "Removing the goal keeps the recorded water.");
 
-        reopened.SetStreakVisible(true);
-        Require(reopened.ReadDailyOverview(Today, Today).Streak == new DiaryStreak(3, 3),
-            "One day counts even with multiple foods, with draft-only, water-only, and future dates excluded.");
+        Require(current.Streak == new DiaryStreak(3, 3)
+            && reopened.ReadDailyOverview(Today.AddDays(-1), Today).Streak is null,
+            "The streak counts each eligible food day once and appears on Today.");
         var tomorrow = Today.AddDays(1);
         Require(reopened.ReadDailyOverview(tomorrow, tomorrow).Streak == new DiaryStreak(3, 3),
             "Yesterday's streak stays active until the local day has passed.");
@@ -83,7 +85,12 @@ internal static class MobileDailyOverviewChecks
         Require(reopened.ReadDailyOverview(missed, missed).Streak == new DiaryStreak(0, 3),
             "After a missed day, the longest streak remains available.");
         reopened.SetStreakVisible(false);
-        Require(!store.IsStreakVisible(), "The streak preference is shared across database connections.");
+        var optedOut = new DiaryStore(path);
+        Require(!optedOut.IsStreakVisible() && optedOut.ReadDailyOverview(Today, Today).Streak is null,
+            "Hiding the streak persists across sessions.");
+        optedOut.SetStreakVisible(true);
+        Require(reopened.IsStreakVisible() && reopened.ReadDailyOverview(Today, Today).Streak == new DiaryStreak(3, 3),
+            "A hidden streak can be shown again.");
 
         var health = store.ReadHealthOverview(Today);
         Require(health.FoodCount == 2 && health.Sodium == new LoggedNutrient(200, 1, 2)
@@ -117,13 +124,13 @@ internal static class MobileDailyOverviewChecks
         diary.SaveWater(new WaterEntry(0, Today, 350, 610));
         Require(diary.HasBackupData(), "A water-only diary requires a recovery copy.");
         diary.SaveWaterGoal(1800);
-        diary.SetStreakVisible(true);
+        diary.SetStreakVisible(false);
         Execute(path, "UPDATE sqlite_sequence SET seq=110 WHERE name='water_entries';");
         Reject<InvalidDataException>(() => diary.RestoreAndroidBackup(legacy, root, saveRecovery: null));
         using var saved = new MemoryStream();
         diary.RestoreAndroidBackup(legacy, root, archive => archive.CopyTo(saved));
         Require(diary.ReadDay(Today).Single().Name == Lunch.Name && diary.ReadWaterDay(Today) is { Goal: null, Millilitres: 0 }
-            && !diary.IsStreakVisible(), "Restoring an earlier diary replaces water and settings only after saving recovery.");
+            && diary.IsStreakVisible(), "An earlier backup without a streak preference uses the visible default after restore.");
 
         saved.Position = 0;
         using var recovery = DiaryStore.PrepareAndroidBackup(saved, root);
@@ -131,7 +138,7 @@ internal static class MobileDailyOverviewChecks
             "A new water-only ZIP reports its entries, goal, and most recent day.");
         diary.RestoreAndroidBackup(recovery, root, archive => archive.CopyTo(Stream.Null));
         Require(diary.ReadWaterDay(Today).Entries.Single() == new WaterEntry(1, Today, 350, 610)
-            && diary.ReadWaterDay(Today).Goal == 1800 && diary.IsStreakVisible(), "Recovery restores water metadata and preferences.");
+            && diary.ReadWaterDay(Today).Goal == 1800 && !diary.IsStreakVisible(), "Recovery restores water metadata and the explicit hidden preference.");
         diary.SaveWater(new WaterEntry(0, Today, 200, 720));
         Require(diary.ReadWaterDay(Today).Entries.Last().Id == 111, "Restore keeps the water entry ID counter.");
 

@@ -1,11 +1,11 @@
 namespace CalorieContext.Mobile;
 
-public enum AppGlyph { Brand, Diary, Food, Health, Trends, Water, Streak, Profile }
+public enum AppGlyph { Diary, Food, Health, Trends, Water, Streak, Profile, Barcode }
 
 public sealed class GlyphView : GraphicsView
 {
     public static readonly BindableProperty SymbolProperty = BindableProperty.Create(
-        nameof(Symbol), typeof(AppGlyph), typeof(GlyphView), AppGlyph.Brand, propertyChanged: Redraw);
+        nameof(Symbol), typeof(AppGlyph), typeof(GlyphView), AppGlyph.Diary, propertyChanged: Redraw);
 
     public static readonly BindableProperty TintProperty = BindableProperty.Create(
         nameof(Tint), typeof(Color), typeof(GlyphView), Colors.Transparent, propertyChanged: Redraw);
@@ -33,13 +33,6 @@ public sealed class GlyphView : GraphicsView
 
     private sealed class GlyphDrawable(GlyphView view) : IDrawable
     {
-        private static readonly PathF Brand = new PathF()
-            .MoveTo(19, 5).CurveTo(11, -0.5f, 3, 4.5f, 3, 12).CurveTo(3, 19.5f, 11, 24.5f, 19, 19)
-            .MoveTo(8.5f, 9.5f).LineTo(11, 9.5f).LineTo(12.7f, 6.5f).LineTo(14.1f, 11).LineTo(15.5f, 8.7f)
-            .LineTo(16.7f, 9.5f).LineTo(21.7f, 9.5f)
-            .MoveTo(13.7f, 18.5f).CurveTo(13.6f, 13.5f, 18, 13.4f, 21, 12.2f).CurveTo(20, 16.6f, 17, 17.1f, 13.7f, 18.5f)
-            .CurveTo(12, 15.1f, 8.6f, 17, 8.8f, 13.3f).CurveTo(10.8f, 13.7f, 13.4f, 14.2f, 13.7f, 18.5f);
-
         private static readonly PathF Apple = new PathF()
             .MoveTo(12, 8).CurveTo(8, 5.8f, 4, 7.8f, 4, 12.5f).CurveTo(4, 17, 7.5f, 21, 10, 21)
             .CurveTo(11, 21, 11, 20.5f, 12, 20.5f).CurveTo(13, 20.5f, 13, 21, 14, 21).CurveTo(16.5f, 21, 20, 17, 20, 12.5f)
@@ -58,6 +51,12 @@ public sealed class GlyphView : GraphicsView
         private static readonly PathF Shoulders = new PathF()
             .MoveTo(6.1f, 18.5f).CurveTo(7.4f, 13.9f, 16.6f, 13.9f, 17.9f, 18.5f);
 
+        private static readonly PathF BarcodeFrame = new PathF()
+            .MoveTo(3, 8).LineTo(3, 4).LineTo(7, 4)
+            .MoveTo(17, 4).LineTo(21, 4).LineTo(21, 8)
+            .MoveTo(21, 16).LineTo(21, 20).LineTo(17, 20)
+            .MoveTo(7, 20).LineTo(3, 20).LineTo(3, 16);
+
         public void Draw(ICanvas canvas, RectF bounds)
         {
             float size = Math.Min(bounds.Width, bounds.Height);
@@ -74,8 +73,14 @@ public sealed class GlyphView : GraphicsView
             canvas.StrokeLineJoin = LineJoin.Round;
             switch (view.Symbol)
             {
-                case AppGlyph.Brand:
-                    canvas.DrawPath(Brand);
+                case AppGlyph.Barcode:
+                    canvas.DrawPath(BarcodeFrame);
+                    canvas.FillColor = view.Tint;
+                    canvas.FillRectangle(6, 8, 1.3f, 8);
+                    canvas.FillRectangle(8.5f, 8, 1.8f, 8);
+                    canvas.FillRectangle(11.5f, 8, 1.2f, 8);
+                    canvas.FillRectangle(14, 8, 2, 8);
+                    canvas.FillRectangle(17.3f, 8, 1.2f, 8);
                     break;
                 case AppGlyph.Food:
                     canvas.DrawPath(Apple);

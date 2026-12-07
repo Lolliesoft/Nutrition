@@ -11,7 +11,7 @@ internal sealed partial class DiaryStore
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: true);
         var food = DiaryDaySummary.Create(ReadDay(db, day, transaction), DiaryTargets.Read(db, transaction));
-        var streak = day == today && ReadNumberSetting(db, transaction, StreakKey) == 1
+        var streak = day == today && ReadStreakVisibility(db, transaction)
             ? ReadStreak(db, transaction, today) : (DiaryStreak?)null;
         return new DailyOverview(food, ReadWaterDay(db, transaction, day), streak);
     }
@@ -38,10 +38,13 @@ internal sealed partial class DiaryStore
     internal bool IsStreakVisible()
     {
         using var db = Open();
-        return ReadNumberSetting(db, null, StreakKey) == 1;
+        return ReadStreakVisibility(db, null);
     }
 
-    internal void SetStreakVisible(bool show) => SaveNumberSetting(StreakKey, show ? 1 : null);
+    internal void SetStreakVisible(bool show) => SaveNumberSetting(StreakKey, show ? 1 : 0);
+
+    private static bool ReadStreakVisibility(SqliteConnection db, SqliteTransaction? transaction) =>
+        (ReadNumberSetting(db, transaction, StreakKey) ?? 1) == 1;
 
     private static DiaryStreak ReadStreak(SqliteConnection db, SqliteTransaction transaction, DateOnly today)
     {

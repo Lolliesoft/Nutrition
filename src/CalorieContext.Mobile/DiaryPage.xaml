@@ -5,9 +5,10 @@
              x:Class="CalorieContext.Mobile.DiaryPage"
              Title="CalorieContext">
     <NavigationPage.TitleView>
-        <Grid ColumnDefinitions="30,*,44" ColumnSpacing="7" HorizontalOptions="Fill" VerticalOptions="Center">
-            <local:GlyphView Symbol="Brand" Tint="{DynamicResource ToolbarText}" WidthRequest="26" HeightRequest="26"
-                             VerticalOptions="Center" />
+        <Grid ColumnDefinitions="28,*,44" ColumnSpacing="8" Padding="12,0,0,0"
+              HorizontalOptions="Fill" VerticalOptions="Center">
+            <Image Source="{DynamicResource ToolbarLogo}" Aspect="AspectFit" WidthRequest="28" HeightRequest="28"
+                   VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
             <Label Grid.Column="1" Text="Calorie Context" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"
                    TextColor="{DynamicResource ToolbarText}" MaxLines="1" LineBreakMode="TailTruncation" />
             <Grid Grid.Column="2" HeightRequest="48">

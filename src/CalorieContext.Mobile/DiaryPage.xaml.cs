@@ -166,7 +166,7 @@ public partial class DiaryPage : ContentPage
             if (!ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
                 return;
             bool accepted = await DisplayAlertAsync("Diary streak",
-                "Each day with food logged counts toward your streak. Your current and longest streaks appear on Today.",
+                "Each day with food logged counts toward your streak. Tap the badge on Today to see both your current and longest streaks.",
                 visible ? "Hide streak" : "Show streak", "Cancel");
             if (accepted)
             {

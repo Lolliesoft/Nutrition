@@ -20,8 +20,12 @@
             <Label x:Name="LoggingContext" AutomationId="AddFoodContext" Style="{StaticResource Caption}" IsVisible="False" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                 <SearchBar x:Name="SearchBox" AutomationId="FoodSearch" Placeholder="Search foods" TextChanged="QueryChanged" />
-                <Button Grid.Column="1" Text="Barcode" AutomationId="OpenBarcode" Clicked="BarcodeClicked"
-                        Style="{StaticResource FoodScope}" Padding="10,0" VerticalOptions="Center" />
+                <Grid Grid.Column="1" WidthRequest="48" HeightRequest="48" VerticalOptions="Center">
+                    <Button AutomationId="OpenBarcode" Clicked="BarcodeClicked" Style="{StaticResource FoodScope}"
+                            Padding="0" MinimumWidthRequest="0" SemanticProperties.Description="Barcode lookup" />
+                    <local:GlyphView Symbol="Barcode" Tint="{DynamicResource Accent}" WidthRequest="26" HeightRequest="26"
+                                     HorizontalOptions="Center" VerticalOptions="Center" />
+                </Grid>
             </Grid>
         </VerticalStackLayout>
         <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8">
