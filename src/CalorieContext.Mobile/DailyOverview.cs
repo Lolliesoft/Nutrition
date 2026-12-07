@@ -28,7 +28,8 @@ internal readonly record struct DiaryStreak(int Current, int Longest)
 internal sealed record DailyOverview(DiaryDaySummary Food, WaterDay Water, DiaryStreak? Streak);
 
 internal sealed record HealthOverview(int FoodCount, LoggedNutrient Sodium, LoggedNutrient SaturatedFat,
-    LoggedNutrient Carbohydrates, HealthAdvisorSettings Advisor, IReadOnlyList<HealthHistoryDay> History);
+    LoggedNutrient Carbohydrates, HealthAdvisorSettings Advisor, IReadOnlyList<HealthHistoryDay> History,
+    IReadOnlyList<(AdvisorNutrient Nutrient, double? Maximum, LoggedNutrient Logged)> KidneyNutrients);
 
 internal sealed record HealthHistoryDay(DateOnly Day, int FoodCount, WeightCheckIn? Weight, long ActivityMinutes)
 {

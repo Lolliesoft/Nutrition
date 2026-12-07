@@ -6,7 +6,7 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
-## CalorieContext v0.7.19 for Android
+## CalorieContext v0.7.20 for Android
 
 The development builds include a local food diary, manual entries, and an offline catalog of 7,793 USDA SR Legacy foods. Catalog amounts are recorded per 100 g and scaled to the logged portion. [USDA FoodData Central datasets](https://fdc.nal.usda.gov/download-datasets/)
 
@@ -39,6 +39,10 @@ Open **Health → Profile → Set up profile** for guided setup. Daily targets s
 **Health** shows the selected date's diary summary with nutrient coverage and seven days of food and check-in history. Open a history date in the diary or use the Health calendar to find a different week. Choose **Edit checks** to turn on sodium or saturated fat checks and optionally enter a daily target for each. In food details, **Why?** shows the logged amount, the selected portion, and the projected total for that diary date. When some entries have missing amounts, the check shows a known subtotal and how many entries include that nutrient.
 
 Turn on **Meal carb checks** in Health Advisor to see how much total carbohydrate a food or saved meal adds to the selected meal or snack. You can enter a separate carb target per meal or snack. Use **Why?** to see the calculation and which logged entries contribute to the total.
+
+Open **Health → Edit checks → Care plans** to enable **Kidney care** and enter any daily potassium, phosphorus, and protein limits from your care team. The Health summary shows reported amounts and how many foods have data. In food and saved-meal details, **Why?** shows the portion, the projected total, and any missing amounts. Limit comparisons use complete totals. [NIDDK kidney nutrition](https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/healthy-eating-adults-chronic-kidney-disease)
+
+Under **Label checks**, select allergens or enable the gluten ingredient check. Food and saved-meal details show matches in available English package text, including cross-contact statements. Review the current package and how the food was prepared. New Open Food Facts matches can include ingredient text. When saving **My labels**, you can copy the package's ingredients and allergen statements and enter potassium or phosphorus when reported. [FDA food allergy labeling](https://www.fda.gov/food/nutrition-food-labeling-and-critical-foods/food-allergies) · [NIDDK celiac nutrition](https://www.niddk.nih.gov/health-information/digestive-diseases/celiac-disease/eating-diet-nutrition)
 
 On Windows, use **File → Backup and restore → Create backup**. Copy the ZIP to the Android device and open **⋮ → Import Windows backup** from the food diary. Review the date range and counts, then choose whether to include calorie, protein, carb, and fat targets. The import adds food diary entries and skips entries already imported from Windows.
 

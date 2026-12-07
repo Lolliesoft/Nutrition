@@ -8,29 +8,38 @@ public partial class NutrientCheckView : ContentView
     private readonly AdvisorNutrient nutrient;
     private readonly LoggedNutrient? logged;
     private readonly double? target;
-    private readonly string title;
     private readonly bool includesDraft;
+    private readonly HealthReference? reference;
 
-    internal NutrientCheckView(AdvisorNutrient nutrient, LoggedNutrient? logged, double? target, DateOnly day, bool includesDraft = false)
+    internal NutrientCheckView(AdvisorNutrient nutrient, LoggedNutrient? logged, double? target, DateOnly day,
+        bool includesDraft = false, HealthReference? reference = null)
     {
         this.nutrient = nutrient;
         this.logged = logged;
         this.target = target;
         this.includesDraft = includesDraft;
-        title = char.ToUpperInvariant(nutrient.Name[0]) + nutrient.Name[1..];
+        this.reference = reference;
         InitializeComponent();
 
         Summary.AutomationId = $"{nutrient.AutomationName}Summary";
         WhyButton.AutomationId = $"Why{nutrient.AutomationName}";
         SemanticProperties.SetDescription(WhyButton, $"Explain {nutrient.Name} check");
         DiaryDate.Text = day.ToString("D", CultureInfo.CurrentCulture);
-        TargetCaption.Text = nutrient == AdvisorNutrient.MealCarbs ? "Your carb target per meal or snack" : $"Your daily {nutrient.Name} target";
+        TargetCaption.Text = nutrient == AdvisorNutrient.MealCarbs ? "Your carb target per meal or snack"
+            : $"Your daily {nutrient.Name} {TargetType}";
         TargetRow.IsVisible = target.HasValue;
         TargetAmount.Text = FormatAmount(target);
+        ReferenceButton.Text = reference?.Title;
+        ReferenceButton.IsVisible = reference is not null;
     }
 
+    private string TargetType => reference == HealthAdvisor.KidneySource ? "limit" : "target";
+
     internal void Show(Nutrition? portion, bool validPortion = true) =>
-        Render(logged, portion is { } amount ? nutrient.Read(amount) : null, validPortion, meal: null);
+        ShowPortionAmount(portion is { } amount ? nutrient.Read(amount) : null, validPortion);
+
+    internal void ShowPortionAmount(double? amount, bool validPortion = true) =>
+        Render(logged, amount, validPortion, meal: null);
 
     internal void ShowForMeal(string meal, LoggedNutrient? logged, double? portion, bool validPortion = true) =>
         Render(logged, portion, validPortion, meal);
@@ -49,17 +58,18 @@ public partial class NutrientCheckView : ContentView
 
         string name = nutrient.Name;
         string targetNoun = meal is null ? name : "carb";
+        string targetType = TargetType;
         var check = new NutrientCheck(logged, portion, target);
         var comparison = check.Comparison;
         var summary = (validPortion, check.KnownPortion, logged.IsComplete, comparison?.Status) switch
         {
             (false, _, _, _) => $"Enter a portion to check {name}",
-            (_, null, _, _) => $"{title} unavailable for this portion",
+            (_, null, _, _) => $"{nutrient.DisplayName} unavailable for this portion",
             (_, _, false, _) => $"Partial {targetNoun} total",
-            (_, _, _, PortionHealthStatus.OverTarget) => $"Over {targetNoun} target",
+            (_, _, _, PortionHealthStatus.OverTarget) => $"Over {targetNoun} {targetType}",
             (_, _, _, PortionHealthStatus.Review) => $"Review {targetNoun} portion",
-            (_, _, _, PortionHealthStatus.WithinTarget) => $"Within {targetNoun} target",
-            _ => check.Projected is double projected ? $"{FormatAmount(projected)} projected {name}" : $"{title} total unavailable"
+            (_, _, _, PortionHealthStatus.WithinTarget) => $"Within {targetNoun} {targetType}",
+            _ => check.Projected is double projected ? $"{FormatAmount(projected)} projected {name}" : $"{nutrient.DisplayName} total unavailable"
         };
         Summary.Text = meal is not null && comparison is { } mealComparison
             ? $"{prefix}{FormatAmount(mealComparison.Projected)} projected · {summary}"
@@ -81,11 +91,11 @@ public partial class NutrientCheckView : ContentView
         Coverage.Text = $"{logged.KnownEntries:N0} of {logged.EntryCount:N0} {entryKind} entries have {name} values.";
         Outcome.Text = comparison switch
         {
-            { Remaining: < 0 } budget => $"{FormatAmount(-budget.Remaining)} over your target.",
-            { Remaining: 0 } => $"At your {targetNoun} target.",
+            { Remaining: < 0 } budget => $"{FormatAmount(-budget.Remaining)} over your {targetType}.",
+            { Remaining: 0 } => $"At your {targetNoun} {targetType}.",
             { } budget => $"{FormatAmount(budget.Remaining)} left after this portion.",
             null when target.HasValue && (!logged.IsComplete || check.KnownPortion is null) =>
-                "A complete total is needed to compare with your target.",
+                $"A complete total is needed to compare with your {targetType}.",
             _ => null
         };
         Outcome.IsVisible = Outcome.Text is not null;
@@ -96,6 +106,12 @@ public partial class NutrientCheckView : ContentView
         Details.IsVisible = !Details.IsVisible;
         WhyButton.Text = Details.IsVisible ? "Hide" : "Why?";
         SemanticProperties.SetDescription(WhyButton, Details.IsVisible ? $"Hide {nutrient.Name} details" : $"Explain {nutrient.Name} check");
+    }
+
+    private async void ReferenceClicked(object? sender, EventArgs e)
+    {
+        if (reference is not null)
+            await Browser.Default.OpenAsync(new Uri(reference.Url), BrowserLaunchMode.External);
     }
 
     private string FormatAmount(double? amount) => amount switch

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.PackageLabelCheckView">
+    <VerticalStackLayout Spacing="6">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <VerticalStackLayout Spacing="1" VerticalOptions="Center">
+                <Label x:Name="CheckName" FontAttributes="Bold" />
+                <Label x:Name="Summary" Style="{StaticResource Caption}" />
+            </VerticalStackLayout>
+            <Button x:Name="WhyButton" Grid.Column="1" Text="Why?"
+                    Style="{StaticResource SecondaryButton}" Clicked="WhyClicked" />
+        </Grid>
+        <VerticalStackLayout x:Name="Details" IsVisible="False" Spacing="7" Padding="0,2,0,6">
+            <Label x:Name="Evidence" />
+            <Label x:Name="LabelSource" FontAttributes="Bold" />
+            <Label x:Name="IngredientText" Style="{StaticResource Caption}" />
+            <Label Text="Verify the current package and how the food was prepared." Style="{StaticResource Caption}" />
+            <Button x:Name="ReferenceButton" HorizontalOptions="Start" Padding="0"
+                    Style="{StaticResource SecondaryButton}" Clicked="ReferenceClicked" />
+        </VerticalStackLayout>
+    </VerticalStackLayout>
+</ContentView>

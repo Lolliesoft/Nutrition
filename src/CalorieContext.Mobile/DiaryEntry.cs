@@ -71,14 +71,21 @@ internal readonly record struct NutritionDetails(
     double? AddedSugars, double? VitaminD, double? Calcium, double? Iron, double? Potassium, double? Phosphorus,
     double? Magnesium = null, double? Zinc = null, double? Selenium = null)
 {
+    internal const int IngredientTextLimit = 4000;
     public ProductProvenance? ProductSource { get; init; }
+    public string? Ingredients { get; init; }
+
+    internal static string? NormalizeIngredients(string? value) =>
+        value?.Trim() is { Length: > 0 and <= IngredientTextLimit } text
+        && text.ToUpperInvariant() is not ("N/A" or "NOT AVAILABLE" or "UNKNOWN") ? text : null;
 
     internal NutritionDetails Scale(double factor) => new(
         SaturatedFat * factor, TransFat * factor, Cholesterol * factor, Sodium * factor, Fiber * factor,
         TotalSugars * factor, AddedSugars * factor, VitaminD * factor, Calcium * factor, Iron * factor,
         Potassium * factor, Phosphorus * factor, Magnesium * factor, Zinc * factor, Selenium * factor)
     {
-        ProductSource = ProductSource
+        ProductSource = ProductSource,
+        Ingredients = Ingredients
     };
 }
 

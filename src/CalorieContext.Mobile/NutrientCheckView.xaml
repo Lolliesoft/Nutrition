@@ -24,6 +24,8 @@
             </Grid>
             <Label x:Name="Coverage" Style="{StaticResource Caption}" />
             <Label x:Name="Outcome" Style="{StaticResource Caption}" />
+            <Button x:Name="ReferenceButton" HorizontalOptions="Start" Padding="0"
+                    Style="{StaticResource SecondaryButton}" IsVisible="False" Clicked="ReferenceClicked" />
         </VerticalStackLayout>
     </VerticalStackLayout>
 </ContentView>

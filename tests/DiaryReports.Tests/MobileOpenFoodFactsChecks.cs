@@ -16,6 +16,7 @@ internal static class MobileOpenFoodFactsChecks
               "product": {
                 "product_type": "food", "product_name": "Plain cereal", "brands": "Example",
                 "serving_size": "40 g",
+                "ingredients_text_en": "Wheat flour. Contains milk.",
                 "nutrition": { "input_sets": [
                   {"source":"estimate","preparation":"as_sold","per":"serving","nutrients":{"energy-kcal":{"value":1,"unit":"kcal"}}},
                   {"source":"packaging","preparation":"as_prepared","per":"serving","nutrients":{"energy-kcal":{"value":2,"unit":"kcal"}}},
@@ -35,6 +36,7 @@ internal static class MobileOpenFoodFactsChecks
             Require(request.Method == HttpMethod.Get && request.RequestUri is { } uri &&
                 uri.Host == "world.openfoodfacts.org" && uri.AbsolutePath == "/api/v3.6/product/0036000291452.json" &&
                 uri.Query.StartsWith("?product_type=food&fields=", StringComparison.Ordinal) &&
+                uri.Query.Contains(",ingredients_text_en", StringComparison.Ordinal) &&
                 request.Headers.UserAgent.ToString().StartsWith("CalorieContext/0.7.18 ", StringComparison.Ordinal),
                 "The lookup requests the exact product by its Open Food Facts code with the app's identity.");
             return Task.FromResult(Json(payload));
@@ -44,8 +46,9 @@ internal static class MobileOpenFoodFactsChecks
             {
                 Barcode: Canonical, Name: "Example · Plain cereal", Serving: "30 g", Source: ProductSource.OpenFoodFacts,
                 Nutrition: { Calories: > 99.99 and < 100.01, Protein: 3, Carbs: null, Fat: 0,
-                    Details: { Sodium: 120, Zinc: 2, Magnesium: 50, Selenium: 4.5, TotalSugars: null } }
-            }, "The matched product uses one declared serving, converts units, and preserves missing and zero amounts.");
+                    Details: { Sodium: 120, Zinc: 2, Magnesium: 50, Selenium: 4.5, TotalSugars: null,
+                        Ingredients: "Wheat flour. Contains milk." } }
+            }, "The matched product keeps its English ingredients, uses one declared serving, and preserves missing and zero amounts.");
 
         var volume = await ReadAsync(payload.Replace("\"per\":\"serving\",\"per_quantity\":30,\"per_unit\":\"g\"",
             "\"per\":\"100g\",\"per_unit\":\"ml\"", StringComparison.Ordinal)

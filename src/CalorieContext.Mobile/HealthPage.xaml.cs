@@ -6,7 +6,8 @@ internal sealed record HealthNutrientRow(string Name, string Amount, string Cove
 {
     public bool HasTarget => Target is not null;
 
-    internal static HealthNutrientRow Create(string name, string unit, LoggedNutrient logged, NutrientCheckSettings settings = default)
+    internal static HealthNutrientRow Create(string name, string unit, LoggedNutrient logged,
+        NutrientCheckSettings settings = default, bool isMaximum = false)
     {
         string amount = logged.EntryCount > 0 && logged.Subtotal is double total ? $"{total:0.##} {unit}" : "—";
         string coverage = logged.EntryCount == 0 ? "No food entries"
@@ -14,7 +15,8 @@ internal sealed record HealthNutrientRow(string Name, string Amount, string Cove
         if (logged.KnownEntries > 0 && !logged.IsComplete)
             coverage += " · known subtotal";
         return new HealthNutrientRow(name, amount, coverage,
-            settings is { Enabled: true, Target: double target } ? $"Daily target {target:0.##} {unit}" : null);
+            settings is { Enabled: true, Target: double target }
+                ? $"Daily {(isMaximum ? "limit" : "target")} {target:0.##} {unit}" : null);
     }
 }
 
@@ -66,7 +68,9 @@ public partial class HealthPage : ContentPage
             [
                 HealthNutrientRow.Create("Sodium", "mg", health.Sodium, health.Advisor.Sodium),
                 HealthNutrientRow.Create("Saturated fat", "g", health.SaturatedFat, health.Advisor.SaturatedFat),
-                HealthNutrientRow.Create("Carbohydrates", "g", health.Carbohydrates)
+                HealthNutrientRow.Create("Carbohydrates", "g", health.Carbohydrates),
+                .. health.KidneyNutrients.Select(check => HealthNutrientRow.Create(check.Nutrient.DisplayName,
+                    check.Nutrient.Unit, check.Logged, new NutrientCheckSettings(true, check.Maximum), isMaximum: true))
             ];
             BindableLayout.SetItemsSource(Nutrients, nutrients);
             var first = DiaryWeek.FirstDay(day);

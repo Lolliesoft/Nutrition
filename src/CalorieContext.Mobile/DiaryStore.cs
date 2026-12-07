@@ -193,22 +193,47 @@ internal sealed partial class DiaryStore(string databasePath)
         using var transaction = db.BeginTransaction();
         if (edited.Targets != original.Targets)
             edited.Targets.Save(db, transaction, beforeEdit: original.Targets);
-        if (edited.Advisor != original.Advisor)
-        {
-            var current = ReadHealthAdvisorSettings(db, transaction);
-            var advisor = new HealthAdvisorSettings(
-                MergeCheck(current.Sodium, original.Advisor.Sodium, edited.Advisor.Sodium),
-                MergeCheck(current.SaturatedFat, original.Advisor.SaturatedFat, edited.Advisor.SaturatedFat),
-                MergeCheck(current.MealCarbs, original.Advisor.MealCarbs, edited.Advisor.MealCarbs));
-            SaveHealthAdvisorSettings(db, advisor, transaction);
-        }
+        SaveAdvisorEdits(db, transaction, original.Advisor, edited.Advisor);
         transaction.Commit();
     }
 
-    private static NutrientCheckSettings MergeCheck(NutrientCheckSettings current, NutrientCheckSettings original,
-        NutrientCheckSettings edited) => new(
-        original.Enabled == edited.Enabled ? current.Enabled : edited.Enabled,
-        original.Target == edited.Target ? current.Target : edited.Target);
+    internal void SaveHealthAdvisorEdits(HealthAdvisorSettings original, HealthAdvisorSettings edited)
+    {
+        if (edited == original)
+            return;
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        SaveAdvisorEdits(db, transaction, original, edited);
+        transaction.Commit();
+    }
+
+    private static void SaveAdvisorEdits(SqliteConnection db, SqliteTransaction transaction, HealthAdvisorSettings original,
+        HealthAdvisorSettings edited)
+    {
+        if (edited == original)
+            return;
+        var current = ReadHealthAdvisorSettings(db, transaction);
+        var advisor = new HealthAdvisorSettings(
+            MergeCheck(current.Sodium, original.Sodium, edited.Sodium),
+            MergeCheck(current.SaturatedFat, original.SaturatedFat, edited.SaturatedFat),
+            MergeCheck(current.MealCarbs, original.MealCarbs, edited.MealCarbs),
+            new KidneyCarePlan(
+                Edit(current.Kidney.Enabled, original.Kidney.Enabled, edited.Kidney.Enabled),
+                Edit(current.Kidney.PotassiumMaximum, original.Kidney.PotassiumMaximum, edited.Kidney.PotassiumMaximum),
+                Edit(current.Kidney.PhosphorusMaximum, original.Kidney.PhosphorusMaximum, edited.Kidney.PhosphorusMaximum),
+                Edit(current.Kidney.ProteinMaximum, original.Kidney.ProteinMaximum, edited.Kidney.ProteinMaximum)),
+            new LabelCheckSettings(
+                Edit(current.Labels.Allergens, original.Labels.Allergens, edited.Labels.Allergens),
+                Edit(current.Labels.Gluten, original.Labels.Gluten, edited.Labels.Gluten)));
+        SaveHealthAdvisorSettings(db, advisor, transaction);
+
+        static NutrientCheckSettings MergeCheck(NutrientCheckSettings current, NutrientCheckSettings original,
+            NutrientCheckSettings edited) => new(Edit(current.Enabled, original.Enabled, edited.Enabled),
+                Edit(current.Target, original.Target, edited.Target));
+
+        static T Edit<T>(T current, T original, T edited) =>
+            EqualityComparer<T>.Default.Equals(original, edited) ? current : edited;
+    }
 
     private static HealthAdvisorSettings ReadHealthAdvisorSettings(SqliteConnection db, SqliteTransaction? transaction = null)
     {
@@ -220,22 +245,34 @@ internal sealed partial class DiaryStore(string databasePath)
                    MAX(CASE WHEN key = 'health_saturated_fat_enabled' THEN value END),
                    MAX(CASE WHEN key = 'health_saturated_fat_target_g' THEN value END),
                    MAX(CASE WHEN key = 'health_meal_carbs_enabled' THEN value END),
-                   MAX(CASE WHEN key = 'health_meal_carb_target_g' THEN value END)
+                   MAX(CASE WHEN key = 'health_meal_carb_target_g' THEN value END),
+                   MAX(CASE WHEN key = 'health_kidney_care_enabled' THEN value END),
+                   MAX(CASE WHEN key = 'health_potassium_maximum_mg' THEN value END),
+                   MAX(CASE WHEN key = 'health_phosphorus_maximum_mg' THEN value END),
+                   MAX(CASE WHEN key = 'health_kidney_protein_maximum_g' THEN value END),
+                   MAX(CASE WHEN key = 'health_label_allergens' THEN value END),
+                   MAX(CASE WHEN key = 'health_label_gluten_enabled' THEN value END)
             FROM settings
             WHERE key IN ('health_advisor_enabled', 'health_sodium_target_mg',
                           'health_saturated_fat_enabled', 'health_saturated_fat_target_g',
-                          'health_meal_carbs_enabled', 'health_meal_carb_target_g')
+                          'health_meal_carbs_enabled', 'health_meal_carb_target_g',
+                          'health_kidney_care_enabled', 'health_potassium_maximum_mg',
+                          'health_phosphorus_maximum_mg', 'health_kidney_protein_maximum_g',
+                          'health_label_allergens', 'health_label_gluten_enabled')
                 AND typeof(value) IN ('integer', 'real');
             """;
         using var row = command.ExecuteReader();
         row.Read();
-        return new HealthAdvisorSettings(ReadCheck(0, 1), ReadCheck(2, 3), ReadCheck(4, 5));
+        double? mask = Amount(row, 10);
+        var allergens = mask is double flags && flags >= 0 && flags <= (int)LabelCheckSettings.AvailableAllergens
+            && Math.Truncate(flags) == flags ? (FoodAllergens)(int)flags : FoodAllergens.None;
+        return new HealthAdvisorSettings(ReadCheck(0, 1), ReadCheck(2, 3), ReadCheck(4, 5),
+            new KidneyCarePlan(Amount(row, 6) == 1, ReadTarget(7), ReadTarget(8), ReadTarget(9)),
+            new LabelCheckSettings(allergens, Amount(row, 11) == 1));
 
-        NutrientCheckSettings ReadCheck(int enabledColumn, int targetColumn)
-        {
-            double? target = EnergyBalance.Known(Amount(row, targetColumn));
-            return new NutrientCheckSettings(Amount(row, enabledColumn) == 1, target is > 0 ? target : null);
-        }
+        NutrientCheckSettings ReadCheck(int enabledColumn, int targetColumn) =>
+            new(Amount(row, enabledColumn) == 1, ReadTarget(targetColumn));
+        double? ReadTarget(int column) => EnergyBalance.Known(Amount(row, column)) is double value && value > 0 ? value : null;
     }
 
     internal void SaveHealthAdvisorSettings(HealthAdvisorSettings settings)
@@ -253,7 +290,10 @@ internal sealed partial class DiaryStore(string databasePath)
             INSERT INTO settings (key, value)
             VALUES ('health_advisor_enabled', $sodiumEnabled), ('health_sodium_target_mg', $sodiumTarget),
                    ('health_saturated_fat_enabled', $saturatedFatEnabled), ('health_saturated_fat_target_g', $saturatedFatTarget),
-                   ('health_meal_carbs_enabled', $mealCarbsEnabled), ('health_meal_carb_target_g', $mealCarbTarget)
+                   ('health_meal_carbs_enabled', $mealCarbsEnabled), ('health_meal_carb_target_g', $mealCarbTarget),
+                   ('health_kidney_care_enabled', $kidneyEnabled), ('health_potassium_maximum_mg', $potassium),
+                   ('health_phosphorus_maximum_mg', $phosphorus), ('health_kidney_protein_maximum_g', $protein),
+                   ('health_label_allergens', $allergens), ('health_label_gluten_enabled', $glutenEnabled)
             ON CONFLICT (key) DO UPDATE SET value = excluded.value;
             """;
         command.Parameters.AddWithValue("$sodiumEnabled", settings.Sodium.Enabled ? 1 : 0);
@@ -262,6 +302,12 @@ internal sealed partial class DiaryStore(string databasePath)
         command.Parameters.AddWithValue("$saturatedFatTarget", settings.SaturatedFat.Target.GetValueOrDefault());
         command.Parameters.AddWithValue("$mealCarbsEnabled", settings.MealCarbs.Enabled ? 1 : 0);
         command.Parameters.AddWithValue("$mealCarbTarget", settings.MealCarbs.Target.GetValueOrDefault());
+        command.Parameters.AddWithValue("$kidneyEnabled", settings.Kidney.Enabled ? 1 : 0);
+        command.Parameters.AddWithValue("$potassium", settings.Kidney.PotassiumMaximum.GetValueOrDefault());
+        command.Parameters.AddWithValue("$phosphorus", settings.Kidney.PhosphorusMaximum.GetValueOrDefault());
+        command.Parameters.AddWithValue("$protein", settings.Kidney.ProteinMaximum.GetValueOrDefault());
+        command.Parameters.AddWithValue("$allergens", (int)(settings.Labels.Allergens & LabelCheckSettings.AvailableAllergens));
+        command.Parameters.AddWithValue("$glutenEnabled", settings.Labels.Gluten ? 1 : 0);
         command.ExecuteNonQuery();
     }
 

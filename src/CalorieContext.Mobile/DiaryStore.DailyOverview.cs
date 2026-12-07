@@ -28,11 +28,14 @@ internal sealed partial class DiaryStore
             .Select(item => new HealthHistoryDay(item.Date, item.Calories.EntryCount,
                 weights.GetValueOrDefault(item.Date), minutes.GetValueOrDefault(item.Date)))
             .Where(item => item.HasRecords).ToArray();
+        var advisor = ReadHealthAdvisorSettings(db, transaction);
+        var kidneyNutrients = advisor.Kidney.Nutrients.Select(item =>
+            (item.Nutrient, item.Maximum, LoggedNutrient.ForDay(entries, item.Nutrient))).ToArray();
         return new HealthOverview(entries.Count,
             LoggedNutrient.ForDay(entries, AdvisorNutrient.Sodium),
             LoggedNutrient.ForDay(entries, AdvisorNutrient.SaturatedFat),
             LoggedNutrient.ForDay(entries, AdvisorNutrient.MealCarbs),
-            ReadHealthAdvisorSettings(db, transaction), history);
+            advisor, history, kidneyNutrients);
     }
 
     internal bool IsStreakVisible()

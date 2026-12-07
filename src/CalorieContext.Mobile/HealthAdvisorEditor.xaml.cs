@@ -51,8 +51,12 @@ public partial class HealthAdvisorEditor : ContentView
             return false;
         }
 
-        settings = new HealthAdvisorSettings(new(SodiumSwitch.IsToggled, sodiumTarget),
-            new(SaturatedFatSwitch.IsToggled, saturatedFatTarget), new(MealCarbsSwitch.IsToggled, mealCarbTarget));
+        settings = loaded with
+        {
+            Sodium = new(SodiumSwitch.IsToggled, sodiumTarget),
+            SaturatedFat = new(SaturatedFatSwitch.IsToggled, saturatedFatTarget),
+            MealCarbs = new(MealCarbsSwitch.IsToggled, mealCarbTarget)
+        };
         error = "";
         return true;
     }

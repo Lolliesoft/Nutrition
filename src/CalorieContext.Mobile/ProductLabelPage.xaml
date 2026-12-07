@@ -61,23 +61,40 @@
                     </VerticalStackLayout>
                 </Grid>
                 <Label Text="Minerals from the package (optional)" FontSize="16" FontAttributes="Bold" />
-                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="9">
+                <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="9" RowSpacing="8">
                     <VerticalStackLayout Spacing="2">
+                        <Label Text="Potassium (mg)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="Potassium" Style="{StaticResource AmountField}" AutomationId="ProductPotassiumInput"
+                               SemanticProperties.Description="Potassium per serving in milligrams, optional" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="2">
+                        <Label Text="Phosphorus (mg)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="Phosphorus" Style="{StaticResource AmountField}" AutomationId="ProductPhosphorusInput"
+                               SemanticProperties.Description="Phosphorus per serving in milligrams, optional" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="2" Spacing="2">
                         <Label Text="Magnesium (mg)" Style="{StaticResource Caption}" />
                         <Entry x:Name="Magnesium" Style="{StaticResource AmountField}" AutomationId="ProductMagnesiumInput"
                                SemanticProperties.Description="Magnesium per serving in milligrams, optional" />
                     </VerticalStackLayout>
-                    <VerticalStackLayout Grid.Column="1" Spacing="2">
+                    <VerticalStackLayout Grid.Row="1" Spacing="2">
                         <Label Text="Zinc (mg)" Style="{StaticResource Caption}" />
                         <Entry x:Name="Zinc" Style="{StaticResource AmountField}" AutomationId="ProductZincInput"
                                SemanticProperties.Description="Zinc per serving in milligrams, optional" />
                     </VerticalStackLayout>
-                    <VerticalStackLayout Grid.Column="2" Spacing="2">
+                    <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="2">
                         <Label Text="Selenium (mcg)" Style="{StaticResource Caption}" />
                         <Entry x:Name="Selenium" Style="{StaticResource AmountField}" AutomationId="ProductSeleniumInput"
                                SemanticProperties.Description="Selenium per serving in micrograms, optional" />
                     </VerticalStackLayout>
                 </Grid>
+                <VerticalStackLayout Spacing="4" Margin="0,4,0,0">
+                    <Label Text="Package ingredients (optional)" FontSize="16" FontAttributes="Bold" />
+                    <Label Text="Copy the English ingredient list and any Contains or May contain statements from this package."
+                           Style="{StaticResource Caption}" />
+                    <Editor x:Name="IngredientsInput" AutomationId="ProductIngredientsInput" MinimumHeightRequest="100"
+                            AutoSize="TextChanges" SemanticProperties.Description="Package ingredient list and allergen statements, optional" />
+                </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>
         <Label x:Name="Status" Grid.Row="1" AutomationId="ProductLabelStatus" Style="{StaticResource Caption}" IsVisible="False" />

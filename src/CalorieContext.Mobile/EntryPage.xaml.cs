@@ -21,8 +21,7 @@ public partial class EntryPage : ContentPage
     private double? ServingAmount => product is not null ? 1 : source?.Quantity;
     private string PortionError => UsesServings ? "Enter a number of servings greater than zero." : "Enter a portion greater than zero grams.";
     private LoggedNutrient? loggedCalories;
-    private NutrientCheckView? sodiumCheck;
-    private NutrientCheckView? saturatedFatCheck;
+    private readonly List<NutrientCheckView> dailyChecks = [];
     private NutrientCheckView? mealCarbCheck;
     private IReadOnlyList<DiaryEntry>? entriesForCarbCheck;
     private (double? Amount, bool IsValid) carbPortion;
@@ -99,7 +98,6 @@ public partial class EntryPage : ContentPage
                 FoodName.Text = source.Name;
                 Facts.IsVisible = true;
                 Facts.ShowPortion(source.PortionDescription, source.Nutrition, previouslyLogged: !Planning || original is null);
-                UpdateHealthChecks(source.Nutrition);
             }
             if (!RequiresCalories)
             {
@@ -113,6 +111,11 @@ public partial class EntryPage : ContentPage
             SetAmount(FatInput, source?.Nutrition.Fat);
             CaloriesInput.TextChanged += (_, _) => UpdateManualCaloriePreview();
             UpdateManualCaloriePreview();
+            if (dailyChecks.Count > 0)
+            {
+                ProteinInput.TextChanged += (_, _) => UpdateManualNutrientChecks();
+                UpdateManualNutrientChecks();
+            }
             if (mealCarbCheck is not null)
             {
                 CarbsInput.TextChanged += (_, _) => UpdateManualMealCarbPortion();
@@ -202,13 +205,22 @@ public partial class EntryPage : ContentPage
             return;
         }
 
+        if (settings.Labels.Enabled)
+        {
+            var details = product?.Nutrition.Details ?? source?.Nutrition.Details ?? default;
+            var review = PackageLabelReview.Create(settings.Labels, details, product?.Source);
+            foreach (var check in review.Checks)
+                HealthCheckRows.Add(new PackageLabelCheckView(review, check));
+        }
         if (product is not null || food is not null || source is not null)
         {
             if (settings.Sodium.Enabled)
-                sodiumCheck = AddCheck(AdvisorNutrient.Sodium, settings.Sodium.Target, entries);
+                AddDailyCheck(AdvisorNutrient.Sodium, settings.Sodium.Target, entries);
             if (settings.SaturatedFat.Enabled)
-                saturatedFatCheck = AddCheck(AdvisorNutrient.SaturatedFat, settings.SaturatedFat.Target, entries);
+                AddDailyCheck(AdvisorNutrient.SaturatedFat, settings.SaturatedFat.Target, entries);
         }
+        foreach (var (nutrient, maximum) in settings.Kidney.Nutrients)
+            AddDailyCheck(nutrient, maximum, entries, HealthAdvisor.KidneySource);
         if (settings.MealCarbs.Enabled)
         {
             entriesForCarbCheck = entries;
@@ -216,21 +228,29 @@ public partial class EntryPage : ContentPage
             HealthCheckRows.Add(mealCarbCheck);
         }
 
-        HealthChecks.IsVisible = sodiumCheck is not null || saturatedFatCheck is not null || mealCarbCheck is not null;
+        HealthChecks.IsVisible = HealthCheckRows.Children.Count > 1;
     }
 
-    private NutrientCheckView AddCheck(AdvisorNutrient nutrient, double? target, IReadOnlyList<DiaryEntry>? entries)
+    private void AddDailyCheck(AdvisorNutrient nutrient, double? target, IReadOnlyList<DiaryEntry>? entries,
+        HealthReference? reference = null)
     {
         LoggedNutrient? logged = entries is null ? null : LoggedNutrient.ForDay(entries, nutrient);
-        var view = new NutrientCheckView(nutrient, logged, target, day, includesDraft: Planning);
+        var view = new NutrientCheckView(nutrient, logged, target, day, includesDraft: Planning, reference: reference);
+        dailyChecks.Add(view);
         HealthCheckRows.Add(view);
-        return view;
     }
 
     private void UpdateHealthChecks(Nutrition? portion, bool validPortion = true)
     {
-        sodiumCheck?.Show(portion, validPortion);
-        saturatedFatCheck?.Show(portion, validPortion);
+        foreach (var check in dailyChecks)
+            check.Show(portion, validPortion);
+    }
+
+    private void UpdateManualNutrientChecks()
+    {
+        var nutrition = source?.Nutrition ?? default;
+        bool valid = Nutrition.TryParseOptionalAmount(ProteinInput.Text, nutrition.Protein, out var protein);
+        UpdateHealthChecks(nutrition with { Protein = valid ? protein : null });
     }
 
     private void UpdateManualMealCarbPortion()

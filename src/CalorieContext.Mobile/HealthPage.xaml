@@ -46,7 +46,7 @@
                 <Border Style="{StaticResource HealthCard}">
                     <VerticalStackLayout Spacing="6">
                         <Label Text="Health Advisor" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
-                        <Label Text="Choose sodium, saturated fat, and meal carb checks." Style="{StaticResource Caption}" />
+                        <Label Text="Set nutrient targets, kidney care limits, and package-label checks." Style="{StaticResource Caption}" />
                         <Button x:Name="AdvisorButton" Text="Edit checks" AutomationId="OpenHealthAdvisor"
                                 Clicked="AdvisorClicked" HorizontalOptions="Start" Style="{StaticResource SecondaryButton}" Padding="6,0" />
                     </VerticalStackLayout>

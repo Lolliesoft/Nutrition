@@ -4,13 +4,79 @@
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.HealthAdvisorPage"
              Title="Health Advisor">
-    <Grid Padding="20,16,20,12" RowDefinitions="*,Auto" RowSpacing="12">
-        <ScrollView>
-            <VerticalStackLayout Spacing="14">
+    <ContentPage.Resources>
+        <Style x:Key="AdvisorTabButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Padding" Value="5,0" />
+            <Setter Property="MinimumHeightRequest" Value="44" />
+        </Style>
+        <Style x:Key="CareLimitEntry" TargetType="Entry">
+            <Setter Property="Keyboard" Value="Numeric" />
+            <Setter Property="MaxLength" Value="10" />
+            <Setter Property="MinimumHeightRequest" Value="48" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid Padding="20,12,20,12" RowDefinitions="Auto,*,Auto" RowSpacing="12">
+        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+            <Button x:Name="DailyTab" Text="Daily checks" AutomationId="AdvisorDailyTab"
+                    Style="{StaticResource AdvisorTabButton}" Clicked="TabClicked" />
+            <Button x:Name="CareTab" Grid.Column="1" Text="Care plans" AutomationId="AdvisorCareTab"
+                    Style="{StaticResource AdvisorTabButton}" Clicked="TabClicked" />
+            <Button x:Name="LabelsTab" Grid.Column="2" Text="Label checks" AutomationId="AdvisorLabelsTab"
+                    Style="{StaticResource AdvisorTabButton}" Clicked="TabClicked" />
+        </Grid>
+        <ScrollView x:Name="SectionsScroll" Grid.Row="1">
+            <VerticalStackLayout>
                 <local:HealthAdvisorEditor x:Name="AdvisorEditor" />
-                <Label x:Name="SettingsError" Style="{StaticResource Caption}" IsVisible="False" />
+                <VerticalStackLayout x:Name="CareSection" Spacing="12" IsVisible="False">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                            <Label Text="Kidney care" FontSize="21" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                            <Label Text="Compare food portions and diary totals with your care plan." Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Switch x:Name="KidneySwitch" Grid.Column="1" AutomationId="KidneyCareEnabled"
+                                OnColor="{DynamicResource Accent}" SemanticProperties.Description="Enable kidney care checks" />
+                    </Grid>
+                    <VerticalStackLayout x:Name="KidneyLimits" Spacing="7" IsVisible="False">
+                        <Label Text="Enter any daily limits provided by your kidney care team."
+                               Style="{StaticResource Caption}" />
+                        <Label Text="Potassium maximum (mg, optional)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="PotassiumLimit" Style="{StaticResource CareLimitEntry}" AutomationId="KidneyPotassiumLimit"
+                               SemanticProperties.Description="Optional daily potassium maximum in milligrams" />
+                        <Label Text="Phosphorus maximum (mg, optional)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="PhosphorusLimit" Style="{StaticResource CareLimitEntry}" AutomationId="KidneyPhosphorusLimit"
+                               SemanticProperties.Description="Optional daily phosphorus maximum in milligrams" />
+                        <Label Text="Protein maximum (g, optional)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="ProteinLimit" Style="{StaticResource CareLimitEntry}" AutomationId="KidneyProteinLimit"
+                               SemanticProperties.Description="Optional daily protein maximum in grams" />
+                    </VerticalStackLayout>
+                    <Button x:Name="KidneyReference" Text="Kidney nutrition reference" Clicked="ReferenceClicked"
+                            Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="LabelsSection" Spacing="10" IsVisible="False">
+                    <Label Text="Package-label checks" FontSize="21" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                    <Label Text="Checks use available English ingredient text. Verify the current package, including its allergen statements."
+                           Style="{StaticResource Caption}" />
+                    <Label Text="Allergens to check" FontSize="17" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <VerticalStackLayout x:Name="AllergenOptions" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                            <Label Text="Gluten ingredients" FontSize="17" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label Text="Flag listed gluten sources and possible cross-contact." Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Switch x:Name="GlutenSwitch" Grid.Column="1" AutomationId="GlutenLabelChecksEnabled"
+                                OnColor="{DynamicResource Accent}" SemanticProperties.Description="Enable gluten ingredient checks" />
+                    </Grid>
+                    <Button x:Name="AllergyReference" Text="Food allergen labeling" Clicked="ReferenceClicked"
+                            Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" />
+                    <Button x:Name="GlutenReference" Text="Celiac nutrition reference" Clicked="ReferenceClicked"
+                            Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" />
+                </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>
-        <Button x:Name="SaveButton" Grid.Row="1" Text="Save settings" Clicked="SaveClicked" />
+        <VerticalStackLayout Grid.Row="2" Spacing="6">
+            <Label x:Name="SettingsError" AutomationId="AdvisorSettingsError" Style="{StaticResource Caption}" IsVisible="False" />
+            <Button x:Name="SaveButton" Text="Save settings" AutomationId="SaveAdvisorSettings" Clicked="SaveClicked" />
+        </VerticalStackLayout>
     </Grid>
 </ContentPage>

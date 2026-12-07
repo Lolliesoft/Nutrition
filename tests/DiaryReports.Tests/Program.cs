@@ -296,6 +296,7 @@ DiaryBackupChecks.Run();
 MobileBackupImportChecks.Run();
 MobileNutritionFactsChecks.Run();
 MobileNutrientChecks.Run();
+MobileCarePlanChecks.Run();
 MobileRecentFoodsChecks.Run();
 MobileProfileChecks.Run();
 MobileDiaryChecks.Run();

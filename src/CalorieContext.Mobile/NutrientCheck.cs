@@ -4,14 +4,36 @@ namespace CalorieContext.Mobile;
 
 internal readonly record struct NutrientCheckSettings(bool Enabled, double? Target);
 
+internal readonly record struct KidneyCarePlan(bool Enabled, double? PotassiumMaximum, double? PhosphorusMaximum,
+    double? ProteinMaximum)
+{
+    internal (AdvisorNutrient Nutrient, double? Maximum)[] Nutrients => Enabled
+        ? [(AdvisorNutrient.Potassium, PotassiumMaximum), (AdvisorNutrient.Phosphorus, PhosphorusMaximum),
+            (AdvisorNutrient.Protein, ProteinMaximum)]
+        : [];
+}
+
+internal readonly record struct LabelCheckSettings(FoodAllergens Allergens, bool Gluten)
+{
+    internal const FoodAllergens AvailableAllergens = FoodAllergens.Milk | FoodAllergens.Egg | FoodAllergens.Fish
+        | FoodAllergens.Crustaceans | FoodAllergens.TreeNuts | FoodAllergens.Peanut | FoodAllergens.Wheat
+        | FoodAllergens.Soy | FoodAllergens.Sesame;
+
+    internal bool Enabled => Allergens != FoodAllergens.None || Gluten;
+}
+
 internal readonly record struct HealthAdvisorSettings(NutrientCheckSettings Sodium, NutrientCheckSettings SaturatedFat,
-    NutrientCheckSettings MealCarbs = default);
+    NutrientCheckSettings MealCarbs = default, KidneyCarePlan Kidney = default, LabelCheckSettings Labels = default);
 
 internal sealed record AdvisorNutrient(string Name, string Unit, string AutomationName, Func<Nutrition, double?> Read)
 {
+    internal string DisplayName => char.ToUpperInvariant(Name[0]) + Name[1..];
     internal static readonly AdvisorNutrient Sodium = new("sodium", "mg", nameof(Sodium), nutrition => nutrition.Details.Sodium);
     internal static readonly AdvisorNutrient SaturatedFat = new("saturated fat", "g", nameof(SaturatedFat), nutrition => nutrition.Details.SaturatedFat);
     internal static readonly AdvisorNutrient MealCarbs = new("carbs", "g", nameof(MealCarbs), nutrition => nutrition.Carbs);
+    internal static readonly AdvisorNutrient Potassium = new("potassium", "mg", nameof(Potassium), nutrition => nutrition.Details.Potassium);
+    internal static readonly AdvisorNutrient Phosphorus = new("phosphorus", "mg", nameof(Phosphorus), nutrition => nutrition.Details.Phosphorus);
+    internal static readonly AdvisorNutrient Protein = new("protein", "g", nameof(Protein), nutrition => nutrition.Protein);
 }
 
 internal readonly record struct LoggedNutrient(double KnownTotal, int KnownEntries, int EntryCount)

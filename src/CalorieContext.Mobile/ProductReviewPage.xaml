@@ -9,9 +9,13 @@
             <VerticalStackLayout Spacing="10">
                 <Label x:Name="ProductName" FontSize="23" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
                 <Label x:Name="Attribution" AutomationId="OpenFoodFactsAttribution" Style="{StaticResource Caption}" />
-                <Label x:Name="Instruction" Text="Check the serving size and nutrition against your package."
+                <Label x:Name="Instruction" Text="Check the serving size, nutrition, and any ingredients against your package."
                        Style="{StaticResource Caption}" />
                 <local:NutritionFactsView x:Name="Facts" />
+                <VerticalStackLayout x:Name="IngredientsSection" Spacing="5" IsVisible="False">
+                    <Label Text="Ingredients from Open Food Facts" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <Label x:Name="IngredientText" AutomationId="ProductReviewIngredients" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                     <Button Text="View source" Clicked="SourceClicked" Style="{StaticResource SecondaryButton}" FontSize="14" />
                     <Button Grid.Column="1" Text="Data license" Clicked="LicenseClicked" Style="{StaticResource SecondaryButton}" FontSize="14" />

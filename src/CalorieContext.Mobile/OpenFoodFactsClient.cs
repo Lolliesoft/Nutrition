@@ -13,7 +13,7 @@ internal sealed class OpenFoodFactsClient(HttpClient client, string appVersion)
 {
     internal const string Attribution = "Data from Open Food Facts · Open Database License (ODbL)";
     private const string Site = "https://world.openfoodfacts.org";
-    private const string Fields = "code,product_type,product_name,brands,serving_size,nutrition";
+    private const string Fields = "code,product_type,product_name,brands,serving_size,nutrition,ingredients_text_en";
     private static readonly HttpClient SharedClient = new(new HttpClientHandler { AllowAutoRedirect = false })
     {
         Timeout = TimeSpan.FromSeconds(12),
@@ -71,6 +71,7 @@ internal sealed class OpenFoodFactsClient(HttpClient client, string appVersion)
             return new(ProductLookupStatus.Incomplete);
         if (Text(product, "brands") is string brand && !name.StartsWith(brand, StringComparison.OrdinalIgnoreCase))
             name = $"{brand} · {name}";
+        string? ingredients = NutritionDetails.NormalizeIngredients(Text(product, "ingredients_text_en"));
 
         var packaging = sets.EnumerateArray()
             .Where(set => Text(set, "preparation") == "as_sold" && Text(set, "source") is "packaging" or "manufacturer")
@@ -84,6 +85,7 @@ internal sealed class OpenFoodFactsClient(HttpClient client, string appVersion)
             if (serving is null || nutrition.Calories is null)
                 continue;
 
+            nutrition = nutrition with { Details = nutrition.Details with { Ingredients = ingredients } };
             return new(ProductLookupStatus.Found, new SavedProduct(canonical, Limit(name, 150), Limit(serving, 90), nutrition)
             {
                 Source = ProductSource.OpenFoodFacts

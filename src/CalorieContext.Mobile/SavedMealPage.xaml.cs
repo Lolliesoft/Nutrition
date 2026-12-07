@@ -1,3 +1,4 @@
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
@@ -63,6 +64,7 @@ public partial class SavedMealPage : ContentPage
             BindableLayout.SetItemsSource(Foods, snapshot.Foods);
             if (snapshot.Advisor.MealCarbs is { Enabled: true } check)
                 SetUpCarbCheck(snapshot.Foods, check.Target);
+            AddCareChecks(snapshot.Advisor, snapshot.Foods);
             DestinationCard.IsVisible = true;
             AddButton.IsEnabled = true;
             Status.IsVisible = false;
@@ -71,6 +73,29 @@ public partial class SavedMealPage : ContentPage
         {
             ShowStatus("This saved meal could not load. Open it again to retry.");
         }
+    }
+
+    private void AddCareChecks(HealthAdvisorSettings settings, IReadOnlyList<DiaryEntry> foods)
+    {
+        foreach (var (nutrient, maximum) in settings.Kidney.Nutrients)
+        {
+            var logged = LoggedNutrient.ForDay(dayEntries, nutrient);
+            var meal = LoggedNutrient.ForDay(foods, nutrient);
+            var view = new NutrientCheckView(nutrient, logged, maximum, day,
+                includesDraft: destination == EntryDestination.Draft, reference: HealthAdvisor.KidneySource);
+            view.ShowPortionAmount(meal.IsComplete ? meal.Subtotal : null);
+            AdvisorRows.Add(view);
+        }
+        if (settings.Labels.Enabled)
+        {
+            foreach (var food in foods)
+            {
+                var review = PackageLabelReview.Create(settings.Labels, food.Nutrition.Details);
+                foreach (var check in review.Checks)
+                    AdvisorRows.Add(new PackageLabelCheckView(review, check, food.Name));
+            }
+        }
+        AdvisorCard.IsVisible = AdvisorCard.IsVisible || settings.Kidney.Enabled || settings.Labels.Enabled;
     }
 
     private void SetUpCarbCheck(IReadOnlyList<DiaryEntry> foods, double? target)

@@ -34,9 +34,12 @@ public partial class ProductLabelPage : ContentPage
         SetAmount(Fat, original.Nutrition.Fat);
         SetAmount(Sodium, original.Nutrition.Details.Sodium);
         SetAmount(SaturatedFat, original.Nutrition.Details.SaturatedFat);
+        SetAmount(Potassium, original.Nutrition.Details.Potassium);
+        SetAmount(Phosphorus, original.Nutrition.Details.Phosphorus);
         SetAmount(Magnesium, original.Nutrition.Details.Magnesium);
         SetAmount(Zinc, original.Nutrition.Details.Zinc);
         SetAmount(Selenium, original.Nutrition.Details.Selenium);
+        IngredientsInput.Text = original.Nutrition.Details.Ingredients;
     }
 
     private bool IsTopPage => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);
@@ -52,6 +55,11 @@ public partial class ProductLabelPage : ContentPage
             ShowStatus("Enter the product name and serving size from the package.");
             return;
         }
+        if (IngredientsInput.Text?.Trim().Length > NutritionDetails.IngredientTextLimit)
+        {
+            ShowStatus("Package ingredients and statements must fit in 4,000 characters.");
+            return;
+        }
 
         var current = original?.Nutrition ?? default;
         if (!TryAmount(Calories, current.Calories, out var calories) || calories is null)
@@ -62,6 +70,8 @@ public partial class ProductLabelPage : ContentPage
         if (!TryAmount(Protein, current.Protein, out var protein) || !TryAmount(Carbs, current.Carbs, out var carbs)
             || !TryAmount(Fat, current.Fat, out var fat) || !TryAmount(Sodium, current.Details.Sodium, out var sodium)
             || !TryAmount(SaturatedFat, current.Details.SaturatedFat, out var saturatedFat)
+            || !TryAmount(Potassium, current.Details.Potassium, out var potassium)
+            || !TryAmount(Phosphorus, current.Details.Phosphorus, out var phosphorus)
             || !TryAmount(Magnesium, current.Details.Magnesium, out var magnesium)
             || !TryAmount(Zinc, current.Details.Zinc, out var zinc)
             || !TryAmount(Selenium, current.Details.Selenium, out var selenium))
@@ -74,7 +84,9 @@ public partial class ProductLabelPage : ContentPage
         {
             Details = current.Details with
             {
-                Sodium = sodium, SaturatedFat = saturatedFat, Magnesium = magnesium, Zinc = zinc, Selenium = selenium
+                Sodium = sodium, SaturatedFat = saturatedFat, Potassium = potassium, Phosphorus = phosphorus,
+                Magnesium = magnesium, Zinc = zinc, Selenium = selenium,
+                Ingredients = NutritionDetails.NormalizeIngredients(IngredientsInput.Text)
             }
         });
 

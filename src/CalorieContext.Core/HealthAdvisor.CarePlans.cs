@@ -25,9 +25,9 @@ public static partial class HealthAdvisor
         "https://www.monashfodmap.com/blog/food-processing-and-fodmaps-what-you/");
     private static readonly HealthReference IbdSource = new("AGA · Diet and nutrition in IBD",
         "https://gastro.org/clinical-guidance/diet-and-nutritional-therapies-in-patients-with-ibd/");
-    private static readonly HealthReference KidneySource = new("NIDDK · Eating with chronic kidney disease",
+    public static HealthReference KidneySource { get; } = new("NIDDK · Eating with chronic kidney disease",
         "https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/healthy-eating-adults-chronic-kidney-disease");
-    private static readonly HealthReference AllergySource = new("FDA · Food allergy labeling",
+    public static HealthReference AllergySource { get; } = new("FDA · Food allergy labeling",
         "https://www.fda.gov/food/nutrition-food-labeling-and-critical-foods/food-allergies");
     private static readonly HealthReference SwallowingSource = new("ASHA · Adult dysphagia",
         "https://www.asha.org/practice-portal/clinical-topics/adult-dysphagia/");

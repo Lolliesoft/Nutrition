@@ -20,6 +20,8 @@ public partial class ProductReviewPage : ContentPage
         Attribution.Text = OpenFoodFactsClient.Attribution;
         Instruction.IsVisible = SaveButton.IsVisible = needsSave;
         Facts.ShowPortion(product.Serving, product.Nutrition);
+        IngredientText.Text = NutritionDetails.NormalizeIngredients(product.Nutrition.Details.Ingredients);
+        IngredientsSection.IsVisible = IngredientText.Text is not null;
         if (!needsSave)
         {
             var remove = new ToolbarItem { Text = "Remove offline copy", Order = ToolbarItemOrder.Secondary };
