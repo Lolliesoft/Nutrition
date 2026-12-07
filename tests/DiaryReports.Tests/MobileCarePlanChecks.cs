@@ -65,14 +65,14 @@ internal static class MobileCarePlanChecks
             Details = default(NutritionDetails) with { Phosphorus = 0 }
         }));
         var overview = store.ReadHealthOverview(day);
-        var potassium = overview.KidneyNutrients.Single(item => item.Nutrient == AdvisorNutrient.Potassium);
-        var phosphorus = overview.KidneyNutrients.Single(item => item.Nutrient == AdvisorNutrient.Phosphorus);
-        var protein = overview.KidneyNutrients.Single(item => item.Nutrient == AdvisorNutrient.Protein);
-        Require(potassium is { Maximum: 500, Logged: { KnownTotal: 150, KnownEntries: 1, EntryCount: 2 } }
+        var potassium = overview.Nutrients.Single(item => item.Goal.Nutrient == AdvisorNutrient.Potassium);
+        var phosphorus = overview.Nutrients.Single(item => item.Goal.Nutrient == AdvisorNutrient.Phosphorus);
+        var protein = overview.Nutrients.Single(item => item.Goal.Nutrient == AdvisorNutrient.Protein);
+        Require(potassium is { Goal: { Reference: 500, IsLimit: true }, Logged: { KnownTotal: 150, KnownEntries: 1, EntryCount: 2 } }
             && phosphorus.Logged == new LoggedNutrient(60, 2, 2) && protein.Logged == new LoggedNutrient(8, 2, 2),
             "The selected day's kidney figures distinguish unreported potassium from measured zero.");
         var portion = package.ForDiary(day, "Dinner", 2);
-        var partial = new NutrientCheck(potassium.Logged, portion.Nutrition.Details.Potassium, potassium.Maximum);
+        var partial = new NutrientCheck(potassium.Logged, portion.Nutrition.Details.Potassium, potassium.Goal.Reference);
         var complete = new NutrientCheck(new LoggedNutrient(150, 1, 1), 400, 500);
         Require(partial is { Projected: 550, Comparison: null }
             && complete.Comparison is { Projected: 550, Status: PortionHealthStatus.OverTarget }

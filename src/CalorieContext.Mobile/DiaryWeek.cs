@@ -1,15 +1,9 @@
 namespace CalorieContext.Mobile;
 
-internal enum TrendCalorieCoverage { Unlogged, Unavailable, Partial, Complete }
-
 internal sealed record TrendDay(DateOnly Date, LoggedNutrient Calories, LoggedNutrient Protein, LoggedNutrient Carbs,
     LoggedNutrient Fat)
 {
     internal bool HasEntries => Calories.EntryCount > 0;
-
-    internal TrendCalorieCoverage CalorieCoverage => !HasEntries ? TrendCalorieCoverage.Unlogged
-        : Calories.Subtotal is null ? TrendCalorieCoverage.Unavailable
-        : Calories.IsComplete ? TrendCalorieCoverage.Complete : TrendCalorieCoverage.Partial;
 
     internal static TrendDay Create(DateOnly date, IEnumerable<DiaryEntry> foods) => new(date,
         LoggedNutrient.ForDay(foods, static nutrition => nutrition.Calories),
@@ -18,7 +12,20 @@ internal sealed record TrendDay(DateOnly Date, LoggedNutrient Calories, LoggedNu
         LoggedNutrient.ForDay(foods, static nutrition => nutrition.Fat));
 }
 
-internal readonly record struct TrendAverage(double? Amount, int Days);
+internal readonly record struct TrendAverage(double? Amount, int Days)
+{
+    internal static TrendAverage FromCompleteDays(IEnumerable<LoggedNutrient> days)
+    {
+        int count = 0;
+        double average = 0;
+        foreach (var day in days)
+        {
+            if (day is { EntryCount: > 0, IsComplete: true, Subtotal: double amount })
+                average += (amount - average) / ++count;
+        }
+        return new TrendAverage(count == 0 ? null : average, count);
+    }
+}
 
 internal sealed class DiaryWeek
 {
@@ -32,10 +39,10 @@ internal sealed class DiaryWeek
         CalorieTarget = calorieTarget;
         CheckIns = checkIns;
         Water = water;
-        Calories = Average(days, static day => day.Calories);
-        Protein = Average(days, static day => day.Protein);
-        Carbs = Average(days, static day => day.Carbs);
-        Fat = Average(days, static day => day.Fat);
+        Calories = TrendAverage.FromCompleteDays(days.Select(day => day.Calories));
+        Protein = TrendAverage.FromCompleteDays(days.Select(day => day.Protein));
+        Carbs = TrendAverage.FromCompleteDays(days.Select(day => day.Carbs));
+        Fat = TrendAverage.FromCompleteDays(days.Select(day => day.Fat));
     }
 
     internal IReadOnlyList<TrendDay> Days { get; }
@@ -66,17 +73,5 @@ internal sealed class DiaryWeek
         }
         double? target = targets.Calories is double amount && double.IsFinite(amount) && amount > 0 ? amount : null;
         return new DiaryWeek(days, target, checkIns ?? WeekCheckIns.Empty, water ?? []);
-    }
-
-    private static TrendAverage Average(IEnumerable<TrendDay> days, Func<TrendDay, LoggedNutrient> read)
-    {
-        int count = 0;
-        double average = 0;
-        foreach (var day in days)
-        {
-            if (day.HasEntries && read(day) is { IsComplete: true, Subtotal: double amount })
-                average += (amount - average) / ++count;
-        }
-        return new TrendAverage(count == 0 ? null : average, count);
     }
 }

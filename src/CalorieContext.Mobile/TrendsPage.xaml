@@ -25,8 +25,14 @@
         </DataTemplate>
     </ContentPage.Resources>
 
-    <Grid RowDefinitions="Auto,*" Padding="20,10,20,12" RowSpacing="12">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+    <Grid RowDefinitions="Auto,Auto,*" Padding="20,10,20,12" RowSpacing="12">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+            <Button x:Name="OverviewMode" Text="Overview" AutomationId="TrendOverviewMode" Clicked="ModeClicked"
+                    Style="{StaticResource SecondaryButton}" />
+            <Button x:Name="NutrientMode" Grid.Column="1" Text="Nutrients" AutomationId="TrendNutrientMode" Clicked="ModeClicked"
+                    Style="{StaticResource SecondaryButton}" />
+        </Grid>
+        <Grid x:Name="OverviewRange" Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
             <Button x:Name="PreviousWeek" Text="‹" AutomationId="PreviousTrendWeek" Clicked="PreviousClicked"
                     SemanticProperties.Description="Previous seven days" Style="{StaticResource WeekArrow}" />
             <Label x:Name="WeekRange" Grid.Column="1" AutomationId="TrendWeekRange" FontAttributes="Bold"
@@ -36,7 +42,7 @@
                     SemanticProperties.Description="Next seven days" Style="{StaticResource WeekArrow}" />
         </Grid>
 
-        <ScrollView Grid.Row="1">
+        <ScrollView x:Name="OverviewScroll" Grid.Row="2">
             <VerticalStackLayout Spacing="12">
                 <Label x:Name="Status" Text="Loading diary…" AutomationId="TrendStatus" Style="{StaticResource Caption}" />
                 <Border x:Name="CalorieCard" Style="{StaticResource TrendCard}" IsVisible="False">
@@ -116,5 +122,6 @@
                 </Border>
             </VerticalStackLayout>
         </ScrollView>
+        <local:NutrientTrendsView x:Name="Nutrients" Grid.Row="1" Grid.RowSpan="2" IsVisible="False" />
     </Grid>
 </ContentPage>

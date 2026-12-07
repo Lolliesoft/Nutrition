@@ -93,8 +93,10 @@ internal static class MobileDailyOverviewChecks
             "A hidden streak can be shown again.");
 
         var health = store.ReadHealthOverview(Today);
-        Require(health.FoodCount == 2 && health.Sodium == new LoggedNutrient(200, 1, 2)
-            && health.SaturatedFat == new LoggedNutrient(0, 1, 2) && health.Carbohydrates == new LoggedNutrient(10, 1, 2),
+        var intake = health.Nutrients.ToDictionary(item => item.Goal.Nutrient, item => item.Logged);
+        Require(health.FoodCount == 2 && intake[AdvisorNutrient.Sodium] == new LoggedNutrient(200, 1, 2)
+            && intake[AdvisorNutrient.SaturatedFat] == new LoggedNutrient(0, 1, 2)
+            && intake[AdvisorNutrient.MealCarbs] == new LoggedNutrient(10, 1, 2),
             "Health distinguishes partial coverage, known zero, and unavailable fields.");
         Require(health.History[0] == new HealthHistoryDay(Today, 2, null, 25)
             && health.History.Any(day => day.Day == Today.AddDays(-3) && day.Weight?.Amount == 75 && day.FoodCount == 0),

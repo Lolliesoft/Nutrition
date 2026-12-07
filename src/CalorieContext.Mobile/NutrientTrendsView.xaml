@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.NutrientTrendsView">
+    <ContentView.Resources>
+        <Style x:Key="NutrientCard" TargetType="Border">
+            <Setter Property="Padding" Value="14" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 18" />
+            <Setter Property="Stroke" Value="{DynamicResource CardStroke}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource CardSurface}" />
+        </Style>
+        <Style x:Key="NutrientControl" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Padding" Value="9,0" />
+            <Setter Property="MinimumWidthRequest" Value="0" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
+        </Style>
+    </ContentView.Resources>
+
+    <Grid RowDefinitions="Auto,*" RowSpacing="12">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="5">
+            <Button x:Name="EndDate" AutomationId="NutrientTrendEndDate" Clicked="EndDateClicked"
+                    Style="{StaticResource NutrientControl}" HorizontalOptions="Start" />
+            <Button x:Name="ShortPeriod" Grid.Column="1" Text="7 days" AutomationId="NutrientTrend7Days"
+                    Clicked="PeriodClicked" Style="{StaticResource NutrientControl}" />
+            <Button x:Name="LongPeriod" Grid.Column="2" Text="30 days" AutomationId="NutrientTrend30Days"
+                    Clicked="PeriodClicked" Style="{StaticResource NutrientControl}" />
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="12">
+                <Label x:Name="Status" AutomationId="NutrientTrendStatus" Style="{StaticResource Caption}" />
+                <VerticalStackLayout x:Name="Results" Spacing="12" IsVisible="False">
+                    <Border Style="{StaticResource NutrientCard}">
+                        <VerticalStackLayout Spacing="6">
+                            <Picker x:Name="NutrientPicker" AutomationId="NutrientTrendPicker" FontSize="18"
+                                    MinimumHeightRequest="48" SelectedIndexChanged="NutrientChanged"
+                                    SemanticProperties.Description="Choose a nutrient" />
+                            <Label x:Name="Range" AutomationId="NutrientTrendRange" Style="{StaticResource Caption}" />
+                            <ScrollView x:Name="PlotScroll" Orientation="Horizontal" HeightRequest="176"
+                                        SizeChanged="PlotSizeChanged">
+                                <Grid x:Name="PlotDays" HeightRequest="168" SizeChanged="PlotSizeChanged">
+                                    <GraphicsView x:Name="Chart" InputTransparent="True"
+                                                  AutomationProperties.IsInAccessibleTree="False" />
+                                </Grid>
+                            </ScrollView>
+                            <Label x:Name="Reference" AutomationId="NutrientTrendReference" Style="{StaticResource Caption}" />
+                            <Label x:Name="ChartCoverage" AutomationId="NutrientTrendCoverage" Style="{StaticResource Caption}" />
+                            <Label Text="Tap a day to open its diary." Style="{StaticResource Caption}" />
+                            <Label x:Name="SwipeHint" Text="Swipe the chart to see more dates."
+                                   Style="{StaticResource Caption}" IsVisible="False" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Style="{StaticResource NutrientCard}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Daily averages" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label Text="Each average uses the logged days with complete data for that nutrient."
+                                   Style="{StaticResource Caption}" />
+                            <VerticalStackLayout x:Name="Averages" Spacing="10">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="local:NutrientAverageRow">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <VerticalStackLayout Spacing="2">
+                                                <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                                <Label Text="{Binding Coverage}" Style="{StaticResource Caption}" />
+                                            </VerticalStackLayout>
+                                            <Label Grid.Column="1" Text="{Binding Amount}" FontAttributes="Bold" VerticalOptions="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Style="{StaticResource NutrientCard}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label x:Name="DayListHeading" AutomationId="NutrientTrendDayListHeading"
+                                   FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label x:Name="EmptyDays" Text="No foods logged in this period." Style="{StaticResource Caption}" />
+                            <VerticalStackLayout x:Name="DayList" Spacing="4">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="local:NutrientTrendDayRow">
+                                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="*,Auto" ColumnSpacing="6" Padding="0,4,0,0">
+                                            <VerticalStackLayout Spacing="2" Padding="0,0,0,6">
+                                                <Label Text="{Binding Date}" FontAttributes="Bold" />
+                                                <Label Text="{Binding Amount}" />
+                                                <Label Text="{Binding Coverage}" Style="{StaticResource Caption}" />
+                                            </VerticalStackLayout>
+                                            <Button Grid.Column="1" Text="Diary ›" AutomationId="OpenNutrientTrendDay"
+                                                    Clicked="DiaryDayClicked" CommandParameter="{Binding .}"
+                                                    SemanticProperties.Description="{Binding OpenDescription}"
+                                                    Style="{StaticResource SecondaryButton}" Padding="5,0" VerticalOptions="Center" />
+                                            <BoxView Grid.Row="1" Grid.ColumnSpan="2" HeightRequest="1" Color="{DynamicResource Divider}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentView>

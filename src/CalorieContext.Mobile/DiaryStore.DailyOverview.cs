@@ -30,13 +30,19 @@ internal sealed partial class DiaryStore
                 weights.GetValueOrDefault(item.Date), minutes.GetValueOrDefault(item.Date)))
             .Where(item => item.HasRecords).ToArray();
         var advisor = ReadHealthAdvisorSettings(db, transaction);
-        var kidneyNutrients = advisor.Kidney.Nutrients.Select(item =>
-            (item.Nutrient, item.Maximum, LoggedNutrient.ForDay(entries, item.Nutrient))).ToArray();
-        return new HealthOverview(entries.Count,
-            LoggedNutrient.ForDay(entries, AdvisorNutrient.Sodium),
-            LoggedNutrient.ForDay(entries, AdvisorNutrient.SaturatedFat),
-            LoggedNutrient.ForDay(entries, AdvisorNutrient.MealCarbs),
-            advisor, history, kidneyNutrients);
+        var carbs = new NutrientGoal(AdvisorNutrient.MealCarbs, DiaryTargets.Read(db, transaction).Carbs);
+        var nutrients = NutrientGoal.ForAdvisor(advisor).Append(carbs)
+            .Select(goal => (goal, LoggedNutrient.ForDay(entries, goal.Nutrient))).ToArray();
+        return new HealthOverview(entries.Count, advisor, history, nutrients);
+    }
+
+    internal NutrientTrendReport ReadNutrientTrends(DateOnly end)
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction(deferred: true);
+        var first = NutrientTrendReport.FirstDay(end, NutrientTrendReport.LongPeriod);
+        return NutrientTrendReport.Create(end, ReadHealthAdvisorSettings(db, transaction),
+            ReadDiaryRange(db, transaction, first, end));
     }
 
     internal bool IsStreakVisible()

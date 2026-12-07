@@ -24,19 +24,29 @@
                 <Label x:Name="Status" Text="Loading health summary…" Style="{StaticResource Caption}" />
                 <Border x:Name="SummaryCard" Style="{StaticResource HealthCard}" IsVisible="False">
                     <VerticalStackLayout Spacing="8">
-                        <Label Text="Diary summary" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                        <Label Text="Nutrient intake" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
                         <Label x:Name="FoodCount" AutomationId="HealthFoodCount" Style="{StaticResource Caption}" />
-                        <VerticalStackLayout x:Name="Nutrients" Spacing="10">
+                        <VerticalStackLayout x:Name="Nutrients" Spacing="2">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="local:HealthNutrientRow">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                        <VerticalStackLayout Spacing="1">
-                                            <Label Text="{Binding Name}" FontAttributes="Bold" />
-                                            <Label Text="{Binding Coverage}" Style="{StaticResource Caption}" />
-                                            <Label Text="{Binding Target}" IsVisible="{Binding HasTarget}" Style="{StaticResource Caption}" />
-                                        </VerticalStackLayout>
-                                        <Label Grid.Column="1" Text="{Binding Amount}" FontAttributes="Bold"
-                                               HorizontalTextAlignment="End" VerticalOptions="Center" />
+                                    <Grid RowDefinitions="*,Auto">
+                                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Padding="0,8,0,9"
+                                              InputTransparent="{Binding HasTrend}"
+                                              AutomationProperties.ExcludedWithChildren="{Binding HasTrend}">
+                                            <VerticalStackLayout Spacing="2">
+                                                <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                                <Label Text="{Binding Coverage}" Style="{StaticResource Caption}" />
+                                                <Label Text="{Binding Target}" IsVisible="{Binding HasTarget}" Style="{StaticResource Caption}" />
+                                            </VerticalStackLayout>
+                                            <Label Grid.Column="1" Text="{Binding Amount}" FontAttributes="Bold"
+                                                   HorizontalTextAlignment="End" VerticalOptions="Center" />
+                                            <Label Grid.Column="2" Text="›" FontSize="22" TextColor="{DynamicResource Accent}"
+                                                   IsVisible="{Binding HasTrend}" VerticalOptions="Center" />
+                                        </Grid>
+                                        <Button IsVisible="{Binding HasTrend}" AutomationId="OpenHealthNutrientTrend"
+                                                Style="{StaticResource SecondaryButton}" Padding="0" Clicked="NutrientClicked"
+                                                CommandParameter="{Binding .}" SemanticProperties.Description="{Binding TrendDescription}" />
+                                        <BoxView Grid.Row="1" HeightRequest="1" Color="{DynamicResource Divider}" />
                                     </Grid>
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>

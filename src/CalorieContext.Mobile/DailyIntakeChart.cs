@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace CalorieContext.Mobile;
 
-internal sealed class WeekCalorieChart : IDrawable
+internal sealed class DailyIntakeChart(Func<double, string> formatValue) : IDrawable
 {
     private static readonly Color LightInk = Color.FromArgb("#261C28");
     private static readonly Color DarkInk = Color.FromArgb("#FFFBFE");
@@ -13,11 +13,12 @@ internal sealed class WeekCalorieChart : IDrawable
     private static readonly Color LightReference = Color.FromArgb("#885685");
     private static readonly Color DarkReference = Color.FromArgb("#D4A8CD");
 
-    internal DiaryWeek? Week { get; set; }
+    internal IReadOnlyList<DailyNutrientTotal> Days { get; set; } = [];
+    internal double? Reference { get; set; }
 
     public void Draw(ICanvas canvas, RectF dirtyRect)
     {
-        if (Week is not { } week || dirtyRect.Width <= 0 || dirtyRect.Height <= 64)
+        if (Days.Count == 0 || dirtyRect.Width <= 0 || dirtyRect.Height <= 64)
             return;
 
         bool dark = Application.Current?.RequestedTheme == AppTheme.Dark;
@@ -28,9 +29,9 @@ internal sealed class WeekCalorieChart : IDrawable
         const float labelSize = 11;
         float baseline = dirtyRect.Bottom - 37;
         float plotHeight = baseline - dirtyRect.Top - 18;
-        float slot = dirtyRect.Width / DiaryWeek.DaysInWeek;
-        double peak = Math.Max(1, week.Days.Max(day => day.Calories.Subtotal.GetValueOrDefault()));
-        double scale = Math.Max(peak, week.CalorieTarget.GetValueOrDefault());
+        float slot = dirtyRect.Width / Days.Count;
+        double peak = Math.Max(1, Days.Max(day => day.Logged.Subtotal.GetValueOrDefault()));
+        double scale = Math.Max(peak, Reference.GetValueOrDefault());
         canvas.Antialias = true;
         canvas.FontColor = ink;
         canvas.FontSize = labelSize;
@@ -38,7 +39,7 @@ internal sealed class WeekCalorieChart : IDrawable
         canvas.StrokeColor = guide;
         canvas.DrawLine(dirtyRect.Left, baseline, dirtyRect.Right, baseline);
 
-        if (week.CalorieTarget is double target)
+        if (Reference is double target)
         {
             float y = baseline - (float)(target / scale) * plotHeight;
             canvas.SaveState();
@@ -49,21 +50,22 @@ internal sealed class WeekCalorieChart : IDrawable
         }
 
         var culture = CultureInfo.CurrentCulture;
-        for (int index = 0; index < week.Days.Count; index++)
+        for (int index = 0; index < Days.Count; index++)
         {
-            var day = week.Days[index];
+            var day = Days[index];
             float x = dirtyRect.Left + index * slot;
-            if (day.CalorieCoverage is TrendCalorieCoverage.Complete or TrendCalorieCoverage.Partial)
+            var coverage = day.Coverage;
+            if (coverage is TrendCoverage.Complete or TrendCoverage.Partial)
             {
-                double amount = day.Calories.Subtotal!.Value;
-                bool partial = day.CalorieCoverage == TrendCalorieCoverage.Partial;
+                double amount = day.Logged.KnownTotal;
+                bool partial = coverage == TrendCoverage.Partial;
                 float height = (float)(amount / scale) * plotHeight;
                 DrawBar(canvas, x, slot, baseline, height, amount, partial, partial ? reference : sage);
-                string text = amount is > 0 and < 1 ? "<1" : amount.ToString("0", culture);
+                string text = formatValue(amount);
                 if (canvas.GetStringSize(text, Microsoft.Maui.Graphics.Font.Default, labelSize).Width <= slot)
                     DrawLabel(canvas, text, x, baseline - height - 17, slot);
             }
-            else if (day.CalorieCoverage == TrendCalorieCoverage.Unavailable)
+            else if (coverage == TrendCoverage.Unavailable)
                 DrawLabel(canvas, "?", x, baseline - 17, slot);
 
             DrawLabel(canvas, day.Date.ToString("ddd", culture), x, baseline + 4, slot);

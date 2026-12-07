@@ -34,7 +34,10 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
     internal Task OpenDiaryAsync(ContentPage from, DateOnly day) =>
         SelectTabAsync(from, DailyTab.Diary, day);
 
-    private async Task SelectTabAsync(ContentPage from, DailyTab tab, DateOnly? day = null)
+    internal Task OpenNutrientTrendsAsync(ContentPage from, AdvisorNutrient nutrient) =>
+        SelectTabAsync(from, DailyTab.Trends, nutrient: nutrient);
+
+    private async Task SelectTabAsync(ContentPage from, DailyTab tab, DateOnly? day = null, AdvisorNutrient? nutrient = null)
     {
         if (opening || location.Tab == tab || !IsCurrentRoot(from))
             return;
@@ -44,7 +47,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         {
             if (day is DateOnly selected)
                 SelectDay(selected);
-            await navigation!.PushAsync(CreatePage(tab), animated: false);
+            await navigation!.PushAsync(CreatePage(tab, nutrient), animated: false);
             navigation.Navigation.RemovePage(from);
             location = location with { Tab = tab };
             Preferences.Default.Set(TabKey, tab.ToString());
@@ -55,13 +58,13 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         }
     }
 
-    private ContentPage CreatePage(DailyTab tab)
+    private ContentPage CreatePage(DailyTab tab, AdvisorNutrient? nutrient = null)
     {
         ContentPage page = tab switch
         {
             DailyTab.Food => new FoodSearchPage(diary, catalog, Day, mainNavigation: this),
             DailyTab.Health => new HealthPage(diary, this),
-            DailyTab.Trends => new TrendsPage(diary, this),
+            DailyTab.Trends => new TrendsPage(diary, this, nutrient),
             _ => new DiaryPage(diary, catalog, this)
         };
         NavigationPage.SetHasBackButton(page, false);

@@ -64,16 +64,21 @@ internal sealed partial class DiaryStore(string databasePath)
     {
         end = DiaryWeek.ClampEnd(end);
         var first = DiaryWeek.FirstDay(end);
+        return DiaryWeek.Create(end, ReadDiaryRange(db, transaction, first, end), DiaryTargets.Read(db, transaction),
+            ReadWeekCheckIns(db, transaction, first, end), ReadWeekWater(db, transaction, first, end));
+    }
+
+    private static IReadOnlyList<DiaryEntry> ReadDiaryRange(SqliteConnection db, SqliteTransaction transaction,
+        DateOnly first, DateOnly last)
+    {
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = $"""
             SELECT {EntryColumns}
             FROM entries WHERE day BETWEEN $first AND $last ORDER BY day, id;
             """;
-        BindDateRange(command, first, end);
-        var entries = ReadEntries(command);
-        return DiaryWeek.Create(end, entries, DiaryTargets.Read(db, transaction),
-            ReadWeekCheckIns(db, transaction, first, end), ReadWeekWater(db, transaction, first, end));
+        BindDateRange(command, first, last);
+        return ReadEntries(command);
     }
 
     internal IReadOnlySet<DateOnly> ReadLoggedDays(DateOnly month) => ReadEntryDays(month, EntryDestination.Diary);

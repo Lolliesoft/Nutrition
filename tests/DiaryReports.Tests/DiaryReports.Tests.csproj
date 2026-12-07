@@ -33,6 +33,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/DiaryTargets.cs" Link="Mobile/DiaryTargets.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/NutritionFact.cs" Link="Mobile/NutritionFact.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/NutrientCheck.cs" Link="Mobile/NutrientCheck.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/NutrientTrends.cs" Link="Mobile/NutrientTrends.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/OpenFoodFactsClient.cs" Link="Mobile/OpenFoodFactsClient.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/PackageLabelReview.cs" Link="Mobile/PackageLabelReview.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/Recipe.cs" Link="Mobile/Recipe.cs" />

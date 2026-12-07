@@ -9,20 +9,26 @@ public partial class TrendsPage : ContentPage
 {
     private readonly DiaryStore diary;
     private readonly DailyNavigation mainNavigation;
-    private readonly WeekCalorieChart drawable = new();
+    private readonly DailyIntakeChart drawable = new(static amount => amount is > 0 and < 1
+        ? "<1" : amount.ToString("0", CultureInfo.CurrentCulture));
     private readonly Button[] dayButtons = new Button[DiaryWeek.DaysInWeek];
     private DateOnly end;
     private DateOnly anchor;
     private int loadVersion;
     private bool closing;
+    private bool showingNutrients;
 
-    internal TrendsPage(DiaryStore diary, DailyNavigation mainNavigation)
+    internal TrendsPage(DiaryStore diary, DailyNavigation mainNavigation, AdvisorNutrient? nutrient = null)
     {
         this.diary = diary;
         this.mainNavigation = mainNavigation;
         anchor = mainNavigation.Day;
         end = DiaryWeek.ClampEnd(anchor);
         InitializeComponent();
+        Nutrients.SelectNutrient(nutrient);
+        Nutrients.EndDateRequested += NutrientEndDateRequested;
+        Nutrients.DiaryRequested += OpenDayAsync;
+        ShowMode(showNutrients: nutrient is not null);
         Chart.Drawable = drawable;
         for (int index = 0; index < dayButtons.Length; index++)
         {
@@ -55,7 +61,11 @@ public partial class TrendsPage : ContentPage
         base.OnDisappearing();
     }
 
-    private void ThemeChanged(object? sender, AppThemeChangedEventArgs e) => Chart.Invalidate();
+    private void ThemeChanged(object? sender, AppThemeChangedEventArgs e)
+    {
+        Chart.Invalidate();
+        Nutrients.RefreshChartColors();
+    }
 
     internal Task RefreshSelectedDayAsync()
     {
@@ -65,7 +75,57 @@ public partial class TrendsPage : ContentPage
             anchor = selected;
             end = DiaryWeek.ClampEnd(anchor);
         }
-        return LoadWeekAsync(end);
+        return showingNutrients ? LoadNutrientReportAsync(selected) : LoadWeekAsync(end);
+    }
+
+    private async void ModeClicked(object? sender, EventArgs e)
+    {
+        bool showNutrients = sender == NutrientMode;
+        if (closing || showNutrients == showingNutrients)
+            return;
+        ShowMode(showNutrients);
+        await RefreshSelectedDayAsync();
+    }
+
+    private void ShowMode(bool showNutrients)
+    {
+        showingNutrients = Nutrients.IsVisible = showNutrients;
+        OverviewRange.IsVisible = OverviewScroll.IsVisible = !showNutrients;
+        StyleModeButton(OverviewMode, !showNutrients);
+        StyleModeButton(NutrientMode, showNutrients);
+    }
+
+    private static void StyleModeButton(Button button, bool selected)
+    {
+        button.SetDynamicResource(BackgroundColorProperty, selected ? "Accent" : "AccentSurface");
+        button.SetDynamicResource(Button.TextColorProperty, selected ? "AccentText" : "Accent");
+        SemanticProperties.SetDescription(button, selected ? $"{button.Text}, selected" : button.Text);
+    }
+
+    private async Task LoadNutrientReportAsync(DateOnly selected)
+    {
+        int request = ++loadVersion;
+        Nutrients.ShowLoading(selected);
+        try
+        {
+            var report = await Task.Run(() => diary.ReadNutrientTrends(selected));
+            if (request == loadVersion)
+                Nutrients.ShowReport(report);
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            if (request == loadVersion)
+                Nutrients.ShowLoadError();
+        }
+    }
+
+    private async void NutrientEndDateRequested(object? sender, EventArgs e)
+    {
+        if (closing)
+            return;
+        closing = true;
+        try { await Navigation.PushAsync(new DiaryCalendarPage(diary, mainNavigation.Day, mainNavigation.SelectDay)); }
+        finally { closing = false; }
     }
 
     private async void PreviousClicked(object? sender, EventArgs e) => await LoadWeekAsync(DiaryWeek.Shift(end, -1));
@@ -101,6 +161,7 @@ public partial class TrendsPage : ContentPage
 
     private void ShowWeek(DiaryWeek week)
     {
+        var chartDays = week.Days.Select(day => new DailyNutrientTotal(day.Date, day.Calories)).ToArray();
         LoggedDays.Text = $"{week.LoggedDays} of {DiaryWeek.DaysInWeek} days logged";
         AverageCalories.Text = Nutrition.FormatCalories(week.Calories.Amount);
         CalorieAverageDays.Text = $"Daily average · {Coverage(week.Calories, week.LoggedDays)}";
@@ -109,9 +170,9 @@ public partial class TrendsPage : ContentPage
         TargetNote.IsVisible = TargetNote.Text is not null;
 
         var notes = new List<string>(2);
-        if (week.Days.Any(day => day.CalorieCoverage == TrendCalorieCoverage.Partial))
+        if (chartDays.Any(day => day.Coverage == TrendCoverage.Partial))
             notes.Add("Outlined bars show known calories from partial days.");
-        if (week.Days.Any(day => day.CalorieCoverage == TrendCalorieCoverage.Unavailable))
+        if (chartDays.Any(day => day.Coverage == TrendCoverage.Unavailable))
             notes.Add("? marks days with unavailable calories.");
         CalorieCoverage.Text = string.Join('\n', notes);
         CalorieCoverage.IsVisible = notes.Count != 0;
@@ -121,20 +182,21 @@ public partial class TrendsPage : ContentPage
         ShowAverage(AverageFat, FatDays, week.Fat, week.LoggedDays);
         for (int index = 0; index < dayButtons.Length; index++)
         {
-            var day = week.Days[index];
+            var day = chartDays[index];
             dayButtons[index].CommandParameter = day.Date;
-            var calories = day.Calories;
-            string description = day.CalorieCoverage switch
+            var calories = day.Logged;
+            string description = day.Coverage switch
             {
-                TrendCalorieCoverage.Unlogged => "No foods logged",
-                TrendCalorieCoverage.Unavailable => "Calories unavailable",
-                TrendCalorieCoverage.Partial => $"{Nutrition.FormatCalories(calories.Subtotal)} known, {calories.KnownEntries} of {calories.EntryCount} foods",
+                TrendCoverage.Unlogged => "No foods logged",
+                TrendCoverage.Unavailable => "Calories unavailable",
+                TrendCoverage.Partial => $"{Nutrition.FormatCalories(calories.Subtotal)} known, {calories.KnownEntries} of {calories.EntryCount} foods",
                 _ => $"{Nutrition.FormatCalories(calories.Subtotal)} logged"
             };
             SemanticProperties.SetDescription(dayButtons[index], $"{day.Date:D}. {description}. Open diary.");
         }
 
-        drawable.Week = week;
+        drawable.Days = chartDays;
+        drawable.Reference = week.CalorieTarget;
         CalorieCard.IsVisible = true;
         MacroCard.IsVisible = week.LoggedDays != 0;
         ShowCheckIns(week.CheckIns);
@@ -182,9 +244,15 @@ public partial class TrendsPage : ContentPage
         days.Text = Coverage(metric, loggedDays);
     }
 
-    private async void OpenDayClicked(object? sender, EventArgs e)
+    private void OpenDayClicked(object? sender, EventArgs e)
     {
-        if (closing || sender is not Button { CommandParameter: DateOnly selected })
+        if (sender is Button { CommandParameter: DateOnly selected })
+            OpenDayAsync(selected);
+    }
+
+    private async void OpenDayAsync(DateOnly selected)
+    {
+        if (closing)
             return;
         closing = true;
         try { await mainNavigation.OpenDiaryAsync(this, selected); }
