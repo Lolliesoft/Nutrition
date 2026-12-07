@@ -99,6 +99,8 @@ internal static class MobileIterationChecks
         var zone = TimeZoneInfo.Utc;
         var plan = diary.SaveFastingSchedule(new(22, 0), new(8, 0), automatic: true, Noon);
         Require(plan.Check(Noon, zone) == new FastingStatus(null, Noon.AddHours(10)), "A schedule starts at its next occurrence.");
+        Require(plan.Check(Noon, zone).Describe(Noon, zone).EndsWith($"{Noon.AddHours(10):t}", StringComparison.Ordinal),
+            "The schedule shows the full local start time.");
         var overnight = plan.Check(Noon.AddHours(14), zone).Active;
         Require(overnight?.Start == Noon.AddHours(10) && overnight?.End == Noon.AddHours(20),
             "The timer automatically runs through midnight, even without foreground activity.");

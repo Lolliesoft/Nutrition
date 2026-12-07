@@ -16,7 +16,10 @@ internal readonly record struct FastingStatus(FastingWindow? Active, DateTimeOff
             var elapsed = now - window.Start;
             return $"{(int)elapsed.TotalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00} elapsed";
         }
-        return NextStart is { } next ? $"Next start {TimeZoneInfo.ConvertTime(next, zone):ddd, t}" : "Ready to start";
+        if (NextStart is not { } next)
+            return "Ready to start";
+        var local = TimeZoneInfo.ConvertTime(next, zone);
+        return $"Next start {local:ddd}, {local:t}";
     }
 }
 
