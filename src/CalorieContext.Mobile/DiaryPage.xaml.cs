@@ -234,6 +234,15 @@ public partial class DiaryPage : ContentPage
         }
     }
 
+    private async void CopyDayClicked(object? sender, EventArgs e)
+    {
+        if (opening)
+            return;
+        opening = true;
+        try { await Navigation.PushAsync(new CopyDayPage(diary, day)); }
+        finally { opening = false; }
+    }
+
     private async void ThemesClicked(object? sender, EventArgs e)
     {
         if (opening || Application.Current is not App app)

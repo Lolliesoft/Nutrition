@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.CopyDayPage" Title="Copy day">
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="20,16" Spacing="16">
+                <Label Text="Copy food diary" FontSize="24" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                <Border Padding="14" StrokeShape="RoundRectangle 14" Stroke="{DynamicResource CardStroke}"
+                        BackgroundColor="{DynamicResource CardSurface}">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Copy to" Style="{StaticResource Caption}" />
+                        <Label x:Name="DestinationDate" AutomationId="CopyDestination" FontAttributes="Bold" />
+                    </VerticalStackLayout>
+                </Border>
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Copy from" Style="{StaticResource Caption}" />
+                    <Button x:Name="SourceButton" AutomationId="CopySourceDate" Clicked="ChooseSourceClicked"
+                            Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" />
+                </VerticalStackLayout>
+                <Label Text="Foods from the source date are added to the destination as separate diary entries."
+                       Style="{StaticResource Caption}" />
+                <Label x:Name="Notice" AutomationId="CopyDayNotice" Style="{StaticResource Caption}" IsVisible="False" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <Button x:Name="CopyButton" Grid.Row="1" Text="Copy foods" AutomationId="CopyDayFoods"
+                Clicked="CopyClicked" Margin="20,10,20,12" />
+    </Grid>
+</ContentPage>

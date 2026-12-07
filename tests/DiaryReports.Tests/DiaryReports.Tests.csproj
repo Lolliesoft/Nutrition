@@ -23,6 +23,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Fasting.cs" Link="Mobile/DiaryStore.Fasting.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.FoodLibrary.cs" Link="Mobile/DiaryStore.FoodLibrary.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.MealPlans.cs" Link="Mobile/DiaryStore.MealPlans.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Recipes.cs" Link="Mobile/DiaryStore.Recipes.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Restore.cs" Link="Mobile/DiaryStore.Restore.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.SavedMeals.cs" Link="Mobile/DiaryStore.SavedMeals.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.SavedProducts.cs" Link="Mobile/DiaryStore.SavedProducts.cs" />
@@ -34,6 +35,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/NutrientCheck.cs" Link="Mobile/NutrientCheck.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/OpenFoodFactsClient.cs" Link="Mobile/OpenFoodFactsClient.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/PackageLabelReview.cs" Link="Mobile/PackageLabelReview.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/Recipe.cs" Link="Mobile/Recipe.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/WindowsBackupReader.cs" Link="Mobile/WindowsBackupReader.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Models.cs" Link="Models.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryLayout.cs" Link="DiaryLayout.cs" />

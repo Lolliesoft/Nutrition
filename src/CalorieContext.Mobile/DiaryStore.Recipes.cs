@@ -1,0 +1,131 @@
+using Microsoft.Data.Sqlite;
+
+namespace CalorieContext.Mobile;
+
+internal sealed partial class DiaryStore
+{
+    private const string RecipeTable = "recipes";
+    private const string RecipeColumns = "id, name, servings, cooked_grams";
+    private const string IngredientTable = "recipe_ingredients";
+    private const string IngredientColumns = "recipe_id, position, name, amount, serving, food_id, calories, protein, carbs, fat, nutrition_details";
+
+    private static void CreateRecipeTables(SqliteCommand command)
+    {
+        command.CommandText = $"""
+            CREATE TABLE {RecipeTable} (
+                id TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 32),
+                name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND {Recipe.MaxNameLength}),
+                servings REAL NOT NULL CHECK (servings > 0),
+                cooked_grams REAL CHECK (cooked_grams > 0)
+            );
+            CREATE TABLE {IngredientTable} (
+                recipe_id TEXT NOT NULL REFERENCES {RecipeTable}(id) ON DELETE CASCADE,
+                position INTEGER NOT NULL CHECK (position >= 0),
+                name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+                amount REAL NOT NULL CHECK (amount > 0),
+                serving TEXT,
+                food_id INTEGER,
+                calories REAL,
+                protein REAL,
+                carbs REAL,
+                fat REAL,
+                nutrition_details TEXT,
+                PRIMARY KEY (recipe_id, position)
+            );
+            """;
+        command.ExecuteNonQuery();
+    }
+
+    internal IReadOnlyList<Recipe> ReadRecipes()
+    {
+        using var db = Open();
+        using var command = db.CreateCommand();
+        return ReadRecipes(command);
+    }
+
+    private static IReadOnlyList<Recipe> ReadRecipes(SqliteCommand command)
+    {
+        // Read the headers and their snapshots in one statement so edits cannot split the view.
+        command.CommandText = $"""
+            SELECT r.id, r.name, r.servings, r.cooked_grams,
+                   i.name, i.amount, i.serving, i.food_id, i.calories, i.protein, i.carbs, i.fat, i.nutrition_details
+            FROM main.{RecipeTable} AS r LEFT JOIN main.{IngredientTable} AS i ON i.recipe_id = r.id
+            ORDER BY r.name COLLATE NOCASE, r.id, i.position;
+            """;
+        using var rows = command.ExecuteReader();
+        var recipes = new List<Recipe>();
+        List<RecipeIngredient>? ingredients = null;
+        string? previousId = null;
+        while (rows.Read())
+        {
+            string id = rows.GetString(0);
+            if (id != previousId)
+            {
+                previousId = id;
+                ingredients = [];
+                recipes.Add(new(id, rows.GetString(1), rows.GetDouble(2), Amount(rows, 3), ingredients));
+            }
+            if (!rows.IsDBNull(4))
+                ingredients!.Add(new(rows.GetString(4), rows.GetDouble(5), rows.IsDBNull(6) ? null : rows.GetString(6),
+                    rows.IsDBNull(7) ? null : rows.GetInt32(7), ReadNutrition(rows, 8, 12)));
+        }
+        if (recipes.Any(recipe => !recipe.IsValid))
+            throw new InvalidDataException("A saved recipe contains unreadable data.");
+        return recipes;
+    }
+
+    internal void SaveRecipe(Recipe recipe, bool editing)
+    {
+        if (!recipe.IsValid)
+            throw new ArgumentException("A recipe needs a name, servings greater than zero, and at least one ingredient.", nameof(recipe));
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = editing
+            ? $"UPDATE {RecipeTable} SET name = $name, servings = $servings, cooked_grams = $weight WHERE id = $id;"
+            : $"INSERT INTO {RecipeTable} ({RecipeColumns}) VALUES ($id, $name, $servings, $weight);";
+        command.Parameters.AddWithValue("$id", recipe.Id);
+        command.Parameters.AddWithValue("$name", recipe.Name.Trim());
+        command.Parameters.AddWithValue("$servings", recipe.Servings);
+        command.Parameters.AddWithValue("$weight", (object?)recipe.CookedGrams ?? DBNull.Value);
+        if (command.ExecuteNonQuery() != 1)
+            throw new InvalidDataException("This recipe is no longer available.");
+
+        using var ingredient = db.CreateCommand();
+        ingredient.Transaction = transaction;
+        if (editing)
+        {
+            ingredient.CommandText = $"DELETE FROM {IngredientTable} WHERE recipe_id = $id;";
+            ingredient.Parameters.AddWithValue("$id", recipe.Id);
+            ingredient.ExecuteNonQuery();
+        }
+        ingredient.CommandText = $"""
+            INSERT INTO {IngredientTable} ({IngredientColumns})
+            VALUES ($id, $position, $name, $amount, $serving, $food, $calories, $protein, $carbs, $fat, $details);
+            """;
+        for (int position = 0; position < recipe.Ingredients.Count; position++)
+        {
+            var item = recipe.Ingredients[position];
+            ingredient.Parameters.Clear();
+            ingredient.Parameters.AddWithValue("$id", recipe.Id);
+            ingredient.Parameters.AddWithValue("$position", position);
+            ingredient.Parameters.AddWithValue("$name", item.Name);
+            ingredient.Parameters.AddWithValue("$amount", item.Amount);
+            ingredient.Parameters.AddWithValue("$serving", (object?)item.Serving ?? DBNull.Value);
+            ingredient.Parameters.AddWithValue("$food", (object?)item.FoodId ?? DBNull.Value);
+            BindNutrition(ingredient, item.Nutrition);
+            ingredient.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
+
+    internal void DeleteRecipe(Recipe recipe)
+    {
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = $"DELETE FROM {RecipeTable} WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", recipe.Id);
+        command.ExecuteNonQuery();
+    }
+}

@@ -4,7 +4,7 @@ using Microsoft.Data.Sqlite;
 
 internal static class MobileIterationChecks
 {
-    internal const string RemoveIterationTables = """
+    internal const string RemoveIterationTables = MobileRecipeChecks.RemoveRecipeTables + """
         DROP TABLE custom_foods;
         DROP TABLE favorite_foods;
         DROP TABLE fasting_timer;

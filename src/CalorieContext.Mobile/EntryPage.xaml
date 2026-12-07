@@ -25,6 +25,8 @@
                                 Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0,0,14,0" IsVisible="False" />
                         <Button x:Name="EditCustomButton" Text="Edit custom food" AutomationId="EditCustomFood" Clicked="EditCustomClicked"
                                 Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0" IsVisible="False" />
+                        <Button x:Name="EditRecipeButton" Text="Edit recipe" AutomationId="EditRecipe" Clicked="EditRecipeClicked"
+                                Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0" IsVisible="False" />
                     </FlexLayout>
                 </VerticalStackLayout>
                 <VerticalStackLayout x:Name="ManualFields" IsVisible="False" Spacing="10">
@@ -91,6 +93,12 @@
         <Border Grid.Row="1" StrokeThickness="0" StrokeShape="RoundRectangle 18,18,0,0"
                 BackgroundColor="{AppThemeBinding Light=White, Dark=#251D27}" Padding="20,12,20,12">
             <VerticalStackLayout Spacing="8">
+                <Grid x:Name="RecipeUnits" ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="False">
+                    <Button x:Name="UseRecipeServings" Text="Servings" AutomationId="RecipeLogServings"
+                            Style="{StaticResource PortionShortcut}" Clicked="RecipeUnitClicked" />
+                    <Button x:Name="UseRecipeGrams" Grid.Column="1" Text="Grams" AutomationId="RecipeLogGrams"
+                            Style="{StaticResource PortionShortcut}" Clicked="RecipeUnitClicked" />
+                </Grid>
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                     <VerticalStackLayout x:Name="CatalogFields" IsVisible="False" Spacing="2">
                         <Label x:Name="PortionLabel" Text="Portion (g)" Style="{StaticResource Caption}" />

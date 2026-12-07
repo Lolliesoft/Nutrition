@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.RecipeIngredientPage" Title="Add ingredient">
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="20,14,20,16" Spacing="12">
+                <Label x:Name="FoodName" FontSize="23" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                <Label x:Name="LabelServing" Style="{StaticResource Caption}" IsVisible="False" />
+                <VerticalStackLayout Spacing="3">
+                    <Label x:Name="AmountLabel" Text="Amount (g)" Style="{StaticResource Caption}" />
+                    <Entry x:Name="Amount" AutomationId="RecipeIngredientAmount" Keyboard="Numeric" MaxLength="10" />
+                </VerticalStackLayout>
+                <local:NutritionFactsView x:Name="Facts" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="7" Padding="20,8,20,12"
+              BackgroundColor="{DynamicResource CardSurface}">
+            <Button x:Name="RemoveButton" Text="Remove" AutomationId="RemoveRecipeIngredient"
+                    Style="{StaticResource SecondaryButton}" Clicked="RemoveClicked" IsVisible="False" />
+            <Button x:Name="SaveButton" Grid.Column="1" Text="Add ingredient" AutomationId="SaveRecipeIngredient"
+                    Clicked="SaveClicked" />
+        </Grid>
+    </Grid>
+</ContentPage>

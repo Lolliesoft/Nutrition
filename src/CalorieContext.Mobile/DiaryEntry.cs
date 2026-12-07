@@ -74,6 +74,7 @@ internal readonly record struct NutritionDetails(
     internal const int IngredientTextLimit = 4000;
     public ProductProvenance? ProductSource { get; init; }
     public string? CustomFoodId { get; init; }
+    public string? RecipeId { get; init; }
     public string? CatalogCategory { get; init; }
     public string? CatalogDrink { get; init; }
     public string? Ingredients { get; init; }
@@ -89,6 +90,7 @@ internal readonly record struct NutritionDetails(
     {
         ProductSource = ProductSource,
         CustomFoodId = CustomFoodId,
+        RecipeId = RecipeId,
         CatalogCategory = CatalogCategory,
         CatalogDrink = CatalogDrink,
         Ingredients = Ingredients
@@ -109,7 +111,9 @@ internal sealed record DiaryEntry(long Id, DateOnly Day, string Meal, string Nam
     internal string? Serving { get; init; }
     internal double? Quantity { get; init; }
 
-    public string? PortionDescription => Grams is double grams ? $"{grams:0.##} g" : DescribeServing(Serving, Quantity);
+    public string? PortionDescription => Grams is double grams ? $"{grams:0.##} g"
+        : Nutrition.Details.RecipeId is not null && Quantity is double servings
+            ? Recipe.DescribeServings(servings) : DescribeServing(Serving, Quantity);
 
     internal static string? DescribeServing(string? serving, double? quantity) => (serving, quantity) switch
     {
@@ -122,5 +126,6 @@ internal sealed record DiaryEntry(long Id, DateOnly Day, string Meal, string Nam
     public string Description => PortionDescription is string portion ? $"{Meal} · {portion}" : Meal;
     public string Energy => Nutrition.FormatCalories(Nutrition.Calories);
     internal string? SourceName => Nutrition.Details.ProductSource?.Label ?? (FoodId.HasValue ? UsdaSource
-        : Nutrition.Details.CustomFoodId is not null ? "Custom Foods" : null);
+        : Nutrition.Details.CustomFoodId is not null ? "Custom Foods"
+        : Nutrition.Details.RecipeId is not null ? "Recipe" : null);
 }

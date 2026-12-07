@@ -25,6 +25,7 @@
         <ToolbarItem Text="Export Android backup" Order="Secondary" Clicked="ExportBackupClicked" />
         <ToolbarItem Text="Restore Android backup" Order="Secondary" Clicked="RestoreBackupClicked" />
         <ToolbarItem Text="Meal planner" Order="Secondary" Clicked="MealPlannerClicked" />
+        <ToolbarItem Text="Copy day" Order="Secondary" Clicked="CopyDayClicked" />
         <ToolbarItem Text="Saved meals" Order="Secondary" Clicked="SavedMealsClicked" />
         <ToolbarItem Text="Diary streak" Order="Secondary" Clicked="StreakClicked" />
         <ToolbarItem Text="Intermittent fasting" Order="Secondary" Clicked="FastingClicked" />

@@ -7,7 +7,7 @@ namespace CalorieContext.Mobile;
 internal sealed record AndroidBackupSummary(DateTimeOffset CreatedAt, DateOnly? FirstDay, DateOnly? LastDay,
     long Entries, long SavedMeals, long DraftDays, long Products, long Weights, long Activities,
     DiaryTargets Targets, bool HasAdvisorSettings, long WaterEntries, DateOnly? LastWaterDay, int? WaterGoal,
-    long OpenFoodFactsLabels = 0)
+    long OpenFoodFactsLabels = 0, long Recipes = 0)
 {
     internal DateOnly? LatestDiaryDay => LastDay is null || LastWaterDay > LastDay ? LastWaterDay : LastDay;
 }
@@ -51,14 +51,17 @@ internal sealed partial class DiaryStore
         (CustomFoodTable, CustomFoodColumns),
         (FavoriteFoodTable, FavoriteFoodColumns),
         (FastingTable, FastingColumns),
-        (AdvisorCareTable, AdvisorCareColumns)
+        (AdvisorCareTable, AdvisorCareColumns),
+        (RecipeTable, RecipeColumns),
+        (IngredientTable, IngredientColumns)
     ];
 
     private static IEnumerable<(string Name, string Columns)> BackupSourceTables(long version) =>
         BackupTables.Where(table => (table.Name != WaterTable || version >= WaterSchemaVersion)
             && (table.Name != OffProductTable || version >= ProductSourceSchemaVersion)
             && (table.Name is not (CustomFoodTable or FavoriteFoodTable or FastingTable or AdvisorCareTable)
-                || version >= FoodLibrarySchemaVersion));
+                || version >= FoodLibrarySchemaVersion)
+            && (table.Name is not (RecipeTable or IngredientTable) || version >= RecipeSchemaVersion));
 
     internal static PreparedAndroidBackup PrepareAndroidBackup(Stream archive, string cacheDirectory)
     {
@@ -142,6 +145,7 @@ internal sealed partial class DiaryStore
         var targets = DiaryTargets.Read(source);
         var water = version >= WaterSchemaVersion ? ReadBackupWater(command) : default;
         long openFoodFactsLabels = version >= ProductSourceSchemaVersion ? ReadBackupFoodFacts(command) : 0;
+        long recipes = version >= RecipeSchemaVersion ? ReadRecipes(command).Count : 0;
         int? waterGoal = version >= WaterSchemaVersion ? ReadWaterGoal(source) : null;
         command.CommandText = """
             SELECT COUNT(*), MIN(day), MAX(day),
@@ -160,7 +164,7 @@ internal sealed partial class DiaryStore
             summary.IsDBNull(2) ? null : ReadDayKey(summary.GetString(2)),
             summary.GetInt64(0), summary.GetInt64(3), summary.GetInt64(4), summary.GetInt64(5),
             summary.GetInt64(6), summary.GetInt64(7), targets, summary.GetBoolean(8), water.Count, water.LastDay, waterGoal,
-            openFoodFactsLabels));
+            openFoodFactsLabels, recipes));
     }
 
     private static long ReadBackupFoodFacts(SqliteCommand command)

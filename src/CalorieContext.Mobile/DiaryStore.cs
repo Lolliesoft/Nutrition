@@ -13,7 +13,8 @@ internal sealed partial class DiaryStore(string databasePath)
     private const long WaterSchemaVersion = 7;
     private const long ProductSourceSchemaVersion = 8;
     private const long FoodLibrarySchemaVersion = 9;
-    private const long SchemaVersion = FoodLibrarySchemaVersion;
+    private const long RecipeSchemaVersion = 10;
+    private const long SchemaVersion = RecipeSchemaVersion;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
@@ -28,6 +29,21 @@ internal sealed partial class DiaryStore(string databasePath)
     {
         using var db = Open();
         return ReadDay(db, day);
+    }
+
+    internal int CopyDayFoods(DateOnly source, DateOnly destination)
+    {
+        if (source == destination)
+            throw new ArgumentException("Choose a date different from the destination.", nameof(source));
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = $"""
+            INSERT INTO entries (day, meal, {FoodColumns})
+            SELECT $destination, meal, {FoodColumns} FROM entries WHERE day = $source ORDER BY id;
+            """;
+        command.Parameters.AddWithValue("$destination", DayKey(destination));
+        command.Parameters.AddWithValue("$source", DayKey(source));
+        return command.ExecuteNonQuery();
     }
 
     internal (IReadOnlyList<DiaryEntry> Entries, DiaryTargets Targets) ReadDayWithTargets(DateOnly day)
@@ -493,6 +509,8 @@ internal sealed partial class DiaryStore(string databasePath)
             CreateFastingTable(command);
             CreateAdvisorCareTable(command);
         }
+        if (version < RecipeSchemaVersion)
+            CreateRecipeTables(command);
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();

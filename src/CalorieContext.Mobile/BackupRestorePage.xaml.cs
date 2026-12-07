@@ -108,6 +108,7 @@ public partial class BackupRestorePage : ContentPage
             ("Daily targets", $"{targetCount} of 4"),
             ("Health Advisor settings", summary.HasAdvisorSettings ? "Included" : "None"),
             ("Saved meals", summary.SavedMeals.ToString("N0")),
+            ("Recipes", summary.Recipes.ToString("N0")),
             ("Meal draft days", summary.DraftDays.ToString("N0")),
             ("Barcode labels", summary.Products.ToString("N0")),
             ("Open Food Facts labels", summary.OpenFoodFactsLabels.ToString("N0")),

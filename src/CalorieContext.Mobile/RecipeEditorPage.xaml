@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.RecipeEditorPage" Title="New recipe">
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="20,14,20,16" Spacing="15">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Recipe name" Style="{StaticResource Caption}" />
+                    <Entry x:Name="RecipeName" AutomationId="RecipeName" MaxLength="150"
+                           SemanticProperties.Description="Recipe name" />
+                </VerticalStackLayout>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Servings in batch" Style="{StaticResource Caption}" />
+                        <Entry x:Name="Servings" AutomationId="RecipeServings" Keyboard="Numeric" MaxLength="10"
+                               SemanticProperties.Description="Servings in batch" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="4">
+                        <Label Text="Cooked weight (g, optional)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="Weight" AutomationId="RecipeCookedGrams" Keyboard="Numeric" MaxLength="10"
+                               SemanticProperties.Description="Cooked batch weight in grams, optional" />
+                    </VerticalStackLayout>
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Label Text="Ingredients" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"
+                           SemanticProperties.HeadingLevel="Level2" />
+                    <Button Grid.Column="1" Text="+ Add ingredient" AutomationId="AddRecipeIngredient"
+                            Style="{StaticResource SecondaryButton}" Clicked="AddIngredientClicked" />
+                </Grid>
+                <VerticalStackLayout x:Name="IngredientRows" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="local:RecipeIngredient">
+                            <Border Padding="12,6" StrokeShape="RoundRectangle 12" Stroke="{DynamicResource CardStroke}"
+                                    BackgroundColor="{DynamicResource CardSurface}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                        <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                        <Label Text="{Binding Portion}" Style="{StaticResource Caption}" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1" Text="Edit" AutomationId="EditRecipeIngredient"
+                                            Style="{StaticResource SecondaryButton}" Padding="8,0"
+                                            SemanticProperties.Description="{Binding Name, StringFormat='Edit {0}'}"
+                                            CommandParameter="{Binding .}" Clicked="IngredientClicked" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="Preview" Spacing="9" IsVisible="False">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="7">
+                        <Button x:Name="PerServing" Text="Per serving" AutomationId="RecipePerServing"
+                                Style="{StaticResource SecondaryButton}" Clicked="PreviewClicked" />
+                        <Button x:Name="WholeBatch" Grid.Column="1" Text="Whole batch" AutomationId="RecipeWholeBatch"
+                                Style="{StaticResource SecondaryButton}" Clicked="PreviewClicked" />
+                    </Grid>
+                    <Label x:Name="PreviewHint" Style="{StaticResource Caption}" />
+                    <local:NutritionFactsView x:Name="Facts" />
+                </VerticalStackLayout>
+                <Button x:Name="DeleteButton" Text="Delete recipe" AutomationId="DeleteRecipe"
+                        Style="{StaticResource SecondaryButton}" Clicked="DeleteClicked" IsVisible="False" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="1" Padding="20,8,20,12" Spacing="6"
+                             BackgroundColor="{DynamicResource CardSurface}">
+            <Label x:Name="Error" AutomationId="RecipeError" Style="{StaticResource Caption}" IsVisible="False" />
+            <Button x:Name="SaveButton" Text="Save recipe" AutomationId="SaveRecipe" Clicked="SaveClicked" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

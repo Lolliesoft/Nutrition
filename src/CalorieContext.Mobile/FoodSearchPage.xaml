@@ -4,6 +4,9 @@
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.FoodSearchPage"
              Title="Add food">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem x:Name="RecipesAction" Text="Recipes" AutomationId="OpenRecipes" Order="Primary" Clicked="RecipesClicked" />
+    </ContentPage.ToolbarItems>
     <ContentPage.Resources>
         <Style x:Key="FoodScope" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
@@ -21,7 +24,7 @@
             <Label x:Name="LoggingContext" AutomationId="AddFoodContext" Style="{StaticResource Caption}" IsVisible="False" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                 <SearchBar x:Name="SearchBox" AutomationId="FoodSearch" Placeholder="Search foods" TextChanged="QueryChanged" />
-                <Grid Grid.Column="1" WidthRequest="48" HeightRequest="48" VerticalOptions="Center">
+                <Grid x:Name="BarcodeShortcut" Grid.Column="1" WidthRequest="48" HeightRequest="48" VerticalOptions="Center">
                     <Button AutomationId="OpenBarcode" Clicked="BarcodeClicked" Style="{StaticResource FoodScope}"
                             Padding="0" MinimumWidthRequest="0" SemanticProperties.Description="Barcode lookup" />
                     <local:GlyphView Symbol="Barcode" Tint="{DynamicResource Accent}" WidthRequest="26" HeightRequest="26"
@@ -29,7 +32,7 @@
                 </Grid>
             </Grid>
         </VerticalStackLayout>
-        <Grid Grid.Row="1" ColumnDefinitions="*,*,1.17*,*" ColumnSpacing="4">
+        <Grid x:Name="FoodScopes" Grid.Row="1" ColumnDefinitions="*,*,1.17*,*" ColumnSpacing="4">
             <Button x:Name="RecentButton" Text="Recent" AutomationId="RecentFoods"
                     Style="{StaticResource FoodScope}" Clicked="RecentClicked" />
             <Button x:Name="AllFoodsButton" Grid.Column="1" Text="All" AutomationId="AllFoods"
@@ -60,7 +63,7 @@
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
-        <Grid Grid.Row="4" ColumnDefinitions="*,1.2*" ColumnSpacing="8">
+        <Grid x:Name="FoodActions" Grid.Row="4" ColumnDefinitions="*,1.2*" ColumnSpacing="8">
             <Button Text="Saved meals" AutomationId="SearchSavedMeals" Clicked="SavedMealsClicked"
                     Style="{StaticResource SecondaryButton}" FontSize="14" Padding="6,0" />
             <Button x:Name="ManualButton" Grid.Column="1" Text="Enter food manually" AutomationId="ManualFood" Clicked="ManualFoodClicked"

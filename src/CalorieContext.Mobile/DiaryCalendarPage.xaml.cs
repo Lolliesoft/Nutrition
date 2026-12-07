@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
-internal enum CalendarMode { Diary, Plan, CheckIns, Health }
+internal enum CalendarMode { Diary, Plan, CheckIns, Health, CopySource }
 
 public partial class DiaryCalendarPage : ContentPage
 {
@@ -28,6 +28,7 @@ public partial class DiaryCalendarPage : ContentPage
         (string Title, string Legend, string Markers, string JumpDescription, Func<DateOnly, IReadOnlySet<DateOnly>> ReadDays) calendar =
             mode switch
         {
+                CalendarMode.CopySource => ("Choose source date", "Food logged", "logged days", "Jump to source date", diary.ReadLoggedDays),
             CalendarMode.Plan => ("Plan calendar", "Saved draft", "saved drafts", "Jump to plan date", diary.ReadDraftDays),
             CalendarMode.CheckIns => ("Check-in calendar", "Check-in recorded", "check-ins", "Jump to check-in date", diary.ReadCheckInDays),
             CalendarMode.Health => ("Health calendar", "Food or check-in recorded", "recorded days", "Jump to health date", diary.ReadHealthDays),

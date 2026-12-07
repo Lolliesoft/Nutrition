@@ -11,6 +11,7 @@ public partial class FoodSearchPage : ContentPage
     private readonly string? meal;
     private readonly EntryDestination destination;
     private readonly DailyNavigation? mainNavigation;
+    private readonly Action<RecipeIngredient>? ingredientSelected;
     private IReadOnlyList<DiaryEntry> recentFoods = [];
     private IReadOnlyList<SavedProduct> savedProducts = [];
     private IReadOnlyList<CustomFood> customFoods = [];
@@ -24,7 +25,8 @@ public partial class FoodSearchPage : ContentPage
     private enum FoodScope { Recent, All, Favorites, Custom }
 
     internal FoodSearchPage(DiaryStore diary, FoodCatalog catalog, DateOnly day, string? meal = null,
-        EntryDestination destination = EntryDestination.Diary, DailyNavigation? mainNavigation = null)
+        EntryDestination destination = EntryDestination.Diary, DailyNavigation? mainNavigation = null,
+        Action<RecipeIngredient>? ingredientSelected = null)
     {
         this.diary = diary;
         this.catalog = catalog;
@@ -32,9 +34,20 @@ public partial class FoodSearchPage : ContentPage
         this.meal = meal;
         this.destination = destination;
         this.mainNavigation = mainNavigation;
+        this.ingredientSelected = ingredientSelected;
         InitializeComponent();
         if (mainNavigation is not null)
             Title = "Food";
+        if (ingredientSelected is not null)
+        {
+            Title = "Choose ingredient";
+            ToolbarItems.Remove(RecipesAction);
+            BarcodeShortcut.IsVisible = FoodActions.IsVisible = RecentButton.IsVisible = false;
+            FoodScopes.ColumnDefinitions.RemoveAt(0);
+            Grid.SetColumn(AllFoodsButton, 0);
+            Grid.SetColumn(FavoritesButton, 1);
+            Grid.SetColumn(CustomButton, 2);
+        }
         ShowLoggingContext();
     }
 
@@ -42,6 +55,8 @@ public partial class FoodSearchPage : ContentPage
 
     internal void ShowLoggingContext()
     {
+        if (ingredientSelected is not null)
+            return;
         var day = Day;
         LoggingContext.Text = meal is not null ? $"{meal} · {day.ToString("MMM d, yyyy", CultureInfo.CurrentCulture)}"
             : day != DailyNavigation.Today ? day.ToString("D", CultureInfo.CurrentCulture) : null;
@@ -67,7 +82,8 @@ public partial class FoodSearchPage : ContentPage
         try
         {
             var (recent, products, custom, starred) = await Task.Run(() =>
-                (diary.ReadRecentFoods(), diary.ReadProducts(), diary.ReadCustomFoods(), diary.ReadFoodFavorites()));
+                (ingredientSelected is null ? diary.ReadRecentFoods() : Array.Empty<DiaryEntry>(),
+                    diary.ReadProducts(), diary.ReadCustomFoods(), diary.ReadFoodFavorites()));
             if (request != appearanceVersion)
                 return;
             recentFoods = recent;
@@ -224,9 +240,19 @@ public partial class FoodSearchPage : ContentPage
         if (e.CurrentSelection.FirstOrDefault() is FoodSearchResult result)
         {
             Results.SelectedItem = null;
-            await OpenEntryAsync(result.Catalog, result.Recent, result.Product, result.Custom);
+            if (ingredientSelected is null)
+                await OpenEntryAsync(result.Catalog, result.Recent, result.Product, result.Custom);
+            else if (result.AsIngredient() is { } ingredient)
+                await OpenPageAsync(() => new RecipeIngredientPage(ingredient, selected =>
+                {
+                    if (selected is not null)
+                        ingredientSelected(selected);
+                }, pickerPage: this));
         }
     }
+
+    private async void RecipesClicked(object? sender, EventArgs e) =>
+        await OpenPageAsync(() => new RecipeLibraryPage(diary, catalog, Day, meal, destination));
 
     private async void ManualFoodClicked(object? sender, EventArgs e) => await OpenEntryAsync(null);
 
@@ -275,4 +301,19 @@ internal sealed record FoodSearchResult(string Name, string Portion, string Ener
 
     internal FoodSearchResult(CustomFood food) : this(food.Name, food.Serving,
         Nutrition.FormatCalories(food.PerServing.Calories), "Custom Foods", null, null, null, food) { }
+
+    internal RecipeIngredient? AsIngredient()
+    {
+        if (Catalog is { } food)
+            return new(food.Name, 100, null, food.Id, food.Per100Grams);
+        if (Product is { } product)
+        {
+            var nutrition = product.Nutrition with
+            {
+                Details = product.Nutrition.Details with { ProductSource = new ProductProvenance(product.Source, product.Barcode) }
+            };
+            return new(product.Name, 1, product.Serving, null, nutrition);
+        }
+        return Custom is { } custom ? new(custom.Name, 1, custom.Serving, null, custom.PerServing) : null;
+    }
 }
