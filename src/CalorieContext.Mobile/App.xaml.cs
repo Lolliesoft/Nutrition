@@ -26,6 +26,8 @@ public partial class App : Application
         LauncherIcons.Select(Palette, palette);
         Palette = palette;
         ApplyAppearance(RequestedTheme);
+        if (Platform.CurrentActivity is MainActivity activity)
+            activity.SetTaskPalette(palette);
     }
 
     protected override Window CreateWindow(IActivationState? activationState) =>

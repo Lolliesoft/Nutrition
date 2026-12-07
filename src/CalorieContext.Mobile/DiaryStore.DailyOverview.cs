@@ -10,11 +10,13 @@ internal sealed partial class DiaryStore
     {
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: true);
-        var food = DiaryDaySummary.Create(ReadDay(db, day, transaction), DiaryTargets.Read(db, transaction));
-        var streak = day == today && ReadStreakVisibility(db, transaction)
+        var food = DiaryDaySummary.Create(ReadDay(db, day, transaction), DiaryTargets.Read(db, transaction),
+            ReadDiaryNutrients(db, transaction));
+        var streak = ReadStreakVisibility(db, transaction)
             ? ReadStreak(db, transaction, today) : (DiaryStreak?)null;
         var fasting = day == today ? ReadFastingPlan(db, transaction) : null;
-        return new DailyOverview(food, ReadWaterDay(db, transaction, day), streak, fasting);
+        return new DailyOverview(food, ReadWaterDay(db, transaction, day), streak, fasting,
+            ReadDiaryNote(db, transaction, day), ReadMedicationLogs(db, transaction, day));
     }
 
     internal HealthOverview ReadHealthOverview(DateOnly day)

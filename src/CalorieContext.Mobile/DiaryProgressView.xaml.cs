@@ -4,6 +4,7 @@ public partial class DiaryProgressView : ContentView
 {
     private readonly ProgressRing ring = new();
     internal event EventHandler? ProfileRequested;
+    internal event EventHandler? NutrientsRequested;
 
     public DiaryProgressView()
     {
@@ -45,9 +46,12 @@ public partial class DiaryProgressView : ContentView
         ShowMacro(ProteinTotal, ProteinNote, ProteinBar, ProteinFill, day?.Protein);
         ShowMacro(CarbsTotal, CarbsNote, CarbsBar, CarbsFill, day?.Carbs);
         ShowMacro(FatTotal, FatNote, FatBar, FatFill, day?.Fat);
+        NutrientOptions.IsVisible = day is not null && NutrientsRequested is not null;
+        AdditionalTotals.Totals = day?.ExtraNutrients;
     }
 
     private void SetTargetClicked(object? sender, EventArgs e) => ProfileRequested?.Invoke(this, e);
+    private void CustomizeNutrientsClicked(object? sender, EventArgs e) => NutrientsRequested?.Invoke(this, e);
 
     private static void ShowMacro(Label value, Label note, Grid bar, BoxView fill, DiaryProgress? metric)
     {

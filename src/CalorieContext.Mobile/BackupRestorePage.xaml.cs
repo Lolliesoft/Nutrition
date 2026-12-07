@@ -115,7 +115,10 @@ public partial class BackupRestorePage : ContentPage
             ("Weight check-ins", summary.Weights.ToString("N0")),
             ("Activity check-ins", summary.Activities.ToString("N0")),
             ("Water entries", summary.WaterEntries.ToString("N0")),
-            ("Daily water goal", summary.WaterGoal is int goal ? WaterEntry.Format(goal) : "None")
+            ("Daily water goal", summary.WaterGoal is int goal ? WaterEntry.Format(goal) : "None"),
+            ("Diary notes", summary.DiaryNotes.ToString("N0")),
+            ("Saved medications and supplements", summary.SavedMedications.ToString("N0")),
+            ("Medication and supplement logs", summary.MedicationLogs.ToString("N0"))
         ];
         PreviewRows.Children.Clear();
         PreviewRows.RowDefinitions.Clear();

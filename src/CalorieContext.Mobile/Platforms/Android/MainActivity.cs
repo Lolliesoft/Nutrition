@@ -1,5 +1,6 @@
 using Android.App;
 using Android.Content;
+using Android.Graphics;
 using Android.OS;
 using Android.Views;
 using Android.Widget;
@@ -13,6 +14,8 @@ namespace CalorieContext.Mobile;
 public sealed class MainActivity : MauiAppCompatActivity
 {
     private const string ActivityName = "com.lolliesoft.caloriecontext.MainActivity";
+    private const string RefreshingTask = "com.lolliesoft.caloriecontext.refreshing_task_icon";
+    private static WeakReference<MainActivity>? previousRecentTask;
     private ActivityResultLauncher backupPicker = null!;
     private TaskCompletionSource<AndroidUri?>? pendingBackup;
 
@@ -22,8 +25,58 @@ public sealed class MainActivity : MauiAppCompatActivity
         backupPicker = RegisterForActivityResult(new ActivityResultContracts.StartActivityForResult(),
             new BackupPickerCallback(uri => pendingBackup?.TrySetResult(uri)));
 
-        if (savedInstanceState is null && Microsoft.Maui.Controls.Application.Current is App app)
-            ShowStartupLogo(app.Palette);
+        if (Microsoft.Maui.Controls.Application.Current is App app)
+        {
+            SetTaskPalette(app.Palette);
+            if (savedInstanceState is null && Intent?.GetBooleanExtra(RefreshingTask, false) != true)
+                ShowStartupLogo(app.Palette);
+        }
+    }
+
+    internal void SetTaskPalette(BrandPalette palette)
+    {
+        using var drawable = GetDrawable(palette.LogoId);
+        if (drawable is null)
+            return;
+
+        const int size = 144;
+        using var bitmap = Bitmap.CreateBitmap(size, size, Bitmap.Config.Argb8888!);
+        using var canvas = new Canvas(bitmap);
+        drawable.SetBounds(0, 0, size, size);
+        drawable.Draw(canvas);
+        // Android Recents consumes a persisted bitmap on launchers that only support task icon files.
+#pragma warning disable CS0618, CA1422
+        using var description = new ActivityManager.TaskDescription("CalorieContext", bitmap,
+            new Android.Graphics.Color(GetColor(palette.BackgroundId)));
+#pragma warning restore CS0618, CA1422
+        SetTaskDescription(description);
+    }
+
+    internal void RefreshRecentTask()
+    {
+        if (IsFinishing || IsDestroyed || !IsTaskRoot || IsInMultiWindowMode)
+            return;
+
+        // Some launchers keep the icon cached for the lifetime of a task. Skip the current singleTop activity.
+        previousRecentTask = new(this);
+        using var next = new Intent(this, typeof(MainActivity));
+        next.AddFlags(ActivityFlags.NewTask | ActivityFlags.MultipleTask | ActivityFlags.PreviousIsTop | ActivityFlags.NoAnimation);
+        next.PutExtra(RefreshingTask, true);
+        StartActivity(next);
+    }
+
+    protected override void OnPostResume()
+    {
+        base.OnPostResume();
+        if (Intent is not { } launch || !launch.GetBooleanExtra(RefreshingTask, false)
+            || previousRecentTask is not { } replacement || !replacement.TryGetTarget(out var previous)
+            || previous.TaskId == TaskId)
+            return;
+
+        previousRecentTask = null;
+        launch.RemoveExtra(RefreshingTask);
+        if (!previous.IsFinishing && !previous.IsDestroyed)
+            previous.FinishAndRemoveTask();
     }
 
     private void ShowStartupLogo(BrandPalette palette)

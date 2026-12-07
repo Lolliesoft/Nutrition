@@ -5,11 +5,13 @@ namespace CalorieContext.Mobile;
 internal sealed class ThemesPage : ContentPage
 {
     private readonly App app;
+    private readonly BrandPalette initialPalette;
     private readonly List<(BrandPalette Palette, Button Button, Border Border)> tiles = [];
 
     internal ThemesPage(App app)
     {
         this.app = app;
+        initialPalette = app.Palette;
         Title = "Themes";
         var caption = new Label
         {
@@ -60,6 +62,13 @@ internal sealed class ThemesPage : ContentPage
             }
         };
         UpdateSelection();
+    }
+
+    protected override void OnNavigatedFrom(NavigatedFromEventArgs args)
+    {
+        base.OnNavigatedFrom(args);
+        if (args.DestinationPage is DiaryPage && app.Palette != initialPalette && Platform.CurrentActivity is MainActivity activity)
+            Dispatcher.Dispatch(activity.RefreshRecentTask);
     }
 
     private async void SelectTheme(object? sender, EventArgs args)

@@ -47,7 +47,7 @@ public partial class NutrientCheckView : ContentView
     private void Render(LoggedNutrient? loggedTotal, double? portion, bool validPortion, string? meal)
     {
         var prefix = meal is null ? "" : $"{meal} · ";
-        WhyButton.IsVisible = loggedTotal.HasValue;
+        InfoAction.IsVisible = loggedTotal.HasValue;
         if (loggedTotal is not { } logged)
         {
             Summary.Text = includesDraft ? $"{prefix}Draft and diary totals could not be loaded."
@@ -104,7 +104,6 @@ public partial class NutrientCheckView : ContentView
     private void WhyClicked(object? sender, EventArgs e)
     {
         Details.IsVisible = !Details.IsVisible;
-        WhyButton.Text = Details.IsVisible ? "Hide" : "Why?";
         SemanticProperties.SetDescription(WhyButton, Details.IsVisible ? $"Hide {nutrient.Name} details" : $"Explain {nutrient.Name} check");
     }
 

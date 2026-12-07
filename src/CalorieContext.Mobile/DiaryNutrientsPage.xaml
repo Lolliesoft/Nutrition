@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.DiaryNutrientsPage" Title="Diary nutrients">
+    <Grid RowDefinitions="*,Auto" RowSpacing="14" Padding="20,12,20,12">
+        <ScrollView>
+            <VerticalStackLayout Spacing="14">
+                <Label Text="Choose up to three nutrients to show below the macros in the diary and each meal."
+                       Style="{StaticResource Caption}" />
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="First nutrient" Style="{StaticResource Caption}" />
+                    <Picker x:Name="First" AutomationId="DiaryNutrientFirst" MinimumHeightRequest="48"
+                            SemanticProperties.Description="First additional diary nutrient" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="Second nutrient" Style="{StaticResource Caption}" />
+                    <Picker x:Name="Second" AutomationId="DiaryNutrientSecond" MinimumHeightRequest="48"
+                            SemanticProperties.Description="Second additional diary nutrient" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="Third nutrient" Style="{StaticResource Caption}" />
+                    <Picker x:Name="Third" AutomationId="DiaryNutrientThird" MinimumHeightRequest="48"
+                            SemanticProperties.Description="Third additional diary nutrient" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="1" Spacing="6">
+            <Label x:Name="Status" Style="{StaticResource Caption}" IsVisible="False" />
+            <Button x:Name="SaveButton" Text="Save nutrients" AutomationId="SaveDiaryNutrients" Clicked="SaveClicked" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

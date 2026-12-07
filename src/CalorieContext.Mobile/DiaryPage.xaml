@@ -33,7 +33,7 @@
 
     <Grid RowDefinitions="Auto,*" Padding="20,8,20,8" RowSpacing="10">
         <VerticalStackLayout Spacing="4">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                 <Label x:Name="DiaryHeading" Text="Today" AutomationId="DiaryHeading" FontSize="30" FontAttributes="Bold"
                        SemanticProperties.HeadingLevel="Level1" VerticalOptions="Center" />
                 <Grid x:Name="StreakChip" Grid.Column="1" IsVisible="False">
@@ -43,6 +43,8 @@
                     <local:GlyphView Symbol="Streak" Tint="{DynamicResource Accent}" WidthRequest="16" HeightRequest="16"
                                      HorizontalOptions="Start" VerticalOptions="Center" Margin="8,0,0,0" />
                 </Grid>
+                <Button x:Name="NotesButton" Grid.Column="2" Text="Notes" AutomationId="OpenDiaryNotes" Clicked="NotesClicked"
+                        Style="{StaticResource SecondaryButton}" FontSize="13" MinimumHeightRequest="44" Padding="8,0" />
             </Grid>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                 <Button x:Name="DateButton" AutomationId="DiaryDate" Clicked="CalendarClicked" HorizontalOptions="Start"
@@ -86,19 +88,23 @@
                     <Border Margin="0,8,0,2" Padding="14,6,8,6" StrokeShape="RoundRectangle 14"
                             Stroke="{DynamicResource CardStroke}"
                             BackgroundColor="{DynamicResource CardSurface}">
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
-                            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                                <Label Text="{Binding Name}" FontSize="18" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
-                                <Label Text="{Binding Energy}" Style="{StaticResource Caption}" IsVisible="{Binding HasEntries}" />
-                            </VerticalStackLayout>
-                            <Button Grid.Column="1" Text="Save" Style="{StaticResource SecondaryButton}" Padding="8,0"
-                                    IsVisible="{Binding HasEntries}" AutomationId="SaveDiaryMeal"
-                                    SemanticProperties.Description="{Binding SaveDescription}"
-                                    CommandParameter="{Binding Name}" Clicked="SaveMealClicked" />
-                            <Button Grid.Column="2" Text="+ Add" Style="{StaticResource SecondaryButton}" Padding="8,0"
-                                    AutomationId="AddMealFood" SemanticProperties.Description="{Binding AddDescription}"
-                                    CommandParameter="{Binding Name}" Clicked="AddMealFoodClicked" />
-                        </Grid>
+                        <VerticalStackLayout Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                    <Label Text="{Binding Name}" FontSize="18" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                                    <Label Text="{Binding Energy}" Style="{StaticResource Caption}" IsVisible="{Binding HasEntries}" />
+                                </VerticalStackLayout>
+                                <Button Grid.Column="1" Text="Save" Style="{StaticResource SecondaryButton}" Padding="8,0"
+                                        IsVisible="{Binding HasEntries}" AutomationId="SaveDiaryMeal"
+                                        SemanticProperties.Description="{Binding SaveDescription}"
+                                        CommandParameter="{Binding Name}" Clicked="SaveMealClicked" />
+                                <Button Grid.Column="2" Text="+ Add" Style="{StaticResource SecondaryButton}" Padding="8,0"
+                                        AutomationId="AddMealFood" SemanticProperties.Description="{Binding AddDescription}"
+                                        CommandParameter="{Binding Name}" Clicked="AddMealFoodClicked" />
+                            </Grid>
+                            <local:DiaryTotalsRow Totals="{Binding Macros}" Margin="0,0,6,0" />
+                            <local:DiaryTotalsRow Totals="{Binding ExtraNutrients}" Margin="0,0,6,2" />
+                        </VerticalStackLayout>
                     </Border>
                 </DataTemplate>
             </CollectionView.GroupHeaderTemplate>
@@ -116,6 +122,37 @@
                     </Grid>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
+            <CollectionView.Footer>
+                <Border x:Name="MedicationSection" AutomationId="DiaryMedicationSection" Margin="0,10,0,4" Padding="14,6,10,8"
+                        StrokeShape="RoundRectangle 14" Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}"
+                        IsVisible="False">
+                    <VerticalStackLayout Spacing="3">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <Label Text="Medications &amp; supplements" FontAttributes="Bold" FontSize="18" VerticalOptions="Center"
+                                   SemanticProperties.HeadingLevel="Level2" />
+                            <Button Text="+ Log" Grid.Column="1" Style="{StaticResource SecondaryButton}" Padding="5,0"
+                                    AutomationId="OpenMedicationTracker" Clicked="MedicationTrackerClicked"
+                                    SemanticProperties.Description="Log medications or supplements" />
+                        </Grid>
+                        <Label x:Name="EmptyMedicationLog" Text="No items logged." Style="{StaticResource Caption}" />
+                        <VerticalStackLayout x:Name="MedicationRows" Spacing="2">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="local:MedicationLog">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                        <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                            <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                            <Label Text="{Binding Details}" IsVisible="{Binding HasDetails}" Style="{StaticResource Caption}" />
+                                        </VerticalStackLayout>
+                                        <Button Grid.Column="1" Text="Edit" AutomationId="EditMedicationLog"
+                                                Style="{StaticResource SecondaryButton}" Padding="5,0" Clicked="EditMedicationClicked"
+                                                CommandParameter="{Binding .}" SemanticProperties.Description="{Binding EditDescription}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+            </CollectionView.Footer>
         </CollectionView>
     </Grid>
 </ContentPage>

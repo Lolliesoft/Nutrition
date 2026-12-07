@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.MedicationTrackerPage" Title="Medications &amp; supplements">
+    <Grid RowDefinitions="Auto,Auto,*" Padding="20,12,20,12" RowSpacing="12">
+        <Border x:Name="DropTarget" AutomationId="MedicationDiaryDrop" Padding="14,10" MinimumHeightRequest="74"
+                StrokeShape="RoundRectangle 14" Stroke="{DynamicResource CardStroke}"
+                BackgroundColor="{DynamicResource AccentSurface}">
+            <Border.GestureRecognizers>
+                <DropGestureRecognizer DragOver="DiaryDragOver" DragLeave="DiaryDragLeave" Drop="DiaryDrop" />
+            </Border.GestureRecognizers>
+            <Grid ColumnDefinitions="24,*" ColumnSpacing="10" InputTransparent="True">
+                <local:GlyphView Symbol="Diary" Tint="{DynamicResource Accent}" WidthRequest="23" HeightRequest="23"
+                                 VerticalOptions="Center" />
+                <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+                    <Label Text="Drop here to log in your diary" FontAttributes="Bold" />
+                    <Label x:Name="DateCaption" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Grid>
+        </Border>
+        <Label x:Name="Status" Grid.Row="1" AutomationId="MedicationTrackerStatus" Style="{StaticResource Caption}" IsVisible="False" />
+        <Grid Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="8">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Label Text="Saved items" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"
+                       SemanticProperties.HeadingLevel="Level1" />
+                <Button x:Name="NewItem" Grid.Column="1" Text="+ New item" AutomationId="NewMedication"
+                        Style="{StaticResource SecondaryButton}" Padding="6,0" Clicked="NewClicked" />
+            </Grid>
+            <ScrollView Grid.Row="1">
+                <VerticalStackLayout Spacing="8">
+                    <Label x:Name="Empty" Text="Add a medication or supplement you take to reuse it in the diary."
+                           Style="{StaticResource Caption}" IsVisible="False" />
+                    <VerticalStackLayout x:Name="SavedItems" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="local:SavedMedication">
+                                <Border Padding="10,4" StrokeShape="RoundRectangle 12" Stroke="{DynamicResource CardStroke}"
+                                        BackgroundColor="{DynamicResource CardSurface}">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="3">
+                                        <Grid ColumnDefinitions="21,*" ColumnSpacing="6" Padding="2,6,0,6" AutomationId="DragMedication">
+                                            <Grid.GestureRecognizers>
+                                                <DragGestureRecognizer DragStarting="MedicationDragStarting" />
+                                            </Grid.GestureRecognizers>
+                                            <local:GlyphView Symbol="Pill" Tint="{DynamicResource Accent}" WidthRequest="20" HeightRequest="20"
+                                                             VerticalOptions="Center" />
+                                            <VerticalStackLayout Grid.Column="1" Spacing="1" InputTransparent="True" VerticalOptions="Center">
+                                                <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                                <Label Text="{Binding Amount}" Style="{StaticResource Caption}" IsVisible="{Binding HasAmount}" />
+                                            </VerticalStackLayout>
+                                        </Grid>
+                                        <Button Grid.Column="1" Text="Edit" AutomationId="EditSavedMedication" Padding="5,0"
+                                                Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}" Clicked="EditClicked" />
+                                        <Button Grid.Column="2" Text="Log" AutomationId="LogSavedMedication" Padding="9,0"
+                                                CommandParameter="{Binding .}" Clicked="LogClicked" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </ScrollView>
+        </Grid>
+    </Grid>
+</ContentPage>

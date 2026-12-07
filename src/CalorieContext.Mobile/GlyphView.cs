@@ -1,6 +1,6 @@
 namespace CalorieContext.Mobile;
 
-public enum AppGlyph { Diary, Food, Health, Trends, Water, Streak, Profile, Barcode, Breakfast, Lunch, Dinner, CheckIn, Clock }
+public enum AppGlyph { Diary, Food, Health, Trends, Water, Streak, Profile, Barcode, Breakfast, Lunch, Dinner, CheckIn, Clock, Information, Pill }
 
 public sealed class GlyphView : GraphicsView
 {
@@ -65,6 +65,11 @@ public sealed class GlyphView : GraphicsView
         private static readonly PathF DinnerDome = new PathF()
             .MoveTo(4, 16).CurveTo(4, 6, 20, 6, 20, 16).MoveTo(12, 8.5f).LineTo(12, 5.5f)
             .MoveTo(3, 17).LineTo(21, 17).MoveTo(6, 20).LineTo(18, 20);
+
+        private static readonly PathF Pill = new PathF()
+            .MoveTo(5.2f, 18.8f).CurveTo(3.4f, 17, 3.4f, 14, 5.2f, 12.2f).LineTo(12.2f, 5.2f)
+            .CurveTo(14, 3.4f, 17, 3.4f, 18.8f, 5.2f).CurveTo(20.6f, 7, 20.6f, 10, 18.8f, 11.8f)
+            .LineTo(11.8f, 18.8f).CurveTo(10, 20.6f, 7, 20.6f, 5.2f, 18.8f);
 
         public void Draw(ICanvas canvas, RectF bounds)
         {
@@ -151,6 +156,16 @@ public sealed class GlyphView : GraphicsView
                     canvas.DrawLine(4, 9.3f, 20, 9.3f);
                     canvas.DrawLine(9, 14, 11, 16);
                     canvas.DrawLine(11, 16, 15.5f, 12);
+                    break;
+                case AppGlyph.Information:
+                    canvas.DrawCircle(12, 12, 8.5f);
+                    canvas.DrawLine(12, 11.2f, 12, 16.6f);
+                    canvas.FillColor = view.Tint;
+                    canvas.FillCircle(12, 8.1f, 1);
+                    break;
+                case AppGlyph.Pill:
+                    canvas.DrawPath(Pill);
+                    canvas.DrawLine(8.7f, 8.7f, 15.3f, 15.3f);
                     break;
             }
             canvas.RestoreState();

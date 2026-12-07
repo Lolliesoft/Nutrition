@@ -12,25 +12,28 @@ internal readonly record struct DiaryProgress(LoggedNutrient Logged, double? Tar
 }
 
 internal sealed record DiaryDaySummary(IReadOnlyList<DiaryMeal> Meals, DiaryProgress Calories, DiaryProgress Protein,
-    DiaryProgress Carbs, DiaryProgress Fat)
+    DiaryProgress Carbs, DiaryProgress Fat, IReadOnlyList<DiaryNutrientTotal> ExtraNutrients)
 {
-    internal static DiaryDaySummary Create(IReadOnlyList<DiaryEntry> entries, DiaryTargets targets)
+    internal static DiaryDaySummary Create(IReadOnlyList<DiaryEntry> entries, DiaryTargets targets,
+        IReadOnlyList<DiaryNutrient>? extras = null)
     {
+        extras ??= [];
         var byMeal = entries.ToLookup(entry => entry.Meal, StringComparer.Ordinal);
         var names = DiaryEntry.Meals.Where(meal => meal is "Breakfast" or "Lunch" or "Dinner" or "Snacks" || byMeal.Contains(meal))
             .Concat(byMeal.Select(group => group.Key).Except(DiaryEntry.Meals, StringComparer.Ordinal));
         return new DiaryDaySummary(
-            names.Select(name => new DiaryMeal(name, byMeal[name])).ToArray(),
+            names.Select(name => new DiaryMeal(name, byMeal[name], extras)).ToArray(),
             new(LoggedNutrient.ForDay(entries, static nutrition => nutrition.Calories), targets.Calories),
             new(LoggedNutrient.ForDay(entries, static nutrition => nutrition.Protein), targets.Protein),
             new(LoggedNutrient.ForDay(entries, static nutrition => nutrition.Carbs), targets.Carbs),
-            new(LoggedNutrient.ForDay(entries, static nutrition => nutrition.Fat), targets.Fat));
+            new(LoggedNutrient.ForDay(entries, static nutrition => nutrition.Fat), targets.Fat),
+            DiaryNutrientTotal.ForFoods(entries, extras));
     }
 }
 
 internal sealed class DiaryMeal : List<DiaryEntry>
 {
-    internal DiaryMeal(string name, IEnumerable<DiaryEntry> entries) : base(entries)
+    internal DiaryMeal(string name, IEnumerable<DiaryEntry> entries, IReadOnlyList<DiaryNutrient> extras) : base(entries)
     {
         Name = name;
         if (Count == 0)
@@ -40,11 +43,15 @@ internal sealed class DiaryMeal : List<DiaryEntry>
         Energy = calories.Subtotal is not double amount ? "Calories unavailable"
             : calories.IsComplete ? Nutrition.FormatCalories(amount)
             : $"{Nutrition.FormatCalories(amount)} known";
+        Macros = DiaryNutrientTotal.ForFoods(this, DiaryNutrient.Macros);
+        ExtraNutrients = DiaryNutrientTotal.ForFoods(this, extras);
     }
 
     public string Name { get; }
     public string AddDescription => $"Add food to {Name}";
     public string SaveDescription => $"Save {Name} as a meal";
     public string? Energy { get; }
+    public IReadOnlyList<DiaryNutrientTotal> Macros { get; } = [];
+    public IReadOnlyList<DiaryNutrientTotal> ExtraNutrients { get; } = [];
     public bool HasEntries => Count > 0;
 }

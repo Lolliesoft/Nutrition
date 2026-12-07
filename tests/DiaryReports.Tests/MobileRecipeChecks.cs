@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 internal static class MobileRecipeChecks
 {
-    internal const string RemoveRecipeTables = """
+    internal const string RemoveRecipeTables = MobileJournalChecks.RemoveJournalTables + """
         DROP TABLE recipe_ingredients;
         DROP TABLE recipes;
         """;

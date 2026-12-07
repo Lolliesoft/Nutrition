@@ -7,9 +7,10 @@ namespace CalorieContext.Mobile;
 internal sealed record AndroidBackupSummary(DateTimeOffset CreatedAt, DateOnly? FirstDay, DateOnly? LastDay,
     long Entries, long SavedMeals, long DraftDays, long Products, long Weights, long Activities,
     DiaryTargets Targets, bool HasAdvisorSettings, long WaterEntries, DateOnly? LastWaterDay, int? WaterGoal,
-    long OpenFoodFactsLabels = 0, long Recipes = 0)
+    long OpenFoodFactsLabels = 0, long Recipes = 0, long DiaryNotes = 0, long SavedMedications = 0,
+    long MedicationLogs = 0, DateOnly? LastJournalDay = null)
 {
-    internal DateOnly? LatestDiaryDay => LastDay is null || LastWaterDay > LastDay ? LastWaterDay : LastDay;
+    internal DateOnly? LatestDiaryDay => new[] { LastDay, LastWaterDay, LastJournalDay }.Max();
 }
 
 internal sealed class PreparedAndroidBackup(DirectoryInfo workspace, long schemaVersion, AndroidBackupSummary summary) : IDisposable
@@ -53,7 +54,10 @@ internal sealed partial class DiaryStore
         (FastingTable, FastingColumns),
         (AdvisorCareTable, AdvisorCareColumns),
         (RecipeTable, RecipeColumns),
-        (IngredientTable, IngredientColumns)
+        (IngredientTable, IngredientColumns),
+        (NotesTable, NoteColumns),
+        (MedicationTable, MedicationColumns),
+        (MedicationLogTable, MedicationLogColumns)
     ];
 
     private static IEnumerable<(string Name, string Columns)> BackupSourceTables(long version) =>
@@ -61,7 +65,8 @@ internal sealed partial class DiaryStore
             && (table.Name != OffProductTable || version >= ProductSourceSchemaVersion)
             && (table.Name is not (CustomFoodTable or FavoriteFoodTable or FastingTable or AdvisorCareTable)
                 || version >= FoodLibrarySchemaVersion)
-            && (table.Name is not (RecipeTable or IngredientTable) || version >= RecipeSchemaVersion));
+            && (table.Name is not (RecipeTable or IngredientTable) || version >= RecipeSchemaVersion)
+            && (table.Name is not (NotesTable or MedicationTable or MedicationLogTable) || version >= JournalSchemaVersion));
 
     internal static PreparedAndroidBackup PrepareAndroidBackup(Stream archive, string cacheDirectory)
     {
@@ -146,6 +151,7 @@ internal sealed partial class DiaryStore
         var water = version >= WaterSchemaVersion ? ReadBackupWater(command) : default;
         long openFoodFactsLabels = version >= ProductSourceSchemaVersion ? ReadBackupFoodFacts(command) : 0;
         long recipes = version >= RecipeSchemaVersion ? ReadRecipes(command).Count : 0;
+        var journal = version >= JournalSchemaVersion ? ReadBackupJournal(command) : default;
         int? waterGoal = version >= WaterSchemaVersion ? ReadWaterGoal(source) : null;
         command.CommandText = """
             SELECT COUNT(*), MIN(day), MAX(day),
@@ -164,7 +170,54 @@ internal sealed partial class DiaryStore
             summary.IsDBNull(2) ? null : ReadDayKey(summary.GetString(2)),
             summary.GetInt64(0), summary.GetInt64(3), summary.GetInt64(4), summary.GetInt64(5),
             summary.GetInt64(6), summary.GetInt64(7), targets, summary.GetBoolean(8), water.Count, water.LastDay, waterGoal,
-            openFoodFactsLabels, recipes));
+            openFoodFactsLabels, recipes, journal.Notes, journal.Saved, journal.Logs, journal.LastDay));
+    }
+
+    private static (long Notes, long Saved, long Logs, DateOnly? LastDay) ReadBackupJournal(SqliteCommand command)
+    {
+        command.CommandText = $"SELECT {NoteColumns} FROM main.{NotesTable};";
+        using (var notes = command.ExecuteReader())
+        {
+            while (notes.Read())
+            {
+                if (notes.GetValue(0) is not string day || notes.GetValue(1) is not string note
+                    || string.IsNullOrWhiteSpace(note) || note.Length > MaxNoteLength)
+                    throw new InvalidDataException("The backup contains an unreadable diary note.");
+                ReadDayKey(day);
+            }
+        }
+        command.CommandText = $"""
+            SELECT {MedicationColumns}, NULL, NULL, NULL, 0 FROM main.{MedicationTable}
+            UNION ALL
+            SELECT {MedicationColumns}, medication_id, day, minute_taken, 1 FROM main.{MedicationLogTable};
+            """;
+        using (var items = command.ExecuteReader())
+        {
+            while (items.Read())
+            {
+                if (items.GetValue(0) is not string id || items.GetValue(1) is not string name
+                    || items.GetValue(2) is not (DBNull or string) || !SavedMedication.HasValidFields(name, OptionalText(items, 2)))
+                    throw new InvalidDataException("The backup contains an unreadable medication or supplement.");
+                ReadMedicationId(id);
+                if (!items.GetBoolean(6))
+                    continue;
+                if (items.GetValue(3) is not string savedId || items.GetValue(4) is not string day
+                    || items.GetValue(5) is not (DBNull or long and >= 0 and < 1440))
+                    throw new InvalidDataException("The backup contains an unreadable medication log.");
+                ReadMedicationId(savedId);
+                ReadDayKey(day);
+            }
+        }
+
+        command.CommandText = $"""
+            SELECT (SELECT COUNT(*) FROM main.{NotesTable}), (SELECT COUNT(*) FROM main.{MedicationTable}),
+                   (SELECT COUNT(*) FROM main.{MedicationLogTable}),
+                   (SELECT MAX(day) FROM (SELECT day FROM main.{NotesTable} UNION ALL SELECT day FROM main.{MedicationLogTable}));
+            """;
+        using var summary = command.ExecuteReader();
+        summary.Read();
+        return (summary.GetInt64(0), summary.GetInt64(1), summary.GetInt64(2),
+            summary.IsDBNull(3) ? null : ReadDayKey(summary.GetString(3)));
     }
 
     private static long ReadBackupFoodFacts(SqliteCommand command)

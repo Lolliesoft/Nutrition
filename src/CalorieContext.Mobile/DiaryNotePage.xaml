@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.DiaryNotePage" Title="Diary notes">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="20,14,20,12" RowSpacing="12">
+        <VerticalStackLayout Spacing="3">
+            <Label Text="Diary notes" FontSize="26" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+            <Label x:Name="DateCaption" AutomationId="DiaryNoteDate" Style="{StaticResource Caption}" />
+        </VerticalStackLayout>
+        <Editor x:Name="NoteInput" Grid.Row="1" AutomationId="DiaryNoteInput" Placeholder="Write a note about this day"
+                SemanticProperties.Description="Notes for the selected diary date"
+                TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}"
+                PlaceholderColor="{AppThemeBinding Light={StaticResource MutedInk}, Dark={StaticResource MutedLight}}" />
+        <VerticalStackLayout Grid.Row="2" Spacing="6">
+            <Label x:Name="Status" Style="{StaticResource Caption}" IsVisible="False" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <Button x:Name="CancelButton" Text="Cancel" AutomationId="CancelDiaryNote"
+                        Style="{StaticResource SecondaryButton}" Clicked="CancelClicked" />
+                <Button x:Name="SaveButton" Grid.Column="1" Text="Save note" AutomationId="SaveDiaryNote" Clicked="SaveClicked" />
+            </Grid>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

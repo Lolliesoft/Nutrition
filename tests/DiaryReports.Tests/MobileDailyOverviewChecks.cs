@@ -76,8 +76,9 @@ internal static class MobileDailyOverviewChecks
             "Removing the goal keeps the recorded water.");
 
         Require(current.Streak == new DiaryStreak(3, 3)
-            && reopened.ReadDailyOverview(Today.AddDays(-1), Today).Streak is null,
-            "The streak counts each eligible food day once and appears on Today.");
+            && reopened.ReadDailyOverview(Today.AddDays(-1), Today).Streak == current.Streak
+            && reopened.ReadDailyOverview(Today.AddDays(3), Today).Streak == current.Streak,
+            "The streak counts each eligible food day once and displays the current streak on every selected date.");
         var tomorrow = Today.AddDays(1);
         Require(reopened.ReadDailyOverview(tomorrow, tomorrow).Streak == new DiaryStreak(3, 3),
             "Yesterday's streak stays active until the local day has passed.");
@@ -86,7 +87,8 @@ internal static class MobileDailyOverviewChecks
             "After a missed day, the longest streak remains available.");
         reopened.SetStreakVisible(false);
         var optedOut = new DiaryStore(path);
-        Require(!optedOut.IsStreakVisible() && optedOut.ReadDailyOverview(Today, Today).Streak is null,
+        Require(!optedOut.IsStreakVisible() && optedOut.ReadDailyOverview(Today, Today).Streak is null
+            && optedOut.ReadDailyOverview(Today.AddDays(-1), Today).Streak is null,
             "Hiding the streak persists across sessions.");
         optedOut.SetStreakVisible(true);
         Require(reopened.IsStreakVisible() && reopened.ReadDailyOverview(Today, Today).Streak == new DiaryStreak(3, 3),

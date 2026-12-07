@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.MedicationEditorPage">
+    <Grid RowDefinitions="*,Auto" Padding="20,12,20,12" RowSpacing="12">
+        <ScrollView>
+            <VerticalStackLayout Spacing="14">
+                <Label x:Name="DateCaption" Style="{StaticResource Caption}" IsVisible="False" />
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="Medication or supplement name" Style="{StaticResource Caption}" />
+                    <Entry x:Name="NameInput" AutomationId="MedicationName" MinimumHeightRequest="48"
+                           SemanticProperties.Description="Medication or supplement name" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="2">
+                    <Label x:Name="AmountLabel" Style="{StaticResource Caption}" />
+                    <Entry x:Name="AmountInput" AutomationId="MedicationAmount" MinimumHeightRequest="48"
+                           SemanticProperties.Description="Optional amount" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="TimeFields" IsVisible="False" Spacing="2">
+                    <Label Text="Time taken (optional)" Style="{StaticResource Caption}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <TimePicker x:Name="TimeInput" AutomationId="MedicationTime" MinimumHeightRequest="48"
+                                    SemanticProperties.Description="Optional time taken" />
+                        <Button Grid.Column="1" Text="Clear time" Style="{StaticResource SecondaryButton}"
+                                Padding="6,0" Clicked="ClearTimeClicked" />
+                    </Grid>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="1" Spacing="5">
+            <Label x:Name="Status" Style="{StaticResource Caption}" IsVisible="False" />
+            <Button x:Name="SaveButton" Text="Save" AutomationId="SaveMedication" Clicked="SaveClicked" />
+            <Button x:Name="RemoveButton" Text="Remove" AutomationId="RemoveMedication" Style="{StaticResource SecondaryButton}"
+                    IsVisible="False" Clicked="RemoveClicked" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

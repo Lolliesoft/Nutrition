@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.DiaryProgressView">
     <ContentView.Resources>
         <Style x:Key="MetricNote" TargetType="Label" BasedOn="{StaticResource Caption}">
@@ -68,6 +69,12 @@
                     <Label x:Name="FatNote" Style="{StaticResource MetricNote}" IsVisible="False" />
                 </VerticalStackLayout>
             </Grid>
+            <VerticalStackLayout x:Name="NutrientOptions" Spacing="4" IsVisible="False">
+                <local:DiaryTotalsRow x:Name="AdditionalTotals" />
+                <Button Text="Customize nutrients" AutomationId="CustomizeDiaryNutrients" Clicked="CustomizeNutrientsClicked"
+                        HorizontalOptions="Start" Style="{StaticResource SecondaryButton}"
+                        FontSize="13" MinimumHeightRequest="44" Padding="0" />
+            </VerticalStackLayout>
         </VerticalStackLayout>
     </Border>
 </ContentView>

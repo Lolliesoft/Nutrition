@@ -25,7 +25,6 @@ public partial class PackageLabelCheckView : ContentView
     private void WhyClicked(object? sender, EventArgs e)
     {
         Details.IsVisible = !Details.IsVisible;
-        WhyButton.Text = Details.IsVisible ? "Hide" : "Why?";
         SetWhyDescription();
     }
 

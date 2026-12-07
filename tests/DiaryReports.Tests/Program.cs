@@ -312,3 +312,4 @@ MobileBackupRestoreChecks.Run();
 MobileIterationChecks.Run();
 MobileRecipeChecks.Run();
 MobileCopyDayChecks.Run();
+MobileJournalChecks.Run();

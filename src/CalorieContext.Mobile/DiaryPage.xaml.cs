@@ -13,6 +13,7 @@ public partial class DiaryPage : ContentPage
     private DateOnly day;
     private DateOnly? displayedDay;
     private DiaryStreak? displayedStreak;
+    private string? displayedNote;
 
     internal DiaryPage(DiaryStore diary, FoodCatalog catalog, DailyNavigation mainNavigation)
     {
@@ -21,6 +22,7 @@ public partial class DiaryPage : ContentPage
         this.catalog = catalog;
         this.mainNavigation = mainNavigation;
         Progress.ProfileRequested += ProfileClicked;
+        Progress.NutrientsRequested += NutrientsClicked;
         FastingTimer.RunningRequested += FastingRunningRequested;
         ShowDate(mainNavigation.Day, DailyNavigation.Today);
     }
@@ -80,6 +82,16 @@ public partial class DiaryPage : ContentPage
         DiaryStatus.IsVisible = status is not null;
         Progress.Show(summary?.Food);
         Meals.ItemsSource = summary?.Food.Meals;
+        displayedNote = summary?.Note;
+        NotesButton.IsEnabled = summary is not null;
+        if (displayedNote is null)
+            NotesButton.BackgroundColor = Colors.Transparent;
+        else
+            NotesButton.SetDynamicResource(BackgroundColorProperty, "AccentSurface");
+        SemanticProperties.SetDescription(NotesButton, $"{(displayedNote is null ? "Write" : "Edit")} diary notes for {day:D}");
+        MedicationSection.IsVisible = summary is not null;
+        EmptyMedicationLog.IsVisible = summary?.Medications.Count == 0;
+        BindableLayout.SetItemsSource(MedicationRows, summary?.Medications);
         FastingTimer.Show(summary?.Fasting);
         WaterCard.IsVisible = summary is not null;
         WaterTotal.Text = summary?.Water is { } water
@@ -199,7 +211,7 @@ public partial class DiaryPage : ContentPage
             if (!ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
                 return;
             bool accepted = await DisplayAlertAsync("Diary streak",
-                "Each day with food logged counts toward your streak. Tap the badge on Today to see both your current and longest streaks.",
+                "Each date through today with food logged counts toward your streak. Tap the badge to see your current and longest streaks.",
                 visible ? "Hide streak" : "Show streak", "Cancel");
             if (accepted)
             {
@@ -217,6 +229,51 @@ public partial class DiaryPage : ContentPage
         {
             opening = false;
         }
+    }
+
+    private async void NotesClicked(object? sender, EventArgs e)
+    {
+        if (opening || displayedDay != day)
+            return;
+        opening = true;
+        try { await Navigation.PushModalAsync(new DiaryNotePage(diary, day, displayedNote)); }
+        finally { opening = false; }
+    }
+
+    private async void NutrientsClicked(object? sender, EventArgs e)
+    {
+        if (opening)
+            return;
+        opening = true;
+        try
+        {
+            var selected = await Task.Run(diary.ReadDiaryNutrients);
+            if (ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
+                await Navigation.PushAsync(new DiaryNutrientsPage(diary, selected));
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            await DisplayAlertAsync("Diary nutrients unavailable", "Try opening the nutrient choices again.", "OK");
+        }
+        finally { opening = false; }
+    }
+
+    private async void MedicationTrackerClicked(object? sender, EventArgs e) =>
+        await OpenDiaryPageAsync(() => new MedicationTrackerPage(diary, day));
+
+    private async void EditMedicationClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: MedicationLog log } && log.Day == day)
+            await OpenDiaryPageAsync(() => new MedicationEditorPage(diary, log));
+    }
+
+    private async Task OpenDiaryPageAsync(Func<ContentPage> createPage)
+    {
+        if (opening || displayedDay != day)
+            return;
+        opening = true;
+        try { await Navigation.PushAsync(createPage()); }
+        finally { opening = false; }
     }
 
     private async void MealPlannerClicked(object? sender, EventArgs e)
