@@ -37,7 +37,7 @@ internal static class MobileMealPlanChecks
         seeded.SaveTargetEdits(default, targets);
         seeded.SaveHealthAdvisorSettings(advisor);
         seeded.SaveProduct(product, editing: false);
-        RunSql(path, """
+        RunSql(path, MobileIterationChecks.RemoveIterationTables + """
             DROP TABLE open_food_facts_products;
             DROP TABLE water_entries;
             DROP TABLE activity_checkins;

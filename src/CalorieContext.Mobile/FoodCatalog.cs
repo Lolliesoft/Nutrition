@@ -13,6 +13,9 @@ internal sealed class FoodCatalog
 
     internal async Task<CatalogFood?> GetAsync(int id) => (await foods.Value).Find(food => food.Id == id);
 
+    internal async Task<IReadOnlyList<CatalogFood>> GetByIdsAsync(IReadOnlySet<int> ids) =>
+        ids.Count == 0 ? [] : (await foods.Value).Where(food => ids.Contains(food.Id)).ToArray();
+
     internal async Task<IReadOnlyList<CatalogFood>> SearchAsync(string query)
     {
         var catalog = await foods.Value;
@@ -38,20 +41,37 @@ internal sealed class FoodCatalog
         await using var stream = await FileSystem.OpenAppPackageFileAsync("usda-sr-legacy.tsv");
         using var reader = new StreamReader(stream);
         var facts = await LoadNutritionDetailsAsync().ConfigureAwait(false);
+        var evidence = await LoadEvidenceAsync().ConfigureAwait(false);
         await reader.ReadLineAsync().ConfigureAwait(false);
         var catalog = new List<CatalogFood>();
         while (await reader.ReadLineAsync().ConfigureAwait(false) is { } row)
         {
             var fields = row.Split('\t');
             int id = int.Parse(fields[0], CultureInfo.InvariantCulture);
+            var (category, drink) = evidence.GetValueOrDefault(id);
             var nutrition = new Nutrition(double.Parse(fields[2], CultureInfo.InvariantCulture),
                 ParseAmount(fields[3]), ParseAmount(fields[4]), ParseAmount(fields[5]))
             {
-                Details = facts.GetValueOrDefault(id)
+                Details = facts.GetValueOrDefault(id) with { CatalogCategory = category, CatalogDrink = drink }
             };
             catalog.Add(new CatalogFood(id, fields[1], nutrition));
         }
         return catalog;
+    }
+
+    private static async Task<Dictionary<int, (string? Category, string? Drink)>> LoadEvidenceAsync()
+    {
+        await using var stream = await FileSystem.OpenAppPackageFileAsync("usda-sr-legacy-evidence.tsv");
+        using var reader = new StreamReader(stream);
+        await reader.ReadLineAsync().ConfigureAwait(false);
+        var evidence = new Dictionary<int, (string?, string?)>();
+        while (await reader.ReadLineAsync().ConfigureAwait(false) is { } row)
+        {
+            var fields = row.Split('\t');
+            int id = int.Parse(fields[0], CultureInfo.InvariantCulture);
+            evidence.Add(id, (fields[1] == "-" ? null : fields[1], fields[2] == "-" ? null : fields[2]));
+        }
+        return evidence;
     }
 
     private static async Task<Dictionary<int, NutritionDetails>> LoadNutritionDetailsAsync()

@@ -1,7 +1,8 @@
-"""Extract the additional Android label nutrients from USDA's SR Legacy CSV ZIP."""
+"""Extract Android label nutrients and food-safety evidence from USDA's SR Legacy CSV ZIP."""
 
 import argparse
 import csv
+import re
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -24,6 +25,15 @@ NUTRIENTS = (
     (1090, "magnesium_mg", "MG"),
     (1095, "zinc_mg", "MG"),
     (1103, "selenium_mcg", "UG"),
+)
+MEAT_CATEGORIES = {"0500", "0700", "1000", "1300"}
+PROCESSED_MEAT_NAMES = re.compile(
+    r"\b(?:bacon|ham|salami|pepperoni|bologna|prosciutto|pastrami|corned beef|jerky|hot\s?dogs?|"
+    r"frankfurters?|franks|wieners?|sausages?|bratwurst|chorizo|longaniza)\b"
+)
+BREWED_COFFEE = re.compile(r"^beverages, coffee, brewed, (breakfast blend|prepared with tap water|espresso, restaurant-prepared)$")
+BREWED_TEA = re.compile(
+    r"^beverages, tea, (black, brewed, prepared with (tap|distilled) water|green, brewed, regular|oolong, brewed)$"
 )
 
 
@@ -57,11 +67,46 @@ def export_facts(archive_path: Path, catalog_path: Path, output_path: Path) -> i
     return len(food_ids)
 
 
+def export_health_evidence(archive_path: Path, catalog_path: Path, output_path: Path) -> int:
+    with catalog_path.open(encoding="utf-8", newline="") as catalog:
+        ids = {row["fdc_id"] for row in csv.DictReader(catalog, delimiter="\t")}
+    with ZipFile(archive_path) as archive:
+        categories = {row["id"]: row for row in rows(archive, "food_category.csv")}
+        evidence = []
+        for food in rows(archive, "food.csv"):
+            if food["fdc_id"] not in ids:
+                continue
+            category = categories[food["food_category_id"]]
+            name = food["description"].casefold()
+            food_category = ""
+            drink = ""
+            if category["code"] in MEAT_CATEGORIES and PROCESSED_MEAT_NAMES.search(name):
+                food_category = category["description"]
+            elif category["code"] in ("1400", "1410"):
+                if (category["code"] == "1410" or name.startswith(("alcoholic beverage,", "alcoholic beverages,"))) \
+                        and not name.startswith("alcoholic beverage, wine, cooking"):
+                    food_category = "Alcoholic Beverages"
+                elif BREWED_COFFEE.fullmatch(name):
+                    drink = "coffee"
+                elif BREWED_TEA.fullmatch(name):
+                    drink = "tea"
+            if food_category or drink:
+                evidence.append((food["fdc_id"], food_category or "-", drink or "-"))
+    with output_path.open("w", encoding="utf-8", newline="") as output:
+        writer = csv.writer(output, delimiter="\t", lineterminator="\n")
+        writer.writerow(["fdc_id", "food_safety_category", "regular_brewed_drink"])
+        writer.writerows(sorted(evidence))
+    return len(evidence)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("--catalog", type=Path, default=ASSETS / "usda-sr-legacy.tsv")
     parser.add_argument("--output", type=Path, default=ASSETS / "usda-sr-legacy-facts.tsv")
+    parser.add_argument("--health-output", type=Path, default=ASSETS / "usda-sr-legacy-evidence.tsv")
     args = parser.parse_args()
     count = export_facts(args.archive, args.catalog, args.output)
     print(f"Exported Nutrition Facts for {count:,} USDA foods.")
+    evidence_count = export_health_evidence(args.archive, args.catalog, args.health_output)
+    print(f"Exported food-safety evidence for {evidence_count:,} USDA foods.")

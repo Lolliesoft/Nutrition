@@ -13,7 +13,8 @@ internal sealed partial class DiaryStore
         var food = DiaryDaySummary.Create(ReadDay(db, day, transaction), DiaryTargets.Read(db, transaction));
         var streak = day == today && ReadStreakVisibility(db, transaction)
             ? ReadStreak(db, transaction, today) : (DiaryStreak?)null;
-        return new DailyOverview(food, ReadWaterDay(db, transaction, day), streak);
+        var fasting = day == today ? ReadFastingPlan(db, transaction) : null;
+        return new DailyOverview(food, ReadWaterDay(db, transaction, day), streak, fasting);
     }
 
     internal HealthOverview ReadHealthOverview(DateOnly day)

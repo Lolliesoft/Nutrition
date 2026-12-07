@@ -1,3 +1,4 @@
+using System.Globalization;
 using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
@@ -46,12 +47,18 @@ internal sealed partial class DiaryStore
         ("weight_checkins", "day, amount, unit"),
         ("activity_checkins", "id, day, name, minutes"),
         (WaterTable, WaterColumns),
-        (OffProductTable, ProductColumns)
+        (OffProductTable, ProductColumns),
+        (CustomFoodTable, CustomFoodColumns),
+        (FavoriteFoodTable, FavoriteFoodColumns),
+        (FastingTable, FastingColumns),
+        (AdvisorCareTable, AdvisorCareColumns)
     ];
 
     private static IEnumerable<(string Name, string Columns)> BackupSourceTables(long version) =>
         BackupTables.Where(table => (table.Name != WaterTable || version >= WaterSchemaVersion)
-            && (table.Name != OffProductTable || version >= ProductSourceSchemaVersion));
+            && (table.Name != OffProductTable || version >= ProductSourceSchemaVersion)
+            && (table.Name is not (CustomFoodTable or FavoriteFoodTable or FastingTable or AdvisorCareTable)
+                || version >= FoodLibrarySchemaVersion));
 
     internal static PreparedAndroidBackup PrepareAndroidBackup(Stream archive, string cacheDirectory)
     {
@@ -119,6 +126,18 @@ internal sealed partial class DiaryStore
             command.ExecuteNonQuery();
         }
         ValidateBackupRecords(command);
+        if (version >= FoodLibrarySchemaVersion)
+        {
+            ValidateFoodLibrary(command);
+            command.CommandText = $"SELECT {FastingColumns} FROM main.{FastingTable};";
+            using (var fasting = command.ExecuteReader())
+                while (fasting.Read())
+                    ReadFastingRow(fasting);
+            command.CommandText = $"SELECT preferences FROM main.{AdvisorCareTable};";
+            using var advisor = command.ExecuteReader();
+            while (advisor.Read())
+                ParseAdvisorCare(advisor.GetString(0));
+        }
 
         var targets = DiaryTargets.Read(source);
         var water = version >= WaterSchemaVersion ? ReadBackupWater(command) : default;
@@ -162,6 +181,38 @@ internal sealed partial class DiaryStore
             count++;
         }
         return count;
+    }
+
+    private static void ValidateFoodLibrary(SqliteCommand command)
+    {
+        command.CommandText = $"SELECT {CustomFoodColumns} FROM main.{CustomFoodTable};";
+        using (var foods = command.ExecuteReader())
+        {
+            while (foods.Read())
+            {
+                if (!Guid.TryParseExact(foods.GetString(0), "N", out _)
+                    || string.IsNullOrWhiteSpace(foods.GetString(1)) || string.IsNullOrWhiteSpace(foods.GetString(2))
+                    || EnergyBalance.Known(Amount(foods, 3)) is not >= 0)
+                    throw new InvalidDataException("The backup contains an unreadable custom food.");
+                ReadDetails(foods, 7);
+            }
+        }
+        command.CommandText = $"SELECT {FavoriteFoodColumns} FROM main.{FavoriteFoodTable};";
+        using var favorites = command.ExecuteReader();
+        while (favorites.Read())
+        {
+            var source = (FavoriteSource)favorites.GetInt32(0);
+            string key = favorites.GetString(1);
+            bool valid = source switch
+            {
+                FavoriteSource.Usda => int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out int id) && id > 0,
+                FavoriteSource.Custom => Guid.TryParseExact(key, "N", out _),
+                FavoriteSource.MyLabels or FavoriteSource.OpenFoodFacts => GlobalTradeItemNumber.Normalize(key) == key,
+                _ => false
+            };
+            if (!valid)
+                throw new InvalidDataException("The backup contains an unreadable food favorite.");
+        }
     }
 
     private static (long Count, DateOnly? LastDay) ReadBackupWater(SqliteCommand command)

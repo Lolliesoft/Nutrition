@@ -14,8 +14,10 @@ public partial class PackageLabelCheckView : ContentView
         Evidence.Text = check.Reason;
         LabelSource.Text = review.Source;
         IngredientText.Text = review.Ingredients;
-        LabelSource.IsVisible = IngredientText.IsVisible = review.Ingredients is not null;
-        ReferenceButton.Text = check.Reference.Title;
+        LabelSource.IsVisible = IngredientText.IsVisible = check.UsesLabel && review.Ingredients is not null;
+        Verification.IsVisible = check.UsesLabel;
+        ReferenceButton.Text = check.Reference?.Title;
+        ReferenceButton.IsVisible = check.Reference is not null;
         WhyButton.AutomationId = $"Why{check.Name}LabelCheck";
         SetWhyDescription();
     }
@@ -28,9 +30,12 @@ public partial class PackageLabelCheckView : ContentView
     }
 
     private void SetWhyDescription() => SemanticProperties.SetDescription(WhyButton, Details.IsVisible
-        ? $"Hide {check.Name.ToLowerInvariant()} label check details"
-        : $"Explain {check.Name.ToLowerInvariant()} label check");
+        ? $"Hide {check.Name.ToLowerInvariant()} check details"
+        : $"Explain {check.Name.ToLowerInvariant()} check");
 
-    private async void ReferenceClicked(object? sender, EventArgs e) =>
-        await Browser.Default.OpenAsync(new Uri(check.Reference.Url), BrowserLaunchMode.External);
+    private async void ReferenceClicked(object? sender, EventArgs e)
+    {
+        if (check.Reference is { } reference)
+            await Browser.Default.OpenAsync(new Uri(reference.Url), BrowserLaunchMode.External);
+    }
 }

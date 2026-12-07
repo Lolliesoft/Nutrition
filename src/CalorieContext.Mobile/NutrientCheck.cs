@@ -23,7 +23,8 @@ internal readonly record struct LabelCheckSettings(FoodAllergens Allergens, bool
 }
 
 internal readonly record struct HealthAdvisorSettings(NutrientCheckSettings Sodium, NutrientCheckSettings SaturatedFat,
-    NutrientCheckSettings MealCarbs = default, KidneyCarePlan Kidney = default, LabelCheckSettings Labels = default);
+    NutrientCheckSettings MealCarbs = default, KidneyCarePlan Kidney = default, LabelCheckSettings Labels = default,
+    AdvisorCareSettings Care = default);
 
 internal sealed record AdvisorNutrient(string Name, string Unit, string AutomationName, Func<Nutrition, double?> Read)
 {

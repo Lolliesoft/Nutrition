@@ -90,7 +90,7 @@ internal static class MobileOpenFoodFactsChecks
             {
                 db.Open();
                 using var sql = db.CreateCommand();
-                sql.CommandText = "DROP TABLE open_food_facts_products; PRAGMA user_version = 7;";
+                sql.CommandText = MobileIterationChecks.RemoveIterationTables + "DROP TABLE open_food_facts_products; PRAGMA user_version = 7;";
                 sql.ExecuteNonQuery();
             }
 

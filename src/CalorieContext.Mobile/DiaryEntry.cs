@@ -73,6 +73,9 @@ internal readonly record struct NutritionDetails(
 {
     internal const int IngredientTextLimit = 4000;
     public ProductProvenance? ProductSource { get; init; }
+    public string? CustomFoodId { get; init; }
+    public string? CatalogCategory { get; init; }
+    public string? CatalogDrink { get; init; }
     public string? Ingredients { get; init; }
 
     internal static string? NormalizeIngredients(string? value) =>
@@ -85,6 +88,9 @@ internal readonly record struct NutritionDetails(
         Potassium * factor, Phosphorus * factor, Magnesium * factor, Zinc * factor, Selenium * factor)
     {
         ProductSource = ProductSource,
+        CustomFoodId = CustomFoodId,
+        CatalogCategory = CatalogCategory,
+        CatalogDrink = CatalogDrink,
         Ingredients = Ingredients
     };
 }
@@ -115,5 +121,6 @@ internal sealed record DiaryEntry(long Id, DateOnly Day, string Meal, string Nam
     public bool HasPortion => Grams.HasValue || (Serving is not null && Quantity.HasValue);
     public string Description => PortionDescription is string portion ? $"{Meal} · {portion}" : Meal;
     public string Energy => Nutrition.FormatCalories(Nutrition.Calories);
-    internal string? SourceName => Nutrition.Details.ProductSource?.Label ?? (FoodId.HasValue ? UsdaSource : null);
+    internal string? SourceName => Nutrition.Details.ProductSource?.Label ?? (FoodId.HasValue ? UsdaSource
+        : Nutrition.Details.CustomFoodId is not null ? "Custom Foods" : null);
 }

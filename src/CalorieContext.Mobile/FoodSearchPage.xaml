@@ -9,6 +9,7 @@
             <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
             <Setter Property="FontSize" Value="14" />
             <Setter Property="MinimumHeightRequest" Value="44" />
+            <Setter Property="Padding" Value="4,0" />
         </Style>
         <Style x:Key="SelectedFoodScope" TargetType="Button" BasedOn="{StaticResource FoodScope}">
             <Setter Property="BackgroundColor" Value="{DynamicResource Accent}" />
@@ -28,11 +29,15 @@
                 </Grid>
             </Grid>
         </VerticalStackLayout>
-        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8">
+        <Grid Grid.Row="1" ColumnDefinitions="*,*,1.17*,*" ColumnSpacing="4">
             <Button x:Name="RecentButton" Text="Recent" AutomationId="RecentFoods"
                     Style="{StaticResource FoodScope}" Clicked="RecentClicked" />
-            <Button x:Name="AllFoodsButton" Grid.Column="1" Text="All foods" AutomationId="AllFoods"
+            <Button x:Name="AllFoodsButton" Grid.Column="1" Text="All" AutomationId="AllFoods"
                     Style="{StaticResource SelectedFoodScope}" Clicked="AllFoodsClicked" />
+            <Button x:Name="FavoritesButton" Grid.Column="2" Text="Favorites" AutomationId="FavoriteFoods"
+                    Style="{StaticResource FoodScope}" Clicked="FavoritesClicked" />
+            <Button x:Name="CustomButton" Grid.Column="3" Text="Custom" AutomationId="CustomFoods"
+                    Style="{StaticResource FoodScope}" Clicked="CustomClicked" />
         </Grid>
         <Label Grid.Row="2" x:Name="SearchStatus" Text="Loading foods…" Style="{StaticResource Caption}" />
         <CollectionView Grid.Row="3" x:Name="Results" SelectionMode="Single" SelectionChanged="FoodSelected">
@@ -58,8 +63,10 @@
         <Grid Grid.Row="4" ColumnDefinitions="*,1.2*" ColumnSpacing="8">
             <Button Text="Saved meals" AutomationId="SearchSavedMeals" Clicked="SavedMealsClicked"
                     Style="{StaticResource SecondaryButton}" FontSize="14" Padding="6,0" />
-            <Button Grid.Column="1" Text="Enter food manually" AutomationId="ManualFood" Clicked="ManualFoodClicked"
+            <Button x:Name="ManualButton" Grid.Column="1" Text="Enter food manually" AutomationId="ManualFood" Clicked="ManualFoodClicked"
                     FontSize="14" Padding="6,0" />
+            <Button x:Name="CreateCustomButton" Grid.Column="1" Text="Create custom food" AutomationId="CreateCustomFood"
+                    Clicked="CreateCustomClicked" FontSize="14" Padding="6,0" IsVisible="False" />
         </Grid>
     </Grid>
 </ContentPage>

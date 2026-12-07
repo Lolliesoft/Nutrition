@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <ProjectReference Include="../../src/CalorieContext.Core/CalorieContext.Core.csproj" />
+    <Compile Include="../../src/CalorieContext.Mobile/AdvisorCareSettings.cs" Link="Mobile/AdvisorCareSettings.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/CheckIn.cs" Link="Mobile/CheckIn.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DailyOverview.cs" Link="Mobile/DailyOverview.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryDaySummary.cs" Link="Mobile/DiaryDaySummary.cs" />
@@ -15,14 +16,18 @@
     <Compile Include="../../src/CalorieContext.Mobile/DiaryLocation.cs" Link="Mobile/DiaryLocation.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryWeek.cs" Link="Mobile/DiaryWeek.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.cs" Link="Mobile/DiaryStore.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.AdvisorCare.cs" Link="Mobile/DiaryStore.AdvisorCare.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Backup.cs" Link="Mobile/DiaryStore.Backup.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.CheckIns.cs" Link="Mobile/DiaryStore.CheckIns.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.DailyOverview.cs" Link="Mobile/DiaryStore.DailyOverview.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Fasting.cs" Link="Mobile/DiaryStore.Fasting.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.FoodLibrary.cs" Link="Mobile/DiaryStore.FoodLibrary.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.MealPlans.cs" Link="Mobile/DiaryStore.MealPlans.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Restore.cs" Link="Mobile/DiaryStore.Restore.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.SavedMeals.cs" Link="Mobile/DiaryStore.SavedMeals.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.SavedProducts.cs" Link="Mobile/DiaryStore.SavedProducts.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Water.cs" Link="Mobile/DiaryStore.Water.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/FastingPlan.cs" Link="Mobile/FastingPlan.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/WaterEntry.cs" Link="Mobile/WaterEntry.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryTargets.cs" Link="Mobile/DiaryTargets.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/NutritionFact.cs" Link="Mobile/NutritionFact.cs" />

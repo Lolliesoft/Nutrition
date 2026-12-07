@@ -160,16 +160,16 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         try
         {
             var day = Day;
-            string choice = await from.DisplayActionSheetAsync($"Quick add · {day:MMM d}", "Cancel", null,
-                "Find food", "Scan barcode", "Log water", "Add a check-in");
+            var choice = await new QuickAddPage(day).ChooseAsync(from.Navigation);
             if (!IsCurrentRoot(from))
                 return;
             ContentPage? page = choice switch
             {
-                "Find food" => new FoodSearchPage(diary, catalog, day),
-                "Scan barcode" => new BarcodePage(diary, day, null, EntryDestination.Diary),
-                "Log water" => new WaterPage(diary, day),
-                "Add a check-in" => new CheckInPage(diary, day),
+                QuickAddAction.Breakfast or QuickAddAction.Lunch or QuickAddAction.Dinner or QuickAddAction.Snacks =>
+                    new FoodSearchPage(diary, catalog, day, choice.Value.ToString()),
+                QuickAddAction.Barcode => new BarcodePage(diary, day, null, EntryDestination.Diary),
+                QuickAddAction.Water => new WaterPage(diary, day),
+                QuickAddAction.CheckIn => new CheckInPage(diary, day),
                 _ => null
             };
             if (page is null)

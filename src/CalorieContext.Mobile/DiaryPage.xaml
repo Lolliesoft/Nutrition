@@ -27,6 +27,7 @@
         <ToolbarItem Text="Meal planner" Order="Secondary" Clicked="MealPlannerClicked" />
         <ToolbarItem Text="Saved meals" Order="Secondary" Clicked="SavedMealsClicked" />
         <ToolbarItem Text="Diary streak" Order="Secondary" Clicked="StreakClicked" />
+        <ToolbarItem Text="Intermittent fasting" Order="Secondary" Clicked="FastingClicked" />
     </ContentPage.ToolbarItems>
 
     <Grid RowDefinitions="Auto,*" Padding="20,8,20,8" RowSpacing="10">
@@ -75,6 +76,7 @@
                             </Grid>
                         </Grid>
                     </Border>
+                    <local:FastingTimerView x:Name="FastingTimer" />
                     <Label x:Name="DiaryStatus" Style="{StaticResource Caption}" IsVisible="False" />
                 </VerticalStackLayout>
             </CollectionView.Header>

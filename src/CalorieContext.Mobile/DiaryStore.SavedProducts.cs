@@ -130,9 +130,13 @@ internal sealed partial class DiaryStore
     internal void DeleteProduct(string barcode, ProductSource source = ProductSource.MyLabels)
     {
         using var db = Open();
+        using var transaction = db.BeginTransaction();
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = $"DELETE FROM {ProductTable(source)} WHERE barcode = $barcode;";
         command.Parameters.AddWithValue("$barcode", barcode);
         command.ExecuteNonQuery();
+        WriteFavorite(db, transaction, FoodFavorite.ForProduct(source, barcode), enabled: false);
+        transaction.Commit();
     }
 }

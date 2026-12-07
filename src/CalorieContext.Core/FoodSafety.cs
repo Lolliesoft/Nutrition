@@ -123,13 +123,17 @@ public static partial class FoodSafety
             new("FDA · Brominated vegetable oil", "https://www.fda.gov/food/food-additives-petitions/brominated-vegetable-oil-bvo"))
     ];
 
-    public static FoodSafetyAssessment Assess(FoodSafetyPreferences preferences, FoodSafetyEvidence evidence)
+    public static FoodSafetyAssessment Assess(FoodSafetyPreferences preferences, FoodSafetyEvidence evidence) =>
+        Assess(preferences, evidence, includeUnreportedAddedSugar: true);
+
+    public static FoodSafetyAssessment Assess(FoodSafetyPreferences preferences, FoodSafetyEvidence evidence,
+        bool includeUnreportedAddedSugar)
     {
         List<FoodSafetyAlert> alerts = [];
         bool checksIngredients = preferences.FdaAdditiveNotices || preferences.Watch != IngredientWatch.None ||
             preferences.CeliacDisease || preferences.PartiallyHydrogenatedOils;
         bool addedSugarUnknown = evidence.AddedSugars is not double grams || !double.IsFinite(grams) || grams < 0;
-        var (ingredients, advisory) = checksIngredients || preferences.CaffeineSleep || addedSugarUnknown
+        var (ingredients, advisory) = checksIngredients || preferences.CaffeineSleep || includeUnreportedAddedSugar && addedSugarUnknown
             ? IngredientLabel(evidence.Label) : (null, null);
 
         if (preferences.CeliacDisease && CheckGluten(ingredients, advisory) is FoodSafetyAlert gluten)
@@ -154,7 +158,7 @@ public static partial class FoodSafety
                 foreach (var rule in FdaRules) AddIngredient(rule, review: IsUnitedStates(evidence.MarketCountry));
             foreach (var rule in WatchRules)
             {
-                bool reviewSugar = addedSugarUnknown && rule.Watch == IngredientWatch.HighFructoseCornSyrup;
+                bool reviewSugar = includeUnreportedAddedSugar && addedSugarUnknown && rule.Watch == IngredientWatch.HighFructoseCornSyrup;
                 if (reviewSugar || preferences.Watch.HasFlag(rule.Watch))
                     AddIngredient(reviewSugar ? UnreportedAddedSugar : rule, review: reviewSugar);
             }

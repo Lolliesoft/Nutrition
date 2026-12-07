@@ -13,8 +13,8 @@
     <ApplicationId>com.lolliesoft.caloriecontext</ApplicationId>
     <AndroidLaunchActivity>com.lolliesoft.caloriecontext.MainActivity</AndroidLaunchActivity>
     <RunActivity>$(AndroidLaunchActivity)</RunActivity>
-    <ApplicationDisplayVersion>0.7.20</ApplicationDisplayVersion>
-    <ApplicationVersion>21</ApplicationVersion>
+    <ApplicationDisplayVersion>0.7.21</ApplicationDisplayVersion>
+    <ApplicationVersion>22</ApplicationVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <AndroidPackageFormats>apk</AndroidPackageFormats>
@@ -27,6 +27,7 @@
     <PackageReference Include="ZXing.Net.Maui.Controls" Version="0.10.4" />
     <MauiAsset Include="Resources/Raw/usda-sr-legacy.tsv" LogicalName="usda-sr-legacy.tsv" />
     <MauiAsset Include="Resources/Raw/usda-sr-legacy-facts.tsv" LogicalName="usda-sr-legacy-facts.tsv" />
+    <MauiAsset Include="Resources/Raw/usda-sr-legacy-evidence.tsv" LogicalName="usda-sr-legacy-evidence.tsv" />
     <MauiAsset Include="../../docs/ANDROID_DEPENDENCY_NOTICES.txt" LogicalName="third-party-notices.txt" />
     <MauiAsset Include="../../docs/APACHE-2.0.txt" LogicalName="apache-2.0.txt" />
   </ItemGroup>

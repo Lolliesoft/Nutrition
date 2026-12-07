@@ -86,16 +86,20 @@ public partial class SavedMealPage : ContentPage
             view.ShowPortionAmount(meal.IsComplete ? meal.Subtotal : null);
             AdvisorRows.Add(view);
         }
-        if (settings.Labels.Enabled)
+        int extraChecks = 0;
+        if (settings.Labels.Enabled || settings.Care.Conditions != CareCondition.None || settings.Care.Safety.Enabled)
         {
+            var logged = LoggedNutrient.ForDay(dayEntries, AdvisorNutrient.SaturatedFat);
             foreach (var food in foods)
             {
-                var review = PackageLabelReview.Create(settings.Labels, food.Nutrition.Details);
+                var review = PackageLabelReview.Create(settings, food.Name, food.Nutrition, food.FoodId.HasValue,
+                    logged.IsComplete ? logged.Subtotal : null);
                 foreach (var check in review.Checks)
                     AdvisorRows.Add(new PackageLabelCheckView(review, check, food.Name));
+                extraChecks += review.Checks.Count;
             }
         }
-        AdvisorCard.IsVisible = AdvisorCard.IsVisible || settings.Kidney.Enabled || settings.Labels.Enabled;
+        AdvisorCard.IsVisible = AdvisorCard.IsVisible || settings.Kidney.Enabled || extraChecks > 0;
     }
 
     private void SetUpCarbCheck(IReadOnlyList<DiaryEntry> foods, double? target)

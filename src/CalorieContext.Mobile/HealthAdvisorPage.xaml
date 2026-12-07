@@ -17,21 +17,25 @@
         </Style>
     </ContentPage.Resources>
     <Grid Padding="20,12,20,12" RowDefinitions="Auto,*,Auto" RowSpacing="12">
-        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="4">
             <Button x:Name="DailyTab" Text="Daily checks" AutomationId="AdvisorDailyTab"
                     Style="{StaticResource AdvisorTabButton}" Clicked="TabClicked" />
             <Button x:Name="CareTab" Grid.Column="1" Text="Care plans" AutomationId="AdvisorCareTab"
                     Style="{StaticResource AdvisorTabButton}" Clicked="TabClicked" />
-            <Button x:Name="LabelsTab" Grid.Column="2" Text="Label checks" AutomationId="AdvisorLabelsTab"
+            <Button x:Name="LabelsTab" Grid.Column="2" Text="Allergies" AutomationId="AdvisorLabelsTab"
+                    Style="{StaticResource AdvisorTabButton}" Clicked="TabClicked" />
+            <Button x:Name="SafetyTab" Grid.Column="3" Text="Food safety" AutomationId="AdvisorSafetyTab"
                     Style="{StaticResource AdvisorTabButton}" Clicked="TabClicked" />
         </Grid>
         <ScrollView x:Name="SectionsScroll" Grid.Row="1">
             <VerticalStackLayout>
                 <local:HealthAdvisorEditor x:Name="AdvisorEditor" />
                 <VerticalStackLayout x:Name="CareSection" Spacing="12" IsVisible="False">
+                    <Label Text="Conditions" FontSize="21" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                    <VerticalStackLayout x:Name="ConditionOptions" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                         <VerticalStackLayout Spacing="4" VerticalOptions="Center">
-                            <Label Text="Kidney care" FontSize="21" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                            <Label Text="Chronic kidney disease (CKD)" FontSize="18" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                             <Label Text="Compare food portions and diary totals with your care plan." Style="{StaticResource Caption}" />
                         </VerticalStackLayout>
                         <Switch x:Name="KidneySwitch" Grid.Column="1" AutomationId="KidneyCareEnabled"
@@ -52,25 +56,53 @@
                     </VerticalStackLayout>
                     <Button x:Name="KidneyReference" Text="Kidney nutrition reference" Clicked="ReferenceClicked"
                             Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" />
+                    <Label Text="Swallowing" FontSize="21" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <VerticalStackLayout x:Name="SwallowingOption" />
+                    <VerticalStackLayout x:Name="SwallowingFields" Spacing="8" IsVisible="False">
+                        <Label Text="Enter the levels prescribed by your swallowing clinician."
+                               Style="{StaticResource Caption}" />
+                        <Label Text="IDDSI food level (3–7)" Style="{StaticResource Caption}" />
+                        <Picker x:Name="FoodLevel" AutomationId="AdvisorIddsiFood" MinimumHeightRequest="44"
+                                SemanticProperties.Description="Prescribed IDDSI food level" />
+                        <Label Text="IDDSI drink level (0–4)" Style="{StaticResource Caption}" />
+                        <Picker x:Name="DrinkLevel" AutomationId="AdvisorIddsiDrink" MinimumHeightRequest="44"
+                                SemanticProperties.Description="Prescribed IDDSI drink level" />
+                        <Label Text="Preparation or texture instructions" Style="{StaticResource Caption}" />
+                        <Editor x:Name="Preparation" AutomationId="AdvisorPreparation" AutoSize="TextChanges"
+                                MinimumHeightRequest="55" MaxLength="1000"
+                                SemanticProperties.Description="Preparation or texture instructions" />
+                        <Button x:Name="SwallowingReference" Text="IDDSI framework" Clicked="ReferenceClicked"
+                                Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" />
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
                 <VerticalStackLayout x:Name="LabelsSection" Spacing="10" IsVisible="False">
-                    <Label Text="Package-label checks" FontSize="21" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                    <Label Text="Allergies" FontSize="21" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
                     <Label Text="Checks use available English ingredient text. Verify the current package, including its allergen statements."
                            Style="{StaticResource Caption}" />
                     <Label Text="Allergens to check" FontSize="17" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                     <VerticalStackLayout x:Name="AllergenOptions" />
+                    <Button x:Name="AllergyReference" Text="Food allergen labeling" Clicked="ReferenceClicked"
+                            Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="SafetySection" Spacing="10" IsVisible="False">
+                    <Label Text="Food safety alerts" FontSize="21" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                    <Label Text="Checks use the available catalog category or ingredients. Verify the current package."
+                           Style="{StaticResource Caption}" />
+                    <VerticalStackLayout x:Name="SafetyAlerts" />
+                    <Label Text="Dietary checks" FontSize="17" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                         <VerticalStackLayout Spacing="4" VerticalOptions="Center">
-                            <Label Text="Gluten ingredients" FontSize="17" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label Text="Celiac disease · Gluten label checks" FontAttributes="Bold" />
                             <Label Text="Flag listed gluten sources and possible cross-contact." Style="{StaticResource Caption}" />
                         </VerticalStackLayout>
                         <Switch x:Name="GlutenSwitch" Grid.Column="1" AutomationId="GlutenLabelChecksEnabled"
                                 OnColor="{DynamicResource Accent}" SemanticProperties.Description="Enable gluten ingredient checks" />
                     </Grid>
-                    <Button x:Name="AllergyReference" Text="Food allergen labeling" Clicked="ReferenceClicked"
-                            Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" />
+                    <VerticalStackLayout x:Name="DietaryOptions" />
                     <Button x:Name="GlutenReference" Text="Celiac nutrition reference" Clicked="ReferenceClicked"
                             Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" />
+                    <Label Text="Ingredient watch list" FontSize="17" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <VerticalStackLayout x:Name="IngredientOptions" />
                 </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>

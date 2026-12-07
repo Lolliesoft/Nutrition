@@ -20,11 +20,22 @@
                     <Button x:Name="ProviderSource" AutomationId="OpenProductSource" Text="Open Food Facts source" Clicked="SourceClicked"
                             HorizontalOptions="Start" Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0"
                             IsVisible="False" />
+                    <FlexLayout Wrap="Wrap" AlignItems="Center">
+                        <Button x:Name="FavoriteButton" AutomationId="ToggleFoodFavorite" Clicked="FavoriteClicked"
+                                Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0,0,14,0" IsVisible="False" />
+                        <Button x:Name="EditCustomButton" Text="Edit custom food" AutomationId="EditCustomFood" Clicked="EditCustomClicked"
+                                Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0" IsVisible="False" />
+                    </FlexLayout>
                 </VerticalStackLayout>
                 <VerticalStackLayout x:Name="ManualFields" IsVisible="False" Spacing="10">
                     <VerticalStackLayout Spacing="4">
                         <Label Text="Food name" Style="{StaticResource Caption}" />
                         <Entry x:Name="NameInput" AutomationId="ManualName" MaxLength="150" SemanticProperties.Description="Food name" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Spacing="4">
+                        <Label x:Name="ServingLabel" Text="Serving size (optional)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="ServingInput" AutomationId="ManualServing" Placeholder="e.g., 1 slice or 85 g"
+                               MaxLength="100" SemanticProperties.Description="Serving size" />
                     </VerticalStackLayout>
                     <VerticalStackLayout Spacing="4">
                         <Label x:Name="CaloriesLabel" Text="Calories for this portion (kcal)" Style="{StaticResource Caption}" />
@@ -46,8 +57,13 @@
                         <Entry x:Name="FatInput" AutomationId="ManualFat" Keyboard="Numeric" MaxLength="10"
                                SemanticProperties.Description="Fat in grams, optional" />
                     </VerticalStackLayout>
+                    <Grid x:Name="SaveToLibraryRow" ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="False">
+                        <Label Text="Save to Custom Foods" VerticalOptions="Center" />
+                        <Switch x:Name="SaveToLibrary" Grid.Column="1" AutomationId="SaveToCustomFoods"
+                                SemanticProperties.Description="Save to Custom Foods" />
+                    </Grid>
                 </VerticalStackLayout>
-                <Border BackgroundColor="{AppThemeBinding Light=#E9F1E9, Dark=#26382F}" StrokeThickness="0"
+                <Border x:Name="CaloriePreview" BackgroundColor="{AppThemeBinding Light=#E9F1E9, Dark=#26382F}" StrokeThickness="0"
                         StrokeShape="RoundRectangle 14" Padding="14,9">
                     <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="5">
                         <Label x:Name="PreviewDate" Grid.ColumnSpan="2" Style="{StaticResource Caption}" />
@@ -65,6 +81,7 @@
                         StrokeShape="RoundRectangle 14" Padding="14,8">
                     <VerticalStackLayout x:Name="HealthCheckRows">
                         <Label Text="Health checks" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                        <VerticalStackLayout x:Name="FoodReviews" />
                     </VerticalStackLayout>
                 </Border>
                 <local:NutritionFactsView x:Name="Facts" IsVisible="False" />

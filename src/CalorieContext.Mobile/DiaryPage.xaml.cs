@@ -21,6 +21,7 @@ public partial class DiaryPage : ContentPage
         this.catalog = catalog;
         this.mainNavigation = mainNavigation;
         Progress.ProfileRequested += ProfileClicked;
+        FastingTimer.RunningRequested += FastingRunningRequested;
         ShowDate(mainNavigation.Day, DailyNavigation.Today);
     }
 
@@ -33,6 +34,7 @@ public partial class DiaryPage : ContentPage
     protected override void OnDisappearing()
     {
         refreshVersion++;
+        FastingTimer.Pause();
         base.OnDisappearing();
     }
 
@@ -78,6 +80,7 @@ public partial class DiaryPage : ContentPage
         DiaryStatus.IsVisible = status is not null;
         Progress.Show(summary?.Food);
         Meals.ItemsSource = summary?.Food.Meals;
+        FastingTimer.Show(summary?.Fasting);
         WaterCard.IsVisible = summary is not null;
         WaterTotal.Text = summary?.Water is { } water
             ? water.Goal is int goal ? $"{WaterEntry.Format(water.Millilitres)} / {WaterEntry.Format(goal)}"
@@ -137,6 +140,36 @@ public partial class DiaryPage : ContentPage
         finally
         {
             opening = false;
+        }
+    }
+
+    private async void FastingClicked(object? sender, EventArgs e)
+    {
+        if (opening)
+            return;
+        opening = true;
+        try { await Navigation.PushAsync(new FastingPage(diary)); }
+        finally { opening = false; }
+    }
+
+    private async void FastingRunningRequested(object? sender, bool running)
+    {
+        if (opening || day != DailyNavigation.Today)
+            return;
+        FastingTimer.SetBusy(true);
+        try
+        {
+            var plan = await Task.Run(() => diary.SetFastingRunning(running, DateTimeOffset.UtcNow, TimeZoneInfo.Local));
+            if (day == DailyNavigation.Today && ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
+                FastingTimer.Show(plan);
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            await DisplayAlertAsync("Fasting", "The timer could not be updated. Try again.", "OK");
+        }
+        finally
+        {
+            FastingTimer.SetBusy(false);
         }
     }
 

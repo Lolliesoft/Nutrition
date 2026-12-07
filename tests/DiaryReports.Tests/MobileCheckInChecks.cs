@@ -33,7 +33,7 @@ internal static class MobileCheckInChecks
         {
             db.Open();
             using var command = db.CreateCommand();
-            command.CommandText = """
+            command.CommandText = MobileIterationChecks.RemoveIterationTables + """
                 DROP TABLE open_food_facts_products;
                 DROP TABLE water_entries;
                 DROP TABLE activity_checkins;

@@ -1,6 +1,6 @@
 namespace CalorieContext.Mobile;
 
-public enum AppGlyph { Diary, Food, Health, Trends, Water, Streak, Profile, Barcode }
+public enum AppGlyph { Diary, Food, Health, Trends, Water, Streak, Profile, Barcode, Breakfast, Lunch, Dinner, CheckIn, Clock }
 
 public sealed class GlyphView : GraphicsView
 {
@@ -57,6 +57,15 @@ public sealed class GlyphView : GraphicsView
             .MoveTo(21, 16).LineTo(21, 20).LineTo(17, 20)
             .MoveTo(7, 20).LineTo(3, 20).LineTo(3, 16);
 
+        private static readonly PathF CoffeeCup = new PathF()
+            .MoveTo(4, 9).LineTo(16, 9).LineTo(16, 13).CurveTo(16, 20, 4, 20, 4, 13).LineTo(4, 9)
+            .MoveTo(16, 10).LineTo(18, 10).CurveTo(22, 10, 22, 15, 16, 15)
+            .MoveTo(8, 6).LineTo(8, 3).MoveTo(12, 6).LineTo(12, 4).MoveTo(3, 21).LineTo(19, 21);
+
+        private static readonly PathF DinnerDome = new PathF()
+            .MoveTo(4, 16).CurveTo(4, 6, 20, 6, 20, 16).MoveTo(12, 8.5f).LineTo(12, 5.5f)
+            .MoveTo(3, 17).LineTo(21, 17).MoveTo(6, 20).LineTo(18, 20);
+
         public void Draw(ICanvas canvas, RectF bounds)
         {
             float size = Math.Min(bounds.Width, bounds.Height);
@@ -90,6 +99,30 @@ public sealed class GlyphView : GraphicsView
                     break;
                 case AppGlyph.Water:
                     canvas.DrawPath(Drop);
+                    break;
+                case AppGlyph.Breakfast:
+                    canvas.DrawPath(CoffeeCup);
+                    break;
+                case AppGlyph.Lunch:
+                    canvas.DrawRoundedRectangle(3, 7, 18, 13, 3);
+                    canvas.DrawRoundedRectangle(9, 4, 6, 3, 1);
+                    canvas.DrawLine(3, 12, 21, 12);
+                    canvas.DrawLine(10, 12, 10, 15);
+                    canvas.DrawLine(14, 12, 14, 15);
+                    break;
+                case AppGlyph.Dinner:
+                    canvas.DrawPath(DinnerDome);
+                    break;
+                case AppGlyph.CheckIn:
+                    canvas.DrawRoundedRectangle(5, 5, 14, 16, 2);
+                    canvas.DrawRoundedRectangle(9, 3, 6, 4, 1);
+                    canvas.DrawLine(8.5f, 14, 11, 16.5f);
+                    canvas.DrawLine(11, 16.5f, 16, 11.5f);
+                    break;
+                case AppGlyph.Clock:
+                    canvas.DrawCircle(12, 12, 9);
+                    canvas.DrawLine(12, 7, 12, 12);
+                    canvas.DrawLine(12, 12, 15.5f, 14);
                     break;
                 case AppGlyph.Profile:
                     canvas.DrawCircle(12, 12, 9);

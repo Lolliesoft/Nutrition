@@ -15,7 +15,7 @@
             <Label x:Name="Evidence" />
             <Label x:Name="LabelSource" FontAttributes="Bold" />
             <Label x:Name="IngredientText" Style="{StaticResource Caption}" />
-            <Label Text="Verify the current package and how the food was prepared." Style="{StaticResource Caption}" />
+            <Label x:Name="Verification" Text="Verify the current package and how the food was prepared." Style="{StaticResource Caption}" />
             <Button x:Name="ReferenceButton" HorizontalOptions="Start" Padding="0"
                     Style="{StaticResource SecondaryButton}" Clicked="ReferenceClicked" />
         </VerticalStackLayout>

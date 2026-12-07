@@ -25,7 +25,7 @@ internal readonly record struct DiaryStreak(int Current, int Longest)
     internal static string Format(int days) => $"{days:N0} {(days == 1 ? "day" : "days")}";
 }
 
-internal sealed record DailyOverview(DiaryDaySummary Food, WaterDay Water, DiaryStreak? Streak);
+internal sealed record DailyOverview(DiaryDaySummary Food, WaterDay Water, DiaryStreak? Streak, FastingPlan? Fasting);
 
 internal sealed record HealthOverview(int FoodCount, LoggedNutrient Sodium, LoggedNutrient SaturatedFat,
     LoggedNutrient Carbohydrates, HealthAdvisorSettings Advisor, IReadOnlyList<HealthHistoryDay> History,

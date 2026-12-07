@@ -12,7 +12,8 @@ internal sealed partial class DiaryStore(string databasePath)
 {
     private const long WaterSchemaVersion = 7;
     private const long ProductSourceSchemaVersion = 8;
-    private const long SchemaVersion = ProductSourceSchemaVersion;
+    private const long FoodLibrarySchemaVersion = 9;
+    private const long SchemaVersion = FoodLibrarySchemaVersion;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
@@ -144,7 +145,13 @@ internal sealed partial class DiaryStore(string databasePath)
     internal void Save(DiaryEntry entry, EntryDestination destination = EntryDestination.Diary)
     {
         using var db = Open();
+        Save(db, null, entry, destination);
+    }
+
+    private static void Save(SqliteConnection db, SqliteTransaction? transaction, DiaryEntry entry, EntryDestination destination)
+    {
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = entry.Id == 0 ? InsertEntry(destination) : $"""
             UPDATE {EntryTable(destination)} SET meal = $meal, name = $name, grams = $grams, food_id = $food,
                 calories = $calories, protein = $protein, carbs = $carbs, fat = $fat,
@@ -174,7 +181,8 @@ internal sealed partial class DiaryStore(string databasePath)
     internal HealthAdvisorSettings ReadHealthAdvisorSettings()
     {
         using var db = Open();
-        return ReadHealthAdvisorSettings(db);
+        using var transaction = db.BeginTransaction(deferred: true);
+        return ReadHealthAdvisorSettings(db, transaction);
     }
 
     internal ProfileSettings ReadProfileSettings()
@@ -224,7 +232,8 @@ internal sealed partial class DiaryStore(string databasePath)
                 Edit(current.Kidney.ProteinMaximum, original.Kidney.ProteinMaximum, edited.Kidney.ProteinMaximum)),
             new LabelCheckSettings(
                 Edit(current.Labels.Allergens, original.Labels.Allergens, edited.Labels.Allergens),
-                Edit(current.Labels.Gluten, original.Labels.Gluten, edited.Labels.Gluten)));
+                Edit(current.Labels.Gluten, original.Labels.Gluten, edited.Labels.Gluten)),
+            Edit(current.Care, original.Care, edited.Care));
         SaveHealthAdvisorSettings(db, advisor, transaction);
 
         static NutrientCheckSettings MergeCheck(NutrientCheckSettings current, NutrientCheckSettings original,
@@ -266,9 +275,11 @@ internal sealed partial class DiaryStore(string databasePath)
         double? mask = Amount(row, 10);
         var allergens = mask is double flags && flags >= 0 && flags <= (int)LabelCheckSettings.AvailableAllergens
             && Math.Truncate(flags) == flags ? (FoodAllergens)(int)flags : FoodAllergens.None;
-        return new HealthAdvisorSettings(ReadCheck(0, 1), ReadCheck(2, 3), ReadCheck(4, 5),
+        var settings = new HealthAdvisorSettings(ReadCheck(0, 1), ReadCheck(2, 3), ReadCheck(4, 5),
             new KidneyCarePlan(Amount(row, 6) == 1, ReadTarget(7), ReadTarget(8), ReadTarget(9)),
             new LabelCheckSettings(allergens, Amount(row, 11) == 1));
+        row.Close();
+        return settings with { Care = ReadAdvisorCare(db, transaction) };
 
         NutrientCheckSettings ReadCheck(int enabledColumn, int targetColumn) =>
             new(Amount(row, enabledColumn) == 1, ReadTarget(targetColumn));
@@ -278,11 +289,13 @@ internal sealed partial class DiaryStore(string databasePath)
     internal void SaveHealthAdvisorSettings(HealthAdvisorSettings settings)
     {
         using var db = Open();
-        SaveHealthAdvisorSettings(db, settings);
+        using var transaction = db.BeginTransaction();
+        SaveHealthAdvisorSettings(db, settings, transaction);
+        transaction.Commit();
     }
 
     private static void SaveHealthAdvisorSettings(SqliteConnection db, HealthAdvisorSettings settings,
-        SqliteTransaction? transaction = null)
+        SqliteTransaction transaction)
     {
         using var command = db.CreateCommand();
         command.Transaction = transaction;
@@ -309,6 +322,7 @@ internal sealed partial class DiaryStore(string databasePath)
         command.Parameters.AddWithValue("$allergens", (int)(settings.Labels.Allergens & LabelCheckSettings.AvailableAllergens));
         command.Parameters.AddWithValue("$glutenEnabled", settings.Labels.Gluten ? 1 : 0);
         command.ExecuteNonQuery();
+        SaveAdvisorCare(db, transaction, settings.Care);
     }
 
     internal ImportPreview PreviewImport(WindowsBackup backup)
@@ -473,6 +487,12 @@ internal sealed partial class DiaryStore(string databasePath)
             CreateWaterTable(command);
         if (version < ProductSourceSchemaVersion)
             CreateSavedProductTable(command, ProductSource.OpenFoodFacts);
+        if (version < FoodLibrarySchemaVersion)
+        {
+            CreateFoodLibrary(command);
+            CreateFastingTable(command);
+            CreateAdvisorCareTable(command);
+        }
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();
@@ -536,4 +556,5 @@ internal sealed partial class DiaryStore(string databasePath)
 
 [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(NutritionDetails))]
+[JsonSerializable(typeof(AdvisorCareSettings))]
 internal sealed partial class DiaryJsonContext : JsonSerializerContext;

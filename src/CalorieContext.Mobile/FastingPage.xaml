@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.FastingPage" Title="Intermittent fasting">
+    <ScrollView>
+        <VerticalStackLayout Padding="20,16" Spacing="16">
+            <local:FastingTimerView x:Name="Timer" />
+            <Label Text="Fasting schedule" FontSize="23" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+            <Label Text="Choose your start and end times. The timer appears in today’s diary after you save."
+                   Style="{StaticResource Caption}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="Start time" Style="{StaticResource Caption}" />
+                    <TimePicker x:Name="StartTime" AutomationId="FastingStartTime" MinimumHeightRequest="48"
+                                SemanticProperties.Description="Fasting start time" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="1" Spacing="3">
+                    <Label Text="End time" Style="{StaticResource Caption}" />
+                    <TimePicker x:Name="EndTime" AutomationId="FastingEndTime" MinimumHeightRequest="48"
+                                SemanticProperties.Description="Fasting end time" />
+                </VerticalStackLayout>
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <VerticalStackLayout Spacing="3" VerticalOptions="Center">
+                    <Label Text="Start automatically" FontAttributes="Bold" />
+                    <Label Text="Repeat daily at the times you set." Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+                <Switch x:Name="Automatic" Grid.Column="1" IsToggled="True" AutomationId="FastingAutomatic"
+                        SemanticProperties.Description="Start fasting timer automatically" />
+            </Grid>
+            <Label x:Name="Notice" AutomationId="FastingNotice" IsVisible="False" Style="{StaticResource Caption}" />
+            <Button x:Name="SaveSchedule" Text="Save schedule" AutomationId="SaveFastingSchedule" Clicked="SaveClicked" />
+            <Button x:Name="RemoveSchedule" Text="Remove schedule" AutomationId="RemoveFastingSchedule"
+                    Clicked="RemoveClicked" Style="{StaticResource SecondaryButton}" IsVisible="False" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
