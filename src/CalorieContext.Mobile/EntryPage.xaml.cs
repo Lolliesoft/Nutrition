@@ -1,4 +1,5 @@
 using System.Globalization;
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
@@ -14,6 +15,7 @@ public partial class EntryPage : ContentPage
     private readonly EntryDestination destination;
     private readonly bool measured;
     private readonly bool savedServing;
+    private readonly string? providerBarcode;
     private bool Planning => destination == EntryDestination.Draft;
     private bool UsesServings => product is not null || savedServing;
     private double? ServingAmount => product is not null ? 1 : source?.Quantity;
@@ -43,6 +45,12 @@ public partial class EntryPage : ContentPage
         measured = product is not null || food is not null || savedGrams || savedServing;
         InitializeComponent();
 
+        CatalogSource.Text = product?.SourceName ?? source?.SourceName ?? (food is not null ? DiaryEntry.UsdaSource : null);
+        CatalogSource.IsVisible = CatalogSource.Text is not null;
+        var provenance = source?.Nutrition.Details.ProductSource;
+        providerBarcode = product?.Source == ProductSource.OpenFoodFacts ? product.Barcode
+            : provenance?.Source == ProductSource.OpenFoodFacts ? GlobalTradeItemNumber.Normalize(provenance.Barcode) : null;
+        ProviderSource.IsVisible = providerBarcode is not null;
         Title = original is not null ? "Edit entry" : measured || recent is not null ? "Food details" : "Log food";
         string selectedMeal = original?.Meal ?? meal ?? recent?.Meal ?? DiaryEntry.Meals[0];
         DeleteButton.IsVisible = original is not null;
@@ -67,12 +75,9 @@ public partial class EntryPage : ContentPage
         {
             CatalogFields.IsVisible = true;
             PortionShortcuts.IsVisible = !UsesServings;
-            CatalogSource.IsVisible = product is not null || food is not null || source?.FoodId.HasValue == true;
             Facts.IsVisible = true;
             FoodName.Text = product?.Name ?? food?.Name ?? source!.Name;
             Portion.AutomationId = product is not null ? "ProductServings" : savedServing ? "PortionServings" : "PortionGrams";
-            if (product is not null)
-                CatalogSource.Text = "Saved package label";
             if (UsesServings)
             {
                 PortionLabel.Text = "Servings";
@@ -116,6 +121,12 @@ public partial class EntryPage : ContentPage
         }
         if (mealCarbCheck is not null)
             MealPicker.SelectedIndexChanged += (_, _) => UpdateMealCarbCheck();
+    }
+
+    private async void SourceClicked(object? sender, EventArgs e)
+    {
+        if (providerBarcode is string barcode)
+            await Browser.Default.OpenAsync(OpenFoodFactsClient.SourceUri(barcode), BrowserLaunchMode.External);
     }
 
     private void UpdateMeasuredPortion()
@@ -314,10 +325,13 @@ public partial class EntryPage : ContentPage
                 ShowError("Enter zero or more grams for each macro, or leave its field blank.");
                 return;
             }
-            var nutrition = new Nutrition(calories, protein, carbs, fat)
+            var details = source?.Nutrition.Details ?? default;
+            var nutrition = new Nutrition(calories, protein, carbs, fat) { Details = details };
+            if (source is { } recorded && details.ProductSource is { Source: ProductSource.OpenFoodFacts } origin
+                && (!string.Equals(name, recorded.Name, StringComparison.Ordinal) || nutrition != recorded.Nutrition))
             {
-                Details = source?.Nutrition.Details ?? default
-            };
+                nutrition = nutrition with { Details = details with { ProductSource = origin with { Edited = true } } };
+            }
             entry = new(id, day, meal, name, source?.Grams, source?.FoodId, nutrition)
             {
                 Serving = source?.Serving,

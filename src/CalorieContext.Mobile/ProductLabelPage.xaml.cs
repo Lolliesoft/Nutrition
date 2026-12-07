@@ -34,6 +34,9 @@ public partial class ProductLabelPage : ContentPage
         SetAmount(Fat, original.Nutrition.Fat);
         SetAmount(Sodium, original.Nutrition.Details.Sodium);
         SetAmount(SaturatedFat, original.Nutrition.Details.SaturatedFat);
+        SetAmount(Magnesium, original.Nutrition.Details.Magnesium);
+        SetAmount(Zinc, original.Nutrition.Details.Zinc);
+        SetAmount(Selenium, original.Nutrition.Details.Selenium);
     }
 
     private bool IsTopPage => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);
@@ -58,7 +61,10 @@ public partial class ProductLabelPage : ContentPage
         }
         if (!TryAmount(Protein, current.Protein, out var protein) || !TryAmount(Carbs, current.Carbs, out var carbs)
             || !TryAmount(Fat, current.Fat, out var fat) || !TryAmount(Sodium, current.Details.Sodium, out var sodium)
-            || !TryAmount(SaturatedFat, current.Details.SaturatedFat, out var saturatedFat))
+            || !TryAmount(SaturatedFat, current.Details.SaturatedFat, out var saturatedFat)
+            || !TryAmount(Magnesium, current.Details.Magnesium, out var magnesium)
+            || !TryAmount(Zinc, current.Details.Zinc, out var zinc)
+            || !TryAmount(Selenium, current.Details.Selenium, out var selenium))
         {
             ShowStatus("Enter zero or more for each nutrient, or leave optional amounts blank.");
             return;
@@ -66,7 +72,10 @@ public partial class ProductLabelPage : ContentPage
 
         var updated = new SavedProduct(barcode, name, serving, new Nutrition(calories, protein, carbs, fat)
         {
-            Details = current.Details with { Sodium = sodium, SaturatedFat = saturatedFat }
+            Details = current.Details with
+            {
+                Sodium = sodium, SaturatedFat = saturatedFat, Magnesium = magnesium, Zinc = zinc, Selenium = selenium
+            }
         });
 
         busy = true;

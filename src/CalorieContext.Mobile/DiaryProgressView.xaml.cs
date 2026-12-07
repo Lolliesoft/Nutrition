@@ -3,6 +3,7 @@ namespace CalorieContext.Mobile;
 public partial class DiaryProgressView : ContentView
 {
     private readonly ProgressRing ring = new();
+    internal event EventHandler? ProfileRequested;
 
     public DiaryProgressView()
     {
@@ -26,6 +27,8 @@ public partial class DiaryProgressView : ContentView
         SetNote(CaloriesCoverage, CoverageNote(calories));
         var balance = calories?.Remaining;
         CalorieRing.IsVisible = calories.HasValue;
+        SetTargetButton.IsVisible = !projected && calories is { HasTarget: false } && ProfileRequested is not null;
+        RingLabels.IsVisible = !SetTargetButton.IsVisible;
         CaloriesRemaining.IsVisible = balance.HasValue;
         CaloriesRemaining.Text = balance is double remaining ? $"{Math.Abs(remaining):0.#}" : null;
         RemainingCaption.Text = balance switch
@@ -43,6 +46,8 @@ public partial class DiaryProgressView : ContentView
         ShowMacro(CarbsTotal, CarbsNote, CarbsBar, CarbsFill, day?.Carbs);
         ShowMacro(FatTotal, FatNote, FatBar, FatFill, day?.Fat);
     }
+
+    private void SetTargetClicked(object? sender, EventArgs e) => ProfileRequested?.Invoke(this, e);
 
     private static void ShowMacro(Label value, Label note, Grid bar, BoxView fill, DiaryProgress? metric)
     {

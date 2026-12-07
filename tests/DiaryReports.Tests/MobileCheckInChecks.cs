@@ -33,7 +33,13 @@ internal static class MobileCheckInChecks
         {
             db.Open();
             using var command = db.CreateCommand();
-            command.CommandText = "DROP TABLE water_entries; DROP TABLE activity_checkins; DROP TABLE weight_checkins; PRAGMA user_version = 5;";
+            command.CommandText = """
+                DROP TABLE open_food_facts_products;
+                DROP TABLE water_entries;
+                DROP TABLE activity_checkins;
+                DROP TABLE weight_checkins;
+                PRAGMA user_version = 5;
+                """;
             command.ExecuteNonQuery();
         }
 

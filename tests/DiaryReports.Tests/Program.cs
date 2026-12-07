@@ -301,6 +301,7 @@ MobileProfileChecks.Run();
 MobileDiaryChecks.Run();
 MobileSavedMealChecks.Run();
 MobileProductChecks.Run();
+await MobileOpenFoodFactsChecks.RunAsync();
 MobileTrendChecks.Run();
 await MobileMealPlanChecks.RunAsync();
 MobileCheckInChecks.Run();

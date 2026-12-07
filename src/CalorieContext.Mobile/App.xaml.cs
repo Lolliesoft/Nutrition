@@ -43,7 +43,6 @@ public partial class App : Application
 
         Resources["ToolbarBackground"] = background;
         Resources["ToolbarText"] = primary;
-        Resources["ToolbarLogo"] = ImageSource.FromFile(Palette.Logo);
         Resources["Accent"] = accent;
         var lightText = Palette.LightTile ? background : primary;
         Resources["AccentText"] = isDark ? Resources["Ink"] : lightText;

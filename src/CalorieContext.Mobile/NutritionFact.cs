@@ -26,7 +26,10 @@ internal sealed record NutritionFact(string Name, string Unit, Func<Nutrition, d
         new("Calcium", "mg", n => n.Details.Calcium, 1300),
         new("Iron", "mg", n => n.Details.Iron, 18),
         new("Potassium", "mg", n => n.Details.Potassium, 4700),
-        new("Phosphorus", "mg", n => n.Details.Phosphorus, 1250)
+        new("Phosphorus", "mg", n => n.Details.Phosphorus, 1250),
+        new("Magnesium", "mg", n => n.Details.Magnesium, 420),
+        new("Zinc", "mg", n => n.Details.Zinc, 11),
+        new("Selenium", "mcg", n => n.Details.Selenium, 55)
     ];
 
     internal (string Amount, string Percent) Format(Nutrition? portion)

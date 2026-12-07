@@ -142,7 +142,7 @@ internal static class MobileBackupRestoreChecks
         invalidDates.Position = 0;
         Reject<InvalidDataException>(() => DiaryStore.PrepareAndroidBackup(invalidDates, cache), "unreadable");
 
-        Execute(archivedPath, "PRAGMA user_version = 8;");
+        Execute(archivedPath, "PRAGMA user_version = 9;");
         using var futureVersion = new MemoryStream();
         using (var snapshot = File.Open(archivedPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             DiaryBackupArchive.WriteAndroid(snapshot, futureVersion, SavedAt);

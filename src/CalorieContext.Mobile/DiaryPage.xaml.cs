@@ -12,6 +12,7 @@ public partial class DiaryPage : ContentPage
     private int refreshVersion;
     private DateOnly day;
     private DateOnly? displayedDay;
+    private DiaryStreak? displayedStreak;
 
     internal DiaryPage(DiaryStore diary, FoodCatalog catalog, DailyNavigation mainNavigation)
     {
@@ -19,6 +20,7 @@ public partial class DiaryPage : ContentPage
         this.diary = diary;
         this.catalog = catalog;
         this.mainNavigation = mainNavigation;
+        Progress.ProfileRequested += ProfileClicked;
         ShowDate(mainNavigation.Day, DailyNavigation.Today);
     }
 
@@ -81,9 +83,14 @@ public partial class DiaryPage : ContentPage
             ? water.Goal is int goal ? $"{WaterEntry.Format(water.Millilitres)} / {WaterEntry.Format(goal)}"
                 : $"{WaterEntry.Format(water.Millilitres)} logged"
             : null;
-        StreakSummary.IsVisible = summary?.Streak is not null;
-        StreakSummary.Text = summary?.Streak is { } streak
-            ? $"Streak {DiaryStreak.Format(streak.Current)} · Longest {DiaryStreak.Format(streak.Longest)}" : null;
+        displayedStreak = summary?.Streak;
+        StreakChip.IsVisible = displayedStreak.HasValue;
+        if (displayedStreak is { } streak)
+        {
+            StreakSummary.Text = $"{streak.Current:N0}-day streak";
+            SemanticProperties.SetDescription(StreakSummary,
+                $"Diary streak, current {DiaryStreak.Format(streak.Current)}, longest {DiaryStreak.Format(streak.Longest)}");
+        }
     }
 
     private void ShowDate(DateOnly selected, DateOnly today)
@@ -133,6 +140,15 @@ public partial class DiaryPage : ContentPage
         }
     }
 
+    private async void ProfileClicked(object? sender, EventArgs e)
+    {
+        if (opening)
+            return;
+        opening = true;
+        try { await Navigation.PushAsync(new ProfilePage(diary)); }
+        finally { opening = false; }
+    }
+
     private async void StreakClicked(object? sender, EventArgs e)
     {
         if (opening)
@@ -140,6 +156,12 @@ public partial class DiaryPage : ContentPage
         opening = true;
         try
         {
+            if (ReferenceEquals(sender, StreakSummary) && displayedStreak is { } streak)
+            {
+                await DisplayAlertAsync("Diary streak",
+                    $"Current streak {DiaryStreak.Format(streak.Current)}\nLongest streak {DiaryStreak.Format(streak.Longest)}", "Done");
+                return;
+            }
             bool visible = await Task.Run(diary.IsStreakVisible);
             if (!ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
                 return;

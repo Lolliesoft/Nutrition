@@ -114,8 +114,9 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
             {
                 Text = tab.ToString(),
                 AutomationId = $"DailyTab{tab}",
-                FontSize = 13,
-                Padding = 0,
+                FontSize = 12,
+                Padding = new Thickness(0, 23, 0, 3),
+                MinimumHeightRequest = 54,
                 MinimumWidthRequest = 0,
                 CornerRadius = 10
             };
@@ -126,7 +127,24 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
                 button.BackgroundColor = Colors.Transparent;
             SemanticProperties.SetDescription(button, active ? $"{tab}, selected" : tab.ToString());
             button.Clicked += async (_, _) => await SelectTabAsync(page, tab);
-            bar.Add(button, column, 0);
+            var icon = new GlyphView
+            {
+                Symbol = tab switch
+                {
+                    DailyTab.Food => AppGlyph.Food,
+                    DailyTab.Health => AppGlyph.Health,
+                    DailyTab.Trends => AppGlyph.Trends,
+                    _ => AppGlyph.Diary
+                },
+                WidthRequest = 19,
+                HeightRequest = 19,
+                HorizontalOptions = LayoutOptions.Center,
+                VerticalOptions = LayoutOptions.Start,
+                Margin = new Thickness(0, 7, 0, 0)
+            };
+            icon.SetDynamicResource(GlyphView.TintProperty, "Accent");
+            var item = new Grid { Children = { button, icon } };
+            bar.Add(item, column, 0);
         }
     }
 

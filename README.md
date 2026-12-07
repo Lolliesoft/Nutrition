@@ -6,17 +6,17 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
-## CalorieContext v0.7.17 for Android
+## CalorieContext v0.7.18 for Android
 
 The development builds include a local food diary, manual entries, and an offline catalog of 7,793 USDA SR Legacy foods. Catalog amounts are recorded per 100 g and scaled to the logged portion. [USDA FoodData Central datasets](https://fdc.nal.usda.gov/download-datasets/)
 
 Use **Diary**, **Food**, **Health**, or **Trends** in the bottom bar. The app remembers your last tab and selected diary date. Choose **Today** in Diary to follow the current date. The **+** menu shows the date and offers **Find food**, **Scan barcode**, **Log water**, and **Add a check-in**.
 
-The diary compares the selected day's calories and macros with your saved targets. The calorie ring and macro bars show an empty track when a target or complete data is missing. When some entries are missing a nutrient, the diary shows the known subtotal and how many entries contribute to it. Tap the date to open the calendar. Dots mark days with food logged. Use **+ Add** beside a meal to preselect that meal and date, including meals named in a Windows backup.
+The diary compares the selected day's calories and macros with your saved targets. Tap **Set target** in the calorie ring to open Profile when no calorie target is set. The Profile icon beside **⋮** opens it anytime. When some entries are missing a nutrient, the diary shows the known subtotal and how many entries contribute to it. Tap the date to open the calendar. Dots mark days with food logged. Use **+ Add** beside a meal to preselect that meal and date, including meals named in a Windows backup.
 
-Tap **Log water** in Diary or the **+** menu. Add 250 mL, 500 mL, or a custom amount. You can edit or remove each entry. Use **Set goal** or **Edit goal** to enter your own daily water goal. Save a blank goal to clear it. **Trends** shows water amounts for the dates with entries and their seven-day total.
+Tap the **Water** card in Diary or **Log water** in the **+** menu. Add 250 mL, 500 mL, or a custom amount. You can edit or remove each entry. Use **Set goal** or **Edit goal** to enter your own daily water goal. Save a blank goal to clear it. **Trends** shows water amounts for the dates with entries and their seven-day total.
 
-Choose **Diary → ⋮ → Diary streak** to show or hide your current and longest streaks on Today. Each date with food logged earns one day, including imported dates. Yesterday's streak can still be extended today.
+Choose **Diary → ⋮ → Diary streak** to show or hide the streak badge beside **Today**. Tap the badge to see your current and longest streaks. Each date with food logged earns one day, including imported dates. Yesterday's streak can still be extended today.
 
 Open **⋮ → Themes** to choose among the ten CalorieContext brand colours. Dark Plum is the default. The selected palette updates the app, the centered splash logo, and the adaptive Android launcher icon. The app follows Android's Light and Dark settings. Some launchers may require adding the new app icon to the home screen again after a palette change.
 
@@ -28,11 +28,11 @@ Open **⋮ → Meal planner** from the food diary. Pick a date and add individua
 
 Tap **Save** beside a logged meal to capture its foods, portions, and recorded nutrition under one name. Open **Saved meals** from Food or the diary's **⋮** menu, pick a saved meal, and choose where to add it on the selected date. Each food becomes a separate, editable diary entry.
 
-In **Add food**, **Recent** lists foods from your diary with the last recorded portion. Pick one to reuse its amount. The general **Add food** button also prefills the food's last meal. Choose **All foods** to search the USDA catalog. A portion recorded in grams can be resized. Manual foods and imported servings without grams open with their saved amounts. The calorie preview shows the portion and the projected total for the selected diary date. If some entries lack calories, it shows a known subtotal and the number of entries included.
+In **Add food**, **Recent** lists foods from your diary with the last recorded portion. Pick one to reuse its amount. The general **Add food** button also prefills the food's last meal. Choose **All foods** to search the on-device catalog and saved labels, with each result showing its source. A portion recorded in grams can be resized. Manual foods and imported servings without grams open with their saved amounts. The calorie preview shows the portion and the projected total for the selected diary date. If some entries lack calories, it shows a known subtotal and the number of entries included.
 
-Open **Food → Barcode** to scan a package or enter its barcode number. **+ → Scan barcode** goes directly to the scanner when the camera is available. For a new barcode, enter and save the package's per-serving nutrition. On later lookups, choose how many servings to log. Barcode lookup uses the labels saved on your device. Editing a label updates future portions, and earlier diary entries keep the nutrition recorded when you logged them.
+Open **Food → Barcode** to scan a package or enter its barcode number. **+ → Scan barcode** goes directly to the scanner when the camera is available. The app checks **My labels** and saved **Open Food Facts** matches first. For a new barcode, it can look up the exact code in Open Food Facts. Check the serving and Nutrition Facts against your package, then tap **Save for offline use**. **Enter package label** is available when you want to record your own label. Earlier diary entries keep the nutrition recorded when you logged them. [Open Food Facts data and license](https://world.openfoodfacts.org/data)
 
-Choose a catalog food to see its Nutrition Facts. The mobile label uses the desktop section colors, puts amounts beside their nutrient names, and shades the % Daily Value column. The amounts update with the portion and are recorded when you log the food. Earlier diary entries display their saved amounts. A dash means an amount is unavailable. [FDA Daily Values](https://www.fda.gov/food/nutrition-facts-label/daily-value-nutrition-and-supplement-facts-labels)
+Choose a catalog food to see its Nutrition Facts. The mobile label uses the desktop section colors, puts amounts beside their nutrient names, and shades the % Daily Value column. Expand **Show vitamins and minerals** to see reported magnesium, zinc, and selenium. The amounts update with the portion and are recorded when you log the food. Earlier diary entries display their saved amounts. A dash means an amount is unavailable. [FDA Daily Values](https://www.fda.gov/food/nutrition-facts-label/daily-value-nutrition-and-supplement-facts-labels)
 
 Open **Health → Profile → Set up profile** for guided setup. Daily targets start with any saved values, including targets imported from Windows. Choose your Health Advisor checks on the next screen, then review and save both sections together. **Set up later** leaves your saved settings intact. You can still use **Edit** on either Profile card to change one section.
 

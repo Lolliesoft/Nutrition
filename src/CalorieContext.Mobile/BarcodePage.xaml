@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.BarcodePage"
              Title="Barcode lookup">
     <ScrollView>
@@ -18,23 +19,36 @@
                 </Grid>
             </VerticalStackLayout>
             <Label x:Name="Status" AutomationId="BarcodeStatus" Style="{StaticResource Caption}" IsVisible="False" />
+            <VerticalStackLayout x:Name="Matches" Spacing="10">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="local:BarcodeMatch">
+                        <Border StrokeShape="RoundRectangle 16" Padding="14"
+                                Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                            <VerticalStackLayout Spacing="5">
+                                <Label Text="{Binding Product.SourceName}" AutomationId="BarcodeProductSource"
+                                       FontSize="13" TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
+                                <Label Text="{Binding Product.Name}" AutomationId="BarcodeProductName" FontSize="19"
+                                       FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                                <Label Text="{Binding Serving}" AutomationId="BarcodeProductServing" Style="{StaticResource Caption}" />
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="6" Margin="0,4,0,0">
+                                    <Button Text="Edit label" AutomationId="EditProductLabel" Clicked="EditLabelClicked"
+                                            IsVisible="{Binding CanEdit}" CommandParameter="{Binding .}"
+                                            Style="{StaticResource SecondaryButton}" FontSize="14" Padding="6,0" />
+                                    <Button Text="{Binding ReviewText}" AutomationId="ReviewOpenFoodFacts" Clicked="ReviewClicked"
+                                            IsVisible="{Binding CanReview}" CommandParameter="{Binding .}"
+                                            Style="{StaticResource SecondaryButton}" FontSize="14" Padding="6,0" />
+                                    <Button Grid.Column="1" Text="Choose portion" AutomationId="ChooseProductPortion" Clicked="LogClicked"
+                                            IsVisible="{Binding CanLog}" CommandParameter="{Binding .}" FontSize="14" Padding="6,0" />
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
             <Button x:Name="NewLabelButton" Text="Enter package label" AutomationId="NewProductLabel"
-                    Clicked="EditLabelClicked" IsVisible="False" />
-            <Border x:Name="MatchCard" IsVisible="False" StrokeShape="RoundRectangle 16" Padding="16"
-                    Stroke="{DynamicResource CardStroke}"
-                    BackgroundColor="{DynamicResource CardSurface}">
-                <VerticalStackLayout Spacing="8">
-                    <Label x:Name="ProductName" AutomationId="BarcodeProductName" FontSize="21" FontAttributes="Bold"
-                           SemanticProperties.HeadingLevel="Level1" />
-                    <Label x:Name="LabelServing" AutomationId="BarcodeProductServing" Style="{StaticResource Caption}" />
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,4,0,0">
-                        <Button Text="Edit label" AutomationId="EditProductLabel" Clicked="EditLabelClicked"
-                                Style="{StaticResource SecondaryButton}" Padding="6,0" />
-                        <Button Grid.Column="1" Text="Choose portion" AutomationId="ChooseProductPortion"
-                                Clicked="LogClicked" FontSize="14" Padding="6,0" />
-                    </Grid>
-                </VerticalStackLayout>
-            </Border>
+                    Clicked="NewLabelClicked" Style="{StaticResource SecondaryButton}" IsVisible="False" />
+            <Button x:Name="SearchOnlineButton" Text="Search Open Food Facts" AutomationId="OpenFoodFactsLookup"
+                    Clicked="OnlineClicked" Style="{StaticResource SecondaryButton}" IsVisible="False" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

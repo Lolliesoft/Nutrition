@@ -31,12 +31,14 @@ internal static class MobileMealPlanChecks
         });
         var seeded = new DiaryStore(path);
         seeded.Save(existing);
-        seeded.Save(product.ForDiary(day.AddDays(-1), "Lunch", 1.5));
+        var originalServing = product.ForDiary(day.AddDays(-1), "Lunch", 1.5);
+        seeded.Save(originalServing);
         seeded.SaveMeal(day.AddDays(-1), "Lunch", "Test lunch");
         seeded.SaveTargetEdits(default, targets);
         seeded.SaveHealthAdvisorSettings(advisor);
         seeded.SaveProduct(product, editing: false);
         RunSql(path, """
+            DROP TABLE open_food_facts_products;
             DROP TABLE water_entries;
             DROP TABLE activity_checkins;
             DROP TABLE weight_checkins;
@@ -77,7 +79,7 @@ internal static class MobileMealPlanChecks
         reopened.AddSavedMeal(saved.Id, day, logged.Meal, EntryDestination.Draft);
         var savedPortion = reopened.ReadMealPlan(day).Draft.Last();
         Require(savedPortion.Meal == logged.Meal && savedPortion.Serving == "packet" && savedPortion.Quantity == 1.5
-            && savedPortion.Nutrition == product.Nutrition.Scale(1.5),
+            && savedPortion.Nutrition == originalServing.Nutrition,
             "Adding a saved meal preserves its serving amounts, nutrition, and selected destination.");
         reopened.Save(oatmeal with { Name = "Remove this food" }, EntryDestination.Draft);
         reopened.Delete(reopened.ReadMealPlan(day).Draft.Last(), EntryDestination.Draft);

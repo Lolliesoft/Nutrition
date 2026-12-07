@@ -101,7 +101,7 @@ internal static class MobileDailyOverviewChecks
         string oldPath = Path.Combine(root, "v6.sqlite");
         var old = new DiaryStore(oldPath);
         old.Save(Lunch);
-        Execute(oldPath, "DROP TABLE water_entries; PRAGMA user_version = 6;");
+        Execute(oldPath, "DROP TABLE open_food_facts_products; DROP TABLE water_entries; PRAGMA user_version = 6;");
         using var legacyZip = new MemoryStream();
         using (var snapshot = File.Open(oldPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             DiaryBackupArchive.WriteAndroid(snapshot, legacyZip, DateTimeOffset.UnixEpoch);

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.ProductReviewPage"
+             Title="Review product">
+    <Grid Padding="20,12,20,12" RowDefinitions="*,Auto" RowSpacing="8">
+        <ScrollView>
+            <VerticalStackLayout Spacing="10">
+                <Label x:Name="ProductName" FontSize="23" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                <Label x:Name="Attribution" AutomationId="OpenFoodFactsAttribution" Style="{StaticResource Caption}" />
+                <Label x:Name="Instruction" Text="Check the serving size and nutrition against your package."
+                       Style="{StaticResource Caption}" />
+                <local:NutritionFactsView x:Name="Facts" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Text="View source" Clicked="SourceClicked" Style="{StaticResource SecondaryButton}" FontSize="14" />
+                    <Button Grid.Column="1" Text="Data license" Clicked="LicenseClicked" Style="{StaticResource SecondaryButton}" FontSize="14" />
+                </Grid>
+                <Label x:Name="Status" Style="{StaticResource Caption}" AutomationId="ProductReviewStatus" IsVisible="False" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <Button x:Name="SaveButton" Grid.Row="1" Text="Save for offline use" Clicked="SaveClicked"
+                AutomationId="SaveOpenFoodFactsLabel" />
+    </Grid>
+</ContentPage>

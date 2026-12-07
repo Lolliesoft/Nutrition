@@ -68,17 +68,25 @@ internal readonly record struct Nutrition(double? Calories, double? Protein, dou
 
 internal readonly record struct NutritionDetails(
     double? SaturatedFat, double? TransFat, double? Cholesterol, double? Sodium, double? Fiber, double? TotalSugars,
-    double? AddedSugars, double? VitaminD, double? Calcium, double? Iron, double? Potassium, double? Phosphorus)
+    double? AddedSugars, double? VitaminD, double? Calcium, double? Iron, double? Potassium, double? Phosphorus,
+    double? Magnesium = null, double? Zinc = null, double? Selenium = null)
 {
+    public ProductProvenance? ProductSource { get; init; }
+
     internal NutritionDetails Scale(double factor) => new(
         SaturatedFat * factor, TransFat * factor, Cholesterol * factor, Sodium * factor, Fiber * factor,
         TotalSugars * factor, AddedSugars * factor, VitaminD * factor, Calcium * factor, Iron * factor,
-        Potassium * factor, Phosphorus * factor);
+        Potassium * factor, Phosphorus * factor, Magnesium * factor, Zinc * factor, Selenium * factor)
+    {
+        ProductSource = ProductSource
+    };
 }
 
 internal sealed record DiaryEntry(long Id, DateOnly Day, string Meal, string Name, double? Grams,
     int? FoodId, Nutrition Nutrition)
 {
+    internal const string UsdaSource = "USDA · SR Legacy";
+
     internal static IReadOnlyList<string> Meals { get; } =
         ["Breakfast", "Morning snack", "Lunch", "Afternoon snack", "Dinner", "Evening snack", "Snacks"];
 
@@ -100,4 +108,5 @@ internal sealed record DiaryEntry(long Id, DateOnly Day, string Meal, string Nam
     public bool HasPortion => Grams.HasValue || (Serving is not null && Quantity.HasValue);
     public string Description => PortionDescription is string portion ? $"{Meal} · {portion}" : Meal;
     public string Energy => Nutrition.FormatCalories(Nutrition.Calories);
+    internal string? SourceName => Nutrition.Details.ProductSource?.Label ?? (FoodId.HasValue ? UsdaSource : null);
 }

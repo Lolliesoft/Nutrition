@@ -28,11 +28,14 @@
                 </VerticalStackLayout>
                 <Grid x:Name="CalorieRing" Grid.Column="1" WidthRequest="104" HeightRequest="104" IsVisible="False">
                     <GraphicsView x:Name="RingCanvas" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
-                    <VerticalStackLayout VerticalOptions="Center" Padding="10,0" Spacing="1">
+                    <VerticalStackLayout x:Name="RingLabels" VerticalOptions="Center" Padding="10,0" Spacing="1">
                         <Label x:Name="CaloriesRemaining" AutomationId="CaloriesRemaining" HorizontalTextAlignment="Center"
                                FontSize="21" FontAttributes="Bold" MaxLines="1" LineBreakMode="TailTruncation" />
                         <Label x:Name="RemainingCaption" Style="{StaticResource MetricNote}" HorizontalTextAlignment="Center" />
                     </VerticalStackLayout>
+                    <Button x:Name="SetTargetButton" AutomationId="SetCalorieTarget" IsVisible="False"
+                            Text="Set target" SemanticProperties.Description="Set calorie target in Profile"
+                            Style="{StaticResource SecondaryButton}" FontSize="13" Padding="7,0" Clicked="SetTargetClicked" />
                 </Grid>
             </Grid>
             <BoxView HeightRequest="1" Color="{DynamicResource Divider}" />

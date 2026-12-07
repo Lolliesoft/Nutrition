@@ -60,6 +60,24 @@
                                SemanticProperties.Description="Saturated fat per serving in grams, optional" />
                     </VerticalStackLayout>
                 </Grid>
+                <Label Text="Minerals from the package (optional)" FontSize="16" FontAttributes="Bold" />
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="9">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="Magnesium (mg)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="Magnesium" Style="{StaticResource AmountField}" AutomationId="ProductMagnesiumInput"
+                               SemanticProperties.Description="Magnesium per serving in milligrams, optional" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="2">
+                        <Label Text="Zinc (mg)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="Zinc" Style="{StaticResource AmountField}" AutomationId="ProductZincInput"
+                               SemanticProperties.Description="Zinc per serving in milligrams, optional" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="2" Spacing="2">
+                        <Label Text="Selenium (mcg)" Style="{StaticResource Caption}" />
+                        <Entry x:Name="Selenium" Style="{StaticResource AmountField}" AutomationId="ProductSeleniumInput"
+                               SemanticProperties.Description="Selenium per serving in micrograms, optional" />
+                    </VerticalStackLayout>
+                </Grid>
             </VerticalStackLayout>
         </ScrollView>
         <Label x:Name="Status" Grid.Row="1" AutomationId="ProductLabelStatus" Style="{StaticResource Caption}" IsVisible="False" />

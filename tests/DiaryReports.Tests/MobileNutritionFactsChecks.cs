@@ -26,7 +26,7 @@ internal static class MobileNutritionFactsChecks
     {
         var reference = new Nutrition(89, 1.09, 22.84, 0.33)
         {
-            Details = new(0.112, 0, 0, 1, 2.6, 12.23, null, 0, 5, 0.26, 358, 22)
+            Details = new(0.112, 0, 0, 1, 2.6, 12.23, null, 0, 5, 0.26, 358, 22, 27, 0.15, 1)
         };
         var portion = reference.ForGrams(150);
         Require(portion.Calories == 133.5 && portion.Details.Sodium == 1.5 && portion.Details.Potassium == 537
@@ -35,9 +35,14 @@ internal static class MobileNutritionFactsChecks
         var cholesterol = NutritionFact.Main.Single(fact => fact.Name == "Cholesterol");
         var sugars = NutritionFact.Main.Single(fact => fact.Name == "Added Sugars");
         var potassium = NutritionFact.VitaminsAndMinerals.Single(fact => fact.Name == "Potassium");
+        var magnesium = NutritionFact.VitaminsAndMinerals.Single(fact => fact.Name == "Magnesium");
+        var zinc = NutritionFact.VitaminsAndMinerals.Single(fact => fact.Name == "Zinc");
+        var selenium = NutritionFact.VitaminsAndMinerals.Single(fact => fact.Name == "Selenium");
         Require(sodium.Format(portion) == ("1.5 mg", "<1%") && cholesterol.Format(portion) == ("0 mg", "0%")
             && sugars.Format(portion) == ("—", "") && potassium.Format(portion) == ("537 mg", "11%"),
             "The label shows amounts and applicable references for the portion.");
+        Require(magnesium.Format(portion) == ("40.5 mg", "10%") && zinc.Format(reference) == ("0.15 mg", "1%")
+            && selenium.Format(portion) == ("1.5 mcg", "3%"), "Mineral values scale with the portion using their reported units.");
 
         using (var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()))
         {

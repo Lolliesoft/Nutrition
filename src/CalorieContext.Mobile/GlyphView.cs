@@ -1,0 +1,121 @@
+namespace CalorieContext.Mobile;
+
+public enum AppGlyph { Brand, Diary, Food, Health, Trends, Water, Streak, Profile }
+
+public sealed class GlyphView : GraphicsView
+{
+    public static readonly BindableProperty SymbolProperty = BindableProperty.Create(
+        nameof(Symbol), typeof(AppGlyph), typeof(GlyphView), AppGlyph.Brand, propertyChanged: Redraw);
+
+    public static readonly BindableProperty TintProperty = BindableProperty.Create(
+        nameof(Tint), typeof(Color), typeof(GlyphView), Colors.Transparent, propertyChanged: Redraw);
+
+    public AppGlyph Symbol
+    {
+        get => (AppGlyph)GetValue(SymbolProperty);
+        set => SetValue(SymbolProperty, value);
+    }
+
+    public Color Tint
+    {
+        get => (Color)GetValue(TintProperty);
+        set => SetValue(TintProperty, value);
+    }
+
+    public GlyphView()
+    {
+        Drawable = new GlyphDrawable(this);
+        InputTransparent = true;
+        AutomationProperties.SetIsInAccessibleTree(this, false);
+    }
+
+    private static void Redraw(BindableObject view, object oldValue, object newValue) => ((GlyphView)view).Invalidate();
+
+    private sealed class GlyphDrawable(GlyphView view) : IDrawable
+    {
+        private static readonly PathF Brand = new PathF()
+            .MoveTo(19, 5).CurveTo(11, -0.5f, 3, 4.5f, 3, 12).CurveTo(3, 19.5f, 11, 24.5f, 19, 19)
+            .MoveTo(8.5f, 9.5f).LineTo(11, 9.5f).LineTo(12.7f, 6.5f).LineTo(14.1f, 11).LineTo(15.5f, 8.7f)
+            .LineTo(16.7f, 9.5f).LineTo(21.7f, 9.5f)
+            .MoveTo(13.7f, 18.5f).CurveTo(13.6f, 13.5f, 18, 13.4f, 21, 12.2f).CurveTo(20, 16.6f, 17, 17.1f, 13.7f, 18.5f)
+            .CurveTo(12, 15.1f, 8.6f, 17, 8.8f, 13.3f).CurveTo(10.8f, 13.7f, 13.4f, 14.2f, 13.7f, 18.5f);
+
+        private static readonly PathF Apple = new PathF()
+            .MoveTo(12, 8).CurveTo(8, 5.8f, 4, 7.8f, 4, 12.5f).CurveTo(4, 17, 7.5f, 21, 10, 21)
+            .CurveTo(11, 21, 11, 20.5f, 12, 20.5f).CurveTo(13, 20.5f, 13, 21, 14, 21).CurveTo(16.5f, 21, 20, 17, 20, 12.5f)
+            .CurveTo(20, 7.8f, 16, 5.8f, 12, 8).MoveTo(12, 7.8f).CurveTo(12, 4.4f, 14, 3.1f, 16.5f, 3);
+
+        private static readonly PathF Heart = new PathF()
+            .MoveTo(12, 20.3f).LineTo(4.8f, 13.5f).CurveTo(-0.2f, 8.2f, 6.5f, 2, 12, 7.2f)
+            .CurveTo(17.5f, 2, 24.2f, 8.2f, 19.2f, 13.5f).LineTo(12, 20.3f)
+            .MoveTo(3.6f, 12).LineTo(8, 12).LineTo(9.7f, 9.5f).LineTo(12, 14.6f).LineTo(13.8f, 12).LineTo(20.4f, 12);
+
+        private static readonly PathF Drop = new PathF()
+            .MoveTo(12, 3).CurveTo(10, 6.8f, 5.6f, 10.5f, 5.6f, 14.6f).CurveTo(5.6f, 18.4f, 8.4f, 21, 12, 21)
+            .CurveTo(15.6f, 21, 18.4f, 18.4f, 18.4f, 14.6f).CurveTo(18.4f, 10.5f, 14, 6.8f, 12, 3)
+            .MoveTo(8.5f, 14.5f).CurveTo(8.5f, 16.3f, 9.4f, 17.4f, 10.8f, 17.8f);
+
+        private static readonly PathF Shoulders = new PathF()
+            .MoveTo(6.1f, 18.5f).CurveTo(7.4f, 13.9f, 16.6f, 13.9f, 17.9f, 18.5f);
+
+        public void Draw(ICanvas canvas, RectF bounds)
+        {
+            float size = Math.Min(bounds.Width, bounds.Height);
+            if (size <= 0)
+                return;
+
+            canvas.SaveState();
+            canvas.Translate(bounds.X + (bounds.Width - size) / 2, bounds.Y + (bounds.Height - size) / 2);
+            canvas.Scale(size / 24, size / 24);
+            canvas.Antialias = true;
+            canvas.StrokeColor = view.Tint;
+            canvas.StrokeSize = 1.7f;
+            canvas.StrokeLineCap = LineCap.Round;
+            canvas.StrokeLineJoin = LineJoin.Round;
+            switch (view.Symbol)
+            {
+                case AppGlyph.Brand:
+                    canvas.DrawPath(Brand);
+                    break;
+                case AppGlyph.Food:
+                    canvas.DrawPath(Apple);
+                    break;
+                case AppGlyph.Health:
+                    canvas.DrawPath(Heart);
+                    break;
+                case AppGlyph.Water:
+                    canvas.DrawPath(Drop);
+                    break;
+                case AppGlyph.Profile:
+                    canvas.DrawCircle(12, 12, 9);
+                    canvas.DrawCircle(12, 9.2f, 2.5f);
+                    canvas.DrawPath(Shoulders);
+                    break;
+                case AppGlyph.Diary:
+                    canvas.DrawRoundedRectangle(5, 3, 14, 18, 2);
+                    canvas.DrawLine(3, 7, 7, 7);
+                    canvas.DrawLine(3, 12, 7, 12);
+                    canvas.DrawLine(3, 17, 7, 17);
+                    canvas.DrawLine(10, 9, 15.5f, 9);
+                    canvas.DrawLine(10, 13, 15.5f, 13);
+                    break;
+                case AppGlyph.Trends:
+                    canvas.DrawLine(4, 4, 4, 20);
+                    canvas.DrawLine(4, 20, 21, 20);
+                    canvas.DrawLine(7, 16, 12, 11);
+                    canvas.DrawLine(12, 11, 15.5f, 13);
+                    canvas.DrawLine(15.5f, 13, 21, 6);
+                    break;
+                case AppGlyph.Streak:
+                    canvas.DrawRoundedRectangle(4, 5, 16, 15, 2);
+                    canvas.DrawLine(8, 3, 8, 7);
+                    canvas.DrawLine(16, 3, 16, 7);
+                    canvas.DrawLine(4, 9.3f, 20, 9.3f);
+                    canvas.DrawLine(9, 14, 11, 16);
+                    canvas.DrawLine(11, 16, 15.5f, 12);
+                    break;
+            }
+            canvas.RestoreState();
+        }
+    }
+}

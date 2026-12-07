@@ -21,6 +21,9 @@ NUTRIENTS = (
     (1089, "iron_mg", "MG"),
     (1092, "potassium_mg", "MG"),
     (1091, "phosphorus_mg", "MG"),
+    (1090, "magnesium_mg", "MG"),
+    (1095, "zinc_mg", "MG"),
+    (1103, "selenium_mcg", "UG"),
 )
 
 

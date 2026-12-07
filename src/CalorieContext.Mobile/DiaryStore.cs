@@ -11,7 +11,8 @@ internal readonly record struct ProfileSettings(DiaryTargets Targets, HealthAdvi
 internal sealed partial class DiaryStore(string databasePath)
 {
     private const long WaterSchemaVersion = 7;
-    private const long SchemaVersion = WaterSchemaVersion;
+    private const long ProductSourceSchemaVersion = 8;
+    private const long SchemaVersion = ProductSourceSchemaVersion;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
@@ -417,13 +418,15 @@ internal sealed partial class DiaryStore(string databasePath)
         if (version < 3)
             CreateSavedMealTables(command);
         if (version < 4)
-            CreateSavedProductTable(command);
+            CreateSavedProductTable(command, ProductSource.MyLabels);
         if (version < 5)
             CreatePlannedEntryTable(command);
         if (version < 6)
             CreateCheckInTables(command);
         if (version < WaterSchemaVersion)
             CreateWaterTable(command);
+        if (version < ProductSourceSchemaVersion)
+            CreateSavedProductTable(command, ProductSource.OpenFoodFacts);
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();

@@ -12,6 +12,7 @@ public partial class FoodSearchPage : ContentPage
     private readonly EntryDestination destination;
     private readonly DailyNavigation? mainNavigation;
     private IReadOnlyList<DiaryEntry> recentFoods = [];
+    private IReadOnlyList<SavedProduct> savedProducts = [];
     private bool recentUnavailable;
     private bool initialized;
     private bool showRecent;
@@ -62,10 +63,11 @@ public partial class FoodSearchPage : ContentPage
         int request = ++appearanceVersion;
         try
         {
-            var recent = await Task.Run(diary.ReadRecentFoods);
+            var (recent, products) = await Task.Run(() => (diary.ReadRecentFoods(), diary.ReadProducts()));
             if (request != appearanceVersion)
                 return;
             recentFoods = recent;
+            savedProducts = products;
             recentUnavailable = false;
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
@@ -73,6 +75,7 @@ public partial class FoodSearchPage : ContentPage
             if (request != appearanceVersion)
                 return;
             recentFoods = [];
+            savedProducts = [];
             recentUnavailable = true;
         }
         if (!initialized)
@@ -138,17 +141,22 @@ public partial class FoodSearchPage : ContentPage
             return;
         }
 
+        var searchWords = FoodCatalog.SearchWords(query);
+        var packages = savedProducts.Where(product => FoodCatalog.MatchesWords(product.Name, searchWords))
+            .Take(searchWords.Length == 0 ? 4 : 30).Select(product => new FoodSearchResult(product)).ToArray();
         try
         {
             var matches = await catalog.SearchAsync(query);
             if (request == searchVersion)
-                ShowResults(matches.Select(food => new FoodSearchResult(food)).ToArray(),
-                    matches.Count == 0 ? "No foods match your search." : "USDA FoodData Central");
+            {
+                var results = packages.Concat(matches.Select(food => new FoodSearchResult(food))).ToArray();
+                ShowResults(results, results.Length == 0 ? "No foods match your search." : null);
+            }
         }
         catch (IOException)
         {
             if (request == searchVersion)
-                ShowResults([], "The food catalog could not load. You can still enter food manually.");
+                ShowResults(packages, "The USDA catalog could not load. You can use saved labels or enter food manually.");
         }
     }
 
@@ -164,7 +172,7 @@ public partial class FoodSearchPage : ContentPage
         if (e.CurrentSelection.FirstOrDefault() is FoodSearchResult result)
         {
             Results.SelectedItem = null;
-            await OpenEntryAsync(result.Catalog, result.Recent);
+            await OpenEntryAsync(result.Catalog, result.Recent, result.Product);
         }
     }
 
@@ -176,8 +184,8 @@ public partial class FoodSearchPage : ContentPage
     private async void BarcodeClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new BarcodePage(diary, Day, meal, destination));
 
-    private Task OpenEntryAsync(CatalogFood? food, DiaryEntry? recent = null) =>
-        OpenPageAsync(() => new EntryPage(diary, Day, food, recent: recent, meal: meal, destination: destination));
+    private Task OpenEntryAsync(CatalogFood? food, DiaryEntry? recent = null, SavedProduct? product = null) =>
+        OpenPageAsync(() => new EntryPage(diary, Day, food, recent: recent, meal: meal, product: product, destination: destination));
 
     private async Task OpenPageAsync(Func<ContentPage> createPage)
     {
@@ -197,12 +205,16 @@ public partial class FoodSearchPage : ContentPage
     }
 }
 
-internal sealed record FoodSearchResult(string Name, string Portion, string Energy, CatalogFood? Catalog, DiaryEntry? Recent)
+internal sealed record FoodSearchResult(string Name, string Portion, string Energy, string Source,
+    CatalogFood? Catalog, DiaryEntry? Recent, SavedProduct? Product)
 {
     internal FoodSearchResult(CatalogFood food) : this(food.Name, "Per 100 g",
-        Nutrition.FormatCalories(food.Per100Grams.Calories), food, null) { }
+        Nutrition.FormatCalories(food.Per100Grams.Calories), DiaryEntry.UsdaSource, food, null, null) { }
 
     internal FoodSearchResult(DiaryEntry entry) : this(entry.Name,
         entry.PortionDescription is string portion ? $"Last portion · {portion}" : "Last logged portion",
-        entry.Energy, null, entry) { }
+        entry.Energy, entry.SourceName ?? "Diary entry", null, entry, null) { }
+
+    internal FoodSearchResult(SavedProduct product) : this(product.Name, product.Serving,
+        product.Energy, product.SourceName, null, null, product) { }
 }

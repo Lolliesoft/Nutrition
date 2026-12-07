@@ -41,6 +41,8 @@
                             <VerticalStackLayout Spacing="3">
                                 <Label Text="{Binding Name}" FontAttributes="Bold" />
                                 <Label Text="{Binding Portion}" Style="{StaticResource Caption}" />
+                                <Label Text="{Binding Source}" AutomationId="FoodResultSource" FontSize="12"
+                                       TextColor="{DynamicResource Accent}" />
                             </VerticalStackLayout>
                             <Label Grid.Column="1" Text="{Binding Energy}" Style="{StaticResource Caption}"
                                    VerticalOptions="Center" HorizontalTextAlignment="End" MaximumWidthRequest="100" />

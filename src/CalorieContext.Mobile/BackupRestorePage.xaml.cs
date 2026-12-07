@@ -110,6 +110,7 @@ public partial class BackupRestorePage : ContentPage
             ("Saved meals", summary.SavedMeals.ToString("N0")),
             ("Meal draft days", summary.DraftDays.ToString("N0")),
             ("Barcode labels", summary.Products.ToString("N0")),
+            ("Open Food Facts labels", summary.OpenFoodFactsLabels.ToString("N0")),
             ("Weight check-ins", summary.Weights.ToString("N0")),
             ("Activity check-ins", summary.Activities.ToString("N0")),
             ("Water entries", summary.WaterEntries.ToString("N0")),

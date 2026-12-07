@@ -67,7 +67,8 @@ internal sealed class FoodCatalog
             facts.Add(id, new NutritionDetails(
                 ParseAmount(fields[1]), ParseAmount(fields[2]), ParseAmount(fields[3]), ParseAmount(fields[4]),
                 ParseAmount(fields[5]), ParseAmount(fields[6]), ParseAmount(fields[7]), ParseAmount(fields[8]),
-                ParseAmount(fields[9]), ParseAmount(fields[10]), ParseAmount(fields[11]), ParseAmount(fields[12])));
+                ParseAmount(fields[9]), ParseAmount(fields[10]), ParseAmount(fields[11]), ParseAmount(fields[12]),
+                ParseAmount(fields[13]), ParseAmount(fields[14]), ParseAmount(fields[15])));
         }
         return facts;
     }

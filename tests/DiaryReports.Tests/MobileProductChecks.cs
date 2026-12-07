@@ -42,6 +42,7 @@ internal static class MobileProductChecks
             db.Open();
             using var command = db.CreateCommand();
             command.CommandText = """
+                DROP TABLE open_food_facts_products;
                 DROP TABLE water_entries;
                 DROP TABLE activity_checkins;
                 DROP TABLE weight_checkins;
@@ -74,7 +75,14 @@ internal static class MobileProductChecks
         var logged = diary.ReadDay(serving.Day).Single();
         Require(logged.Meal == previous.Meal && logged.Quantity == 1.5 && logged.Serving == product.Serving
             && logged.Nutrition == new Nutrition(213, 7.5, 33, null)
-                { Details = default(NutritionDetails) with { Sodium = 135, SaturatedFat = 0 } },
+                {
+                    Details = default(NutritionDetails) with
+                    {
+                        Sodium = 135,
+                        SaturatedFat = 0,
+                        ProductSource = new ProductProvenance(ProductSource.MyLabels, gtin)
+                    }
+                },
             "Logging a fraction or multiple of a package serving scales the quantities and keeps zeros and missing values distinct.");
 
         var revised = stored with { Name = "Revised snack", Nutrition = new Nutrition(160, null, 30, 4) };

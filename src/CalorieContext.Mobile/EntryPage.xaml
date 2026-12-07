@@ -15,8 +15,11 @@
             <VerticalStackLayout Padding="20,14,20,14" Spacing="12">
                 <VerticalStackLayout x:Name="FoodHeading" Spacing="4">
                     <Label x:Name="FoodName" FontSize="25" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
-                    <Label x:Name="CatalogSource" Text="USDA FoodData Central · SR Legacy" Style="{StaticResource Caption}"
+                    <Label x:Name="CatalogSource" AutomationId="EntryFoodSource" Style="{StaticResource Caption}"
                            IsVisible="False" />
+                    <Button x:Name="ProviderSource" AutomationId="OpenProductSource" Text="Open Food Facts source" Clicked="SourceClicked"
+                            HorizontalOptions="Start" Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0"
+                            IsVisible="False" />
                 </VerticalStackLayout>
                 <VerticalStackLayout x:Name="ManualFields" IsVisible="False" Spacing="10">
                     <VerticalStackLayout Spacing="4">
