@@ -13,9 +13,20 @@ public partial class App : Application
         Palette = LauncherIcons.GetPalette();
         ApplyAppearance(RequestedTheme);
         RequestedThemeChanged += (_, args) => ApplyAppearance(args.RequestedTheme);
-        var directory = Android.App.Application.Context.NoBackupFilesDir?.AbsolutePath
-            ?? FileSystem.AppDataDirectory;
-        diary = new DiaryStore(Path.Combine(directory, "diary.sqlite"));
+        diary = OpenDiary(Android.App.Application.Context);
+    }
+
+    internal static DiaryStore OpenDiary(Android.Content.Context context)
+    {
+        var directory = context.NoBackupFilesDir?.AbsolutePath ?? FileSystem.AppDataDirectory;
+        return new DiaryStore(Path.Combine(directory, "diary.sqlite"));
+    }
+
+    internal async Task OpenHealthScheduleAsync()
+    {
+        if (Windows.FirstOrDefault()?.Page is NavigationPage navigation && navigation.Navigation.ModalStack.Count == 0
+            && navigation.CurrentPage is not HealthSchedulePage)
+            await navigation.PushAsync(new HealthSchedulePage(diary));
     }
 
     internal void SelectPalette(BrandPalette palette)
@@ -55,6 +66,8 @@ public partial class App : Application
         Resources["AccentSurface"] = Mix(page, accent, isDark ? 0.16f : 0.085f);
         Resources["WaterSurface"] = Mix(page, Color.FromArgb("#398994"), isDark ? 0.23f : 0.10f);
         Resources["WaterAccent"] = Color.FromArgb(isDark ? "#A8DDE3" : "#285F68");
+        Resources["HealthInfo"] = Color.FromArgb(isDark ? "#9ACFFF" : "#125CA6");
+        Resources["HealthAlert"] = Color.FromArgb(isDark ? "#FFABB9" : "#AD263A");
         Resources["CardStroke"] = new SolidColorBrush(Mix(card, accent, isDark ? 0.27f : 0.18f));
         Resources["Divider"] = Mix(card, accent, isDark ? 0.22f : 0.11f);
         Resources["ProgressTrack"] = Mix(card, accent, isDark ? 0.33f : 0.24f);

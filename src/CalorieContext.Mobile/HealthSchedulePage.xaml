@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.HealthSchedulePage" Title="Health Schedule">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="20,12" RowSpacing="10">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+            <Button x:Name="UpcomingButton" Text="Upcoming" AutomationId="UpcomingHealthEvents" Clicked="UpcomingClicked" />
+            <Button x:Name="AllButton" Grid.Column="1" Text="All events" AutomationId="AllHealthEvents" Clicked="AllClicked" />
+        </Grid>
+        <CollectionView x:Name="Events" Grid.Row="1" SelectionMode="None">
+            <CollectionView.EmptyView>
+                <Label x:Name="ScheduleStatus" Text="Loading schedule…" Margin="0,10" Style="{StaticResource Caption}" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:ScheduledEventRow">
+                    <Border Margin="0,0,0,8" Padding="12,8" StrokeShape="RoundRectangle 14"
+                            BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}">
+                        <Grid ColumnDefinitions="*,48" ColumnSpacing="8">
+                            <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                                <Label Text="{Binding Title}" FontSize="17" FontAttributes="Bold" />
+                                <Label Text="{Binding When}" Style="{StaticResource Caption}" />
+                                <Label Text="{Binding Details}" FontSize="13" TextColor="{DynamicResource Accent}" />
+                                <Label Text="{Binding Location}" IsVisible="{Binding HasLocation}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1" Text="Edit" AutomationId="EditHealthEvent" Clicked="EditClicked"
+                                    CommandParameter="{Binding .}" SemanticProperties.Description="{Binding EditDescription}"
+                                    Padding="0" Style="{StaticResource SecondaryButton}" VerticalOptions="Center" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <Button Grid.Row="2" Text="Add event" AutomationId="AddHealthEvent" Clicked="AddClicked" />
+    </Grid>
+</ContentPage>

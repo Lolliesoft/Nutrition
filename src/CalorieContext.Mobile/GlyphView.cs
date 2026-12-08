@@ -1,6 +1,10 @@
 namespace CalorieContext.Mobile;
 
-public enum AppGlyph { Diary, Food, Health, Trends, Water, Streak, Profile, Barcode, Breakfast, Lunch, Dinner, CheckIn, Clock, Information, Pill }
+public enum AppGlyph
+{
+    Diary, Food, Health, Trends, Water, Streak, Profile, Barcode, Breakfast, Lunch, Dinner,
+    CheckIn, Clock, Information, Pill, Alert, Notes, Plus, ChevronDown, ChevronUp, Customize
+}
 
 public sealed class GlyphView : GraphicsView
 {
@@ -43,10 +47,9 @@ public sealed class GlyphView : GraphicsView
             .CurveTo(17.5f, 2, 24.2f, 8.2f, 19.2f, 13.5f).LineTo(12, 20.3f)
             .MoveTo(3.6f, 12).LineTo(8, 12).LineTo(9.7f, 9.5f).LineTo(12, 14.6f).LineTo(13.8f, 12).LineTo(20.4f, 12);
 
-        private static readonly PathF Drop = new PathF()
-            .MoveTo(12, 3).CurveTo(10, 6.8f, 5.6f, 10.5f, 5.6f, 14.6f).CurveTo(5.6f, 18.4f, 8.4f, 21, 12, 21)
-            .CurveTo(15.6f, 21, 18.4f, 18.4f, 18.4f, 14.6f).CurveTo(18.4f, 10.5f, 14, 6.8f, 12, 3)
-            .MoveTo(8.5f, 14.5f).CurveTo(8.5f, 16.3f, 9.4f, 17.4f, 10.8f, 17.8f);
+        private static readonly PathF WaterGlass = new PathF()
+            .MoveTo(4.5f, 3).LineTo(19.5f, 3).LineTo(17, 21).LineTo(7, 21).LineTo(4.5f, 3)
+            .MoveTo(5.8f, 12).CurveTo(9.5f, 9, 14, 15, 18.2f, 12);
 
         private static readonly PathF Shoulders = new PathF()
             .MoveTo(6.1f, 18.5f).CurveTo(7.4f, 13.9f, 16.6f, 13.9f, 17.9f, 18.5f);
@@ -103,7 +106,7 @@ public sealed class GlyphView : GraphicsView
                     canvas.DrawPath(Heart);
                     break;
                 case AppGlyph.Water:
-                    canvas.DrawPath(Drop);
+                    canvas.DrawPath(WaterGlass);
                     break;
                 case AppGlyph.Breakfast:
                     canvas.DrawPath(CoffeeCup);
@@ -162,6 +165,39 @@ public sealed class GlyphView : GraphicsView
                     canvas.DrawLine(12, 11.2f, 12, 16.6f);
                     canvas.FillColor = view.Tint;
                     canvas.FillCircle(12, 8.1f, 1);
+                    break;
+                case AppGlyph.Alert:
+                    canvas.DrawCircle(12, 12, 8.5f);
+                    canvas.DrawLine(12, 7.4f, 12, 12.6f);
+                    canvas.FillColor = view.Tint;
+                    canvas.FillCircle(12, 16.2f, 1);
+                    break;
+                case AppGlyph.Notes:
+                    canvas.DrawRoundedRectangle(5, 3.5f, 14, 17, 2);
+                    canvas.DrawLine(8.5f, 8.5f, 15.5f, 8.5f);
+                    canvas.DrawLine(8.5f, 12, 15.5f, 12);
+                    canvas.DrawLine(8.5f, 15.5f, 13.5f, 15.5f);
+                    break;
+                case AppGlyph.Plus:
+                    canvas.DrawLine(6, 12, 18, 12);
+                    canvas.DrawLine(12, 6, 12, 18);
+                    break;
+                case AppGlyph.ChevronDown:
+                    canvas.DrawLine(7, 10, 12, 15);
+                    canvas.DrawLine(12, 15, 17, 10);
+                    break;
+                case AppGlyph.ChevronUp:
+                    canvas.DrawLine(7, 14, 12, 9);
+                    canvas.DrawLine(12, 9, 17, 14);
+                    break;
+                case AppGlyph.Customize:
+                    canvas.DrawLine(4, 7, 20, 7);
+                    canvas.DrawLine(4, 12, 20, 12);
+                    canvas.DrawLine(4, 17, 20, 17);
+                    canvas.StrokeSize = 3.2f;
+                    canvas.DrawLine(8, 5, 8, 9);
+                    canvas.DrawLine(15, 10, 15, 14);
+                    canvas.DrawLine(10, 15, 10, 19);
                     break;
                 case AppGlyph.Pill:
                     canvas.DrawPath(Pill);

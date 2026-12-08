@@ -14,6 +14,10 @@ public partial class DiaryPage : ContentPage
     private DateOnly? displayedDay;
     private DiaryStreak? displayedStreak;
     private string? displayedNote;
+    private readonly HashSet<string> expandedMeals = new(StringComparer.OrdinalIgnoreCase);
+    private DateOnly? expandedDay;
+    private bool medicationsExpanded;
+    private bool showNutrients;
 
     internal DiaryPage(DiaryStore diary, FoodCatalog catalog, DailyNavigation mainNavigation)
     {
@@ -23,6 +27,7 @@ public partial class DiaryPage : ContentPage
         this.mainNavigation = mainNavigation;
         Progress.ProfileRequested += ProfileClicked;
         Progress.NutrientsRequested += NutrientsClicked;
+        Progress.NutritionModeChanged += NutritionModeChanged;
         FastingTimer.RunningRequested += FastingRunningRequested;
         ShowDate(mainNavigation.Day, DailyNavigation.Today);
     }
@@ -81,23 +86,36 @@ public partial class DiaryPage : ContentPage
         DiaryStatus.Text = status;
         DiaryStatus.IsVisible = status is not null;
         Progress.Show(summary?.Food);
-        Meals.ItemsSource = summary?.Food.Meals;
+        if (summary is not null && expandedDay != day)
+        {
+            expandedDay = day;
+            expandedMeals.Clear();
+            var firstMeal = summary.Food.Meals.FirstOrDefault(meal => meal.HasEntries);
+            if (firstMeal is not null)
+                expandedMeals.Add(firstMeal.Name);
+            medicationsExpanded = firstMeal is null && summary.Medications.Count > 0;
+        }
+        Meals.ItemsSource = summary?.Food.Meals.Select(meal =>
+            new DiaryMealGroup(meal, expandedMeals.Contains(meal.Name), showNutrients)).ToArray();
         displayedNote = summary?.Note;
         NotesButton.IsEnabled = summary is not null;
-        if (displayedNote is null)
-            NotesButton.BackgroundColor = Colors.Transparent;
-        else
-            NotesButton.SetDynamicResource(BackgroundColorProperty, "AccentSurface");
+        NoteDot.IsVisible = displayedNote is not null;
         SemanticProperties.SetDescription(NotesButton, $"{(displayedNote is null ? "Write" : "Edit")} diary notes for {day:D}");
         MedicationSection.IsVisible = summary is not null;
         EmptyMedicationLog.IsVisible = summary?.Medications.Count == 0;
+        MedicationCount.Text = summary?.Medications.Count.ToString("N0", CultureInfo.CurrentCulture);
+        ShowMedications();
         BindableLayout.SetItemsSource(MedicationRows, summary?.Medications);
         FastingTimer.Show(summary?.Fasting);
-        WaterCard.IsVisible = summary is not null;
+        WaterButton.IsEnabled = summary is not null;
         WaterTotal.Text = summary?.Water is { } water
             ? water.Goal is int goal ? $"{WaterEntry.Format(water.Millilitres)} / {WaterEntry.Format(goal)}"
-                : $"{WaterEntry.Format(water.Millilitres)} logged"
-            : null;
+                : WaterEntry.Format(water.Millilitres)
+            : "Water";
+        WaterMeter.IsVisible = summary?.Water.Goal is > 0;
+        if (summary?.Water is { Goal: > 0 } waterWithGoal)
+            WaterMeter.Progress = Math.Clamp((double)waterWithGoal.Millilitres / waterWithGoal.Goal.Value, 0, 1);
+        SemanticProperties.SetDescription(WaterButton, summary is null ? "Log water" : $"Log water, {WaterTotal.Text}");
         displayedStreak = summary?.Streak;
         StreakChip.IsVisible = displayedStreak.HasValue;
         if (displayedStreak is { } streak)
@@ -113,8 +131,52 @@ public partial class DiaryPage : ContentPage
         day = selected;
         DiaryHeading.Text = day == today ? "Today" : "Food diary";
         TodayButton.IsVisible = day != today;
-        DateButton.Text = day.ToString("ddd, MMM d, yyyy", CultureInfo.CurrentCulture) + "  ▾";
+        DateButton.Text = day.ToString(day.Year == today.Year ? "ddd, MMM d" : "MMM d, yyyy", CultureInfo.CurrentCulture) + "  ▾";
         SemanticProperties.SetDescription(DateButton, $"Choose diary date, {day:D}");
+    }
+
+    private void BrandSizeChanged(object? sender, EventArgs e)
+    {
+        if (sender is not Grid { Width: > 0 } titleView)
+            return;
+        bool compact = titleView.Width < 304;
+        Brand.Margin = new Thickness(compact ? 34 : 64, 0, 0, 0);
+        BrandName.FontSize = compact ? 20 : 22;
+    }
+
+    private void NutritionModeChanged(object? sender, bool nutrients)
+    {
+        showNutrients = nutrients;
+        if (Meals.ItemsSource is DiaryMealGroup[] groups)
+        {
+            foreach (var group in groups)
+                group.SetNutritionMode(nutrients);
+        }
+    }
+
+    private void MealToggleClicked(object? sender, EventArgs e)
+    {
+        if (displayedDay != day || sender is not Button { CommandParameter: DiaryMealGroup group })
+            return;
+        if (group.IsExpanded)
+            expandedMeals.Remove(group.Name);
+        else
+            expandedMeals.Add(group.Name);
+        group.SetExpanded(!group.IsExpanded);
+    }
+
+    private void MedicationToggleClicked(object? sender, EventArgs e)
+    {
+        medicationsExpanded = !medicationsExpanded;
+        ShowMedications();
+    }
+
+    private void ShowMedications()
+    {
+        MedicationBody.IsVisible = medicationsExpanded;
+        MedicationChevron.Symbol = medicationsExpanded ? AppGlyph.ChevronUp : AppGlyph.ChevronDown;
+        SemanticProperties.SetDescription(ToggleMedications,
+            $"{(medicationsExpanded ? "Collapse" : "Expand")} medications and supplements, {MedicationCount.Text} logged");
     }
 
     private async void TodayClicked(object? sender, EventArgs e)
@@ -258,8 +320,12 @@ public partial class DiaryPage : ContentPage
         finally { opening = false; }
     }
 
-    private async void MedicationTrackerClicked(object? sender, EventArgs e) =>
+    private async void MedicationTrackerClicked(object? sender, EventArgs e)
+    {
+        medicationsExpanded = true;
+        ShowMedications();
         await OpenDiaryPageAsync(() => new MedicationTrackerPage(diary, day));
+    }
 
     private async void EditMedicationClicked(object? sender, EventArgs e)
     {
@@ -414,7 +480,10 @@ public partial class DiaryPage : ContentPage
     private async void AddMealFoodClicked(object? sender, EventArgs e)
     {
         if (sender is Button { CommandParameter: string meal })
+        {
+            expandedMeals.Add(meal);
             await OpenFoodSearchAsync(meal);
+        }
     }
 
     private async Task OpenFoodSearchAsync(string? meal = null)

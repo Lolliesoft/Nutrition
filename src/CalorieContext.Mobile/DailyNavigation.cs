@@ -113,9 +113,10 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         void AddTab(DailyTab tab, int column)
         {
             bool active = tab == selected;
+            string label = tab == DailyTab.Trends ? "Progress" : tab.ToString();
             var button = new Button
             {
-                Text = tab.ToString(),
+                Text = label,
                 AutomationId = $"DailyTab{tab}",
                 FontSize = 12,
                 Padding = new Thickness(0, 23, 0, 3),
@@ -128,7 +129,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
                 button.SetDynamicResource(VisualElement.BackgroundColorProperty, "AccentSurface");
             else
                 button.BackgroundColor = Colors.Transparent;
-            SemanticProperties.SetDescription(button, active ? $"{tab}, selected" : tab.ToString());
+            SemanticProperties.SetDescription(button, active ? $"{label}, selected" : label);
             button.Clicked += async (_, _) => await SelectTabAsync(page, tab);
             var icon = new GlyphView
             {

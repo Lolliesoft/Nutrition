@@ -24,6 +24,8 @@
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Display.cs" Link="Mobile/DiaryStore.Display.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Fasting.cs" Link="Mobile/DiaryStore.Fasting.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.FoodLibrary.cs" Link="Mobile/DiaryStore.FoodLibrary.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.HealthSchedule.cs" Link="Mobile/DiaryStore.HealthSchedule.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/HealthScheduleAgenda.cs" Link="Mobile/HealthScheduleAgenda.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Journal.cs" Link="Mobile/DiaryStore.Journal.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.MealPlans.cs" Link="Mobile/DiaryStore.MealPlans.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Recipes.cs" Link="Mobile/DiaryStore.Recipes.cs" />
@@ -53,6 +55,7 @@
     <Compile Include="../../src/NutritionDiary.Wpf/Reports/LabResult.cs" Link="LabResult.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Reports/LabReference.cs" Link="LabReference.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/HealthSchedule/HealthSchedule.cs" Link="HealthSchedule.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Reports/ReportRange.cs" Link="ReportRange.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/HealthSchedule/HealthCalendarFile.cs" Link="HealthCalendarFile.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/HealthSchedule/CalendarSync/HealthCalendarSync.cs" Link="HealthCalendarSync.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/HealthSchedule/CalendarSync/HealthCalendarApi.cs" Link="HealthCalendarApi.cs" />

@@ -65,9 +65,22 @@ public sealed class MainActivity : MauiAppCompatActivity
         StartActivity(next);
     }
 
-    protected override void OnPostResume()
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        Intent = intent;
+    }
+
+    protected override async void OnPostResume()
     {
         base.OnPostResume();
+        if (Intent is { } reminder && reminder.GetBooleanExtra(HealthReminders.OpenSchedule, false)
+            && Microsoft.Maui.Controls.Application.Current is App app)
+        {
+            reminder.RemoveExtra(HealthReminders.OpenSchedule);
+            await app.OpenHealthScheduleAsync();
+        }
+        _ = HealthReminders.RefreshAsync();
         if (Intent is not { } launch || !launch.GetBooleanExtra(RefreshingTask, false)
             || previousRecentTask is not { } replacement || !replacement.TryGetTarget(out var previous)
             || previous.TaskId == TaskId)

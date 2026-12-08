@@ -3,7 +3,7 @@ using CalorieContext.Core;
 namespace CalorieContext.Mobile;
 
 internal sealed record PackageLabelCheck(string Name, string Summary, string Reason, HealthReference? Reference,
-    bool UsesLabel = true);
+    bool UsesLabel = true, bool IsAlert = false);
 
 internal sealed record PackageLabelReview(string? Ingredients, string? Source, IReadOnlyList<PackageLabelCheck> Checks)
 {
@@ -56,7 +56,8 @@ internal sealed record PackageLabelReview(string? Ingredients, string? Source, I
             var reason = new[] { check.Reason }.Concat(check.Calculations).Concat(check.Guidance.Select(note => note.Message))
                 .Where(value => !string.IsNullOrWhiteSpace(value)).Distinct();
             results.Add(new(check.Condition, check.Label, string.Join("\n\n", reason),
-                check.Guidance.SelectMany(note => note.References).FirstOrDefault(), UsesLabel: false));
+                check.Guidance.SelectMany(note => note.References).FirstOrDefault(), UsesLabel: false,
+                IsAlert: check.Status is PortionHealthStatus.OverTarget or PortionHealthStatus.LabelWarning));
         }
     }
 
@@ -71,7 +72,7 @@ internal sealed record PackageLabelReview(string? Ingredients, string? Source, I
         var assessment = FoodSafety.Assess(preferences, product, includeUnreportedAddedSugar: false);
         foreach (var alert in assessment.Alerts)
             results.Add(new("Food safety", alert.Title, $"{alert.Evidence} {alert.Explanation}", alert.Reference,
-                UsesLabel: alert.Evidence.StartsWith("Ingredient list", StringComparison.Ordinal)));
+                UsesLabel: alert.Evidence.StartsWith("Ingredient list", StringComparison.Ordinal), IsAlert: true));
         if (assessment.IngredientListUnavailable)
             results.Add(new("Food safety", "Ingredient list unavailable",
                 "Use the current package to check your ingredient watch list and additive options.", null));
@@ -102,7 +103,7 @@ internal sealed record PackageLabelReview(string? Ingredients, string? Source, I
                 result.Status == PortionHealthStatus.Unknown
                     ? "Review the ingredients and allergen statements for your selected allergens."
                     : result.Reason,
-                HealthAdvisor.AllergySource));
+                HealthAdvisor.AllergySource, IsAlert: result.Status is PortionHealthStatus.LabelWarning or PortionHealthStatus.Review));
         }
 
         if (settings.Gluten)
@@ -111,7 +112,7 @@ internal sealed record PackageLabelReview(string? Ingredients, string? Source, I
             checks.Add(result is null
                 ? new PackageLabelCheck("Gluten", ingredients is null ? "Ingredient list unavailable" : "Verify current label",
                     "Check the current package for gluten information and any cross-contact statements.", FoodSafety.CeliacSource)
-                : new PackageLabelCheck("Gluten", result.Title, $"{result.Evidence} {result.Explanation}", result.Reference));
+                : new PackageLabelCheck("Gluten", result.Title, $"{result.Evidence} {result.Explanation}", result.Reference, IsAlert: true));
         }
 
         return new PackageLabelReview(ingredients, source, checks);

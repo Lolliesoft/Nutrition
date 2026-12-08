@@ -13,14 +13,16 @@
     <ApplicationId>com.lolliesoft.caloriecontext</ApplicationId>
     <AndroidLaunchActivity>com.lolliesoft.caloriecontext.MainActivity</AndroidLaunchActivity>
     <RunActivity>$(AndroidLaunchActivity)</RunActivity>
-    <ApplicationDisplayVersion>0.7.24</ApplicationDisplayVersion>
-    <ApplicationVersion>25</ApplicationVersion>
+    <ApplicationDisplayVersion>0.7.26</ApplicationDisplayVersion>
+    <ApplicationVersion>27</ApplicationVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <AndroidPackageFormats>apk</AndroidPackageFormats>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../NutritionDiary.Wpf/HealthSchedule/HealthSchedule.cs" Link="Shared/HealthSchedule.cs" />
+    <Compile Include="../NutritionDiary.Wpf/Reports/ReportRange.cs" Link="Shared/ReportRange.cs" />
     <ProjectReference Include="../CalorieContext.Core/CalorieContext.Core.csproj" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />

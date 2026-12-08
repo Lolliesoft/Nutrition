@@ -99,7 +99,7 @@ internal static class MobileCarePlanChecks
         var review = PackageLabelReview.Create(settings, details, ProductSource.MyLabels);
         var allergens = review.Checks.Single(check => check.Name == "Allergens");
         var gluten = review.Checks.Single(check => check.Name == "Gluten");
-        Require(review.Source == "My labels" && allergens.Summary == "Selected allergen source listed"
+        Require(review.Source == "My labels" && allergens.IsAlert && gluten.IsAlert && allergens.Summary == "Selected allergen source listed"
             && allergens.Reason.Contains("Advisory", StringComparison.Ordinal)
             && allergens.Reason.Contains("peanuts", StringComparison.Ordinal)
             && gluten.Summary.Contains("Gluten source listed", StringComparison.Ordinal),
@@ -107,12 +107,13 @@ internal static class MobileCarePlanChecks
 
         var advisory = PackageLabelReview.Create(settings, details with { Ingredients = "Corn, salt. May contain peanuts." },
             ProductSource.OpenFoodFacts);
-        Require(advisory.Source == "Open Food Facts" && advisory.Checks.First().Summary == "Possible allergen cross-contact"
-            && advisory.Checks.Last().Summary == "Verify current label",
+        Require(advisory.Source == "Open Food Facts"
+            && advisory.Checks.First() is { Summary: "Possible allergen cross-contact", IsAlert: true }
+            && advisory.Checks.Last() is { Summary: "Verify current label", IsAlert: false },
             "An advisory and a label with no gluten term each show the appropriate review state.");
 
         var missing = PackageLabelReview.Create(settings, default);
-        Require(missing.Checks.Count == 2 && missing.Checks.All(check => check.Summary == "Ingredient list unavailable")
+        Require(missing.Checks.Count == 2 && missing.Checks.All(check => !check.IsAlert && check.Summary == "Ingredient list unavailable")
             && NutritionDetails.NormalizeIngredients(new string('x', NutritionDetails.IngredientTextLimit + 1)) is null,
             "Missing or oversized text is unavailable rather than a cleared check or a partial ingredient list.");
     }

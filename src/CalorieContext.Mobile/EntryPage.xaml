@@ -10,7 +10,12 @@
             <Setter Property="MinimumHeightRequest" Value="44" />
         </Style>
     </ContentPage.Resources>
-    <Grid RowDefinitions="*,Auto">
+    <Grid x:Name="EntryLayout" SafeAreaEdges="None">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition x:Name="SystemBarGap" Height="0" />
+        </Grid.RowDefinitions>
         <ScrollView>
             <VerticalStackLayout Padding="20,14,20,14" Spacing="12">
                 <VerticalStackLayout x:Name="FoodHeading" Spacing="4">
@@ -102,7 +107,7 @@
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                     <VerticalStackLayout x:Name="CatalogFields" IsVisible="False" Spacing="2">
                         <Label x:Name="PortionLabel" Text="Portion (g)" Style="{StaticResource Caption}" />
-                        <Entry x:Name="Portion" Keyboard="Numeric" MaxLength="10"
+                        <Entry x:Name="Portion" Keyboard="Numeric" MaxLength="10" ReturnType="Done" Completed="PortionCompleted"
                                MinimumHeightRequest="44" SemanticProperties.Description="Portion in grams" />
                     </VerticalStackLayout>
                     <VerticalStackLayout x:Name="MealFields" Grid.Column="1" Spacing="2">

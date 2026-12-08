@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Microsoft.Data.Sqlite;
 using System.Globalization;
 
@@ -16,6 +18,8 @@ public partial class FoodSearchPage : ContentPage
     private IReadOnlyList<SavedProduct> savedProducts = [];
     private IReadOnlyList<CustomFood> customFoods = [];
     private IReadOnlySet<FoodFavorite> favorites = new HashSet<FoodFavorite>();
+    private readonly HashSet<FoodFavorite> pendingFavorites = [];
+    private int favoriteVersion;
     private bool recentUnavailable;
     private bool initialized;
     private FoodScope scope;
@@ -79,6 +83,7 @@ public partial class FoodSearchPage : ContentPage
         base.OnAppearing();
         ShowLoggingContext();
         int request = ++appearanceVersion;
+        int favoriteRequest = favoriteVersion;
         try
         {
             var (recent, products, custom, starred) = await Task.Run(() =>
@@ -89,7 +94,8 @@ public partial class FoodSearchPage : ContentPage
             recentFoods = recent;
             savedProducts = products;
             customFoods = custom;
-            favorites = starred;
+            if (favoriteRequest == favoriteVersion)
+                favorites = starred;
             recentUnavailable = false;
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
@@ -208,7 +214,7 @@ public partial class FoodSearchPage : ContentPage
                 var ordered = starred ? results.OrderBy(result => result.Name, StringComparer.CurrentCultureIgnoreCase).ToArray()
                     : results.ToArray();
                 string empty = !starred ? "No foods match your search." : recentUnavailable ? "Favorites could not load."
-                    : favorites.Count == 0 ? "Open a food and choose Add to Favorites." : "No favorites match your search.";
+                    : FavoritesEmptyMessage();
                 ShowResults(ordered, ordered.Length == 0 ? empty : null);
             }
         }
@@ -230,16 +236,82 @@ public partial class FoodSearchPage : ContentPage
 
     private void ShowResults(FoodSearchResult[] results, string? status)
     {
-        Results.ItemsSource = results;
+        foreach (var result in results)
+        {
+            var key = result.Catalog is { } food ? FoodFavorite.ForCatalog(food.Id)
+                : result.Custom is { } custom ? FoodFavorite.ForCustom(custom.Id)
+                : result.Product is { } product ? FoodFavorite.ForProduct(product.Source, product.Barcode)
+                : FoodFavorite.ForEntry(result.Recent);
+            if (result.Recent is not null)
+            {
+                key = key?.Source switch
+                {
+                    FavoriteSource.Custom when !customFoods.Any(item => item.Id == key.Value.Key) => null,
+                    FavoriteSource.MyLabels or FavoriteSource.OpenFoodFacts
+                        when !savedProducts.Any(item => FoodFavorite.ForProduct(item.Source, item.Barcode) == key.Value) => null,
+                    _ => key
+                };
+            }
+            result.FavoriteKey = key;
+            result.SetFavorite(key is { } favorite && favorites.Contains(favorite));
+        }
+        var items = new ObservableCollection<FoodSearchResult>(scope == FoodScope.Favorites
+            ? results.Where(result => result.IsFavorite) : results);
+        Results.ItemsSource = items;
+        if (scope == FoodScope.Favorites && items.Count == 0 && status is null)
+            status = FavoritesEmptyMessage();
         SearchStatus.Text = status;
         SearchStatus.IsVisible = status is not null;
     }
 
-    private async void FoodSelected(object? sender, SelectionChangedEventArgs e)
+    private string FavoritesEmptyMessage() => favorites.Count == 0
+        ? "Tap a star to add a food to Favorites." : "No favorites match your search.";
+
+    private async void FavoriteClicked(object? sender, EventArgs e)
     {
-        if (e.CurrentSelection.FirstOrDefault() is FoodSearchResult result)
+        if (sender is not Button { CommandParameter: FoodSearchResult { FavoriteKey: { } key } } || !pendingFavorites.Add(key))
+            return;
+
+        bool starred = !favorites.Contains(key);
+        try
         {
-            Results.SelectedItem = null;
+            await Task.Run(() => diary.SetFoodFavorite(key, starred));
+            favoriteVersion++;
+            var updated = new HashSet<FoodFavorite>(favorites);
+            if (starred)
+                updated.Add(key);
+            else
+                updated.Remove(key);
+            favorites = updated;
+            if (Results.ItemsSource is not ObservableCollection<FoodSearchResult> items)
+                return;
+            foreach (var item in items.Where(item => item.FavoriteKey == key).ToArray())
+            {
+                item.SetFavorite(starred);
+                if (!starred && scope == FoodScope.Favorites)
+                    items.Remove(item);
+            }
+            if (scope == FoodScope.Favorites && items.Count == 0)
+            {
+                SearchStatus.Text = FavoritesEmptyMessage();
+                SearchStatus.IsVisible = true;
+            }
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            await DisplayAlertAsync("Favorite could not be updated",
+                error is InvalidDataException ? error.Message : "Try again.", "OK");
+        }
+        finally
+        {
+            pendingFavorites.Remove(key);
+        }
+    }
+
+    private async void FoodTapped(object? sender, TappedEventArgs e)
+    {
+        if (e.Parameter is FoodSearchResult result)
+        {
             if (ingredientSelected is null)
                 await OpenEntryAsync(result.Catalog, result.Recent, result.Product, result.Custom);
             else if (result.AsIngredient() is { } ingredient)
@@ -287,8 +359,24 @@ public partial class FoodSearchPage : ContentPage
 }
 
 internal sealed record FoodSearchResult(string Name, string Portion, string Energy, string Source,
-    CatalogFood? Catalog, DiaryEntry? Recent, SavedProduct? Product, CustomFood? Custom)
+    CatalogFood? Catalog, DiaryEntry? Recent, SavedProduct? Product, CustomFood? Custom) : INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler? PropertyChanged;
+    internal FoodFavorite? FavoriteKey { get; set; }
+    public bool CanFavorite => FavoriteKey.HasValue;
+    public bool IsFavorite { get; private set; }
+    public string FavoriteStar => IsFavorite ? "★" : "☆";
+    public string FavoriteDescription => IsFavorite ? $"Remove {Name} from Favorites" : $"Add {Name} to Favorites";
+
+    internal void SetFavorite(bool starred)
+    {
+        if (IsFavorite == starred)
+            return;
+        IsFavorite = starred;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FavoriteStar)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(FavoriteDescription)));
+    }
+
     internal FoodSearchResult(CatalogFood food) : this(food.Name, "Per 100 g",
         Nutrition.FormatCalories(food.Per100Grams.Calories), DiaryEntry.UsdaSource, food, null, null, null) { }
 

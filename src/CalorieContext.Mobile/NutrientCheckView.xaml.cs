@@ -10,6 +10,7 @@ public partial class NutrientCheckView : ContentView
     private readonly double? target;
     private readonly bool includesDraft;
     private readonly HealthReference? reference;
+    private bool alert;
 
     internal NutrientCheckView(AdvisorNutrient nutrient, LoggedNutrient? logged, double? target, DateOnly day,
         bool includesDraft = false, HealthReference? reference = null)
@@ -50,6 +51,7 @@ public partial class NutrientCheckView : ContentView
         InfoAction.IsVisible = loggedTotal.HasValue;
         if (loggedTotal is not { } logged)
         {
+            SetAlert(false);
             Summary.Text = includesDraft ? $"{prefix}Draft and diary totals could not be loaded."
                 : $"{prefix}Logged {nutrient.Name} could not be loaded.";
             Details.IsVisible = false;
@@ -61,6 +63,7 @@ public partial class NutrientCheckView : ContentView
         string targetType = TargetType;
         var check = new NutrientCheck(logged, portion, target);
         var comparison = check.Comparison;
+        SetAlert(validPortion && logged.IsComplete && comparison?.Status == PortionHealthStatus.OverTarget);
         var summary = (validPortion, check.KnownPortion, logged.IsComplete, comparison?.Status) switch
         {
             (false, _, _, _) => $"Enter a portion to check {name}",
@@ -104,8 +107,22 @@ public partial class NutrientCheckView : ContentView
     private void WhyClicked(object? sender, EventArgs e)
     {
         Details.IsVisible = !Details.IsVisible;
-        SemanticProperties.SetDescription(WhyButton, Details.IsVisible ? $"Hide {nutrient.Name} details" : $"Explain {nutrient.Name} check");
+        UpdateWhyDescription();
     }
+
+    private void SetAlert(bool warning)
+    {
+        if (alert != warning)
+        {
+            alert = warning;
+            CheckGlyph.Symbol = alert ? AppGlyph.Alert : AppGlyph.Information;
+            CheckGlyph.SetDynamicResource(GlyphView.TintProperty, alert ? "HealthAlert" : "HealthInfo");
+        }
+        UpdateWhyDescription();
+    }
+
+    private void UpdateWhyDescription() => SemanticProperties.SetDescription(WhyButton,
+        Details.IsVisible ? $"Hide {nutrient.Name} details" : $"Explain {nutrient.Name} {(alert ? "alert" : "check")}");
 
     private async void ReferenceClicked(object? sender, EventArgs e)
     {

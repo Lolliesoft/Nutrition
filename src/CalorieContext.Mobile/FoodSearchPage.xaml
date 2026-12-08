@@ -43,21 +43,31 @@
                     Style="{StaticResource FoodScope}" Clicked="CustomClicked" />
         </Grid>
         <Label Grid.Row="2" x:Name="SearchStatus" Text="Loading foods…" Style="{StaticResource Caption}" />
-        <CollectionView Grid.Row="3" x:Name="Results" SelectionMode="Single" SelectionChanged="FoodSelected">
+        <CollectionView Grid.Row="3" x:Name="Results" SelectionMode="None" ItemsUpdatingScrollMode="KeepScrollOffset">
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="local:FoodSearchResult">
-                    <Border Margin="0,0,0,8" Padding="14,10" StrokeShape="RoundRectangle 12"
+                    <Border Margin="0,0,0,8" Padding="12,4,4,4" StrokeShape="RoundRectangle 12"
                             Stroke="{DynamicResource CardStroke}"
                             BackgroundColor="{DynamicResource CardSurface}">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                            <VerticalStackLayout Spacing="3">
-                                <Label Text="{Binding Name}" FontAttributes="Bold" />
-                                <Label Text="{Binding Portion}" Style="{StaticResource Caption}" />
-                                <Label Text="{Binding Source}" AutomationId="FoodResultSource" FontSize="12"
-                                       TextColor="{DynamicResource Accent}" />
-                            </VerticalStackLayout>
-                            <Label Grid.Column="1" Text="{Binding Energy}" Style="{StaticResource Caption}"
-                                   VerticalOptions="Center" HorizontalTextAlignment="End" MaximumWidthRequest="100" />
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Padding="0,6">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer CommandParameter="{Binding .}" Tapped="FoodTapped" />
+                                </Grid.GestureRecognizers>
+                                <VerticalStackLayout Spacing="3">
+                                    <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                    <Label Text="{Binding Portion}" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding Source}" AutomationId="FoodResultSource" FontSize="12"
+                                           TextColor="{DynamicResource Accent}" />
+                                </VerticalStackLayout>
+                                <Label Grid.Column="1" Text="{Binding Energy}" Style="{StaticResource Caption}"
+                                       VerticalOptions="Center" HorizontalTextAlignment="End" MaximumWidthRequest="100" />
+                            </Grid>
+                            <Button Grid.Column="1" AutomationId="ToggleResultFavorite" Text="{Binding FavoriteStar}"
+                                    IsVisible="{Binding CanFavorite}" CommandParameter="{Binding .}" Clicked="FavoriteClicked"
+                                    SemanticProperties.Description="{Binding FavoriteDescription}" Style="{StaticResource SecondaryButton}"
+                                    WidthRequest="48" MinimumHeightRequest="48" MinimumWidthRequest="0" Padding="0"
+                                    FontSize="23" VerticalOptions="Center" />
                         </Grid>
                     </Border>
                 </DataTemplate>

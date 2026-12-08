@@ -184,6 +184,7 @@ public partial class EntryPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        StartTrackingFooterInsets();
         if (favorite is not { } selection)
             return;
         try

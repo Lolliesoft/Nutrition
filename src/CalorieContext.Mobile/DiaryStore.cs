@@ -15,7 +15,8 @@ internal sealed partial class DiaryStore(string databasePath)
     private const long FoodLibrarySchemaVersion = 9;
     private const long RecipeSchemaVersion = 10;
     private const long JournalSchemaVersion = 11;
-    private const long SchemaVersion = JournalSchemaVersion;
+    private const long HealthScheduleSchemaVersion = 12;
+    private const long SchemaVersion = HealthScheduleSchemaVersion;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
@@ -519,6 +520,8 @@ internal sealed partial class DiaryStore(string databasePath)
             CreateRecipeTables(command);
         if (version < JournalSchemaVersion)
             CreateJournalTables(command);
+        if (version < HealthScheduleSchemaVersion)
+            CreateHealthSchedule(command);
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();

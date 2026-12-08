@@ -3,8 +3,10 @@ namespace CalorieContext.Mobile;
 public partial class DiaryProgressView : ContentView
 {
     private readonly ProgressRing ring = new();
+    private bool showNutrients;
     internal event EventHandler? ProfileRequested;
     internal event EventHandler? NutrientsRequested;
+    internal event EventHandler<bool>? NutritionModeChanged;
 
     public DiaryProgressView()
     {
@@ -46,12 +48,52 @@ public partial class DiaryProgressView : ContentView
         ShowMacro(ProteinTotal, ProteinNote, ProteinBar, ProteinFill, day?.Protein);
         ShowMacro(CarbsTotal, CarbsNote, CarbsBar, CarbsFill, day?.Carbs);
         ShowMacro(FatTotal, FatNote, FatBar, FatFill, day?.Fat);
-        NutrientOptions.IsVisible = day is not null && NutrientsRequested is not null;
+        NutritionTabs.IsVisible = day is not null && NutrientsRequested is not null;
         AdditionalTotals.Totals = day?.ExtraNutrients;
+        EmptyNutrients.IsVisible = day?.ExtraNutrients.Count == 0;
+        UpdateNutritionMode();
     }
 
     private void SetTargetClicked(object? sender, EventArgs e) => ProfileRequested?.Invoke(this, e);
-    private void CustomizeNutrientsClicked(object? sender, EventArgs e) => NutrientsRequested?.Invoke(this, e);
+    private void MacrosClicked(object? sender, EventArgs e) => SetNutritionMode(false);
+    private void NutrientsClicked(object? sender, EventArgs e) => SetNutritionMode(true);
+
+    private void CustomizeNutrientsClicked(object? sender, EventArgs e)
+    {
+        SetNutritionMode(true);
+        NutrientsRequested?.Invoke(this, e);
+    }
+
+    private void SetNutritionMode(bool nutrients)
+    {
+        if (showNutrients == nutrients)
+            return;
+        showNutrients = nutrients;
+        UpdateNutritionMode();
+        NutritionModeChanged?.Invoke(this, nutrients);
+    }
+
+    private void UpdateNutritionMode()
+    {
+        if (!NutritionTabs.IsVisible)
+        {
+            Macros.IsVisible = true;
+            NutrientOptions.IsVisible = false;
+            return;
+        }
+
+        Macros.IsVisible = !showNutrients;
+        NutrientOptions.IsVisible = showNutrients;
+        SetSelected(MacrosButton, !showNutrients);
+        SetSelected(NutrientsButton, showNutrients);
+    }
+
+    private static void SetSelected(Button button, bool selected)
+    {
+        button.SetDynamicResource(BackgroundColorProperty, selected ? "Accent" : "AccentSurface");
+        button.SetDynamicResource(Button.TextColorProperty, selected ? "AccentText" : "Accent");
+        SemanticProperties.SetDescription(button, selected ? $"{button.Text}, selected" : button.Text);
+    }
 
     private static void ShowMacro(Label value, Label note, Grid bar, BoxView fill, DiaryProgress? metric)
     {

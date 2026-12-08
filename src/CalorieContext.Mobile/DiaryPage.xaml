@@ -5,13 +5,15 @@
              x:Class="CalorieContext.Mobile.DiaryPage"
              Title="CalorieContext">
     <NavigationPage.TitleView>
-        <Grid ColumnDefinitions="28,*,44" ColumnSpacing="8" Padding="12,0,0,0"
-              HorizontalOptions="Fill" VerticalOptions="Center">
-            <Image Source="{DynamicResource ToolbarLogo}" Aspect="AspectFit" WidthRequest="28" HeightRequest="28"
-                   VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
-            <Label Grid.Column="1" Text="Calorie Context" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"
-                   TextColor="{DynamicResource ToolbarText}" MaxLines="1" LineBreakMode="TailTruncation" />
-            <Grid Grid.Column="2" HeightRequest="48">
+        <Grid ColumnDefinitions="*,44" HorizontalOptions="Fill" VerticalOptions="Center" SizeChanged="BrandSizeChanged">
+            <Grid x:Name="Brand" Margin="52,0,0,0" ColumnDefinitions="32,Auto" ColumnSpacing="8"
+                  HorizontalOptions="Center" VerticalOptions="Center">
+                <Image Source="{DynamicResource ToolbarLogo}" Aspect="AspectFit" WidthRequest="32" HeightRequest="32"
+                       VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                <Label x:Name="BrandName" Grid.Column="1" Text="Calorie Context" FontSize="22" FontAttributes="Bold" VerticalOptions="Center"
+                       TextColor="{DynamicResource ToolbarText}" MaxLines="1" LineBreakMode="TailTruncation" />
+            </Grid>
+            <Grid Grid.Column="1" HeightRequest="48">
                 <Button AutomationId="OpenDiaryProfile" BackgroundColor="Transparent" Padding="0" MinimumWidthRequest="0"
                         SemanticProperties.Description="Open Profile" Clicked="ProfileClicked" />
                 <local:GlyphView Symbol="Profile" Tint="{DynamicResource ToolbarText}" WidthRequest="24" HeightRequest="24"
@@ -30,6 +32,31 @@
         <ToolbarItem Text="Diary streak" Order="Secondary" Clicked="StreakClicked" />
         <ToolbarItem Text="Intermittent fasting" Order="Secondary" Clicked="FastingClicked" />
     </ContentPage.ToolbarItems>
+    <ContentPage.Resources>
+        <Style x:Key="DiarySectionButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="BackgroundColor" Value="Transparent" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinimumWidthRequest" Value="0" />
+            <Setter Property="MinimumHeightRequest" Value="44" />
+        </Style>
+        <Style x:Key="DiaryAddDisc" TargetType="Border">
+            <Setter Property="WidthRequest" Value="32" />
+            <Setter Property="HeightRequest" Value="32" />
+            <Setter Property="StrokeThickness" Value="0" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 16" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource CardSurface}" />
+            <Setter Property="HorizontalOptions" Value="Center" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+        <Style x:Key="DiaryAddGlyph" TargetType="local:GlyphView">
+            <Setter Property="Symbol" Value="Plus" />
+            <Setter Property="Tint" Value="{DynamicResource WaterAccent}" />
+            <Setter Property="WidthRequest" Value="20" />
+            <Setter Property="HeightRequest" Value="20" />
+            <Setter Property="HorizontalOptions" Value="Center" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+    </ContentPage.Resources>
 
     <Grid RowDefinitions="Auto,*" Padding="20,8,20,8" RowSpacing="10">
         <VerticalStackLayout Spacing="4">
@@ -43,15 +70,38 @@
                     <local:GlyphView Symbol="Streak" Tint="{DynamicResource Accent}" WidthRequest="16" HeightRequest="16"
                                      HorizontalOptions="Start" VerticalOptions="Center" Margin="8,0,0,0" />
                 </Grid>
-                <Button x:Name="NotesButton" Grid.Column="2" Text="Notes" AutomationId="OpenDiaryNotes" Clicked="NotesClicked"
-                        Style="{StaticResource SecondaryButton}" FontSize="13" MinimumHeightRequest="44" Padding="8,0" />
+                <Button x:Name="TodayButton" Grid.Column="2" Text="Today" AutomationId="OpenToday"
+                        FontSize="13" Padding="4,0" Style="{StaticResource SecondaryButton}" Clicked="TodayClicked" IsVisible="False" />
             </Grid>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <Grid ColumnDefinitions="*,*,44" ColumnSpacing="6">
                 <Button x:Name="DateButton" AutomationId="DiaryDate" Clicked="CalendarClicked" HorizontalOptions="Start"
-                        Padding="12,0" Style="{StaticResource SecondaryButton}"
+                        FontSize="13" Padding="8,0" Style="{StaticResource SecondaryButton}"
                         BackgroundColor="{DynamicResource AccentSurface}" />
-                <Button x:Name="TodayButton" Grid.Column="1" Text="Today" AutomationId="OpenToday"
-                        Style="{StaticResource SecondaryButton}" Clicked="TodayClicked" IsVisible="False" />
+                <Grid Grid.Column="1">
+                    <Button x:Name="WaterButton" AutomationId="OpenDiaryWater" Style="{StaticResource SecondaryButton}"
+                            BackgroundColor="{DynamicResource WaterSurface}" MinimumWidthRequest="0" Padding="0" Clicked="WaterClicked" />
+                    <Grid ColumnDefinitions="19,*" ColumnSpacing="4" Padding="5,3" InputTransparent="True"
+                          AutomationProperties.IsInAccessibleTree="False">
+                        <local:GlyphView Symbol="Water" Tint="{DynamicResource WaterAccent}" WidthRequest="19" HeightRequest="19"
+                                         VerticalOptions="Center" />
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                            <Label x:Name="WaterTotal" AutomationId="DiaryWaterTotal" FontSize="12"
+                                   TextColor="{DynamicResource WaterAccent}" FontAttributes="Bold" />
+                            <ProgressBar x:Name="WaterMeter" HeightRequest="4" Margin="0,0,2,0"
+                                         ProgressColor="{DynamicResource WaterAccent}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Grid>
+                <Grid Grid.Column="2">
+                    <Button x:Name="NotesButton" AutomationId="OpenDiaryNotes" Clicked="NotesClicked"
+                            Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"
+                            MinimumWidthRequest="0" Padding="0" />
+                    <local:GlyphView Symbol="Notes" Tint="{DynamicResource Accent}" WidthRequest="21" HeightRequest="21"
+                                     HorizontalOptions="Center" VerticalOptions="Center" />
+                    <BoxView x:Name="NoteDot" WidthRequest="7" HeightRequest="7" CornerRadius="4" IsVisible="False"
+                             Color="{DynamicResource Accent}" HorizontalOptions="End" VerticalOptions="Start"
+                             Margin="0,8,8,0" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
+                </Grid>
             </Grid>
         </VerticalStackLayout>
 
@@ -59,58 +109,50 @@
             <CollectionView.Header>
                 <VerticalStackLayout Spacing="10" Margin="0,0,0,4">
                     <local:DiaryProgressView x:Name="Progress" />
-                    <Border x:Name="WaterCard" IsVisible="False" Padding="12,4" StrokeShape="RoundRectangle 14"
-                            StrokeThickness="0" BackgroundColor="{DynamicResource WaterSurface}">
-                        <Grid MinimumHeightRequest="52">
-                            <Button AutomationId="OpenDiaryWater" Clicked="WaterClicked" BackgroundColor="Transparent"
-                                    Padding="0" SemanticProperties.Description="Log water" />
-                            <Grid ColumnDefinitions="36,*,28" ColumnSpacing="10" InputTransparent="True">
-                                <Border WidthRequest="34" HeightRequest="34" StrokeThickness="0" StrokeShape="RoundRectangle 9"
-                                        VerticalOptions="Center" BackgroundColor="{DynamicResource CardSurface}">
-                                    <local:GlyphView Symbol="Water" Tint="{DynamicResource WaterAccent}" WidthRequest="21" HeightRequest="21"
-                                                     HorizontalOptions="Center" VerticalOptions="Center" />
-                                </Border>
-                                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
-                                    <Label Text="Water" FontAttributes="Bold" />
-                                    <Label x:Name="WaterTotal" AutomationId="DiaryWaterTotal" Style="{StaticResource Caption}" />
-                                </VerticalStackLayout>
-                                <Label Grid.Column="2" Text="+" TextColor="{DynamicResource WaterAccent}" FontSize="24"
-                                       HorizontalOptions="Center" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
-                            </Grid>
-                        </Grid>
-                    </Border>
                     <local:FastingTimerView x:Name="FastingTimer" />
                     <Label x:Name="DiaryStatus" Style="{StaticResource Caption}" IsVisible="False" />
                 </VerticalStackLayout>
             </CollectionView.Header>
             <CollectionView.GroupHeaderTemplate>
-                <DataTemplate x:DataType="local:DiaryMeal">
-                    <Border Margin="0,8,0,2" Padding="14,6,8,6" StrokeShape="RoundRectangle 14"
-                            Stroke="{DynamicResource CardStroke}"
-                            BackgroundColor="{DynamicResource CardSurface}">
-                        <VerticalStackLayout Spacing="6">
-                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
-                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                                    <Label Text="{Binding Name}" FontSize="18" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
-                                    <Label Text="{Binding Energy}" Style="{StaticResource Caption}" IsVisible="{Binding HasEntries}" />
-                                </VerticalStackLayout>
-                                <Button Grid.Column="1" Text="Save" Style="{StaticResource SecondaryButton}" Padding="8,0"
-                                        IsVisible="{Binding HasEntries}" AutomationId="SaveDiaryMeal"
-                                        SemanticProperties.Description="{Binding SaveDescription}"
-                                        CommandParameter="{Binding Name}" Clicked="SaveMealClicked" />
-                                <Button Grid.Column="2" Text="+ Add" Style="{StaticResource SecondaryButton}" Padding="8,0"
-                                        AutomationId="AddMealFood" SemanticProperties.Description="{Binding AddDescription}"
-                                        CommandParameter="{Binding Name}" Clicked="AddMealFoodClicked" />
+                <DataTemplate x:DataType="local:DiaryMealGroup">
+                    <VerticalStackLayout Margin="0,8,0,0">
+                        <Border Padding="4" StrokeShape="RoundRectangle 14" StrokeThickness="0" BackgroundColor="{DynamicResource WaterSurface}">
+                            <Grid ColumnDefinitions="44,*" ColumnSpacing="3">
+                                <Grid>
+                                    <Border Style="{StaticResource DiaryAddDisc}" />
+                                    <Button Style="{StaticResource DiarySectionButton}" AutomationId="AddMealFood"
+                                            SemanticProperties.Description="{Binding AddDescription}"
+                                            CommandParameter="{Binding Name}" Clicked="AddMealFoodClicked" />
+                                    <local:GlyphView Style="{StaticResource DiaryAddGlyph}" />
+                                </Grid>
+                                <Grid Grid.Column="1">
+                                    <Button Style="{StaticResource DiarySectionButton}" AutomationId="ToggleDiaryMeal"
+                                            SemanticProperties.Description="{Binding ToggleDescription}" CommandParameter="{Binding .}"
+                                            Clicked="MealToggleClicked" />
+                                    <Grid ColumnDefinitions="*,Auto,24" ColumnSpacing="5" InputTransparent="True" Padding="0,0,4,0">
+                                        <Label Text="{Binding Name}" FontSize="17" FontAttributes="Bold" VerticalOptions="Center"
+                                               SemanticProperties.HeadingLevel="Level2" />
+                                        <Label Grid.Column="1" Text="{Binding Energy}" Style="{StaticResource Caption}"
+                                               VerticalOptions="Center" IsVisible="{Binding HasEntries}" />
+                                        <local:GlyphView Grid.Column="2" Symbol="{Binding Chevron}" Tint="{DynamicResource WaterAccent}"
+                                                         WidthRequest="20" HeightRequest="20" VerticalOptions="Center" />
+                                    </Grid>
+                                </Grid>
                             </Grid>
-                            <local:DiaryTotalsRow Totals="{Binding Macros}" Margin="0,0,6,0" />
-                            <local:DiaryTotalsRow Totals="{Binding ExtraNutrients}" Margin="0,0,6,2" />
-                        </VerticalStackLayout>
-                    </Border>
+                        </Border>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" Padding="12,2,5,2" IsVisible="{Binding CanSave}"
+                              BackgroundColor="{DynamicResource CardSurface}">
+                            <local:DiaryTotalsRow Totals="{Binding Totals}" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Text="Save" Style="{StaticResource SecondaryButton}" Padding="6,0"
+                                    AutomationId="SaveDiaryMeal" SemanticProperties.Description="{Binding SaveDescription}"
+                                    CommandParameter="{Binding Name}" Clicked="SaveMealClicked" />
+                        </Grid>
+                    </VerticalStackLayout>
                 </DataTemplate>
             </CollectionView.GroupHeaderTemplate>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="local:DiaryEntry">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Padding="14,9">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Padding="14,9" BackgroundColor="{DynamicResource CardSurface}">
                         <Grid.GestureRecognizers>
                             <TapGestureRecognizer Tapped="EditTapped" />
                         </Grid.GestureRecognizers>
@@ -123,17 +165,31 @@
                 </DataTemplate>
             </CollectionView.ItemTemplate>
             <CollectionView.Footer>
-                <Border x:Name="MedicationSection" AutomationId="DiaryMedicationSection" Margin="0,10,0,4" Padding="14,6,10,8"
-                        StrokeShape="RoundRectangle 14" Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}"
-                        IsVisible="False">
-                    <VerticalStackLayout Spacing="3">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                            <Label Text="Medications &amp; supplements" FontAttributes="Bold" FontSize="18" VerticalOptions="Center"
-                                   SemanticProperties.HeadingLevel="Level2" />
-                            <Button Text="+ Log" Grid.Column="1" Style="{StaticResource SecondaryButton}" Padding="5,0"
-                                    AutomationId="OpenMedicationTracker" Clicked="MedicationTrackerClicked"
-                                    SemanticProperties.Description="Log medications or supplements" />
+                <VerticalStackLayout x:Name="MedicationSection" AutomationId="DiaryMedicationSection" Margin="0,8,0,4" IsVisible="False">
+                    <Border Padding="4" StrokeShape="RoundRectangle 14" StrokeThickness="0" BackgroundColor="{DynamicResource WaterSurface}">
+                        <Grid ColumnDefinitions="44,*" ColumnSpacing="3">
+                            <Grid>
+                                <Border Style="{StaticResource DiaryAddDisc}" />
+                                <Button Style="{StaticResource DiarySectionButton}" AutomationId="OpenMedicationTracker"
+                                        Clicked="MedicationTrackerClicked" SemanticProperties.Description="Log medications or supplements" />
+                                <local:GlyphView Style="{StaticResource DiaryAddGlyph}" />
+                            </Grid>
+                            <Grid Grid.Column="1">
+                                <Button x:Name="ToggleMedications" Style="{StaticResource DiarySectionButton}"
+                                        AutomationId="ToggleDiaryMedications" Clicked="MedicationToggleClicked" />
+                                <Grid ColumnDefinitions="*,Auto,24" ColumnSpacing="5" InputTransparent="True" Padding="0,0,4,0">
+                                    <Label Text="Medications &amp; supplements" FontAttributes="Bold" FontSize="16" VerticalOptions="Center"
+                                           SemanticProperties.HeadingLevel="Level2" />
+                                    <Label x:Name="MedicationCount" Grid.Column="1" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                                    <local:GlyphView x:Name="MedicationChevron" Grid.Column="2" Symbol="ChevronDown"
+                                                     Tint="{DynamicResource WaterAccent}" WidthRequest="20" HeightRequest="20"
+                                                     VerticalOptions="Center" />
+                                </Grid>
+                            </Grid>
                         </Grid>
+                    </Border>
+                    <VerticalStackLayout x:Name="MedicationBody" Padding="12,6" Spacing="3" IsVisible="False"
+                                         BackgroundColor="{DynamicResource CardSurface}">
                         <Label x:Name="EmptyMedicationLog" Text="No items logged." Style="{StaticResource Caption}" />
                         <VerticalStackLayout x:Name="MedicationRows" Spacing="2">
                             <BindableLayout.ItemTemplate>
@@ -151,7 +207,7 @@
                             </BindableLayout.ItemTemplate>
                         </VerticalStackLayout>
                     </VerticalStackLayout>
-                </Border>
+                </VerticalStackLayout>
             </CollectionView.Footer>
         </CollectionView>
     </Grid>

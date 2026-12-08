@@ -9,7 +9,12 @@ public partial class PackageLabelCheckView : ContentView
         this.check = check;
         InitializeComponent();
         CheckName.Text = food is null ? check.Name : $"{food} · {check.Name}";
-        Summary.Text = check.Summary;
+        Summary.Text = check.IsAlert ? $"Alert · {check.Summary}" : check.Summary;
+        if (check.IsAlert)
+        {
+            CheckGlyph.Symbol = AppGlyph.Alert;
+            CheckGlyph.SetDynamicResource(GlyphView.TintProperty, "HealthAlert");
+        }
         Summary.AutomationId = $"{check.Name}LabelCheckSummary";
         Evidence.Text = check.Reason;
         LabelSource.Text = review.Source;
@@ -30,7 +35,7 @@ public partial class PackageLabelCheckView : ContentView
 
     private void SetWhyDescription() => SemanticProperties.SetDescription(WhyButton, Details.IsVisible
         ? $"Hide {check.Name.ToLowerInvariant()} check details"
-        : $"Explain {check.Name.ToLowerInvariant()} check");
+        : $"Explain {check.Name.ToLowerInvariant()} {(check.IsAlert ? "alert" : "check")}");
 
     private async void ReferenceClicked(object? sender, EventArgs e)
     {

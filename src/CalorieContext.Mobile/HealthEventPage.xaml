@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.HealthEventPage" Title="Add event">
+    <Grid RowDefinitions="*,Auto" Padding="20,12" RowSpacing="8">
+        <ScrollView>
+            <VerticalStackLayout Spacing="14">
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="Title" Style="{StaticResource Caption}" />
+                    <Entry x:Name="EventTitle" AutomationId="HealthEventTitle" SemanticProperties.Description="Event title"
+                           MinimumHeightRequest="44" ReturnType="Done" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="Type" Style="{StaticResource Caption}" />
+                    <Picker x:Name="EventKind" AutomationId="HealthEventKind" SemanticProperties.Description="Event type"
+                            MinimumHeightRequest="44" />
+                </VerticalStackLayout>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="Date" Style="{StaticResource Caption}" />
+                        <DatePicker x:Name="EventDate" AutomationId="HealthEventDate" SemanticProperties.Description="Event date"
+                                    MinimumHeightRequest="44" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout x:Name="TimeField" Grid.Column="1" Spacing="2">
+                        <Label Text="Time" Style="{StaticResource Caption}" />
+                        <TimePicker x:Name="StartTime" AutomationId="HealthEventTime" SemanticProperties.Description="Event time"
+                                    MinimumHeightRequest="44" />
+                    </VerticalStackLayout>
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Text="All day" VerticalOptions="Center" />
+                    <Switch x:Name="AllDay" Grid.Column="1" AutomationId="HealthEventAllDay"
+                            SemanticProperties.Description="All-day event" Toggled="AllDayToggled" />
+                </Grid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="Repeat" Style="{StaticResource Caption}" />
+                        <Picker x:Name="Repeat" AutomationId="HealthEventRepeat" SemanticProperties.Description="Repeat"
+                                MinimumHeightRequest="44" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="2">
+                        <Label Text="Reminder" Style="{StaticResource Caption}" />
+                        <Picker x:Name="Reminder" AutomationId="HealthEventReminder" SemanticProperties.Description="Reminder"
+                                MinimumHeightRequest="44" SelectedIndexChanged="ReminderChanged" />
+                    </VerticalStackLayout>
+                </Grid>
+                <Label x:Name="ReminderNote" Text="Android may deliver reminders later than the selected time."
+                       IsVisible="False" Style="{StaticResource Caption}" />
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="Location (optional)" Style="{StaticResource Caption}" />
+                    <Entry x:Name="Location" AutomationId="HealthEventLocation" SemanticProperties.Description="Event location"
+                           MinimumHeightRequest="44" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="Notes (optional)" Style="{StaticResource Caption}" />
+                    <Editor x:Name="Notes" AutomationId="HealthEventNotes" SemanticProperties.Description="Event notes"
+                            MinimumHeightRequest="80" AutoSize="TextChanges" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="1" Spacing="4">
+            <Label x:Name="EventError" AutomationId="HealthEventError" TextColor="{DynamicResource HealthAlert}" IsVisible="False" />
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Button x:Name="DeleteEvent" Text="Delete" AutomationId="DeleteHealthEvent" Clicked="DeleteClicked"
+                        IsVisible="False" Style="{StaticResource SecondaryButton}" />
+                <Button x:Name="SaveEvent" Grid.Column="1" Text="Save event" AutomationId="SaveHealthEvent" Clicked="SaveClicked" />
+            </Grid>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

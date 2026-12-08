@@ -22,6 +22,16 @@
         <ScrollView Grid.Row="1">
             <VerticalStackLayout Spacing="12">
                 <Label x:Name="Status" Text="Loading health summary…" Style="{StaticResource Caption}" />
+                <Border Style="{StaticResource HealthCard}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                            <Label Text="Health Schedule" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label Text="Appointments, labs, follow-ups, and refills" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="Open" AutomationId="OpenHealthSchedule" Clicked="ScheduleClicked"
+                                Style="{StaticResource SecondaryButton}" SemanticProperties.Description="Open Health Schedule" />
+                    </Grid>
+                </Border>
                 <Border x:Name="SummaryCard" Style="{StaticResource HealthCard}" IsVisible="False">
                     <VerticalStackLayout Spacing="8">
                         <Label Text="Nutrient intake" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
