@@ -54,9 +54,11 @@ internal static class HealthSchedule
 
     internal static TimeZoneInfo? Zone(string id, TimeZoneInfo local)
     {
-        if (id.Length == 0) return local;
+        if (id.Length == 0 || id.Equals(local.Id, StringComparison.OrdinalIgnoreCase)) return local;
         if (id.Equals("UTC", StringComparison.OrdinalIgnoreCase)) return TimeZoneInfo.Utc;
         if (TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone)) return zone;
+        if (TimeZoneInfo.TryConvertWindowsIdToIanaId(id, out var ianaId) &&
+            TimeZoneInfo.TryFindSystemTimeZoneById(ianaId, out zone)) return zone;
         return TimeZoneInfo.TryConvertIanaIdToWindowsId(id, out var windowsId) &&
             TimeZoneInfo.TryFindSystemTimeZoneById(windowsId, out zone) ? zone : null;
     }

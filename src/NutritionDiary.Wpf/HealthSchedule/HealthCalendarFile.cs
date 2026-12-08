@@ -257,25 +257,8 @@ internal static class HealthCalendarFile
 
     internal static void Write(TextWriter writer, IEnumerable<HealthOccurrence> events, DateTimeOffset now)
     {
-        void Line(string value)
-        {
-            int length = 0;
-            foreach (var rune in value.EnumerateRunes())
-            {
-                if (length + rune.Utf8SequenceLength > 75)
-                {
-                    writer.Write("\r\n ");
-                    length = 1;
-                }
-                writer.Write(rune.ToString());
-                length += rune.Utf8SequenceLength;
-            }
-            writer.Write("\r\n");
-        }
-
-        Line("BEGIN:VCALENDAR");
-        Line("VERSION:2.0");
-        Line("PRODID:-//CalorieContext//Health Schedule//EN");
+        var calendar = new CalendarWriter(writer);
+        calendar.Begin();
         foreach (var row in events)
         {
             var item = row.Event;
@@ -283,20 +266,178 @@ internal static class HealthCalendarFile
             string uid = repeated
                 ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(item.Uid + "|" + row.Key))) + OccurrenceUidSuffix
                 : item.Uid;
-            Line("BEGIN:VEVENT");
-            Line($"UID:{Escape(uid)}");
-            if (repeated) Line($"{SeriesUid}:{Escape(item.Uid)}");
-            Line($"DTSTAMP:{Utc(now)}");
+            calendar.BeginEvent(uid, now, repeated ? item.Uid : null);
             if (item.AllDay)
             {
-                Line($"DTSTART;VALUE=DATE:{row.LocalStart.ToString(DayFormat, CultureInfo.InvariantCulture)}");
-                Line($"DTEND;VALUE=DATE:{row.LocalEnd.ToString(DayFormat, CultureInfo.InvariantCulture)}");
+                calendar.Line($"DTSTART;VALUE=DATE:{Day(row.LocalStart)}");
+                calendar.Line($"DTEND;VALUE=DATE:{Day(row.LocalEnd)}");
             }
             else
             {
-                Line($"DTSTART:{Utc(row.StartAt)}");
-                if (row.EndAt > row.StartAt) Line($"DTEND:{Utc(row.EndAt)}");
+                calendar.Line($"DTSTART:{Utc(row.StartAt)}");
+                if (row.EndAt > row.StartAt) calendar.Line($"DTEND:{Utc(row.EndAt)}");
             }
+            calendar.EndEvent(item);
+        }
+        calendar.Line("END:VCALENDAR");
+    }
+
+    internal static void WriteSchedule(TextWriter writer, IEnumerable<HealthEvent> events, TimeZoneInfo local, DateTimeOffset now)
+    {
+        var schedule = events.Select(item =>
+        {
+            var zone = item.AllDay ? TimeZoneInfo.Utc : HealthSchedule.Zone(item.ZoneId, local)
+                ?? throw new InvalidDataException("An event uses a time zone that is unavailable.");
+            var id = TimeZoneInfo.TryConvertWindowsIdToIanaId(zone.Id, out var ianaId) ? ianaId : zone.Id;
+            return (Item: item, Zone: zone, Id: zone.Equals(TimeZoneInfo.Utc) ? "UTC" : id);
+        }).ToArray();
+        var calendar = new CalendarWriter(writer);
+        calendar.Begin();
+        foreach (var group in schedule.Where(row => row.Id != "UTC").GroupBy(row => row.Id, StringComparer.Ordinal))
+            WriteTimeZone(calendar, group.Key, group.First().Zone, group.Select(row => row.Item).ToArray(), now);
+
+        foreach (var (item, zone, id) in schedule)
+        {
+            calendar.BeginEvent(item.Uid, now);
+            if (item.AllDay)
+            {
+                calendar.Line($"DTSTART;VALUE=DATE:{Day(item.Start)}");
+                calendar.Line($"DTEND;VALUE=DATE:{Day(item.End)}");
+            }
+            else
+            {
+                calendar.Line(id == "UTC" ? $"DTSTART:{Clock(item.Start)}Z" : $"DTSTART;TZID=\"{id}\":{Clock(item.Start)}");
+                if (item.End > item.Start)
+                    calendar.Line(id == "UTC" ? $"DTEND:{Clock(item.End)}Z" : $"DTEND;TZID=\"{id}\":{Clock(item.End)}");
+            }
+            if (item.Repeat is { Frequency: not HealthRepeat.None } repeat)
+            {
+                string rule = $"FREQ={repeat.Frequency.ToString().ToUpperInvariant()}";
+                if (repeat.Interval > 1) rule += $";INTERVAL={repeat.Interval.ToString(CultureInfo.InvariantCulture)}";
+                if (repeat.Count is int count) rule += $";COUNT={count.ToString(CultureInfo.InvariantCulture)}";
+                if (repeat.Until is DateTime until)
+                    rule += $";UNTIL={(item.AllDay ? Day(until) : Utc(HealthSchedule.Moment(until, zone)
+                        ?? throw new InvalidDataException("A repeat rule ends at an invalid local time.")))}";
+                calendar.Line($"RRULE:{rule}");
+            }
+            calendar.EndEvent(item);
+        }
+        calendar.Line("END:VCALENDAR");
+    }
+
+    private static void WriteTimeZone(CalendarWriter calendar, string id, TimeZoneInfo zone,
+        IReadOnlyList<HealthEvent> items, DateTimeOffset now)
+    {
+        if (id.Any(character => char.IsControl(character) || character == '"'))
+            throw new InvalidDataException("An event uses an invalid time zone identifier.");
+        calendar.Line("BEGIN:VTIMEZONE");
+        calendar.Line($"TZID:{Escape(id)}");
+
+        var rules = zone.GetAdjustmentRules();
+        var firstYear = Math.Max(1, items.Min(item => item.Start.Year) - 1);
+        int lastYear = items.Max(item => Math.Max(item.End.Year, item.Repeat.Until?.Year ?? item.End.Year));
+        bool anyRepeats = items.Any(item => item.Repeat.Frequency != HealthRepeat.None);
+        if (anyRepeats && rules.Length > 0)
+        {
+            var lastRule = rules[^1];
+            int lastRuleYear = lastRule.DateEnd.Year == 9999 ? lastRule.DateStart.Year : lastRule.DateEnd.Year;
+            lastYear = Math.Max(lastYear, Math.Max(now.Year, lastRuleYear) + 1);
+        }
+
+        var first = new DateTimeOffset(firstYear, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var through = lastYear >= 9999 ? DateTimeOffset.MaxValue
+            : new DateTimeOffset(lastYear + 1, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        TimeSpan offset = zone.GetUtcOffset(first);
+        WriteObservance(calendar, TimeZoneInfo.ConvertTime(first, zone).DateTime, offset, offset,
+            zone.IsDaylightSavingTime(first));
+        if (rules.Length > 0)
+        {
+            // Record offset changes from the system's time zone data, including historic base-offset changes.
+            for (var day = first; day < through;)
+            {
+                var next = through - day > TimeSpan.FromDays(1) ? day.AddDays(1) : through;
+                var nextOffset = zone.GetUtcOffset(next);
+                if (offset != nextOffset)
+                {
+                    long before = day.ToUnixTimeSeconds(), after = next.ToUnixTimeSeconds();
+                    while (after - before > 1)
+                    {
+                        long middle = before + (after - before) / 2;
+                        if (zone.GetUtcOffset(DateTimeOffset.FromUnixTimeSeconds(middle)) == offset) before = middle;
+                        else after = middle;
+                    }
+                    var change = DateTimeOffset.FromUnixTimeSeconds(after);
+                    WriteObservance(calendar, TimeZoneInfo.ConvertTime(change.AddSeconds(-1), zone).DateTime.AddSeconds(1),
+                        offset, nextOffset, zone.IsDaylightSavingTime(change));
+                    offset = nextOffset;
+                }
+                day = next;
+            }
+            if (anyRepeats && lastYear < 9999 && rules[^1] is { DaylightDelta: var delta } rule &&
+                delta != TimeSpan.Zero && rule.DateEnd.Year == 9999)
+            {
+                var standard = zone.BaseUtcOffset + rule.BaseUtcOffsetDelta;
+                WriteAnnualChange(rule.DaylightTransitionStart, standard, standard + delta, true);
+                WriteAnnualChange(rule.DaylightTransitionEnd, standard + delta, standard, false);
+            }
+        }
+        calendar.Line("END:VTIMEZONE");
+
+        void WriteAnnualChange(TimeZoneInfo.TransitionTime transition, TimeSpan from, TimeSpan to, bool daylight)
+        {
+            int year = lastYear + 1;
+            var monthStart = new DateTime(year, transition.Month, 1);
+            int daysInMonth = DateTime.DaysInMonth(year, transition.Month);
+            int day = transition.Day;
+            string pattern = $"BYMONTHDAY={day.ToString(CultureInfo.InvariantCulture)}";
+            if (!transition.IsFixedDateRule)
+            {
+                day = 1 + ((int)transition.DayOfWeek - (int)monthStart.DayOfWeek + 7) % 7 + 7 * (transition.Week - 1);
+                if (day > daysInMonth) day -= 7;
+                int week = transition.Week == 5 ? -1 : transition.Week;
+                pattern = $"BYDAY={week.ToString(CultureInfo.InvariantCulture)}{transition.DayOfWeek.ToString()[..2].ToUpperInvariant()}";
+            }
+            var start = monthStart.AddDays(Math.Min(day, daysInMonth) - 1).Add(transition.TimeOfDay.TimeOfDay);
+            if (start.Year < 2 || start.Year >= 9999) return;
+            var moment = new DateTimeOffset(start, from);
+            if (moment <= through || zone.GetUtcOffset(moment.AddSeconds(-1)) != from ||
+                zone.GetUtcOffset(moment.AddSeconds(1)) != to) return;
+            WriteObservance(calendar, start, from, to, daylight,
+                $"FREQ=YEARLY;BYMONTH={transition.Month.ToString(CultureInfo.InvariantCulture)};{pattern}");
+        }
+    }
+
+    private static void WriteObservance(CalendarWriter calendar, DateTime start, TimeSpan from, TimeSpan to, bool daylight,
+        string? rule = null)
+    {
+        string name = daylight ? "DAYLIGHT" : "STANDARD";
+        calendar.Line($"BEGIN:{name}");
+        calendar.Line($"DTSTART:{Clock(start)}");
+        calendar.Line($"TZOFFSETFROM:{Offset(from)}");
+        calendar.Line($"TZOFFSETTO:{Offset(to)}");
+        if (rule is not null) calendar.Line($"RRULE:{rule}");
+        calendar.Line($"END:{name}");
+    }
+
+    private sealed class CalendarWriter(TextWriter writer)
+    {
+        internal void Begin()
+        {
+            Line("BEGIN:VCALENDAR");
+            Line("VERSION:2.0");
+            Line("PRODID:-//CalorieContext//Health Schedule//EN");
+        }
+
+        internal void BeginEvent(string uid, DateTimeOffset now, string? seriesUid = null)
+        {
+            Line("BEGIN:VEVENT");
+            Line($"UID:{Escape(uid)}");
+            if (seriesUid is not null) Line($"{SeriesUid}:{Escape(seriesUid)}");
+            Line($"DTSTAMP:{Utc(now)}");
+        }
+
+        internal void EndEvent(HealthEvent item)
+        {
             Line("CLASS:PRIVATE");
             Line($"SUMMARY:{Escape(item.Title)}");
             Line($"CATEGORIES:{Escape(HealthSchedule.KindLabel(item.Kind))}");
@@ -311,10 +452,28 @@ internal static class HealthCalendarFile
             }
             Line("END:VEVENT");
         }
-        Line("END:VCALENDAR");
+
+        internal void Line(string value)
+        {
+            int length = 0;
+            foreach (var rune in value.EnumerateRunes())
+            {
+                if (length + rune.Utf8SequenceLength > 75)
+                {
+                    writer.Write("\r\n ");
+                    length = 1;
+                }
+                writer.Write(rune.ToString());
+                length += rune.Utf8SequenceLength;
+            }
+            writer.Write("\r\n");
+        }
     }
 
-    private static string Utc(DateTimeOffset value) => value.UtcDateTime.ToString(TimeFormat, CultureInfo.InvariantCulture) + "Z";
+    private static string Offset(TimeSpan value) => (value < TimeSpan.Zero ? "-" : "+") + value.Duration().ToString(@"hh\mm", CultureInfo.InvariantCulture);
+    private static string Day(DateTime value) => value.ToString(DayFormat, CultureInfo.InvariantCulture);
+    private static string Clock(DateTime value) => value.ToString(TimeFormat, CultureInfo.InvariantCulture);
+    private static string Utc(DateTimeOffset value) => Clock(value.UtcDateTime) + "Z";
     private static string Escape(string value) => value.Replace("\\", "\\\\").Replace("\r\n", "\\n").Replace("\r", "\\n")
         .Replace("\n", "\\n").Replace(",", "\\,").Replace(";", "\\;");
 
