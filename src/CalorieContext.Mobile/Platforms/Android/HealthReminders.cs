@@ -74,12 +74,17 @@ internal static class HealthReminders
         var now = DateTimeOffset.UtcNow;
         long nowMillis = now.ToUnixTimeMilliseconds();
         long previouslyScheduled = Preferences.Default.Get(NextReminder, 0L);
+        long earliestPending = previouslyScheduled > 0
+            ? Math.Max(previouslyScheduled, now.AddDays(-HealthSchedule.ReminderHistoryDays).ToUnixTimeMilliseconds()) : 0;
+        // A queued alarm can arrive after a short event has ended, including after a restart.
+        var scanFrom = earliestPending > 0 && earliestPending <= nowMillis
+            ? DateTimeOffset.FromUnixTimeMilliseconds(earliestPending) : now;
         long next = long.MaxValue;
         foreach (var item in App.OpenDiary(context).ReadHealthEvents())
         {
             if (item.ReminderMinutes is not int minutes)
                 continue;
-            foreach (var occurrence in HealthScheduleAgenda.OccurrencesAhead(item, now, local))
+            foreach (var occurrence in HealthScheduleAgenda.OccurrencesAhead(item, scanFrom, local, includeEndingAtStart: true))
             {
                 long due = occurrence.StartAt.ToUnixTimeMilliseconds() - minutes * 60_000L;
                 if (due > nowMillis)
@@ -87,7 +92,7 @@ internal static class HealthReminders
                     next = Math.Min(next, due);
                     break;
                 }
-                if (previouslyScheduled > 0 && due >= previouslyScheduled)
+                if (earliestPending > 0 && due >= earliestPending)
                     Notify(context, occurrence);
             }
         }

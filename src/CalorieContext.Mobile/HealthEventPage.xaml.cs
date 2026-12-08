@@ -7,25 +7,31 @@ public partial class HealthEventPage : ContentPage
 {
     private static readonly HealthEventKind[] EventKinds = Enum.GetValues<HealthEventKind>();
     private static readonly HealthRepeat[] RepeatOptions = Enum.GetValues<HealthRepeat>();
-    private static readonly int?[] ReminderOptions = [null, 0, 15, 60, 1440];
+    private static readonly int?[] DefaultReminderOptions = [null, 0, 15, 60, 1440];
     private readonly DiaryStore diary;
     private readonly HealthEvent? item;
+    private readonly int?[] reminderOptions;
     private bool saving;
 
     internal HealthEventPage(DiaryStore diary, HealthEvent? item)
     {
         this.diary = diary;
         this.item = item;
+        reminderOptions = DefaultReminderOptions.Append(item?.ReminderMinutes).Distinct().Order().ToArray();
         InitializeComponent();
         EventTitle.MaxLength = DiaryStore.HealthEventTitleLimit;
         Location.MaxLength = DiaryStore.HealthEventLocationLimit;
         Notes.MaxLength = DiaryStore.HealthEventNotesLimit;
         EventKind.ItemsSource = EventKinds.Select(HealthSchedule.KindLabel).ToArray();
         Repeat.ItemsSource = RepeatOptions.Select(value => value == HealthRepeat.None ? "Does not repeat" : value.ToString()).ToArray();
-        Reminder.ItemsSource = ReminderOptions.Select(HealthScheduleAgenda.ReminderLabel).ToArray();
+        Reminder.ItemsSource = reminderOptions.Select(HealthScheduleAgenda.ReminderLabel).ToArray();
         EventKind.SelectedIndex = Array.IndexOf(EventKinds, item?.Kind ?? HealthEventKind.Appointment);
         Repeat.SelectedIndex = Array.IndexOf(RepeatOptions, item?.Repeat.Frequency ?? HealthRepeat.None);
-        Reminder.SelectedIndex = Math.Max(0, Array.IndexOf(ReminderOptions, item?.ReminderMinutes));
+        Reminder.SelectedIndex = Array.IndexOf(reminderOptions, item?.ReminderMinutes);
+        if (item is not null && item.Start.Date < EventDate.MinimumDate)
+            EventDate.MinimumDate = item.Start.Date;
+        if (item is not null && item.Start.Date > EventDate.MaximumDate)
+            EventDate.MaximumDate = item.Start.Date;
         EventDate.Date = item?.Start.Date ?? DateTime.Today;
         var nextHour = DateTime.Now.AddHours(1);
         StartTime.Time = item?.Start.TimeOfDay ?? TimeSpan.FromHours(nextHour.Hour);
@@ -63,8 +69,11 @@ public partial class HealthEventPage : ContentPage
         }
         bool allDay = AllDay.IsToggled;
         var start = date.Date.Add(allDay ? TimeSpan.Zero : StartTime.Time.GetValueOrDefault());
+        var duration = item is not null && item.AllDay == allDay
+            ? item.End - item.Start : TimeSpan.FromHours(allDay ? 24 : 1);
         string zoneId = item?.ZoneId ?? TimeZoneInfo.Local.Id;
-        if (HealthSchedule.Zone(zoneId, TimeZoneInfo.Local) is not { } zone || HealthSchedule.Moment(start, zone) is null)
+        if (start.Ticks > DateTime.MaxValue.Ticks - duration.Ticks ||
+            HealthSchedule.Zone(zoneId, TimeZoneInfo.Local) is not { } zone || HealthSchedule.Moment(start, zone) is null)
         {
             ShowError("Choose a time that exists in the event’s time zone.");
             return;
@@ -72,9 +81,14 @@ public partial class HealthEventPage : ContentPage
 
         var frequency = RepeatOptions[Repeat.SelectedIndex];
         var rule = item is not null && item.Repeat.Frequency == frequency ? item.Repeat : new HealthRepeatRule(frequency);
+        if (rule.Until < start)
+        {
+            ShowError("Choose a start within the saved repeat dates.");
+            return;
+        }
         var scheduled = new HealthEvent(item?.Id ?? 0, item?.Revision ?? 0, item?.Uid ?? Guid.NewGuid().ToString("N"),
-            EventTitle.Text, EventKinds[EventKind.SelectedIndex], start, start.AddHours(allDay ? 24 : 1),
-            allDay, zoneId, Location.Text ?? "", Notes.Text ?? "", rule, ReminderOptions[Reminder.SelectedIndex], LabResultId: null);
+            EventTitle.Text, EventKinds[EventKind.SelectedIndex], start, start.Add(duration),
+            allDay, zoneId, Location.Text ?? "", Notes.Text ?? "", rule, reminderOptions[Reminder.SelectedIndex], LabResultId: null);
         SetSaving(true);
         try
         {

@@ -3,6 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.HealthSchedulePage" Title="Health Schedule">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Import calendar…" Order="Secondary" Clicked="ImportCalendarClicked" />
+        <ToolbarItem Text="Export schedule…" Order="Secondary" Clicked="ExportCalendarClicked" />
+    </ContentPage.ToolbarItems>
     <Grid RowDefinitions="Auto,*,Auto" Padding="20,12" RowSpacing="10">
         <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
             <Button x:Name="UpcomingButton" Text="Upcoming" AutomationId="UpcomingHealthEvents" Clicked="UpcomingClicked" />

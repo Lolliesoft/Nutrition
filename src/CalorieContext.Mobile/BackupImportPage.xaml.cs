@@ -65,7 +65,7 @@ public partial class BackupImportPage : ContentPage
 
     private static (string Name, WindowsBackup Contents) ReadBackup(AndroidUri document, string cache)
     {
-        var (name, contents) = AndroidBackupDocument.Open(document);
+        var (name, contents) = AndroidFileDocument.Open(document);
         using var stream = contents;
         return (name, WindowsBackupReader.Read(stream, cache));
     }

@@ -16,14 +16,14 @@ public sealed class MainActivity : MauiAppCompatActivity
     private const string ActivityName = "com.lolliesoft.caloriecontext.MainActivity";
     private const string RefreshingTask = "com.lolliesoft.caloriecontext.refreshing_task_icon";
     private static WeakReference<MainActivity>? previousRecentTask;
-    private ActivityResultLauncher backupPicker = null!;
-    private TaskCompletionSource<AndroidUri?>? pendingBackup;
+    private ActivityResultLauncher documentPicker = null!;
+    private TaskCompletionSource<AndroidUri?>? pendingDocument;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
-        backupPicker = RegisterForActivityResult(new ActivityResultContracts.StartActivityForResult(),
-            new BackupPickerCallback(uri => pendingBackup?.TrySetResult(uri)));
+        documentPicker = RegisterForActivityResult(new ActivityResultContracts.StartActivityForResult(),
+            new DocumentPickerCallback(uri => pendingDocument?.TrySetResult(uri)));
 
         if (Microsoft.Maui.Controls.Application.Current is App app)
         {
@@ -112,47 +112,56 @@ public sealed class MainActivity : MauiAppCompatActivity
         splash.PostDelayed(() => content.RemoveView(splash), 420);
     }
 
-    internal async Task<AndroidUri?> PickBackupAsync()
+    internal Task<AndroidUri?> PickBackupAsync() => PickDocumentAsync(
+        ["application/zip", "application/x-zip-compressed", "application/octet-stream"]);
+
+    internal Task<AndroidUri?> PickCalendarAsync() => PickDocumentAsync();
+
+    private async Task<AndroidUri?> PickDocumentAsync(string[]? mimeTypes = null)
     {
         using var intent = new Intent(Intent.ActionOpenDocument);
         intent.AddCategory(Intent.CategoryOpenable);
         intent.SetType("*/*");
-        intent.PutExtra(Intent.ExtraMimeTypes, new[] { "application/zip", "application/x-zip-compressed", "application/octet-stream" });
-        return await OpenBackupPickerAsync(intent);
+        if (mimeTypes is not null) intent.PutExtra(Intent.ExtraMimeTypes, mimeTypes);
+        return await OpenDocumentPickerAsync(intent);
     }
 
-    internal async Task<AndroidUri?> CreateBackupDocumentAsync(string fileName)
+    internal Task<AndroidUri?> CreateBackupDocumentAsync(string fileName) => CreateDocumentAsync(fileName, "application/zip");
+
+    internal Task<AndroidUri?> CreateCalendarDocumentAsync(string fileName) => CreateDocumentAsync(fileName, "text/calendar");
+
+    private async Task<AndroidUri?> CreateDocumentAsync(string fileName, string mimeType)
     {
         using var intent = new Intent(Intent.ActionCreateDocument);
         intent.AddCategory(Intent.CategoryOpenable);
-        intent.SetType("application/zip");
+        intent.SetType(mimeType);
         intent.PutExtra(Intent.ExtraTitle, fileName);
-        return await OpenBackupPickerAsync(intent);
+        return await OpenDocumentPickerAsync(intent);
     }
 
-    private async Task<AndroidUri?> OpenBackupPickerAsync(Intent intent)
+    private async Task<AndroidUri?> OpenDocumentPickerAsync(Intent intent)
     {
-        if (pendingBackup is not null)
+        if (pendingDocument is not null)
             return null;
-        pendingBackup = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        pendingDocument = new(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
-            backupPicker.Launch(intent);
-            return await pendingBackup.Task;
+            documentPicker.Launch(intent);
+            return await pendingDocument.Task;
         }
         finally
         {
-            pendingBackup = null;
+            pendingDocument = null;
         }
     }
 
     protected override void OnDestroy()
     {
-        pendingBackup?.TrySetResult(null);
+        pendingDocument?.TrySetResult(null);
         base.OnDestroy();
     }
 
-    private sealed class BackupPickerCallback(Action<AndroidUri?> complete) : Java.Lang.Object, IActivityResultCallback
+    private sealed class DocumentPickerCallback(Action<AndroidUri?> complete) : Java.Lang.Object, IActivityResultCallback
     {
         public void OnActivityResult(Java.Lang.Object? value)
         {

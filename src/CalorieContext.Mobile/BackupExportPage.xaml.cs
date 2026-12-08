@@ -47,7 +47,7 @@ public partial class BackupExportPage : ContentPage
             }
 
             ShowStatus("Saving backup…");
-            await Task.Run(() => AndroidBackupDocument.Save(document, archive));
+            await Task.Run(() => AndroidFileDocument.Save(document, archive));
             ShowStatus("Backup saved.");
         }
         catch (InvalidDataException error)

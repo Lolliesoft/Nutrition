@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.Data.Sqlite;
 using NutritionDiary.Wpf;
 
@@ -16,11 +17,14 @@ internal sealed record ScheduledEventRow(HealthEvent Event, HealthOccurrence? Ne
     }.OfType<string>());
     public string Location => Event.Location;
     public bool HasLocation => Location.Length > 0;
+    public string ZoneCaption => Event.ZoneId;
+    public bool ShowsTimeZone => !Event.AllDay && Event.ZoneId.Length > 0;
     public string EditDescription => $"Edit {Title}";
 }
 
 public partial class HealthSchedulePage : ContentPage
 {
+    private const int CalendarFileSizeLimit = 8 * 1024 * 1024;
     private readonly DiaryStore diary;
     private ScheduledEventRow[]? rows;
     private bool allEvents;
@@ -119,4 +123,90 @@ public partial class HealthSchedulePage : ContentPage
         try { await Navigation.PushAsync(new HealthEventPage(diary, item)); }
         finally { opening = false; }
     }
+
+    private async void ImportCalendarClicked(object? sender, EventArgs e)
+    {
+        if (opening || Platform.CurrentActivity is not MainActivity activity)
+            return;
+        opening = true;
+        try
+        {
+            using var document = await activity.PickCalendarAsync();
+            if (document is null || !IsCurrentPage)
+                return;
+            var (name, preview) = await Task.Run(() =>
+            {
+                var (fileName, input) = AndroidFileDocument.Open(document, "Selected calendar");
+                using var source = input;
+                using var content = new MemoryStream();
+                var buffer = new byte[16_384];
+                int read;
+                while ((read = source.Read(buffer)) > 0)
+                {
+                    if (content.Length + read > CalendarFileSizeLimit)
+                        throw new InvalidDataException("Choose a calendar file up to 8 MB.");
+                    content.Write(buffer, 0, read);
+                }
+                content.Position = 0;
+                using var reader = new StreamReader(content);
+                return (fileName, diary.ReviewHealthCalendar(HealthCalendarFile.Read(reader, TimeZoneInfo.Local)));
+            });
+            if (IsCurrentPage)
+                await Navigation.PushAsync(new HealthCalendarImportPage(diary, name, preview));
+        }
+        catch (Exception error) when (IsCalendarFileError(error))
+        {
+            if (IsCurrentPage)
+                await DisplayAlertAsync("Calendar could not be opened", error is FormatException or InvalidDataException
+                    ? error.Message : "Choose an accessible .ics calendar file and try again.", "OK");
+        }
+        finally { opening = false; }
+    }
+
+    private async void ExportCalendarClicked(object? sender, EventArgs e)
+    {
+        if (opening || Platform.CurrentActivity is not MainActivity activity)
+            return;
+        opening = true;
+        try
+        {
+            var schedule = await Task.Run(diary.ReadHealthEvents);
+            if (!IsCurrentPage)
+                return;
+            if (schedule.Count == 0)
+            {
+                await DisplayAlertAsync("Export schedule", "Add an event to export your schedule.", "OK");
+                return;
+            }
+            using var contents = new MemoryStream();
+            await Task.Run(() =>
+            {
+                using var writer = new StreamWriter(contents, new UTF8Encoding(false), leaveOpen: true);
+                HealthCalendarFile.WriteSchedule(writer, schedule, TimeZoneInfo.Local, DateTimeOffset.UtcNow);
+            });
+            if (!IsCurrentPage)
+                return;
+            string name = $"CalorieContext-health-schedule-{DateTime.Today:yyyy-MM-dd}.ics";
+            using var document = await activity.CreateCalendarDocumentAsync(name);
+            if (document is null)
+                return;
+            await Task.Run(() => AndroidFileDocument.Save(document, contents));
+            if (IsCurrentPage)
+                await DisplayAlertAsync("Schedule exported",
+                    $"{schedule.Count:N0} {(schedule.Count == 1 ? "event" : "events")} saved to the calendar file.", "OK");
+        }
+        catch (Exception error) when (IsCalendarFileError(error))
+        {
+            if (IsCurrentPage)
+                await DisplayAlertAsync("Schedule could not be exported", error is InvalidDataException
+                    ? error.Message : "Choose a writable location and try again.", "OK");
+        }
+        finally { opening = false; }
+    }
+
+    private bool IsCurrentPage => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);
+
+    private static bool IsCalendarFileError(Exception error) => error is FormatException or IOException or InvalidDataException
+        or UnauthorizedAccessException or SqliteException or Android.Content.ActivityNotFoundException
+        or Java.IO.IOException or Java.Lang.SecurityException;
 }

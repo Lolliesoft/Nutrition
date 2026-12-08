@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.HealthCalendarImportPage" Title="Review calendar">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="20,12" RowSpacing="12">
+        <VerticalStackLayout Spacing="5">
+            <Label x:Name="FileName" FontSize="18" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+            <Label x:Name="ReviewCounts" AutomationId="CalendarReviewCounts" Style="{StaticResource Caption}" />
+        </VerticalStackLayout>
+        <CollectionView x:Name="Events" Grid.Row="1" SelectionMode="None">
+            <CollectionView.EmptyView>
+                <Label Text="This file has no events to add." Style="{StaticResource Caption}" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:ScheduledEventRow">
+                    <Border Margin="0,0,0,8" Padding="12,10" StrokeShape="RoundRectangle 14"
+                            BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="{Binding Title}" FontSize="17" FontAttributes="Bold" />
+                            <Label Text="{Binding When}" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding Details}" FontSize="13" TextColor="{DynamicResource Accent}" />
+                            <Label Text="{Binding ZoneCaption}" IsVisible="{Binding ShowsTimeZone}" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <VerticalStackLayout Grid.Row="2" Spacing="5">
+            <Label x:Name="Error" TextColor="{DynamicResource HealthAlert}" IsVisible="False" />
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Button x:Name="Cancel" Text="Close" Style="{StaticResource SecondaryButton}" Clicked="CloseClicked" />
+                <Button x:Name="Import" Grid.Column="1" AutomationId="ConfirmCalendarImport" Clicked="ImportClicked" />
+            </Grid>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

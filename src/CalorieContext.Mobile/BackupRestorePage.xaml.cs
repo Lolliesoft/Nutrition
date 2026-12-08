@@ -55,7 +55,7 @@ public partial class BackupRestorePage : ContentPage
             string cache = FileSystem.CacheDirectory;
             var (name, prepared) = await Task.Run(() =>
             {
-                var (fileName, contents) = AndroidBackupDocument.Open(document);
+                var (fileName, contents) = AndroidFileDocument.Open(document);
                 using var stream = contents;
                 return (fileName, DiaryStore.PrepareAndroidBackup(stream, cache));
             });
@@ -169,7 +169,7 @@ public partial class BackupRestorePage : ContentPage
             if (!IsTopPage)
             {
                 if (recovery is not null)
-                    AndroidBackupDocument.DiscardNewDocument(recovery);
+                    AndroidFileDocument.DiscardNewDocument(recovery);
                 return;
             }
             if (needsRecovery && recovery is null)
@@ -221,14 +221,14 @@ public partial class BackupRestorePage : ContentPage
             diary.RestoreAndroidBackup(selected, cache, recovery is null ? null : archive =>
             {
                 writingRecovery = true;
-                AndroidBackupDocument.Save(recovery, archive);
+                AndroidFileDocument.Save(recovery, archive);
                 markRecoverySaved();
             });
         }
         finally
         {
             if (recovery is not null && !writingRecovery)
-                AndroidBackupDocument.DiscardNewDocument(recovery);
+                AndroidFileDocument.DiscardNewDocument(recovery);
         }
     }
 
