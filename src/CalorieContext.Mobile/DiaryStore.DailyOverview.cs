@@ -10,8 +10,13 @@ internal sealed partial class DiaryStore
     {
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: true);
-        var food = DiaryDaySummary.Create(ReadDay(db, day, transaction), DiaryTargets.Read(db, transaction),
-            ReadDiaryNutrients(db, transaction));
+        var entries = ReadDay(db, day, transaction);
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        var marked = ReadProblemFoods(command).Select(item => item.Key).ToHashSet(StringComparer.Ordinal);
+        var markedEntries = marked.Count == 0 ? entries : entries.Select(entry =>
+            ProblemFood.KeyFor(entry) is string key && marked.Contains(key) ? entry with { IsProblemFood = true } : entry).ToArray();
+        var food = DiaryDaySummary.Create(markedEntries, DiaryTargets.Read(db, transaction), ReadDiaryNutrients(db, transaction));
         var streak = ReadStreakVisibility(db, transaction)
             ? ReadStreak(db, transaction, today) : (DiaryStreak?)null;
         var fasting = day == today ? ReadFastingPlan(db, transaction) : null;

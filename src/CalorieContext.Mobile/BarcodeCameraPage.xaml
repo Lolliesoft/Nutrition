@@ -5,10 +5,18 @@
              x:Class="CalorieContext.Mobile.BarcodeCameraPage"
              Title="Scan barcode">
     <Grid RowDefinitions="Auto,*,Auto" Padding="20,16,20,14" RowSpacing="12">
-        <Label Text="Point the camera at the package barcode." Style="{StaticResource Caption}" />
+        <Label Text="Line up the package barcode in the frame." Style="{StaticResource Caption}" />
         <Border Grid.Row="1" StrokeThickness="0" StrokeShape="RoundRectangle 16" BackgroundColor="#171219">
-            <zxing:CameraBarcodeReaderView x:Name="Reader" IsDetecting="False" AutomationId="BarcodeCameraView"
-                                           BarcodesDetected="BarcodesDetected" />
+            <Grid>
+                <zxing:CameraBarcodeReaderView x:Name="Reader" IsDetecting="False" AutomationId="BarcodeCameraView"
+                                               BarcodesDetected="BarcodesDetected" />
+                <Grid HeightRequest="106" Margin="26,0" VerticalOptions="Center" InputTransparent="True"
+                      AutomationProperties.IsInAccessibleTree="False">
+                    <Border Stroke="#F8F4FF" StrokeThickness="2" StrokeShape="RoundRectangle 12" />
+                    <BoxView x:Name="ScanLine" HeightRequest="2" VerticalOptions="Start" Margin="9,0"
+                             Color="#FF4D61" TranslationY="52" />
+                </Grid>
+            </Grid>
         </Border>
         <Button Grid.Row="2" Text="Enter barcode instead" AutomationId="CancelBarcodeScan" Clicked="CancelClicked"
                 Style="{StaticResource SecondaryButton}" />

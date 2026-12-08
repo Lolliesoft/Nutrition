@@ -2,6 +2,7 @@ namespace CalorieContext.Mobile;
 
 public partial class App : Application
 {
+    private const string AppearanceModeKey = "appearance_mode";
     private readonly DiaryStore diary;
     private readonly FoodCatalog catalog = new();
 
@@ -11,6 +12,12 @@ public partial class App : Application
     {
         InitializeComponent();
         Palette = LauncherIcons.GetPalette();
+        UserAppTheme = Preferences.Default.Get(AppearanceModeKey, "") switch
+        {
+            nameof(AppTheme.Light) => AppTheme.Light,
+            nameof(AppTheme.Dark) => AppTheme.Dark,
+            _ => AppTheme.Unspecified
+        };
         ApplyAppearance(RequestedTheme);
         RequestedThemeChanged += (_, args) => ApplyAppearance(args.RequestedTheme);
         diary = OpenDiary(Android.App.Application.Context);
@@ -41,6 +48,12 @@ public partial class App : Application
             activity.SetTaskPalette(palette);
     }
 
+    internal void SelectThemeMode(AppTheme mode)
+    {
+        Preferences.Default.Set(AppearanceModeKey, mode.ToString());
+        UserAppTheme = mode;
+    }
+
     protected override Window CreateWindow(IActivationState? activationState) =>
         new DailyNavigation(diary, catalog).CreateWindow();
 
@@ -53,13 +66,23 @@ public partial class App : Application
         var accent = isDark ? lightAccent : darkAccent;
         var page = isDark ? Mix(Color.FromArgb("#1B181C"), accent, 0.035f) : Mix(Colors.White, accent, 0.025f);
         var card = isDark ? Mix(page, accent, 0.065f) : Colors.White;
+        var lightText = Palette.LightTile ? background : primary;
+        var onAccent = isDark ? (Color)Resources["Ink"] : lightText;
+
+        (page, card, accent, onAccent) = (Palette.Key, isDark) switch
+        {
+            ("cyber_yellow", false) => (Color.FromArgb("#FFFBEA"), Color.FromArgb("#FFFEF5"), Color.FromArgb("#880425"), Colors.White),
+            ("cyber_yellow", true) => (Colors.Black, Color.FromArgb("#100B0F"), ring, Colors.Black),
+            ("neon_synth", false) => (Color.FromArgb("#F3EEFF"), Color.FromArgb("#FCFAFF"), Color.FromArgb("#001EFF"), Colors.White),
+            ("neon_synth", true) => (Color.FromArgb("#21183E"), Color.FromArgb("#1C1537"), ring, Color.FromArgb("#100B25")),
+            _ => (page, card, accent, onAccent)
+        };
 
         Resources["ToolbarBackground"] = background;
         Resources["ToolbarText"] = primary;
         Resources["ToolbarLogo"] = ImageSource.FromFile(Palette.Logo);
         Resources["Accent"] = accent;
-        var lightText = Palette.LightTile ? background : primary;
-        Resources["AccentText"] = isDark ? Resources["Ink"] : lightText;
+        Resources["AccentText"] = onAccent;
         Resources["AccentStroke"] = new SolidColorBrush(accent);
         Resources["PageSurface"] = page;
         Resources["CardSurface"] = card;
@@ -71,6 +94,10 @@ public partial class App : Application
         Resources["CardStroke"] = new SolidColorBrush(Mix(card, accent, isDark ? 0.27f : 0.18f));
         Resources["Divider"] = Mix(card, accent, isDark ? 0.22f : 0.11f);
         Resources["ProgressTrack"] = Mix(card, accent, isDark ? 0.33f : 0.24f);
+        Resources["MealTotalsSurface"] = Mix(card, accent, isDark ? 0.16f : 0.10f);
+        Resources["MealProteinText"] = Color.FromArgb(isDark ? "#A9E8C3" : "#285440");
+        Resources["MealCarbsText"] = Color.FromArgb(isDark ? "#FFE2A8" : "#704510");
+        Resources["MealFatText"] = Color.FromArgb(isDark ? "#F2B7EC" : "#703260");
     }
 
     private static Color Mix(Color surface, Color accent, float amount) => new(

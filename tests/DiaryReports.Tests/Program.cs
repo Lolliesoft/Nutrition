@@ -314,3 +314,4 @@ MobileRecipeChecks.Run();
 MobileCopyDayChecks.Run();
 MobileJournalChecks.Run();
 MobileHealthScheduleChecks.Run();
+MobileHealthRecordChecks.Run();

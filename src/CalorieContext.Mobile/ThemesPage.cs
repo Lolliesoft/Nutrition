@@ -7,17 +7,32 @@ internal sealed class ThemesPage : ContentPage
     private readonly App app;
     private readonly BrandPalette initialPalette;
     private readonly List<(BrandPalette Palette, Button Button, Border Border)> tiles = [];
+    private readonly List<(AppTheme Mode, Button Button)> modes = [];
 
     internal ThemesPage(App app)
     {
         this.app = app;
         initialPalette = app.Palette;
         Title = "Themes";
-        var caption = new Label
+        var displayModes = new Grid
         {
-            Text = "Choose a colour for the app, its splash screen, and its Android icon.",
-            Style = (Style)app.Resources["Caption"]
+            ColumnDefinitions = [new(GridLength.Star), new(GridLength.Star), new(GridLength.Star)],
+            ColumnSpacing = 6
         };
+        foreach (var (mode, label) in new[] { (AppTheme.Unspecified, "System"), (AppTheme.Light, "Light"), (AppTheme.Dark, "Dark") })
+        {
+            var button = new Button
+            {
+                AutomationId = $"ThemeMode_{label}",
+                Text = label,
+                Style = (Style)app.Resources["SecondaryButton"],
+                MinimumHeightRequest = 44,
+                Padding = 4
+            };
+            button.Clicked += (_, _) => { app.SelectThemeMode(mode); UpdateSelection(); };
+            displayModes.Add(button, modes.Count);
+            modes.Add((mode, button));
+        }
         var grid = new Grid
         {
             ColumnDefinitions = [new(GridLength.Star), new(GridLength.Star)],
@@ -58,7 +73,13 @@ internal sealed class ThemesPage : ContentPage
             {
                 Padding = new Thickness(18, 14, 18, 20),
                 Spacing = 12,
-                Children = { caption, grid }
+                Children =
+                {
+                    new Label { Text = "Appearance", FontAttributes = FontAttributes.Bold },
+                    displayModes,
+                    new Label { Text = "Colour theme", FontAttributes = FontAttributes.Bold },
+                    grid
+                }
             }
         };
         UpdateSelection();
@@ -90,6 +111,13 @@ internal sealed class ThemesPage : ContentPage
 
     private void UpdateSelection()
     {
+        foreach (var (mode, button) in modes)
+        {
+            bool selected = app.UserAppTheme == mode;
+            button.SetDynamicResource(Button.BackgroundColorProperty, selected ? "Accent" : "AccentSurface");
+            button.SetDynamicResource(Button.TextColorProperty, selected ? "AccentText" : "Accent");
+            SemanticProperties.SetDescription(button, selected ? $"{button.Text}, selected" : button.Text);
+        }
         foreach (var (palette, button, border) in tiles)
         {
             bool selected = palette == app.Palette;

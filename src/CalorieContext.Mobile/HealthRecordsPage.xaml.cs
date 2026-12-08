@@ -1,0 +1,91 @@
+using Microsoft.Data.Sqlite;
+
+namespace CalorieContext.Mobile;
+
+public partial class HealthRecordsPage : ContentPage
+{
+    private readonly DiaryStore diary;
+    private readonly DateOnly activeDay;
+    private IReadOnlyList<HealthLabResult> records = [];
+    private DateOnly[] days = [];
+    private bool opening;
+    private bool updatingFilter;
+    private bool loaded;
+    private int loadVersion;
+
+    internal HealthRecordsPage(DiaryStore diary, DateOnly activeDay)
+    {
+        this.diary = diary;
+        this.activeDay = activeDay;
+        InitializeComponent();
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        int request = ++loadVersion;
+        try
+        {
+            var results = await Task.Run(diary.ReadLabResults);
+            if (request != loadVersion)
+                return;
+            var selected = SelectedDay;
+            records = results;
+            days = results.Select(item => item.Day).Distinct().ToArray();
+            updatingFilter = true;
+            DayFilter.ItemsSource = new[] { "All dates" }.Concat(days.Select(day => day.ToString("d"))).ToArray();
+            DayFilter.SelectedIndex = selected is DateOnly day ? Array.IndexOf(days, day) + 1 : 0;
+            updatingFilter = false;
+            loaded = true;
+            ShowResults();
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            if (request != loadVersion)
+                return;
+            loaded = false;
+            Results.ItemsSource = Array.Empty<HealthLabResult>();
+            Status.Text = "Lab results could not load. Reopen Health Records to try again.";
+        }
+    }
+
+    protected override void OnDisappearing()
+    {
+        loadVersion++;
+        base.OnDisappearing();
+    }
+
+    private DateOnly? SelectedDay => DayFilter.SelectedIndex > 0 && DayFilter.SelectedIndex <= days.Length
+        ? days[DayFilter.SelectedIndex - 1] : null;
+
+    private void SearchChanged(object? sender, TextChangedEventArgs e) => ShowResults();
+    private void DateFilterChanged(object? sender, EventArgs e) => ShowResults();
+
+    private void ShowResults()
+    {
+        if (!loaded || updatingFilter)
+            return;
+        var date = SelectedDay;
+        string search = Search.Text?.Trim() ?? "";
+        Results.ItemsSource = records.Where(item => (date is null || item.Day == date)
+            && item.Test.Contains(search, StringComparison.CurrentCultureIgnoreCase)).ToArray();
+        Status.Text = records.Count == 0 ? "No lab results recorded." : "No results match this date or test.";
+    }
+
+    private async void AddClicked(object? sender, EventArgs e) => await OpenEditorAsync(null);
+
+    private async void EditClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: HealthLabResult record })
+            await OpenEditorAsync(record);
+    }
+
+    private async Task OpenEditorAsync(HealthLabResult? record)
+    {
+        if (opening)
+            return;
+        opening = true;
+        try { await Navigation.PushAsync(new HealthLabEditorPage(diary, SelectedDay ?? activeDay, record)); }
+        finally { opening = false; }
+    }
+}

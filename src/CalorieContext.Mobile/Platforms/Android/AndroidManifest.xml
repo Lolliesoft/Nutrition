@@ -87,5 +87,19 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity-alias>
+    <activity-alias android:name=".launcher.cyber_yellow" android:targetActivity="com.lolliesoft.caloriecontext.LauncherActivity"
+                    android:icon="@drawable/launcher_cyber_yellow" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".launcher.neon_synth" android:targetActivity="com.lolliesoft.caloriecontext.LauncherActivity"
+                    android:icon="@drawable/launcher_neon_synth" android:enabled="false" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
   </application>
 </manifest>

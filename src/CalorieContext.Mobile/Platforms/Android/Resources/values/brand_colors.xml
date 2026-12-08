@@ -43,4 +43,12 @@
     <color name="brand_terracotta">#984D3E</color>
     <color name="brand_terracotta_ring">#F4BE9F</color>
     <color name="brand_terracotta_primary">#FFF4DF</color>
+
+    <color name="brand_cyber_yellow">#1C090F</color>
+    <color name="brand_cyber_yellow_ring">#F3E600</color>
+    <color name="brand_cyber_yellow_primary">#FFF5F8</color>
+
+    <color name="brand_neon_synth">#23183F</color>
+    <color name="brand_neon_synth_ring">#00FFFF</color>
+    <color name="brand_neon_synth_primary">#F8F4FF</color>
 </resources>

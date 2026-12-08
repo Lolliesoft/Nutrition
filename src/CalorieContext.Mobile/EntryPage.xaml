@@ -28,6 +28,8 @@
                     <FlexLayout Wrap="Wrap" AlignItems="Center">
                         <Button x:Name="FavoriteButton" AutomationId="ToggleFoodFavorite" Clicked="FavoriteClicked"
                                 Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0,0,14,0" IsVisible="False" />
+                        <Button x:Name="ProblemFoodButton" AutomationId="ToggleProblemFood" Clicked="ProblemFoodClicked"
+                                Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0,0,14,0" IsVisible="False" />
                         <Button x:Name="EditCustomButton" Text="Edit custom food" AutomationId="EditCustomFood" Clicked="EditCustomClicked"
                                 Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0" IsVisible="False" />
                         <Button x:Name="EditRecipeButton" Text="Edit recipe" AutomationId="EditRecipe" Clicked="EditRecipeClicked"

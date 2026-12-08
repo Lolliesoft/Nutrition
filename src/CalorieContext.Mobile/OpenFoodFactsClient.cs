@@ -13,7 +13,7 @@ internal sealed class OpenFoodFactsClient(HttpClient client, string appVersion)
 {
     internal const string Attribution = "Data from Open Food Facts · Open Database License (ODbL)";
     private const string Site = "https://world.openfoodfacts.org";
-    private const string Fields = "code,product_type,product_name,brands,serving_size,nutrition,ingredients_text_en";
+    private const string Fields = "code,product_type,product_name,brands,serving_size,nutrition,ingredients_text_en,manufacturing_places,manufacturing_places_tags";
     private static readonly HttpClient SharedClient = new(new HttpClientHandler { AllowAutoRedirect = false })
     {
         Timeout = TimeSpan.FromSeconds(12),
@@ -72,6 +72,9 @@ internal sealed class OpenFoodFactsClient(HttpClient client, string appVersion)
         if (Text(product, "brands") is string brand && !name.StartsWith(brand, StringComparison.OrdinalIgnoreCase))
             name = $"{brand} · {name}";
         string? ingredients = NutritionDetails.NormalizeIngredients(Text(product, "ingredients_text_en"));
+        var manufacturing = HasCanadianManufacturing(product)
+            ? new ProductProvenance(ProductSource.OpenFoodFacts, canonical) { CanadianManufacturingListed = true }
+            : null;
 
         var packaging = sets.EnumerateArray()
             .Where(set => Text(set, "preparation") == "as_sold" && Text(set, "source") is "packaging" or "manufacturer")
@@ -85,13 +88,25 @@ internal sealed class OpenFoodFactsClient(HttpClient client, string appVersion)
             if (serving is null || nutrition.Calories is null)
                 continue;
 
-            nutrition = nutrition with { Details = nutrition.Details with { Ingredients = ingredients } };
+            nutrition = nutrition with { Details = nutrition.Details with { Ingredients = ingredients, ProductSource = manufacturing } };
             return new(ProductLookupStatus.Found, new SavedProduct(canonical, Limit(name, 150), Limit(serving, 90), nutrition)
             {
                 Source = ProductSource.OpenFoodFacts
             });
         }
         return new(ProductLookupStatus.Incomplete);
+    }
+
+    private static bool HasCanadianManufacturing(JsonElement product)
+    {
+        var tags = Get(product, "manufacturing_places_tags");
+        if (tags.ValueKind == JsonValueKind.Array && tags.EnumerateArray().Any(tag =>
+            tag.ValueKind == JsonValueKind.String && tag.GetString()?.Trim().ToLowerInvariant() is "canada" or "en:canada" or "fr:canada"))
+            return true;
+
+        var places = Text(product, "manufacturing_places");
+        return places is not null && places.Split([',', ';'], StringSplitOptions.TrimEntries)
+            .Any(place => place.Equals("Canada", StringComparison.OrdinalIgnoreCase));
     }
 
     private static string? ReadServing(JsonElement set, JsonElement product)

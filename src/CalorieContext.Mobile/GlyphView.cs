@@ -3,7 +3,7 @@ namespace CalorieContext.Mobile;
 public enum AppGlyph
 {
     Diary, Food, Health, Trends, Water, Streak, Profile, Barcode, Breakfast, Lunch, Dinner,
-    CheckIn, Clock, Information, Pill, Alert, Notes, Plus, ChevronDown, ChevronUp, Customize
+    CheckIn, Clock, Information, Pill, Alert, Notes, Plus, ChevronDown, ChevronUp, Customize, Settings, Copy
 }
 
 public sealed class GlyphView : GraphicsView
@@ -177,6 +177,23 @@ public sealed class GlyphView : GraphicsView
                     canvas.DrawLine(8.5f, 8.5f, 15.5f, 8.5f);
                     canvas.DrawLine(8.5f, 12, 15.5f, 12);
                     canvas.DrawLine(8.5f, 15.5f, 13.5f, 15.5f);
+                    break;
+                case AppGlyph.Settings:
+                    canvas.DrawCircle(12, 12, 7.2f);
+                    canvas.DrawCircle(12, 12, 2.7f);
+                    canvas.DrawLine(12, 3, 12, 5);
+                    canvas.DrawLine(12, 19, 12, 21);
+                    canvas.DrawLine(3, 12, 5, 12);
+                    canvas.DrawLine(19, 12, 21, 12);
+                    canvas.DrawLine(5.6f, 5.6f, 7, 7);
+                    canvas.DrawLine(17, 17, 18.4f, 18.4f);
+                    canvas.DrawLine(5.6f, 18.4f, 7, 17);
+                    canvas.DrawLine(17, 7, 18.4f, 5.6f);
+                    break;
+                case AppGlyph.Copy:
+                    canvas.DrawRoundedRectangle(8, 8, 12, 13, 2);
+                    canvas.DrawLine(5, 16, 5, 5);
+                    canvas.DrawLine(5, 5, 16, 5);
                     break;
                 case AppGlyph.Plus:
                     canvas.DrawLine(6, 12, 18, 12);

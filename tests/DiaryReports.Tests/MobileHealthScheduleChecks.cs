@@ -18,7 +18,8 @@ internal static class MobileHealthScheduleChecks
             {
                 db.Open();
                 using var command = db.CreateCommand();
-                command.CommandText = "DROP TABLE health_events; PRAGMA user_version = 11;";
+                command.CommandText = MobileHealthRecordChecks.RemoveHealthRecordTables +
+                    "DROP TABLE health_events; PRAGMA user_version = 11;";
                 command.ExecuteNonQuery();
             }
             using var oldArchive = new MemoryStream();

@@ -113,7 +113,12 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         void AddTab(DailyTab tab, int column)
         {
             bool active = tab == selected;
-            string label = tab == DailyTab.Trends ? "Progress" : tab.ToString();
+            string label = tab switch
+            {
+                DailyTab.Diary => "Dashboard",
+                DailyTab.Trends => "Progress",
+                _ => tab.ToString()
+            };
             var button = new Button
             {
                 Text = label,
@@ -155,6 +160,15 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
     private bool IsCurrentRoot(ContentPage page) => navigation is { } stack && ReferenceEquals(stack.CurrentPage, page)
         && stack.Navigation.NavigationStack.Count == 1 && stack.Navigation.ModalStack.Count == 0;
 
+    internal async Task OpenQuickActionAsync(ContentPage from, QuickAddAction choice)
+    {
+        if (opening || !IsCurrentRoot(from))
+            return;
+        opening = true;
+        try { await OpenQuickChoiceAsync(from, Day, choice); }
+        finally { opening = false; }
+    }
+
     private async Task QuickAddAsync(ContentPage from)
     {
         if (opening || !IsCurrentRoot(from))
@@ -165,27 +179,31 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         {
             var day = Day;
             var choice = await new QuickAddPage(day).ChooseAsync(from.Navigation);
-            if (!IsCurrentRoot(from))
-                return;
-            ContentPage? page = choice switch
-            {
-                QuickAddAction.Breakfast or QuickAddAction.Lunch or QuickAddAction.Dinner or QuickAddAction.Snacks =>
-                    new FoodSearchPage(diary, catalog, day, choice.Value.ToString()),
-                QuickAddAction.Barcode => new BarcodePage(diary, day, null, EntryDestination.Diary),
-                QuickAddAction.Water => new WaterPage(diary, day),
-                QuickAddAction.CheckIn => new CheckInPage(diary, day),
-                _ => null
-            };
-            if (page is null)
-                return;
-            await from.Navigation.PushAsync(page);
-            if (page is BarcodePage barcode)
-                await barcode.BeginScanAsync();
+            if (choice is QuickAddAction selected && IsCurrentRoot(from))
+                await OpenQuickChoiceAsync(from, day, selected);
         }
         finally
         {
             opening = false;
         }
+    }
+
+    private async Task OpenQuickChoiceAsync(ContentPage from, DateOnly day, QuickAddAction choice)
+    {
+        ContentPage? page = choice switch
+        {
+            QuickAddAction.Breakfast or QuickAddAction.Lunch or QuickAddAction.Dinner or QuickAddAction.Snacks =>
+                new FoodSearchPage(diary, catalog, day, choice.ToString()),
+            QuickAddAction.Barcode => new BarcodePage(diary, day, null, EntryDestination.Diary),
+            QuickAddAction.Water => new WaterPage(diary, day),
+            QuickAddAction.CheckIn => new CheckInPage(diary, day),
+            _ => null
+        };
+        if (page is null)
+            return;
+        await from.Navigation.PushAsync(page);
+        if (page is BarcodePage barcode)
+            await barcode.BeginScanAsync();
     }
 
     private async void ResumeVisibleDay(object? sender, EventArgs e)

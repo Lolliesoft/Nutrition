@@ -6,6 +6,7 @@
              Title="Add food">
     <ContentPage.ToolbarItems>
         <ToolbarItem x:Name="RecipesAction" Text="Recipes" AutomationId="OpenRecipes" Order="Primary" Clicked="RecipesClicked" />
+        <ToolbarItem x:Name="ProblemFoodsAction" Text="Problem Foods" Order="Secondary" Clicked="ProblemFoodsClicked" />
     </ContentPage.ToolbarItems>
     <ContentPage.Resources>
         <Style x:Key="FoodScope" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">

@@ -33,6 +33,14 @@ internal sealed class DiaryTotalsRow : Grid
             name.SetDynamicResource(StyleProperty, "Caption");
             AutomationProperties.SetIsInAccessibleTree(name, false);
             var amount = new Label { Text = total.Amount, FontSize = 14, FontAttributes = FontAttributes.Bold };
+            string color = total.Nutrient.Name switch
+            {
+                "Protein" => "MealProteinText",
+                "Carbs" => "MealCarbsText",
+                "Fat" => "MealFatText",
+                _ => "Accent"
+            };
+            amount.SetDynamicResource(Label.TextColorProperty, color);
             SemanticProperties.SetDescription(amount, total.Description);
             var cell = new VerticalStackLayout { Spacing = 1, Children = { name, amount } };
             if (total.Coverage is string coverage)

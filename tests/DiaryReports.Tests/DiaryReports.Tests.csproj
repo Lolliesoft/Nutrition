@@ -25,6 +25,8 @@
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Fasting.cs" Link="Mobile/DiaryStore.Fasting.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.FoodLibrary.cs" Link="Mobile/DiaryStore.FoodLibrary.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.HealthSchedule.cs" Link="Mobile/DiaryStore.HealthSchedule.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.LabResults.cs" Link="Mobile/DiaryStore.LabResults.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.ProblemFoods.cs" Link="Mobile/DiaryStore.ProblemFoods.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/HealthScheduleAgenda.cs" Link="Mobile/HealthScheduleAgenda.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Journal.cs" Link="Mobile/DiaryStore.Journal.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.MealPlans.cs" Link="Mobile/DiaryStore.MealPlans.cs" />

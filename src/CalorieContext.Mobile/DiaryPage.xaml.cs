@@ -129,7 +129,8 @@ public partial class DiaryPage : ContentPage
     private void ShowDate(DateOnly selected, DateOnly today)
     {
         day = selected;
-        DiaryHeading.Text = day == today ? "Today" : "Food diary";
+        DiaryHeading.Text = day == today ? "Today" : "Dashboard";
+        DiaryHeading.FontSize = day == today ? 30 : 24;
         TodayButton.IsVisible = day != today;
         DateButton.Text = day.ToString(day.Year == today.Year ? "ddd, MMM d" : "MMM d, yyyy", CultureInfo.CurrentCulture) + "  ▾";
         SemanticProperties.SetDescription(DateButton, $"Choose diary date, {day:D}");
@@ -139,9 +140,9 @@ public partial class DiaryPage : ContentPage
     {
         if (sender is not Grid { Width: > 0 } titleView)
             return;
-        bool compact = titleView.Width < 304;
-        Brand.Margin = new Thickness(compact ? 34 : 64, 0, 0, 0);
-        BrandName.FontSize = compact ? 20 : 22;
+        bool compact = titleView.Width < 352;
+        Brand.Margin = new Thickness(compact ? 30 : 82, 0, 0, 0);
+        BrandName.FontSize = compact ? 19 : 22;
     }
 
     private void NutritionModeChanged(object? sender, bool nutrients)
@@ -217,15 +218,6 @@ public partial class DiaryPage : ContentPage
         }
     }
 
-    private async void FastingClicked(object? sender, EventArgs e)
-    {
-        if (opening)
-            return;
-        opening = true;
-        try { await Navigation.PushAsync(new FastingPage(diary)); }
-        finally { opening = false; }
-    }
-
     private async void FastingRunningRequested(object? sender, bool running)
     {
         if (opening || day != DailyNavigation.Today)
@@ -261,9 +253,15 @@ public partial class DiaryPage : ContentPage
         if (opening)
             return;
         opening = true;
+        try { await ShowStreakAsync(ReferenceEquals(sender, StreakSummary)); }
+        finally { opening = false; }
+    }
+
+    private async Task ShowStreakAsync(bool showSummary)
+    {
         try
         {
-            if (ReferenceEquals(sender, StreakSummary) && displayedStreak is { } streak)
+            if (showSummary && displayedStreak is { } streak)
             {
                 await DisplayAlertAsync("Diary streak",
                     $"Current streak {DiaryStreak.Format(streak.Current)}\nLongest streak {DiaryStreak.Format(streak.Longest)}", "Done");
@@ -287,11 +285,13 @@ public partial class DiaryPage : ContentPage
             if (ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
                 await DisplayAlertAsync("Diary streak unavailable", "Try changing the setting again.", "OK");
         }
-        finally
-        {
-            opening = false;
-        }
     }
+
+    private async void CheckInClicked(object? sender, EventArgs e) =>
+        await mainNavigation.OpenQuickActionAsync(this, QuickAddAction.CheckIn);
+
+    private async void BarcodeClicked(object? sender, EventArgs e) =>
+        await mainNavigation.OpenQuickActionAsync(this, QuickAddAction.Barcode);
 
     private async void NotesClicked(object? sender, EventArgs e)
     {
@@ -342,21 +342,6 @@ public partial class DiaryPage : ContentPage
         finally { opening = false; }
     }
 
-    private async void MealPlannerClicked(object? sender, EventArgs e)
-    {
-        if (opening)
-            return;
-        opening = true;
-        try
-        {
-            await Navigation.PushAsync(new MealPlanPage(diary, catalog, day, mainNavigation.SelectDay));
-        }
-        finally
-        {
-            opening = false;
-        }
-    }
-
     private async void CopyDayClicked(object? sender, EventArgs e)
     {
         if (opening)
@@ -366,74 +351,36 @@ public partial class DiaryPage : ContentPage
         finally { opening = false; }
     }
 
-    private async void ThemesClicked(object? sender, EventArgs e)
-    {
-        if (opening || Application.Current is not App app)
-            return;
-        opening = true;
-        try
-        {
-            await Navigation.PushAsync(new ThemesPage(app));
-        }
-        finally
-        {
-            opening = false;
-        }
-    }
-
-    private async void ImportBackupClicked(object? sender, EventArgs e)
+    private async void SettingsClicked(object? sender, EventArgs e)
     {
         if (opening)
             return;
         opening = true;
         try
         {
-            await Navigation.PushAsync(new BackupImportPage(diary, mainNavigation.SelectDay));
-        }
-        finally
-        {
-            opening = false;
-        }
-    }
+            var choice = await DisplayActionSheetAsync("Settings", "Close", null, "Themes", "Import Windows backup",
+                "Export Android backup", "Restore Android backup", "Meal planner", "Copy day", "Saved meals",
+                "Diary streak", "Intermittent fasting");
+            if (choice == "Diary streak")
+            {
+                await ShowStreakAsync(showSummary: false);
+                return;
+            }
 
-    private async void ExportBackupClicked(object? sender, EventArgs e)
-    {
-        if (opening)
-            return;
-        opening = true;
-        try
-        {
-            await Navigation.PushAsync(new BackupExportPage(diary));
-        }
-        finally
-        {
-            opening = false;
-        }
-    }
-
-    private async void RestoreBackupClicked(object? sender, EventArgs e)
-    {
-        if (opening)
-            return;
-        opening = true;
-        try
-        {
-            await Navigation.PushAsync(new BackupRestorePage(diary, mainNavigation.SelectDay));
-        }
-        finally
-        {
-            opening = false;
-        }
-    }
-
-    private async void SavedMealsClicked(object? sender, EventArgs e)
-    {
-        if (opening)
-            return;
-        opening = true;
-        try
-        {
-            await Navigation.PushAsync(new SavedMealsPage(diary, day));
+            ContentPage? page = choice switch
+            {
+                "Themes" when Application.Current is App app => new ThemesPage(app),
+                "Import Windows backup" => new BackupImportPage(diary, mainNavigation.SelectDay),
+                "Export Android backup" => new BackupExportPage(diary),
+                "Restore Android backup" => new BackupRestorePage(diary, mainNavigation.SelectDay),
+                "Meal planner" => new MealPlanPage(diary, catalog, day, mainNavigation.SelectDay),
+                "Copy day" => new CopyDayPage(diary, day),
+                "Saved meals" => new SavedMealsPage(diary, day),
+                "Intermittent fasting" => new FastingPage(diary),
+                _ => null
+            };
+            if (page is not null)
+                await Navigation.PushAsync(page);
         }
         finally
         {

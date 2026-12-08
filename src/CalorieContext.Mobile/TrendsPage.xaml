@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.TrendsPage"
-             Title="Trends">
+             Title="Progress">
     <ContentPage.Resources>
         <Style x:Key="TrendCard" TargetType="Border">
             <Setter Property="Padding" Value="14" />

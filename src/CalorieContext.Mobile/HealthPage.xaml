@@ -32,6 +32,16 @@
                                 Style="{StaticResource SecondaryButton}" SemanticProperties.Description="Open Health Schedule" />
                     </Grid>
                 </Border>
+                <Border Style="{StaticResource HealthCard}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                            <Label Text="Health Records" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label Text="Log and review lab results" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="Open" AutomationId="OpenHealthRecords" Clicked="HealthRecordsClicked"
+                                Style="{StaticResource SecondaryButton}" SemanticProperties.Description="Open Health Records" />
+                    </Grid>
+                </Border>
                 <Border x:Name="SummaryCard" Style="{StaticResource HealthCard}" IsVisible="False">
                     <VerticalStackLayout Spacing="8">
                         <Label Text="Nutrient intake" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />

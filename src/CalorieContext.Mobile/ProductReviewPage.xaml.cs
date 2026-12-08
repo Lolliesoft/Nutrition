@@ -17,6 +17,8 @@ public partial class ProductReviewPage : ContentPage
         InitializeComponent();
         Title = needsSave ? "Review product" : "Saved product";
         ProductName.Text = product.Name;
+        ManufacturingCountry.Text = product.ManufacturingBadge;
+        ManufacturingCountry.IsVisible = product.HasCanadianManufacturing;
         Attribution.Text = OpenFoodFactsClient.Attribution;
         Instruction.IsVisible = SaveButton.IsVisible = needsSave;
         Facts.ShowPortion(product.Serving, product.Nutrition);
@@ -24,7 +26,7 @@ public partial class ProductReviewPage : ContentPage
         IngredientsSection.IsVisible = IngredientText.Text is not null;
         if (!needsSave)
         {
-            var remove = new ToolbarItem { Text = "Remove offline copy", Order = ToolbarItemOrder.Secondary };
+            var remove = new ToolbarItem { Text = "Remove from Foods", Order = ToolbarItemOrder.Secondary };
             remove.Clicked += RemoveClicked;
             ToolbarItems.Add(remove);
         }
@@ -35,7 +37,7 @@ public partial class ProductReviewPage : ContentPage
 
     private async void RemoveClicked(object? sender, EventArgs e)
     {
-        if (!busy && await DisplayAlertAsync("Remove offline copy?", product.Name, "Remove", "Cancel"))
+        if (!busy && await DisplayAlertAsync("Remove from Foods?", product.Name, "Remove", "Cancel"))
             await UpdateAsync(() => diary.DeleteProduct(product.Barcode, ProductSource.OpenFoodFacts));
     }
 
@@ -56,7 +58,7 @@ public partial class ProductReviewPage : ContentPage
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
-            ShowStatus("The offline copy could not be updated. Try again.");
+            ShowStatus("The saved product could not be updated. Try again.");
         }
         finally
         {

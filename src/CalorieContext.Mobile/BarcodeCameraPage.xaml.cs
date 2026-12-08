@@ -5,6 +5,7 @@ namespace CalorieContext.Mobile;
 
 public partial class BarcodeCameraPage : ContentPage
 {
+    private const string ScanGuideAnimation = "BarcodeScanGuide";
     private readonly Func<string, Task> useBarcode;
     private bool closing;
 
@@ -25,12 +26,19 @@ public partial class BarcodeCameraPage : ContentPage
         base.OnAppearing();
         Reader.IsVisible = true;
         Reader.IsDetecting = true;
+        if (!OperatingSystem.IsAndroidVersionAtLeast(26) || Android.Animation.ValueAnimator.AreAnimatorsEnabled())
+        {
+            var sweep = new Animation(position => ScanLine.TranslationY = 9 + 86 * (1 - Math.Abs(2 * position - 1)));
+            sweep.Commit(ScanLine, ScanGuideAnimation, rate: 32, length: 2600, repeat: () => true);
+        }
     }
 
     protected override void OnDisappearing()
     {
         Reader.IsDetecting = false;
         Reader.IsVisible = false;
+        ScanLine.AbortAnimation(ScanGuideAnimation);
+        ScanLine.TranslationY = 52;
         base.OnDisappearing();
     }
 

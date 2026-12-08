@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 internal static class MobileJournalChecks
 {
-    internal const string RemoveJournalTables =
+    internal const string RemoveJournalTables = MobileHealthRecordChecks.RemoveHealthRecordTables +
         "DROP TABLE health_events; DROP TABLE day_notes; DROP TABLE medication_log; DROP TABLE saved_medications;";
     private static readonly DateOnly Today = new(2026, 12, 8);
     private static readonly DateOnly Earlier = Today.AddDays(-1);

@@ -17,6 +17,7 @@ internal static class MobileOpenFoodFactsChecks
                 "product_type": "food", "product_name": "Plain cereal", "brands": "Example",
                 "serving_size": "40 g",
                 "ingredients_text_en": "Wheat flour. Contains milk.",
+                "manufacturing_places_tags": ["en:canada"],
                 "nutrition": { "input_sets": [
                   {"source":"estimate","preparation":"as_sold","per":"serving","nutrients":{"energy-kcal":{"value":1,"unit":"kcal"}}},
                   {"source":"packaging","preparation":"as_prepared","per":"serving","nutrients":{"energy-kcal":{"value":2,"unit":"kcal"}}},
@@ -45,10 +46,17 @@ internal static class MobileOpenFoodFactsChecks
         Require(lookup.Status == ProductLookupStatus.Found && lookup.Product is
             {
                 Barcode: Canonical, Name: "Example · Plain cereal", Serving: "30 g", Source: ProductSource.OpenFoodFacts,
+                HasCanadianManufacturing: true,
                 Nutrition: { Calories: > 99.99 and < 100.01, Protein: 3, Carbs: null, Fat: 0,
                     Details: { Sodium: 120, Zinc: 2, Magnesium: 50, Selenium: 4.5, TotalSugars: null,
                         Ingredients: "Wheat flour. Contains milk." } }
             }, "The matched product keeps its English ingredients, uses one declared serving, and preserves missing and zero amounts.");
+
+        var soldInCanada = await ReadAsync(payload.Replace("manufacturing_places_tags", "countries_tags", StringComparison.Ordinal));
+        var madeInCanada = await ReadAsync(payload.Replace("\"manufacturing_places_tags\": [\"en:canada\"]",
+            "\"manufacturing_places\": \"Ottawa, Canada\"", StringComparison.Ordinal));
+        Require(soldInCanada.Product is { HasCanadianManufacturing: false } && madeInCanada.Product is { HasCanadianManufacturing: true },
+            "The Canadian flag uses manufacturing fields, including unstructured locations, rather than the country of sale.");
 
         var volume = await ReadAsync(payload.Replace("\"per\":\"serving\",\"per_quantity\":30,\"per_unit\":\"g\"",
             "\"per\":\"100g\",\"per_unit\":\"ml\"", StringComparison.Ordinal)
@@ -65,7 +73,7 @@ internal static class MobileOpenFoodFactsChecks
             "Missing products, rate limits and unreadable responses produce distinct fallback states.");
 
         CheckOfflineStore(lookup.Product!);
-        Console.WriteLine("Android Open Food Facts checks passed for representative API responses, serving units, source separation, and offline backup.");
+        Console.WriteLine("Android Open Food Facts checks passed for serving units, Canadian manufacturing, source separation, and offline backup.");
     }
 
     private static async Task<ProductLookup> ReadAsync(string body, HttpStatusCode status = HttpStatusCode.OK)
@@ -109,8 +117,11 @@ internal static class MobileOpenFoodFactsChecks
             var restored = new DiaryStore(Path.Combine(folder.FullName, "restored.sqlite"));
             restored.RestoreAndroidBackup(backup, folder.FullName, saveRecovery: null);
             Require(restored.ReadBarcodeProducts(Upc).SequenceEqual(new[] { manual, found })
+                && restored.ReadBarcodeProducts(Upc).Single(product => product.Source == ProductSource.OpenFoodFacts).HasCanadianManufacturing
+                && !manual.HasCanadianManufacturing
                 && restored.ReadDay(day).Single().Nutrition is
-                    { Calories: > 199.99 and < 200.01, Details: { Zinc: 4, ProductSource: { Source: ProductSource.OpenFoodFacts, Barcode: Canonical } } },
+                    { Calories: > 199.99 and < 200.01, Details: { Zinc: 4, ProductSource: { Source: ProductSource.OpenFoodFacts,
+                        Barcode: Canonical, CanadianManufacturingListed: true } } },
                 "An Android backup restores both label sources and the scaled diary snapshot with its provenance.");
             restored.DeleteProduct(Canonical, ProductSource.OpenFoodFacts);
             Require(restored.ReadBarcodeProducts(Upc).Single() == manual &&

@@ -18,6 +18,7 @@ public partial class EntryPage : ContentPage
     private double? generatedRecipeAmount;
     private readonly bool customEditor;
     private readonly FoodFavorite? favorite;
+    private readonly ProblemFood? problemFood;
     private readonly DiaryEntry? original;
     private readonly DiaryEntry? source;
     private readonly EntryDestination destination;
@@ -40,6 +41,7 @@ public partial class EntryPage : ContentPage
     private bool RequiresCalories => source is null || source.Nutrition.Calories.HasValue;
     private bool saving;
     private bool isFavorite;
+    private bool isProblemFood;
 
     internal EntryPage(DiaryStore diary, DateOnly day, CatalogFood? food = null, DiaryEntry? original = null,
         DiaryEntry? recent = null, string? meal = null, SavedProduct? product = null, EntryDestination destination = EntryDestination.Diary,
@@ -67,6 +69,12 @@ public partial class EntryPage : ContentPage
             : product is not null ? FoodFavorite.ForProduct(product.Source, product.Barcode)
             : food is not null ? FoodFavorite.ForCatalog(food.Id)
             : FoodFavorite.ForEntry(recent);
+        string? problemKey = recipe is not null ? ProblemFood.RecipeKey(recipe.Id)
+            : favorite is FoodFavorite known ? ProblemFood.KeyFor(known) : ProblemFood.KeyFor(source);
+        string? problemName = recipe?.Name ?? custom?.Name ?? product?.Name ?? food?.Name ?? source?.Name;
+        if (!customEditor && problemKey is not null && ProblemFood.ValidKey(problemKey) &&
+            problemName?.Trim() is { Length: > 0 and <= ProblemFood.MaxNameLength } name)
+            problemFood = new(problemKey, name);
         InitializeComponent();
 
         CatalogSource.Text = recipe is not null ? recipe.Yield : custom is not null ? "Custom Foods"
@@ -185,6 +193,7 @@ public partial class EntryPage : ContentPage
     {
         base.OnAppearing();
         StartTrackingFooterInsets();
+        LoadProblemFood();
         if (favorite is not { } selection)
             return;
         try
@@ -217,6 +226,50 @@ public partial class EntryPage : ContentPage
     }
 
     private void ShowFavorite() => FavoriteButton.Text = isFavorite ? "★ Remove from Favorites" : "☆ Add to Favorites";
+
+    private void LoadProblemFood()
+    {
+        if (problemFood is not { } item)
+            return;
+        try
+        {
+            isProblemFood = diary.IsProblemFood(item.Key);
+            ShowProblemFood();
+            ProblemFoodButton.IsVisible = true;
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            ProblemFoodButton.IsVisible = false;
+        }
+    }
+
+    private async void ProblemFoodClicked(object? sender, EventArgs e)
+    {
+        if (problemFood is not { } item || !ProblemFoodButton.IsEnabled)
+            return;
+        ProblemFoodButton.IsEnabled = false;
+        bool mark = !isProblemFood;
+        try
+        {
+            await Task.Run(() => diary.SetProblemFood(item, mark));
+            isProblemFood = mark;
+            ShowProblemFood();
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException or ArgumentException)
+        {
+            await DisplayAlertAsync("Problem Foods", "The food could not be updated. Try again.", "OK");
+        }
+        finally
+        {
+            ProblemFoodButton.IsEnabled = true;
+        }
+    }
+
+    private void ShowProblemFood()
+    {
+        ProblemFoodButton.Text = isProblemFood ? "Remove from Problem Foods" : "Mark as Problem Food";
+        ProblemFoodButton.SetDynamicResource(Button.TextColorProperty, isProblemFood ? "HealthAlert" : "Accent");
+    }
 
     private async void EditCustomClicked(object? sender, EventArgs e)
     {

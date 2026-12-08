@@ -46,6 +46,7 @@ public partial class FoodSearchPage : ContentPage
         {
             Title = "Choose ingredient";
             ToolbarItems.Remove(RecipesAction);
+            ToolbarItems.Remove(ProblemFoodsAction);
             BarcodeShortcut.IsVisible = FoodActions.IsVisible = RecentButton.IsVisible = false;
             FoodScopes.ColumnDefinitions.RemoveAt(0);
             Grid.SetColumn(AllFoodsButton, 0);
@@ -326,6 +327,9 @@ public partial class FoodSearchPage : ContentPage
     private async void RecipesClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new RecipeLibraryPage(diary, catalog, Day, meal, destination));
 
+    private async void ProblemFoodsClicked(object? sender, EventArgs e) =>
+        await OpenPageAsync(() => new ProblemFoodsPage(diary));
+
     private async void ManualFoodClicked(object? sender, EventArgs e) => await OpenEntryAsync(null);
 
     private async void CreateCustomClicked(object? sender, EventArgs e) =>
@@ -398,7 +402,7 @@ internal sealed record FoodSearchResult(string Name, string Portion, string Ener
         {
             var nutrition = product.Nutrition with
             {
-                Details = product.Nutrition.Details with { ProductSource = new ProductProvenance(product.Source, product.Barcode) }
+                Details = product.Nutrition.Details with { ProductSource = product.Provenance }
             };
             return new(product.Name, 1, product.Serving, null, nutrition);
         }

@@ -30,6 +30,8 @@
                                 <Label Text="{Binding Product.Name}" AutomationId="BarcodeProductName" FontSize="19"
                                        FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                                 <Label Text="{Binding Serving}" AutomationId="BarcodeProductServing" Style="{StaticResource Caption}" />
+                                <Label Text="{Binding Product.ManufacturingBadge}" IsVisible="{Binding Product.HasCanadianManufacturing}"
+                                       AutomationId="BarcodeManufacturingCountry" Style="{StaticResource Caption}" />
                                 <Grid ColumnDefinitions="*,*" ColumnSpacing="6" Margin="0,4,0,0">
                                     <Button Text="Edit label" AutomationId="EditProductLabel" Clicked="EditLabelClicked"
                                             IsVisible="{Binding CanEdit}" CommandParameter="{Binding .}"

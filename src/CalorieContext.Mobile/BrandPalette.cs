@@ -24,7 +24,11 @@ internal sealed record BrandPalette(string Name, string Key, int LogoId, int Bac
         new("Ocean Blue", "ocean_blue", Resource.Drawable.brand_ocean_blue, Resource.Color.brand_ocean_blue,
             Resource.Color.brand_ocean_blue_ring, Resource.Color.brand_ocean_blue_primary),
         new("Terracotta", "terracotta", Resource.Drawable.brand_terracotta, Resource.Color.brand_terracotta,
-            Resource.Color.brand_terracotta_ring, Resource.Color.brand_terracotta_primary)
+            Resource.Color.brand_terracotta_ring, Resource.Color.brand_terracotta_primary),
+        new("Cyber Yellow", "cyber_yellow", Resource.Drawable.brand_cyber_yellow, Resource.Color.brand_cyber_yellow,
+            Resource.Color.brand_cyber_yellow_ring, Resource.Color.brand_cyber_yellow_primary),
+        new("Neon Synth", "neon_synth", Resource.Drawable.brand_neon_synth, Resource.Color.brand_neon_synth,
+            Resource.Color.brand_neon_synth_ring, Resource.Color.brand_neon_synth_primary)
     ];
 
     internal static BrandPalette Default => All[0];

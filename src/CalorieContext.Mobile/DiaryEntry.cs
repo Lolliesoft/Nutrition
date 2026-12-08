@@ -128,4 +128,5 @@ internal sealed record DiaryEntry(long Id, DateOnly Day, string Meal, string Nam
     internal string? SourceName => Nutrition.Details.ProductSource?.Label ?? (FoodId.HasValue ? UsdaSource
         : Nutrition.Details.CustomFoodId is not null ? "Custom Foods"
         : Nutrition.Details.RecipeId is not null ? "Recipe" : null);
+    public bool IsProblemFood { get; init; }
 }

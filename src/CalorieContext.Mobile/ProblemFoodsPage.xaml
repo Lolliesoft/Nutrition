@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.ProblemFoodsPage" Title="Problem Foods">
+    <Grid RowDefinitions="Auto,*" Padding="20,12" RowSpacing="8">
+        <Label x:Name="Status" Style="{StaticResource Caption}" AutomationId="ProblemFoodsStatus" IsVisible="False" />
+        <CollectionView x:Name="Foods" Grid.Row="1" SelectionMode="None">
+            <CollectionView.EmptyView>
+                <Label x:Name="Empty" Text="Loading problem foods…" Style="{StaticResource Caption}" Margin="0,8" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:ProblemFood">
+                    <Border Margin="0,0,0,8" Padding="12,6" StrokeShape="RoundRectangle 14"
+                            Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <Label Text="{Binding Name}" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Text="Remove" AutomationId="RemoveProblemFood" Clicked="RemoveClicked"
+                                    CommandParameter="{Binding .}" Style="{StaticResource SecondaryButton}" Padding="5,0"
+                                    SemanticProperties.Description="{Binding Name, StringFormat='Remove {0} from Problem Foods'}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

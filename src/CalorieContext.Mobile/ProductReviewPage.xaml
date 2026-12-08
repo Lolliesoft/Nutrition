@@ -8,6 +8,7 @@
         <ScrollView>
             <VerticalStackLayout Spacing="10">
                 <Label x:Name="ProductName" FontSize="23" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                <Label x:Name="ManufacturingCountry" AutomationId="ReviewManufacturingCountry" Style="{StaticResource Caption}" />
                 <Label x:Name="Attribution" AutomationId="OpenFoodFactsAttribution" Style="{StaticResource Caption}" />
                 <Label x:Name="Instruction" Text="Check the serving size, nutrition, and any ingredients against your package."
                        Style="{StaticResource Caption}" />
@@ -23,7 +24,7 @@
                 <Label x:Name="Status" Style="{StaticResource Caption}" AutomationId="ProductReviewStatus" IsVisible="False" />
             </VerticalStackLayout>
         </ScrollView>
-        <Button x:Name="SaveButton" Grid.Row="1" Text="Save for offline use" Clicked="SaveClicked"
+        <Button x:Name="SaveButton" Grid.Row="1" Text="Save to Foods" Clicked="SaveClicked"
                 AutomationId="SaveOpenFoodFactsLabel" />
     </Grid>
 </ContentPage>

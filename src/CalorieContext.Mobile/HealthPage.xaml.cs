@@ -94,6 +94,9 @@ public partial class HealthPage : ContentPage
 
     private async void ScheduleClicked(object? sender, EventArgs e) => await OpenAsync(() => new HealthSchedulePage(diary));
 
+    private async void HealthRecordsClicked(object? sender, EventArgs e) =>
+        await OpenAsync(() => new HealthRecordsPage(diary, mainNavigation.Day));
+
     private async void AdvisorClicked(object? sender, EventArgs e)
     {
         if (snapshot is { } health)

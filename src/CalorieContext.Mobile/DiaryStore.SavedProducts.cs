@@ -7,6 +7,8 @@ internal enum ProductSource { MyLabels, OpenFoodFacts }
 
 internal sealed record ProductProvenance(ProductSource Source, string Barcode, bool Edited = false)
 {
+    public bool CanadianManufacturingListed { get; init; }
+
     internal string Label => Describe(Source) + (Edited ? " · edited" : "");
 
     internal static string Describe(ProductSource source) => source == ProductSource.OpenFoodFacts ? "Open Food Facts" : "My labels";
@@ -17,13 +19,18 @@ internal sealed record SavedProduct(string Barcode, string Name, string Serving,
     internal ProductSource Source { get; init; }
     public string SourceName => ProductProvenance.Describe(Source);
     public string Energy => Nutrition.FormatCalories(Nutrition.Calories);
+    public bool HasCanadianManufacturing => Source == ProductSource.OpenFoodFacts &&
+        Nutrition.Details.ProductSource is { CanadianManufacturingListed: true };
+    public string? ManufacturingBadge => HasCanadianManufacturing ? "🇨🇦 Canada · listed manufacturing location" : null;
+
+    internal ProductProvenance Provenance => new(Source, Barcode) { CanadianManufacturingListed = HasCanadianManufacturing };
 
     internal DiaryEntry ForDiary(DateOnly date, string meal, double servings)
     {
         var portion = Nutrition.Scale(servings);
         return new DiaryEntry(0, date, meal, Name, null, null, portion with
         {
-            Details = portion.Details with { ProductSource = new ProductProvenance(Source, Barcode) }
+            Details = portion.Details with { ProductSource = Provenance }
         })
         {
             Serving = Serving,
