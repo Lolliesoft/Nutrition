@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.ActivityPage" Title="Activity">
+    <ContentPage.Resources>
+        <Style x:Key="WeekArrow" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="MinimumWidthRequest" Value="48" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style x:Key="ActivityCard" TargetType="Border">
+            <Setter Property="Padding" Value="14" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 16" />
+            <Setter Property="Stroke" Value="{DynamicResource CardStroke}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource CardSurface}" />
+        </Style>
+        <DataTemplate x:Key="DayTotal" x:DataType="local:DatedSummaryRow">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Padding="0,4">
+                <Label Text="{Binding Date}" Style="{StaticResource Caption}" />
+                <Label Grid.Column="1" Text="{Binding Value}" FontAttributes="Bold" />
+            </Grid>
+        </DataTemplate>
+    </ContentPage.Resources>
+    <Grid RowDefinitions="Auto,*" Padding="20,10,20,12" RowSpacing="12">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+            <Button x:Name="PreviousWeek" Text="‹" AutomationId="PreviousActivityWeek" Clicked="PreviousClicked"
+                    Style="{StaticResource WeekArrow}" SemanticProperties.Description="Previous seven days" />
+            <Label x:Name="WeekRange" Grid.Column="1" AutomationId="ActivityWeekRange" FontAttributes="Bold"
+                   HorizontalTextAlignment="Center" VerticalOptions="Center" />
+            <Button x:Name="NextWeek" Grid.Column="2" Text="›" AutomationId="NextActivityWeek" Clicked="NextClicked"
+                    Style="{StaticResource WeekArrow}" SemanticProperties.Description="Next seven days" />
+        </Grid>
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="12">
+                <Label x:Name="Status" Style="{StaticResource Caption}" />
+                <VerticalStackLayout x:Name="Details" Spacing="12" IsVisible="False">
+                    <Border Style="{StaticResource ActivityCard}">
+                        <VerticalStackLayout Spacing="7">
+                            <Label Text="Logged activity" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                            <Label x:Name="ActivityTotal" AutomationId="ActivityWeekTotal" Style="{StaticResource Caption}" />
+                            <VerticalStackLayout x:Name="ActivityRows" BindableLayout.ItemTemplate="{StaticResource DayTotal}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Style="{StaticResource ActivityCard}">
+                        <VerticalStackLayout Spacing="7">
+                            <Label Text="Weight check-ins" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                            <Label x:Name="EmptyWeights" Text="No weight check-ins in this range." Style="{StaticResource Caption}" />
+                            <VerticalStackLayout x:Name="WeightRows" BindableLayout.ItemTemplate="{StaticResource DayTotal}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+                <Button Text="Open check-ins" AutomationId="OpenActivityCheckIns" Clicked="CheckInsClicked" />
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

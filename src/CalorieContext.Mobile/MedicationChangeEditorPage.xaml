@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.MedicationChangeEditorPage" SafeAreaEdges="All">
+    <Grid RowDefinitions="Auto,*" RowSpacing="10" Padding="20,12">
+        <VerticalStackLayout Spacing="5">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Button x:Name="DeleteButton" Text="Delete" AutomationId="DeleteMedicationChange" Clicked="DeleteClicked"
+                        Style="{StaticResource SecondaryButton}" IsVisible="False" />
+                <Button x:Name="SaveButton" Grid.Column="1" Text="Save change" AutomationId="SaveMedicationChange" Clicked="SaveClicked" />
+            </Grid>
+            <Label x:Name="Status" AutomationId="MedicationChangeStatus" TextColor="{DynamicResource HealthAlert}"
+                   LineBreakMode="WordWrap" IsVisible="False" />
+        </VerticalStackLayout>
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout x:Name="Form" Spacing="10" Padding="0,0,0,12">
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="Change date" Style="{StaticResource Caption}" />
+                    <DatePicker x:Name="ChangeDate" AutomationId="MedicationChangeDate" SemanticProperties.Description="Change date" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="Medication name" Style="{StaticResource Caption}" />
+                    <Entry x:Name="MedicationName" AutomationId="MedicationChangeName" SemanticProperties.Description="Medication name" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="What changed" Style="{StaticResource Caption}" />
+                    <Picker x:Name="ChangeKind" Title="Select a change" AutomationId="MedicationChangeKind"
+                            SemanticProperties.Description="What changed" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="Notes (optional)" Style="{StaticResource Caption}" />
+                    <Editor x:Name="Notes" AutomationId="MedicationChangeNotes" MinimumHeightRequest="110"
+                            SemanticProperties.Description="Notes about the medication change"
+                            TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

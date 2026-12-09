@@ -40,6 +40,11 @@ internal sealed record CheckInDay(WeightCheckIn? Weight, IReadOnlyList<ActivityC
 
 internal readonly record struct ActivityDayTotal(DateOnly Day, long Minutes);
 
+internal sealed record DatedSummaryRow(DateOnly Day, string Value)
+{
+    public string Date => Day.ToString("ddd, MMM d");
+}
+
 internal sealed record WeekCheckIns(IReadOnlyList<WeightCheckIn> Weights, IReadOnlyList<ActivityDayTotal> ActivityDays)
 {
     internal static readonly WeekCheckIns Empty = new([], []);

@@ -8,7 +8,8 @@ internal sealed record AndroidBackupSummary(DateTimeOffset CreatedAt, DateOnly? 
     long Entries, long SavedMeals, long DraftDays, long Products, long Weights, long Activities,
     DiaryTargets Targets, bool HasAdvisorSettings, long WaterEntries, DateOnly? LastWaterDay, int? WaterGoal,
     long OpenFoodFactsLabels = 0, long Recipes = 0, long DiaryNotes = 0, long SavedMedications = 0,
-    long MedicationLogs = 0, DateOnly? LastJournalDay = null, long HealthEvents = 0, long LabResults = 0, long ProblemFoods = 0)
+    long MedicationLogs = 0, DateOnly? LastJournalDay = null, long HealthEvents = 0, long LabResults = 0,
+    long ProblemFoods = 0, long MedicationChanges = 0)
 {
     internal DateOnly? LatestDiaryDay => new[] { LastDay, LastWaterDay, LastJournalDay }.Max();
 }
@@ -35,6 +36,7 @@ internal sealed partial class DiaryStore
     private const string BackupIdTables = "'entries', 'saved_meals', 'planned_entries', 'activity_checkins'";
     private const string BackupIdTablesWithWater = BackupIdTables + ", '" + WaterTable + "'";
     private const string BackupIdTablesWithLabs = BackupIdTablesWithWater + ", '" + LabResultsTable + "'";
+    private const string BackupIdTablesWithMedicationChanges = BackupIdTablesWithLabs + ", '" + MedicationChangesTable + "'";
 
     // The parent table precedes its items so both inserts and reverse-order deletes satisfy foreign keys.
     private static readonly (string Name, string Columns)[] BackupTables =
@@ -61,7 +63,8 @@ internal sealed partial class DiaryStore
         (MedicationLogTable, MedicationLogColumns),
         (HealthEventTable, HealthEventColumns),
         (LabResultsTable, LabResultColumns),
-        (ProblemFoodsTable, ProblemFoodColumns)
+        (ProblemFoodsTable, ProblemFoodColumns),
+        (MedicationChangesTable, MedicationChangeColumns)
     ];
 
     private static IEnumerable<(string Name, string Columns)> BackupSourceTables(long version) =>
@@ -72,7 +75,8 @@ internal sealed partial class DiaryStore
             && (table.Name is not (RecipeTable or IngredientTable) || version >= RecipeSchemaVersion)
             && (table.Name is not (NotesTable or MedicationTable or MedicationLogTable) || version >= JournalSchemaVersion)
             && (table.Name != HealthEventTable || version >= HealthScheduleSchemaVersion)
-            && (table.Name is not (LabResultsTable or ProblemFoodsTable) || version >= HealthRecordsSchemaVersion));
+            && (table.Name is not (LabResultsTable or ProblemFoodsTable) || version >= HealthRecordsSchemaVersion)
+            && (table.Name != MedicationChangesTable || version >= MedicationChangesSchemaVersion));
 
     internal static PreparedAndroidBackup PrepareAndroidBackup(Stream archive, string cacheDirectory)
     {
@@ -161,6 +165,7 @@ internal sealed partial class DiaryStore
         int healthEvents = version >= HealthScheduleSchemaVersion ? ReadHealthEvents(command).Count : 0;
         int labResults = version >= HealthRecordsSchemaVersion ? ReadLabResults(command).Count : 0;
         int problemFoods = version >= HealthRecordsSchemaVersion ? ReadProblemFoods(command).Count : 0;
+        int medicationChanges = version >= MedicationChangesSchemaVersion ? ReadMedicationChanges(command).Count : 0;
         int? waterGoal = version >= WaterSchemaVersion ? ReadWaterGoal(source) : null;
         command.CommandText = """
             SELECT COUNT(*), MIN(day), MAX(day),
@@ -179,7 +184,8 @@ internal sealed partial class DiaryStore
             summary.IsDBNull(2) ? null : ReadDayKey(summary.GetString(2)),
             summary.GetInt64(0), summary.GetInt64(3), summary.GetInt64(4), summary.GetInt64(5),
             summary.GetInt64(6), summary.GetInt64(7), targets, summary.GetBoolean(8), water.Count, water.LastDay, waterGoal,
-            openFoodFactsLabels, recipes, journal.Notes, journal.Saved, journal.Logs, journal.LastDay, healthEvents, labResults, problemFoods));
+            openFoodFactsLabels, recipes, journal.Notes, journal.Saved, journal.Logs, journal.LastDay,
+            healthEvents, labResults, problemFoods, medicationChanges));
     }
 
     private static (long Notes, long Saved, long Logs, DateOnly? LastDay) ReadBackupJournal(SqliteCommand command)
@@ -387,12 +393,13 @@ internal sealed partial class DiaryStore
         // Keep the original counters for deleted records as well as those still in the archive.
         string sourceIdTables = backup.SchemaVersion switch
         {
+            >= MedicationChangesSchemaVersion => BackupIdTablesWithMedicationChanges,
             >= HealthRecordsSchemaVersion => BackupIdTablesWithLabs,
             >= WaterSchemaVersion => BackupIdTablesWithWater,
             _ => BackupIdTables
         };
         command.CommandText = $"""
-            DELETE FROM main.sqlite_sequence WHERE name IN ({BackupIdTablesWithLabs});
+            DELETE FROM main.sqlite_sequence WHERE name IN ({BackupIdTablesWithMedicationChanges});
             INSERT INTO main.sqlite_sequence (name, seq)
                 SELECT name, MAX(seq) FROM backup.sqlite_sequence
                 WHERE name IN ({sourceIdTables})

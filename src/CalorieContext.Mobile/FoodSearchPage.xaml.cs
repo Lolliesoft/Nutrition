@@ -40,8 +40,6 @@ public partial class FoodSearchPage : ContentPage
         this.mainNavigation = mainNavigation;
         this.ingredientSelected = ingredientSelected;
         InitializeComponent();
-        if (mainNavigation is not null)
-            Title = "Food";
         if (ingredientSelected is not null)
         {
             Title = "Choose ingredient";

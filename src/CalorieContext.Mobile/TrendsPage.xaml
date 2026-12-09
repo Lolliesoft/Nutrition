@@ -17,7 +17,7 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
         </Style>
-        <DataTemplate x:Key="CheckInTrendRow" x:DataType="local:TrendCheckInRow">
+        <DataTemplate x:Key="DateTotalRow" x:DataType="local:DatedSummaryRow">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Padding="0,4">
                 <Label Text="{Binding Date}" Style="{StaticResource Caption}" />
                 <Label Grid.Column="1" Text="{Binding Value}" FontAttributes="Bold" HorizontalTextAlignment="End" />
@@ -52,10 +52,8 @@
                             <Label x:Name="LoggedDays" Grid.Column="1" AutomationId="TrendLoggedDays" Style="{StaticResource Caption}"
                                    HorizontalTextAlignment="End" VerticalOptions="Center" />
                         </Grid>
-                        <VerticalStackLayout x:Name="CalorieAverage" Spacing="1" IsVisible="False">
-                            <Label x:Name="AverageCalories" AutomationId="TrendAverageCalories" FontSize="27" FontAttributes="Bold" />
-                            <Label x:Name="CalorieAverageDays" Style="{StaticResource Caption}" />
-                        </VerticalStackLayout>
+                        <Label x:Name="AverageCalories" AutomationId="TrendAverageCalories" FontSize="27" FontAttributes="Bold" />
+                        <Label x:Name="CalorieAverageDays" AutomationId="TrendCalorieAverageDays" Style="{StaticResource Caption}" />
                         <Grid x:Name="ChartDays" ColumnDefinitions="*,*,*,*,*,*,*" HeightRequest="196">
                             <GraphicsView x:Name="Chart" Grid.ColumnSpan="7" InputTransparent="True"
                                           AutomationProperties.IsInAccessibleTree="False" />
@@ -63,6 +61,18 @@
                         <Label x:Name="TargetNote" AutomationId="TrendCalorieTarget" Style="{StaticResource Caption}" IsVisible="False" />
                         <Label x:Name="CalorieCoverage" AutomationId="TrendCalorieCoverage" Style="{StaticResource Caption}" IsVisible="False" />
                         <Label Text="Tap a day to open its diary." Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border x:Name="WeightCard" Style="{StaticResource TrendCard}" IsVisible="False">
+                    <VerticalStackLayout Spacing="7">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Text="Weight" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label x:Name="LatestWeight" Grid.Column="1" AutomationId="TrendLatestWeight"
+                                   FontAttributes="Bold" VerticalOptions="Center" />
+                        </Grid>
+                        <Label x:Name="WeightNote" AutomationId="TrendWeightNote" Style="{StaticResource Caption}" />
+                        <GraphicsView x:Name="WeightChart" HeightRequest="168" AutomationId="TrendWeightChart" />
                     </VerticalStackLayout>
                 </Border>
 
@@ -89,27 +99,6 @@
                         </Grid>
                     </VerticalStackLayout>
                 </Border>
-                <Border x:Name="CheckInsCard" Style="{StaticResource TrendCard}" IsVisible="False">
-                    <VerticalStackLayout Spacing="12">
-                        <Label Text="Weight &amp; activity" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
-                        <VerticalStackLayout x:Name="WeightTrend" Spacing="6">
-                            <Label Text="Weight" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level3" />
-                            <VerticalStackLayout x:Name="WeightRows"
-                                                 BindableLayout.ItemTemplate="{StaticResource CheckInTrendRow}" />
-                        </VerticalStackLayout>
-                        <BoxView x:Name="CheckInDivider" HeightRequest="1"
-                                 Color="{DynamicResource Divider}" />
-                        <VerticalStackLayout x:Name="ActivityTrend" Spacing="6">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                                <Label Text="Activity" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level3" VerticalOptions="Center" />
-                                <Label x:Name="TotalActivity" Grid.Column="1" AutomationId="TrendActivityMinutes"
-                                       Style="{StaticResource Caption}" HorizontalTextAlignment="End" />
-                            </Grid>
-                            <VerticalStackLayout x:Name="ActivityRows"
-                                                 BindableLayout.ItemTemplate="{StaticResource CheckInTrendRow}" />
-                        </VerticalStackLayout>
-                    </VerticalStackLayout>
-                </Border>
                 <Border x:Name="WaterCard" Style="{StaticResource TrendCard}" IsVisible="False">
                     <VerticalStackLayout Spacing="7">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -117,7 +106,7 @@
                             <Label x:Name="TotalWater" Grid.Column="1" AutomationId="TrendWaterTotal" Style="{StaticResource Caption}"
                                    VerticalOptions="Center" />
                         </Grid>
-                        <VerticalStackLayout x:Name="WaterRows" BindableLayout.ItemTemplate="{StaticResource CheckInTrendRow}" />
+                        <VerticalStackLayout x:Name="WaterRows" BindableLayout.ItemTemplate="{StaticResource DateTotalRow}" />
                     </VerticalStackLayout>
                 </Border>
             </VerticalStackLayout>

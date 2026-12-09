@@ -13,8 +13,8 @@
     <ApplicationId>com.lolliesoft.caloriecontext</ApplicationId>
     <AndroidLaunchActivity>com.lolliesoft.caloriecontext.MainActivity</AndroidLaunchActivity>
     <RunActivity>$(AndroidLaunchActivity)</RunActivity>
-    <ApplicationDisplayVersion>0.7.28</ApplicationDisplayVersion>
-    <ApplicationVersion>29</ApplicationVersion>
+    <ApplicationDisplayVersion>0.7.30</ApplicationDisplayVersion>
+    <ApplicationVersion>31</ApplicationVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <AndroidPackageFormats>apk</AndroidPackageFormats>

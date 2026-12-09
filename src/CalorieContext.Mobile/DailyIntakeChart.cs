@@ -12,9 +12,12 @@ internal sealed class DailyIntakeChart(Func<double, string> formatValue) : IDraw
     private static readonly Color DarkGuide = Color.FromArgb("#635464");
     private static readonly Color LightReference = Color.FromArgb("#885685");
     private static readonly Color DarkReference = Color.FromArgb("#D4A8CD");
+    private static readonly Color LightAverage = Color.FromArgb("#285F68");
+    private static readonly Color DarkAverage = Color.FromArgb("#A8DDE3");
 
     internal IReadOnlyList<DailyNutrientTotal> Days { get; set; } = [];
     internal double? Reference { get; set; }
+    internal double? Average { get; set; }
 
     public void Draw(ICanvas canvas, RectF dirtyRect)
     {
@@ -40,14 +43,10 @@ internal sealed class DailyIntakeChart(Func<double, string> formatValue) : IDraw
         canvas.DrawLine(dirtyRect.Left, baseline, dirtyRect.Right, baseline);
 
         if (Reference is double target)
-        {
-            float y = baseline - (float)(target / scale) * plotHeight;
-            canvas.SaveState();
-            canvas.StrokeColor = reference;
-            canvas.StrokeDashPattern = [4, 4];
-            canvas.DrawLine(dirtyRect.Left, y, dirtyRect.Right, y);
-            canvas.RestoreState();
-        }
+            DrawGuide(canvas, dirtyRect, baseline - (float)(target / scale) * plotHeight, reference, [4, 4]);
+        if (Average is double average)
+            DrawGuide(canvas, dirtyRect, baseline - (float)(average / scale) * plotHeight,
+                dark ? DarkAverage : LightAverage, [1.5f, 3]);
 
         var culture = CultureInfo.CurrentCulture;
         for (int index = 0; index < Days.Count; index++)
@@ -71,6 +70,16 @@ internal sealed class DailyIntakeChart(Func<double, string> formatValue) : IDraw
             DrawLabel(canvas, day.Date.ToString("ddd", culture), x, baseline + 4, slot);
             DrawLabel(canvas, day.Date.ToString("%d", culture), x, baseline + 18, slot);
         }
+    }
+
+    private static void DrawGuide(ICanvas canvas, RectF bounds, float y, Color color, float[] pattern)
+    {
+        canvas.SaveState();
+        canvas.StrokeColor = color;
+        canvas.StrokeSize = 1.5f;
+        canvas.StrokeDashPattern = pattern;
+        canvas.DrawLine(bounds.Left, y, bounds.Right, y);
+        canvas.RestoreState();
     }
 
     private static void DrawBar(ICanvas canvas, float x, float slot, float baseline, float height, double amount, bool partial, Color color)

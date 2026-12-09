@@ -11,6 +11,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/AdvisorCareSettings.cs" Link="Mobile/AdvisorCareSettings.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/CheckIn.cs" Link="Mobile/CheckIn.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DailyOverview.cs" Link="Mobile/DailyOverview.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DatedReading.cs" Link="Mobile/DatedReading.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryDaySummary.cs" Link="Mobile/DiaryDaySummary.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryEntry.cs" Link="Mobile/DiaryEntry.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryLocation.cs" Link="Mobile/DiaryLocation.cs" />
@@ -26,8 +27,10 @@
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.FoodLibrary.cs" Link="Mobile/DiaryStore.FoodLibrary.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.HealthSchedule.cs" Link="Mobile/DiaryStore.HealthSchedule.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.LabResults.cs" Link="Mobile/DiaryStore.LabResults.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.MedicationChanges.cs" Link="Mobile/DiaryStore.MedicationChanges.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.ProblemFoods.cs" Link="Mobile/DiaryStore.ProblemFoods.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/HealthScheduleAgenda.cs" Link="Mobile/HealthScheduleAgenda.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/HealthLabTrends.cs" Link="Mobile/HealthLabTrends.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Journal.cs" Link="Mobile/DiaryStore.Journal.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.MealPlans.cs" Link="Mobile/DiaryStore.MealPlans.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Recipes.cs" Link="Mobile/DiaryStore.Recipes.cs" />

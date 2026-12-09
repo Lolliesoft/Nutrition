@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.HealthLabPanelPage" Title="Add lab panel">
+    <Grid RowDefinitions="Auto,*" RowSpacing="10" Padding="20,12">
+        <VerticalStackLayout Spacing="5">
+            <Button x:Name="SaveButton" Text="Save panel" AutomationId="SaveLabPanel" Clicked="SaveClicked" />
+            <Label x:Name="Status" AutomationId="LabPanelStatus" TextColor="{DynamicResource HealthAlert}"
+                   LineBreakMode="WordWrap" IsVisible="False" />
+        </VerticalStackLayout>
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout x:Name="Form" Spacing="10" Padding="0,0,0,12">
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="Panel" Style="{StaticResource Caption}" />
+                    <Picker x:Name="PanelChoice" AutomationId="LabPanelChoice" SemanticProperties.Description="Lab panel"
+                            SelectedIndexChanged="PanelChanged" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="Result date" Style="{StaticResource Caption}" />
+                    <DatePicker x:Name="ResultDate" AutomationId="LabPanelDate" SemanticProperties.Description="Result date" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="Lab or source (optional)" Style="{StaticResource Caption}" />
+                    <Entry x:Name="LabSource" AutomationId="LabPanelSource" MaxLength="{x:Static local:HealthLabResult.DetailLimit}"
+                           SemanticProperties.Description="Lab or source" />
+                </VerticalStackLayout>
+                <Label Text="Fill in the tests from your report." Style="{StaticResource Caption}" />
+                <VerticalStackLayout x:Name="Rows" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="local:LabPanelRow">
+                            <Border Padding="12,8" StrokeShape="RoundRectangle 14" Stroke="{DynamicResource CardStroke}"
+                                    BackgroundColor="{DynamicResource CardSurface}">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="{Binding Test}" FontSize="17" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                        <VerticalStackLayout>
+                                            <Label Text="Reported value" Style="{StaticResource Caption}" FontSize="12" />
+                                            <Entry Text="{Binding Result}" MaxLength="{x:Static local:HealthLabResult.ResultLimit}"
+                                                   SemanticProperties.Description="{Binding Test, StringFormat='Reported value for {0}'}" />
+                                        </VerticalStackLayout>
+                                        <VerticalStackLayout Grid.Column="1">
+                                            <Label Text="Unit" Style="{StaticResource Caption}" FontSize="12" />
+                                            <Entry Text="{Binding Unit}" MaxLength="{x:Static local:HealthLabResult.UnitLimit}"
+                                                   SemanticProperties.Description="{Binding Test, StringFormat='Unit for {0}'}" />
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                    <VerticalStackLayout>
+                                        <Label Text="Reference range" Style="{StaticResource Caption}" FontSize="12" />
+                                        <Entry Text="{Binding ReferenceRange}" Placeholder="e.g. 65-98" MaxLength="{x:Static local:HealthLabResult.DetailLimit}"
+                                               SemanticProperties.Description="{Binding Test, StringFormat='Reference range for {0}'}" />
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

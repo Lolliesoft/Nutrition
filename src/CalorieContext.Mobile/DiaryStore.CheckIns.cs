@@ -63,6 +63,14 @@ internal sealed partial class DiaryStore
         return ReadDayKeys(command);
     }
 
+    internal WeekCheckIns ReadWeekCheckIns(DateOnly end)
+    {
+        end = DiaryWeek.ClampEnd(end);
+        using var db = Open();
+        using var transaction = db.BeginTransaction(deferred: true);
+        return ReadWeekCheckIns(db, transaction, DiaryWeek.FirstDay(end), end);
+    }
+
     private static WeekCheckIns ReadWeekCheckIns(SqliteConnection db, SqliteTransaction transaction, DateOnly first, DateOnly last)
     {
         var weights = ReadWeights(db, transaction, first, last);

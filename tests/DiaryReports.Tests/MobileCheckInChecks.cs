@@ -85,6 +85,11 @@ internal static class MobileCheckInChecks
             && week.CheckIns.ActivityMinutes == 90 && week.LoggedDays == 1 && week.Calories.Amount == 325
             && week.CalorieTarget == 2100 && reopened.ReadCheckInDays(last).SetEquals([last, outside]),
             "Weekly check-ins include both boundary dates, exclude other weeks, and leave food totals and targets intact.");
+        var activityPage = reopened.ReadWeekCheckIns(last);
+        Require(activityPage.Weights.SequenceEqual(week.CheckIns.Weights) &&
+            activityPage.ActivityDays.SequenceEqual(week.CheckIns.ActivityDays) &&
+            Math.Abs(kilos.AmountIn(pounds.Unit) - kilos.Amount / 0.45359237) < 0.00001,
+            "Activity and Progress use the same check-ins, and earlier weights can be charted in the latest reported unit.");
 
         reopened.DeleteWeight(first);
         Require(reopened.ReadCheckInDays(first).Contains(first) && reopened.ReadCheckInDay(first).Weight is null,

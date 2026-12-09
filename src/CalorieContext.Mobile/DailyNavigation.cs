@@ -116,6 +116,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
             string label = tab switch
             {
                 DailyTab.Diary => "Dashboard",
+                DailyTab.Food => "Foods",
                 DailyTab.Trends => "Progress",
                 _ => tab.ToString()
             };

@@ -7,6 +7,7 @@ public partial class HealthRecordsPage : ContentPage
     private readonly DiaryStore diary;
     private readonly DateOnly activeDay;
     private IReadOnlyList<HealthLabResult> records = [];
+    private IReadOnlyList<MedicationChange> medicationChanges = [];
     private DateOnly[] days = [];
     private bool opening;
     private bool updatingFilter;
@@ -24,13 +25,15 @@ public partial class HealthRecordsPage : ContentPage
     {
         base.OnAppearing();
         int request = ++loadVersion;
+        loaded = false;
         try
         {
-            var results = await Task.Run(diary.ReadLabResults);
+            var (results, changes) = await Task.Run(diary.ReadHealthRecords);
             if (request != loadVersion)
                 return;
             var selected = SelectedDay;
             records = results;
+            medicationChanges = changes;
             days = results.Select(item => item.Day).Distinct().ToArray();
             updatingFilter = true;
             DayFilter.ItemsSource = new[] { "All dates" }.Concat(days.Select(day => day.ToString("d"))).ToArray();
@@ -72,20 +75,33 @@ public partial class HealthRecordsPage : ContentPage
         Status.Text = records.Count == 0 ? "No lab results recorded." : "No results match this date or test.";
     }
 
-    private async void AddClicked(object? sender, EventArgs e) => await OpenEditorAsync(null);
+    private async void AddClicked(object? sender, EventArgs e) =>
+        await OpenPageAsync(() => new HealthLabEditorPage(diary, SelectedDay ?? activeDay, null));
+
+    private async void AddPanelClicked(object? sender, EventArgs e) =>
+        await OpenPageAsync(() => new HealthLabPanelPage(diary, SelectedDay ?? activeDay));
+
+    private async void MedicationChangesClicked(object? sender, EventArgs e) =>
+        await OpenPageAsync(() => new MedicationChangesPage(diary, SelectedDay ?? activeDay));
 
     private async void EditClicked(object? sender, EventArgs e)
     {
         if (sender is Button { CommandParameter: HealthLabResult record })
-            await OpenEditorAsync(record);
+            await OpenPageAsync(() => new HealthLabEditorPage(diary, record.Day, record));
     }
 
-    private async Task OpenEditorAsync(HealthLabResult? record)
+    private async void TrendClicked(object? sender, EventArgs e)
+    {
+        if (loaded && sender is Button { CommandParameter: HealthLabResult record })
+            await OpenPageAsync(() => new HealthLabTrendPage(records, record, medicationChanges));
+    }
+
+    private async Task OpenPageAsync(Func<ContentPage> createPage)
     {
         if (opening)
             return;
         opening = true;
-        try { await Navigation.PushAsync(new HealthLabEditorPage(diary, SelectedDay ?? activeDay, record)); }
+        try { await Navigation.PushAsync(createPage()); }
         finally { opening = false; }
     }
 }

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.HealthLabTrendPage" Title="Lab trends">
+    <ContentPage.Resources>
+        <Style x:Key="LabCard" TargetType="Border">
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 16" />
+            <Setter Property="Stroke" Value="{DynamicResource CardStroke}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource CardSurface}" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid RowDefinitions="Auto,*" RowSpacing="10" Padding="20,10,20,12">
+        <VerticalStackLayout Spacing="5">
+            <Label Text="Test and unit" Style="{StaticResource Caption}" />
+            <Picker x:Name="TestAndUnit" AutomationId="LabTrendSeries" SemanticProperties.Description="Test and unit"
+                    SelectedIndexChanged="SeriesChanged" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="From" Style="{StaticResource Caption}" />
+                    <Picker x:Name="FromDate" AutomationId="LabTrendFrom" SemanticProperties.Description="From date"
+                            SelectedIndexChanged="DateChanged" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="1" Spacing="3">
+                    <Label Text="Through" Style="{StaticResource Caption}" />
+                    <Picker x:Name="ThroughDate" AutomationId="LabTrendThrough" SemanticProperties.Description="Through date"
+                            SelectedIndexChanged="DateChanged" />
+                </VerticalStackLayout>
+            </Grid>
+        </VerticalStackLayout>
+
+        <CollectionView x:Name="History" Grid.Row="1" SelectionMode="None" AutomationId="LabTrendHistory">
+            <CollectionView.Header>
+                <VerticalStackLayout Spacing="9" Padding="0,0,0,8">
+                    <Border Style="{StaticResource LabCard}">
+                        <VerticalStackLayout Spacing="5">
+                            <Label x:Name="PlotTitle" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                            <Label x:Name="PlotNote" AutomationId="LabTrendPlotNote" Style="{StaticResource Caption}" LineBreakMode="WordWrap" />
+                            <GraphicsView x:Name="Plot" AutomationId="LabTrendChart" HeightRequest="176">
+                                <GraphicsView.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="MarkerTapped" />
+                                </GraphicsView.GestureRecognizers>
+                            </GraphicsView>
+                            <Label x:Name="MarkerHint" Text="Tap a dashed line for details." Style="{StaticResource Caption}" IsVisible="False" />
+                            <Button x:Name="MedicationDates" AutomationId="LabTrendMedicationChanges" IsVisible="False"
+                                    Clicked="MedicationDatesClicked" FontSize="14" Padding="8,0"
+                                    Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Label x:Name="HistoryHeading" Text="Reported results" FontSize="17" FontAttributes="Bold"
+                           SemanticProperties.HeadingLevel="Level2" />
+                </VerticalStackLayout>
+            </CollectionView.Header>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:HealthLabResult">
+                    <Border Style="{StaticResource LabCard}" Margin="0,0,0,8">
+                        <VerticalStackLayout Spacing="3">
+                            <Label Text="{Binding ReportedValue}" FontSize="17" FontAttributes="Bold" />
+                            <Label Text="{Binding Details}" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding ReferenceText}" IsVisible="{Binding HasReferenceRange}" Style="{StaticResource Caption}"
+                                   LineBreakMode="WordWrap" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

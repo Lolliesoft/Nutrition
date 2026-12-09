@@ -33,7 +33,8 @@
                 </Grid>
                 <VerticalStackLayout Spacing="3">
                     <Label Text="Reference range (optional)" Style="{StaticResource Caption}" />
-                    <Entry x:Name="ReferenceRange" AutomationId="LabResultRange" SemanticProperties.Description="Reference range" />
+                    <Entry x:Name="ReferenceRange" AutomationId="LabResultRange" Placeholder="e.g. 65-98"
+                           SemanticProperties.Description="Reference range, for example 65 to 98" />
                 </VerticalStackLayout>
                 <VerticalStackLayout Spacing="3">
                     <Label Text="Lab or source (optional)" Style="{StaticResource Caption}" />

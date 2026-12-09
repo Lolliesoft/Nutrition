@@ -3,14 +3,13 @@ using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
-internal sealed record TrendCheckInRow(string Date, string Value);
-
 public partial class TrendsPage : ContentPage
 {
     private readonly DiaryStore diary;
     private readonly DailyNavigation mainNavigation;
     private readonly DailyIntakeChart drawable = new(static amount => amount is > 0 and < 1
         ? "<1" : amount.ToString("0", CultureInfo.CurrentCulture));
+    private readonly DatedValueChart weightPlot = new(connect: true);
     private readonly Button[] dayButtons = new Button[DiaryWeek.DaysInWeek];
     private DateOnly end;
     private DateOnly anchor;
@@ -30,6 +29,7 @@ public partial class TrendsPage : ContentPage
         Nutrients.DiaryRequested += OpenDayAsync;
         ShowMode(showNutrients: nutrient is not null);
         Chart.Drawable = drawable;
+        WeightChart.Drawable = weightPlot;
         for (int index = 0; index < dayButtons.Length; index++)
         {
             var button = new Button
@@ -64,6 +64,7 @@ public partial class TrendsPage : ContentPage
     private void ThemeChanged(object? sender, AppThemeChangedEventArgs e)
     {
         Chart.Invalidate();
+        WeightChart.Invalidate();
         Nutrients.RefreshChartColors();
     }
 
@@ -137,13 +138,10 @@ public partial class TrendsPage : ContentPage
             return;
         int request = ++loadVersion;
         end = requestedEnd;
-        var first = DiaryWeek.FirstDay(end);
-        var culture = CultureInfo.CurrentCulture;
-        WeekRange.Text = first.ToString(first.Year == end.Year ? "MMM d" : "MMM d, yyyy", culture)
-            + " – " + end.ToString("MMM d, yyyy", culture);
+        WeekRange.Text = DiaryWeek.FormatRange(end);
         PreviousWeek.IsEnabled = end > DiaryWeek.FirstWeekEnd;
         NextWeek.IsEnabled = end < DateOnly.MaxValue;
-        CalorieCard.IsVisible = MacroCard.IsVisible = CheckInsCard.IsVisible = WaterCard.IsVisible = false;
+        CalorieCard.IsVisible = MacroCard.IsVisible = WeightCard.IsVisible = WaterCard.IsVisible = false;
         ShowStatus("Loading diary…");
 
         try
@@ -155,7 +153,7 @@ public partial class TrendsPage : ContentPage
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
             if (request == loadVersion)
-                ShowStatus("This week could not load. Reopen Trends to try again.");
+                ShowStatus("This week could not load. Reopen Progress to try again.");
         }
     }
 
@@ -163,9 +161,11 @@ public partial class TrendsPage : ContentPage
     {
         var chartDays = week.Days.Select(day => new DailyNutrientTotal(day.Date, day.Calories)).ToArray();
         LoggedDays.Text = $"{week.LoggedDays} of {DiaryWeek.DaysInWeek} days logged";
-        AverageCalories.Text = Nutrition.FormatCalories(week.Calories.Amount);
-        CalorieAverageDays.Text = $"Daily average · {Coverage(week.Calories, week.LoggedDays)}";
-        CalorieAverage.IsVisible = week.Calories.Amount.HasValue;
+        AverageCalories.IsVisible = week.Calories.Amount.HasValue;
+        AverageCalories.Text = $"{Nutrition.FormatCalories(week.Calories.Amount)} average";
+        CalorieAverageDays.Text = week.Calories.Amount.HasValue
+            ? $"Dotted line · {week.Calories.Days} complete {(week.Calories.Days == 1 ? "day" : "days")}"
+            : "No complete calorie totals to average.";
         TargetNote.Text = week.CalorieTarget is double target ? $"Dashed line · current target {Nutrition.FormatCalories(target)}" : null;
         TargetNote.IsVisible = TargetNote.Text is not null;
 
@@ -197,43 +197,41 @@ public partial class TrendsPage : ContentPage
 
         drawable.Days = chartDays;
         drawable.Reference = week.CalorieTarget;
+        drawable.Average = week.Calories.Amount;
         CalorieCard.IsVisible = true;
         MacroCard.IsVisible = week.LoggedDays != 0;
-        ShowCheckIns(week.CheckIns);
+        ShowWeights(week);
         WaterCard.IsVisible = week.Water.Count > 0;
         if (WaterCard.IsVisible)
         {
             TotalWater.Text = $"{WaterEntry.Format(week.Water.Sum(day => day.Millilitres))} logged";
             BindableLayout.SetItemsSource(WaterRows, week.Water.Select(day =>
-                new TrendCheckInRow(FormatCheckInDate(day.Day), WaterEntry.Format(day.Millilitres))).ToArray());
+                new DatedSummaryRow(day.Day, WaterEntry.Format(day.Millilitres))).ToArray());
         }
         Chart.Invalidate();
         ShowStatus(week.LoggedDays == 0 ? "No foods logged in these seven days." : null);
     }
 
-    private void ShowCheckIns(WeekCheckIns checkIns)
+    private void ShowWeights(DiaryWeek week)
     {
-        bool hasWeight = checkIns.Weights.Count != 0;
-        bool hasActivity = checkIns.ActivityDays.Count != 0;
-        WeightTrend.IsVisible = hasWeight;
-        ActivityTrend.IsVisible = hasActivity;
-        CheckInDivider.IsVisible = hasWeight && hasActivity;
-        CheckInsCard.IsVisible = hasWeight || hasActivity;
-        if (hasWeight)
+        var weights = week.CheckIns.Weights;
+        WeightCard.IsVisible = true;
+        WeightChart.IsVisible = LatestWeight.IsVisible = weights.Count > 0;
+        if (weights.Count == 0)
         {
-            var unit = checkIns.Weights[^1].Unit;
-            BindableLayout.SetItemsSource(WeightRows, checkIns.Weights.Select(weight =>
-                new TrendCheckInRow(FormatCheckInDate(weight.Day), weight.Format(unit))).ToArray());
+            WeightNote.Text = "No weight check-ins in this range.";
+            return;
         }
-        if (hasActivity)
-        {
-            TotalActivity.Text = $"{ActivityCheckIn.FormatMinutes(checkIns.ActivityMinutes)} logged";
-            BindableLayout.SetItemsSource(ActivityRows, checkIns.ActivityDays.Select(day =>
-                new TrendCheckInRow(FormatCheckInDate(day.Day), ActivityCheckIn.FormatMinutes(day.Minutes))).ToArray());
-        }
+        var latest = weights[^1];
+        var unit = latest.Unit;
+        LatestWeight.Text = latest.Format(unit);
+        WeightNote.Text = $"{weights.Count} {(weights.Count == 1 ? "check-in" : "check-ins")} · {WeightCheckIn.Symbol(unit)}";
+        weightPlot.Show(week.Days[0].Date, week.Days[^1].Date,
+            weights.Select(weight => new DatedReading(weight.Day, weight.AmountIn(unit))).ToArray());
+        SemanticProperties.SetDescription(WeightChart, "Weight check-ins. " + string.Join(". ",
+            weights.Select(weight => $"{weight.Day:D}, {weight.Format(unit)}")));
+        WeightChart.Invalidate();
     }
-
-    private static string FormatCheckInDate(DateOnly date) => date.ToString("ddd, MMM d", CultureInfo.CurrentCulture);
 
     private static string Coverage(TrendAverage metric, int loggedDays) =>
         $"{metric.Days} of {loggedDays} logged {(loggedDays == 1 ? "day" : "days")}";

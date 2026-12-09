@@ -47,9 +47,10 @@ public sealed class GlyphView : GraphicsView
             .CurveTo(17.5f, 2, 24.2f, 8.2f, 19.2f, 13.5f).LineTo(12, 20.3f)
             .MoveTo(3.6f, 12).LineTo(8, 12).LineTo(9.7f, 9.5f).LineTo(12, 14.6f).LineTo(13.8f, 12).LineTo(20.4f, 12);
 
-        private static readonly PathF WaterGlass = new PathF()
-            .MoveTo(4.5f, 3).LineTo(19.5f, 3).LineTo(17, 21).LineTo(7, 21).LineTo(4.5f, 3)
-            .MoveTo(5.8f, 12).CurveTo(9.5f, 9, 14, 15, 18.2f, 12);
+        private static readonly PathF Drop = new PathF()
+            .MoveTo(12, 3).CurveTo(10, 6.8f, 5.6f, 10.5f, 5.6f, 14.6f).CurveTo(5.6f, 18.4f, 8.4f, 21, 12, 21)
+            .CurveTo(15.6f, 21, 18.4f, 18.4f, 18.4f, 14.6f).CurveTo(18.4f, 10.5f, 14, 6.8f, 12, 3)
+            .MoveTo(8.5f, 14.5f).CurveTo(8.5f, 16.3f, 9.4f, 17.4f, 10.8f, 17.8f);
 
         private static readonly PathF Shoulders = new PathF()
             .MoveTo(6.1f, 18.5f).CurveTo(7.4f, 13.9f, 16.6f, 13.9f, 17.9f, 18.5f);
@@ -106,7 +107,7 @@ public sealed class GlyphView : GraphicsView
                     canvas.DrawPath(Heart);
                     break;
                 case AppGlyph.Water:
-                    canvas.DrawPath(WaterGlass);
+                    canvas.DrawPath(Drop);
                     break;
                 case AppGlyph.Breakfast:
                     canvas.DrawPath(CoffeeCup);

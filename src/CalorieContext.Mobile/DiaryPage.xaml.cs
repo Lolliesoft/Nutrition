@@ -109,7 +109,7 @@ public partial class DiaryPage : ContentPage
         FastingTimer.Show(summary?.Fasting);
         WaterButton.IsEnabled = summary is not null;
         WaterTotal.Text = summary?.Water is { } water
-            ? water.Goal is int goal ? $"{WaterEntry.Format(water.Millilitres)} / {WaterEntry.Format(goal)}"
+            ? water.Goal is int goal ? $"{water.Millilitres:N0} / {WaterEntry.Format(goal)}"
                 : WaterEntry.Format(water.Millilitres)
             : "Water";
         WaterMeter.IsVisible = summary?.Water.Goal is > 0;
@@ -129,20 +129,11 @@ public partial class DiaryPage : ContentPage
     private void ShowDate(DateOnly selected, DateOnly today)
     {
         day = selected;
-        DiaryHeading.Text = day == today ? "Today" : "Dashboard";
-        DiaryHeading.FontSize = day == today ? 30 : 24;
-        TodayButton.IsVisible = day != today;
-        DateButton.Text = day.ToString(day.Year == today.Year ? "ddd, MMM d" : "MMM d, yyyy", CultureInfo.CurrentCulture) + "  ▾";
+        DateButton.Text = day.ToString("ddd, MMM d, yyyy", CultureInfo.CurrentCulture) + "  ▾";
         SemanticProperties.SetDescription(DateButton, $"Choose diary date, {day:D}");
-    }
-
-    private void BrandSizeChanged(object? sender, EventArgs e)
-    {
-        if (sender is not Grid { Width: > 0 } titleView)
-            return;
-        bool compact = titleView.Width < 352;
-        Brand.Margin = new Thickness(compact ? 30 : 82, 0, 0, 0);
-        BrandName.FontSize = compact ? 19 : 22;
+        bool isToday = selected == today;
+        TodayButton.Text = isToday ? "Today" : "Go to today";
+        TodayButton.IsEnabled = !isToday;
     }
 
     private void NutritionModeChanged(object? sender, bool nutrients)
@@ -182,9 +173,10 @@ public partial class DiaryPage : ContentPage
 
     private async void TodayClicked(object? sender, EventArgs e)
     {
-        if (opening)
+        var today = DailyNavigation.Today;
+        if (opening || day == today)
             return;
-        mainNavigation.SelectDay(DailyNavigation.Today);
+        mainNavigation.SelectDay(today);
         await RefreshSelectedDayAsync();
     }
 
@@ -217,6 +209,9 @@ public partial class DiaryPage : ContentPage
             opening = false;
         }
     }
+
+    private async void FastingClicked(object? sender, EventArgs e) =>
+        await OpenDiaryPageAsync(() => new FastingPage(diary));
 
     private async void FastingRunningRequested(object? sender, bool running)
     {
@@ -358,7 +353,7 @@ public partial class DiaryPage : ContentPage
         opening = true;
         try
         {
-            var choice = await DisplayActionSheetAsync("Settings", "Close", null, "Themes", "Import Windows backup",
+            var choice = await DisplayActionSheetAsync("Settings", "Close", null, "Themes", "Activity", "Import Windows backup",
                 "Export Android backup", "Restore Android backup", "Meal planner", "Copy day", "Saved meals",
                 "Diary streak", "Intermittent fasting");
             if (choice == "Diary streak")
@@ -370,6 +365,7 @@ public partial class DiaryPage : ContentPage
             ContentPage? page = choice switch
             {
                 "Themes" when Application.Current is App app => new ThemesPage(app),
+                "Activity" => new ActivityPage(diary, day),
                 "Import Windows backup" => new BackupImportPage(diary, mainNavigation.SelectDay),
                 "Export Android backup" => new BackupExportPage(diary),
                 "Restore Android backup" => new BackupRestorePage(diary, mainNavigation.SelectDay),

@@ -5,8 +5,13 @@
              x:Class="CalorieContext.Mobile.HealthRecordsPage" Title="Health Records">
     <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" Padding="20,10,20,12">
         <SearchBar x:Name="Search" AutomationId="SearchLabResults" Placeholder="Search lab tests" TextChanged="SearchChanged" />
-        <Picker x:Name="DayFilter" Grid.Row="1" AutomationId="LabResultDateFilter" Title="All dates"
-                SemanticProperties.Description="Filter lab results by date" SelectedIndexChanged="DateFilterChanged" />
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Picker x:Name="DayFilter" AutomationId="LabResultDateFilter" Title="All dates"
+                    SemanticProperties.Description="Filter lab results by date" SelectedIndexChanged="DateFilterChanged" />
+            <Button Grid.Column="1" Text="Medication changes" AutomationId="OpenMedicationChanges" FontSize="14" Padding="10,0"
+                    Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"
+                    Clicked="MedicationChangesClicked" />
+        </Grid>
         <CollectionView x:Name="Results" Grid.Row="2" SelectionMode="None" AutomationId="LabResultsList">
             <CollectionView.EmptyView>
                 <Label x:Name="Status" Text="Loading lab results…" Style="{StaticResource Caption}" Margin="0,8" />
@@ -22,14 +27,23 @@
                                 <Label Text="{Binding Details}" Style="{StaticResource Caption}" />
                                 <Label Text="{Binding ReferenceText}" IsVisible="{Binding HasReferenceRange}" Style="{StaticResource Caption}" />
                             </VerticalStackLayout>
-                            <Button Grid.Column="1" Text="Edit" AutomationId="EditLabResult" Clicked="EditClicked"
-                                    CommandParameter="{Binding .}" SemanticProperties.Description="{Binding EditDescription}"
-                                    Style="{StaticResource SecondaryButton}" VerticalOptions="Center" Padding="5,0" />
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                <Button Text="Trend" AutomationId="ViewLabTrend" Clicked="TrendClicked" FontSize="14" Padding="5,0"
+                                        CommandParameter="{Binding .}" SemanticProperties.Description="{Binding TrendDescription}"
+                                        Style="{StaticResource SecondaryButton}" />
+                                <Button Text="Edit" AutomationId="EditLabResult" Clicked="EditClicked" FontSize="14" Padding="5,0"
+                                        CommandParameter="{Binding .}" SemanticProperties.Description="{Binding EditDescription}"
+                                        Style="{StaticResource SecondaryButton}" />
+                            </VerticalStackLayout>
                         </Grid>
                     </Border>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
-        <Button Grid.Row="3" Text="Add lab result" AutomationId="AddLabResult" Clicked="AddClicked" />
+        <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button Text="Add lab result" AutomationId="AddLabResult" Clicked="AddClicked" Padding="4,0" />
+            <Button Grid.Column="1" Text="Add panel" AutomationId="AddLabPanel" Clicked="AddPanelClicked" Padding="4,0"
+                    Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" />
+        </Grid>
     </Grid>
 </ContentPage>

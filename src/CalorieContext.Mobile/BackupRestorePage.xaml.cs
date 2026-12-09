@@ -121,6 +121,7 @@ public partial class BackupRestorePage : ContentPage
             ("Medication and supplement logs", summary.MedicationLogs.ToString("N0")),
             ("Health Schedule events", summary.HealthEvents.ToString("N0")),
             ("Lab results", summary.LabResults.ToString("N0")),
+            ("Medication changes", summary.MedicationChanges.ToString("N0")),
             ("Problem foods", summary.ProblemFoods.ToString("N0"))
         ];
         PreviewRows.Children.Clear();

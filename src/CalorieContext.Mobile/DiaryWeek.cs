@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace CalorieContext.Mobile;
 
 internal sealed record TrendDay(DateOnly Date, LoggedNutrient Calories, LoggedNutrient Protein, LoggedNutrient Carbs,
@@ -59,6 +61,14 @@ internal sealed class DiaryWeek
     internal static DateOnly FirstDay(DateOnly end) => ClampEnd(end).AddDays(1 - DaysInWeek);
     internal static DateOnly Shift(DateOnly end, int weeks) => DateOnly.FromDayNumber((int)
         Math.Clamp(end.DayNumber + (long)weeks * DaysInWeek, FirstWeekEnd.DayNumber, DateOnly.MaxValue.DayNumber));
+
+    internal static string FormatRange(DateOnly end)
+    {
+        var first = FirstDay(end);
+        var culture = CultureInfo.CurrentCulture;
+        return first.ToString(first.Year == end.Year ? "MMM d" : "MMM d, yyyy", culture)
+            + " – " + end.ToString("MMM d, yyyy", culture);
+    }
 
     internal static DiaryWeek Create(DateOnly end, IEnumerable<DiaryEntry> entries, DiaryTargets targets,
         WeekCheckIns? checkIns = null, IReadOnlyList<WaterDayTotal>? water = null)

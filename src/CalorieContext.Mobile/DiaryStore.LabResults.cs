@@ -5,15 +5,16 @@ namespace CalorieContext.Mobile;
 internal sealed record HealthLabResult(long Id, DateOnly Day, string Test, string Result, string Unit, string ReferenceRange, string Source)
 {
     internal const int TestLimit = 120;
-    internal const int ResultLimit = 120;
-    internal const int UnitLimit = 40;
-    internal const int DetailLimit = 160;
+    public const int ResultLimit = 120;
+    public const int UnitLimit = 40;
+    public const int DetailLimit = 160;
 
     public string ReportedValue => Unit.Length == 0 ? Result : $"{Result} {Unit}";
     public string Details => string.Join(" · ", new[] { Day.ToString("d"), Source }.Where(text => text.Length > 0));
     public string ReferenceText => $"Reference range · {ReferenceRange}";
     public bool HasReferenceRange => ReferenceRange.Length > 0;
     public string EditDescription => $"Edit {Test}, {Day:d}";
+    public string TrendDescription => $"View trend for {Test}, {Day:d}";
 
     internal bool HasValidFields => Test.Length <= TestLimit && !string.IsNullOrWhiteSpace(Test) &&
         Result.Length <= ResultLimit && !string.IsNullOrWhiteSpace(Result) && Unit.Length <= UnitLimit &&
@@ -24,6 +25,10 @@ internal sealed partial class DiaryStore
 {
     private const string LabResultsTable = "lab_results";
     private const string LabResultColumns = "id, day, test_name, result, unit, reference_range, source";
+    private const string InsertLabResult = $"""
+        INSERT INTO {LabResultsTable} (day, test_name, result, unit, reference_range, source)
+        VALUES ($day, $test, $result, $unit, $range, $source) RETURNING id;
+        """;
     private const string UnchangedLabResult = """
         id = $id AND day = $oldDay AND test_name = $oldTest AND result = $oldResult
         AND unit = $oldUnit AND reference_range = $oldRange AND source = $oldSource
@@ -74,27 +79,13 @@ internal sealed partial class DiaryStore
 
     internal long SaveLabResult(HealthLabResult item, HealthLabResult? original = null)
     {
-        var clean = item with
-        {
-            Test = item.Test.Trim(), Result = item.Result.Trim(), Unit = item.Unit.Trim(),
-            ReferenceRange = item.ReferenceRange.Trim(), Source = item.Source.Trim()
-        };
-        if (!clean.HasValidFields)
-            throw new ArgumentException("Enter a test name and result within the field lengths.");
+        var clean = CleanLabResult(item);
         using var db = Open();
         using var command = db.CreateCommand();
-        command.Parameters.AddWithValue("$day", DayKey(clean.Day));
-        command.Parameters.AddWithValue("$test", clean.Test);
-        command.Parameters.AddWithValue("$result", clean.Result);
-        command.Parameters.AddWithValue("$unit", clean.Unit);
-        command.Parameters.AddWithValue("$range", clean.ReferenceRange);
-        command.Parameters.AddWithValue("$source", clean.Source);
+        BindLabResult(command, clean);
         if (original is null)
         {
-            command.CommandText = $"""
-                INSERT INTO {LabResultsTable} (day, test_name, result, unit, reference_range, source)
-                VALUES ($day, $test, $result, $unit, $range, $source) RETURNING id;
-                """;
+            command.CommandText = InsertLabResult;
             return (long)command.ExecuteScalar()!;
         }
 
@@ -105,6 +96,47 @@ internal sealed partial class DiaryStore
             """;
         EnsureLabResultChanged(command);
         return original.Id;
+    }
+
+    internal void SaveLabPanel(IReadOnlyList<HealthLabResult> results)
+    {
+        if (results.Count == 0)
+            throw new ArgumentException("Enter at least one reported result.");
+        var cleaned = results.Select(CleanLabResult).ToArray();
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = InsertLabResult;
+        foreach (var result in cleaned)
+        {
+            command.Parameters.Clear();
+            BindLabResult(command, result);
+            command.ExecuteScalar();
+        }
+        transaction.Commit();
+    }
+
+    private static HealthLabResult CleanLabResult(HealthLabResult item)
+    {
+        var clean = item with
+        {
+            Test = item.Test.Trim(), Result = item.Result.Trim(), Unit = item.Unit.Trim(),
+            ReferenceRange = item.ReferenceRange.Trim(), Source = item.Source.Trim()
+        };
+        if (!clean.HasValidFields)
+            throw new ArgumentException("Enter a test name and result within the field lengths.");
+        return clean;
+    }
+
+    private static void BindLabResult(SqliteCommand command, HealthLabResult result)
+    {
+        command.Parameters.AddWithValue("$day", DayKey(result.Day));
+        command.Parameters.AddWithValue("$test", result.Test);
+        command.Parameters.AddWithValue("$result", result.Result);
+        command.Parameters.AddWithValue("$unit", result.Unit);
+        command.Parameters.AddWithValue("$range", result.ReferenceRange);
+        command.Parameters.AddWithValue("$source", result.Source);
     }
 
     internal void DeleteLabResult(HealthLabResult original)
