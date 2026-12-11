@@ -1,18 +1,15 @@
 using Microsoft.Data.Sqlite;
 using System.IO;
+using static NutritionDiary.Wpf.DiaryEntryStorage;
 namespace NutritionDiary.Wpf;
 public sealed partial class Store : IDisposable
 {
-    const string Fields="calories,carbs,fat,protein,fiber,satfat,cholesterol,sodium,sugar,calcium";
-    const string EntryColumns = "day,meal,name,serving,quantity," + Fields + ",food_id,food_kind," + HealthSnapshotFields;
-    const string EntryFields = "id," + EntryColumns;
     const string ExerciseFields = "id,name,minutes,calories,energy_method,estimate_weight,estimate_rate,estimate_met";
     const string ReadCheckIns = """
         SELECT c.day,c.weight,c.steps,c.note,s.fatigue,s.joint_symptoms
         FROM checkins c LEFT JOIN checkin_symptoms s ON c.day=s.day
         """;
     const string Defs="calories REAL,carbs REAL,fat REAL,protein REAL,fiber REAL,satfat REAL,cholesterol REAL,sodium REAL,sugar REAL,calcium REAL";
-    const string Params="$n0,$n1,$n2,$n3,$n4,$n5,$n6,$n7,$n8,$n9";
     readonly SqliteConnection local, catalog;
     readonly CatalogBrowser browser;
     public string LocalPath {get;}
@@ -64,8 +61,9 @@ public sealed partial class Store : IDisposable
         CREATE TABLE IF NOT EXISTS recent_foods(food_id INTEGER NOT NULL,kind TEXT NOT NULL,name TEXT NOT NULL,used INTEGER NOT NULL,PRIMARY KEY(food_id,kind));
         """);
         CreateSavedMealTables();
-        CreateFoodHealthTables();
         CreateMealPlanTable();
+        CreateFoodHealthTables();
+        AndroidDiaryImport.CreateTable(local);
         CreateHealthRecordTables();
         CreateHealthScheduleTables();
         CreateCalendarSyncTables();
@@ -80,30 +78,12 @@ public sealed partial class Store : IDisposable
     }
     static SqliteCommand Cmd(SqliteConnection c,string sql,params (string,object?)[] args){var cmd=c.CreateCommand();cmd.CommandText=sql;foreach(var (k,v) in args)cmd.Parameters.AddWithValue(k,v??DBNull.Value);return cmd;}
     static int Execute(SqliteConnection c,string sql,params (string,object?)[] args){using var cmd=Cmd(c,sql,args);return cmd.ExecuteNonQuery();}
-    static Nutrients ReadNutrition(SqliteDataReader r,int start)=>Nutrients.From(Enumerable.Range(start,10).Select(i=>r.IsDBNull(i)?(double?)null:r.GetDouble(i)).ToArray());
-    static Nutrients ReadNutritionSnapshot(SqliteDataReader row, int start, int healthStart) => ReadNutrition(row, start) with
-    {
-        AddedSugars = Amount(row, healthStart),
-        Oxalate = Amount(row, healthStart + 1),
-        Potassium = Amount(row, healthStart + 2),
-        Phosphorus = Amount(row, healthStart + 3),
-        Sources = ReadNutrientSources(row, healthStart + 4)
-    };
-
-    static DiaryEntry ReadEntry(SqliteDataReader row) =>
-        new(row.GetInt64(0), row.GetString(1), row.GetString(2), row.GetString(3), row.GetString(4), row.GetDouble(5), ReadNutritionSnapshot(row, 6, 18))
-        {
-            FoodId = row.IsDBNull(16) ? null : row.GetInt64(16),
-            FoodKind = row.IsDBNull(17) ? null : row.GetString(17)
-        };
-
     static Exercise ReadExercise(SqliteDataReader row) =>
         new(row.GetInt64(0), row.GetString(1), row.GetDouble(2), row.GetDouble(3))
         {
             Method = row.GetString(4), Weight = row.IsDBNull(5) ? null : row.GetDouble(5),
             Rate = row.IsDBNull(6) ? null : row.GetDouble(6), Met = row.IsDBNull(7) ? null : row.GetDouble(7)
         };
-    static void AddNutrition(SqliteCommand cmd,Nutrients n){var v=n.Values();for(int i=0;i<v.Length;i++)cmd.Parameters.AddWithValue("$n"+i,(object?)v[i]??DBNull.Value);}
     public List<string> ExerciseNames(){using var c=Cmd(catalog,"SELECT DISTINCT name FROM exercises ORDER BY name COLLATE NOCASE");using var r=c.ExecuteReader();var result=new List<string>();while(r.Read())result.Add(r.GetString(0));return result;}
     public long CountCatalog(){using var cmd=Cmd(catalog,"SELECT count(*) FROM foods");return Convert.ToInt64(cmd.ExecuteScalar());}
     public List<Food> Search(string query,string filter,bool onlyFavorites)
@@ -265,17 +245,7 @@ public sealed partial class Store : IDisposable
         return new(0, date, meal, food.Name, serving.Label, quantity, nutrition) { FoodId = food.Id, FoodKind = food.Kind };
     }
 
-    void InsertEntry(SqliteTransaction transaction, DiaryEntry entry, string table = "entries")
-    {
-        using var command = Cmd(local,
-            $"INSERT INTO {table}({EntryColumns}) VALUES($d,$m,$name,$s,$q,{Params},$fid,$kind,{HealthSnapshotParams})",
-            ("$d", entry.Date), ("$m", entry.Meal), ("$name", entry.Name), ("$s", entry.Serving),
-            ("$q", entry.Quantity), ("$fid", entry.FoodId), ("$kind", entry.FoodKind));
-        command.Transaction = transaction;
-        AddNutrition(command, entry.Nutrition);
-        AddHealthSnapshot(command, entry.Nutrition);
-        command.ExecuteNonQuery();
-    }
+    internal AndroidDiaryImport CreateAndroidDiaryImporter() => new(LocalPath);
     public void ChangeEntry(DiaryServingEdit edit,string meal,Serving serving,double quantity)
     {
         if (UpdateEntryPortion("entries", edit, meal, serving, quantity) != 1)
@@ -289,7 +259,8 @@ public sealed partial class Store : IDisposable
         string nutrients = string.Join(",", Fields.Split(',').Select((field, index) => field + "=$n" + index));
         using var cmd = Cmd(local, $"""
             UPDATE {table} SET meal=$m,serving=$s,quantity=$q,food_id=$fid,food_kind=$kind,{nutrients},
-                added_sugars=$added,oxalate=$oxalate,potassium=$potassium,phosphorus=$phosphorus,nutrient_sources=$sources
+                added_sugars=$added,oxalate=$oxalate,potassium=$potassium,phosphorus=$phosphorus,
+                nutrient_sources=$sources,additional_nutrients=$additional
             WHERE id=$id AND day=$d
             """, ("$id", row.Id), ("$d", row.Date), ("$m", meal), ("$s", serving.Label), ("$q", quantity),
             ("$fid", edit.VerifiedFood?.Id ?? row.FoodId), ("$kind", edit.VerifiedFood?.Kind ?? row.FoodKind));

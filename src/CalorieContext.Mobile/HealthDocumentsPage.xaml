@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.HealthDocumentsPage" Title="Documents">
+    <Grid RowDefinitions="*,Auto" RowSpacing="10" Padding="20,12">
+        <CollectionView x:Name="Documents" SelectionMode="None" AutomationId="HealthDocumentsList">
+            <CollectionView.EmptyView>
+                <Label x:Name="Empty" Text="Loading documents…" Style="{StaticResource Caption}" Margin="0,8" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:HealthDocument">
+                    <Border Margin="0,0,0,8" Padding="12,8" StrokeShape="RoundRectangle 14"
+                            Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <VerticalStackLayout Spacing="3" VerticalOptions="Center">
+                                <Label Text="{Binding Title}" FontSize="17" FontAttributes="Bold" LineBreakMode="WordWrap" />
+                                <Label Text="{Binding FileName}" Style="{StaticResource Caption}" MaxLines="1" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding Details}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                <Button Text="Open" FontSize="14" Padding="6,0" AutomationId="OpenHealthDocument" Clicked="OpenClicked"
+                                        Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
+                                        SemanticProperties.Description="{Binding OpenDescription}" />
+                                <Button Text="Options" FontSize="14" Padding="6,0" AutomationId="HealthDocumentOptions" Clicked="OptionsClicked"
+                                        Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}"
+                                        SemanticProperties.Description="{Binding OptionsDescription}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <VerticalStackLayout Grid.Row="1" Spacing="5">
+            <Label x:Name="Status" Style="{StaticResource Caption}" LineBreakMode="WordWrap" IsVisible="False" />
+            <Button x:Name="AttachButton" Text="Attach document" AutomationId="AttachHealthDocument" Clicked="AttachClicked" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

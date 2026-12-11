@@ -221,6 +221,7 @@ public partial class DiaryPage : ContentPage
         try
         {
             var plan = await Task.Run(() => diary.SetFastingRunning(running, DateTimeOffset.UtcNow, TimeZoneInfo.Local));
+            await FastingReminders.RefreshAsync(running ? plan?.Manual?.Start : null);
             if (day == DailyNavigation.Today && ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
                 FastingTimer.Show(plan);
         }
@@ -353,25 +354,40 @@ public partial class DiaryPage : ContentPage
         opening = true;
         try
         {
-            var choice = await DisplayActionSheetAsync("Settings", "Close", null, "Themes", "Activity", "Import Windows backup",
-                "Export Android backup", "Restore Android backup", "Meal planner", "Copy day", "Saved meals",
-                "Diary streak", "Intermittent fasting");
+            var choice = await DisplayActionSheetAsync("Settings", "Close", null, "Themes", "Import Android backup",
+                "Export Android backup", "Restore Windows backup", "Export diary to Windows", "Saved Meals", "Meal planner", "Copy day",
+                "Intermittent fasting", "Diary streak", "Turn on notifications", "Activities");
             if (choice == "Diary streak")
             {
                 await ShowStreakAsync(showSummary: false);
+                return;
+            }
+            if (choice == "Turn on notifications")
+            {
+                if (await HealthReminders.RequestAppAccessAsync())
+                {
+                    await Task.WhenAll(HealthReminders.RefreshAsync(), FastingReminders.RefreshAsync());
+                    await DisplayAlertAsync("Notifications", "CalorieContext notifications are on.", "OK");
+                }
+                else if (await DisplayAlertAsync("Notifications", "Turn on CalorieContext notifications in Android Settings.",
+                             "Open settings", "Cancel"))
+                {
+                    AppInfo.Current.ShowSettingsUI();
+                }
                 return;
             }
 
             ContentPage? page = choice switch
             {
                 "Themes" when Application.Current is App app => new ThemesPage(app),
-                "Activity" => new ActivityPage(diary, day),
-                "Import Windows backup" => new BackupImportPage(diary, mainNavigation.SelectDay),
+                "Activities" => new ActivityPage(diary, day),
+                "Restore Windows backup" => new BackupImportPage(diary, mainNavigation.SelectDay),
+                "Export diary to Windows" => new DiaryTransferPage(diary, day),
                 "Export Android backup" => new BackupExportPage(diary),
-                "Restore Android backup" => new BackupRestorePage(diary, mainNavigation.SelectDay),
+                "Import Android backup" => new BackupRestorePage(diary, mainNavigation.SelectDay),
                 "Meal planner" => new MealPlanPage(diary, catalog, day, mainNavigation.SelectDay),
                 "Copy day" => new CopyDayPage(diary, day),
-                "Saved meals" => new SavedMealsPage(diary, day),
+                "Saved Meals" => new SavedMealsPage(diary, day),
                 "Intermittent fasting" => new FastingPage(diary),
                 _ => null
             };

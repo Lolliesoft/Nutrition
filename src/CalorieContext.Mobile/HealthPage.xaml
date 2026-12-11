@@ -21,6 +21,14 @@
         </Grid>
         <ScrollView Grid.Row="1">
             <VerticalStackLayout Spacing="12">
+                <Border Style="{StaticResource HealthCard}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Health Advisor" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                        <Label Text="Manage daily checks, care plans, allergies, and food safety." Style="{StaticResource Caption}" />
+                        <Button x:Name="AdvisorButton" Text="Edit checks" AutomationId="OpenHealthAdvisor"
+                                Clicked="AdvisorClicked" HorizontalOptions="Start" Style="{StaticResource SecondaryButton}" Padding="6,0" />
+                    </VerticalStackLayout>
+                </Border>
                 <Label x:Name="Status" Text="Loading health summary…" Style="{StaticResource Caption}" />
                 <Border Style="{StaticResource HealthCard}">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
@@ -71,14 +79,6 @@
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
                         </VerticalStackLayout>
-                    </VerticalStackLayout>
-                </Border>
-                <Border Style="{StaticResource HealthCard}">
-                    <VerticalStackLayout Spacing="6">
-                        <Label Text="Health Advisor" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
-                        <Label Text="Manage daily checks, care plans, allergies, and food safety." Style="{StaticResource Caption}" />
-                        <Button x:Name="AdvisorButton" Text="Edit checks" AutomationId="OpenHealthAdvisor"
-                                Clicked="AdvisorClicked" HorizontalOptions="Start" Style="{StaticResource SecondaryButton}" Padding="6,0" />
                     </VerticalStackLayout>
                 </Border>
                 <Border x:Name="HistoryCard" Style="{StaticResource HealthCard}" IsVisible="False">

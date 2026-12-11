@@ -59,7 +59,7 @@ public partial class BarcodePage : ContentPage
 
     private async void OnlineClicked(object? sender, EventArgs e) => await LookupAsync(searchOnline: true);
 
-    private async Task LookupAsync(bool searchOnline = false)
+    private async Task LookupAsync(bool searchOnline = false, bool fromScan = false)
     {
         if (opening || !IsTopPage || lookup is not null)
             return;
@@ -115,6 +115,8 @@ public partial class BarcodePage : ContentPage
             {
                 lookup = null;
                 ShowResults();
+                if (fromScan && !request.IsCancellationRequested && IsCurrent(barcode) && (saved.Count > 0 || preview is not null))
+                    _ = Task.Run(PlayScanConfirmationAsync);
             }
         }
     }
@@ -160,7 +162,22 @@ public partial class BarcodePage : ContentPage
     private async Task UseScanAsync(string value)
     {
         BarcodeInput.Text = value;
-        await LookupAsync();
+        await LookupAsync(fromScan: true);
+    }
+
+    private static async Task PlayScanConfirmationAsync()
+    {
+        try
+        {
+            using var tone = new Android.Media.ToneGenerator(Android.Media.Stream.Music, 85);
+            try
+            {
+                if (tone.StartTone(Android.Media.Tone.PropPrompt, 120))
+                    await Task.Delay(170).ConfigureAwait(false);
+            }
+            finally { tone.Release(); }
+        }
+        catch (Java.Lang.RuntimeException) { }
     }
 
     private async void NewLabelClicked(object? sender, EventArgs e)

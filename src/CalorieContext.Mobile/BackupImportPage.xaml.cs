@@ -11,13 +11,26 @@ public partial class BackupImportPage : ContentPage
     private WindowsBackup? backup;
     private ImportPreview? preview;
     private ImportResult? result;
+    private IReadOnlyDictionary<Guid, WindowsDiaryChoice>? choices;
     private bool busy;
+    private bool reviewOpening;
 
     internal BackupImportPage(DiaryStore diary, Action<DateOnly> selectDay)
     {
         this.diary = diary;
         this.selectDay = selectDay;
         InitializeComponent();
+    }
+
+    private bool IsTopPage => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);
+
+    protected override bool OnBackButtonPressed() => busy || base.OnBackButtonPressed();
+
+    protected override void OnNavigatedFrom(NavigatedFromEventArgs args)
+    {
+        base.OnNavigatedFrom(args);
+        if (!busy && !Navigation.NavigationStack.Contains(this))
+            ClearBackup();
     }
 
     private async void PickClicked(object? sender, EventArgs e)
@@ -31,7 +44,7 @@ public partial class BackupImportPage : ContentPage
             if (Platform.CurrentActivity is not MainActivity activity)
                 throw new IOException("Could not open the Android file picker.");
             using var document = await activity.PickBackupAsync();
-            if (document is null)
+            if (document is null || !IsTopPage)
                 return;
 
             ResetPreview();
@@ -40,8 +53,18 @@ public partial class BackupImportPage : ContentPage
             var (name, selected, summary) = await Task.Run(() =>
             {
                 var (fileName, contents) = ReadBackup(document, cache);
-                return (fileName, contents, diary.PreviewImport(contents));
+                try { return (fileName, contents, diary.PreviewImport(contents)); }
+                catch
+                {
+                    contents.Dispose();
+                    throw;
+                }
             });
+            if (!IsTopPage)
+            {
+                selected.Dispose();
+                return;
+            }
             ShowPreview(name, selected, summary);
         }
         catch (InvalidDataException error)
@@ -72,8 +95,9 @@ public partial class BackupImportPage : ContentPage
 
     private void ResetPreview()
     {
-        backup = null;
+        ClearBackup();
         preview = null;
+        choices = null;
         Review.IsVisible = false;
         ContinueButton.IsVisible = false;
         Heading.Text = "Choose a backup";
@@ -81,10 +105,19 @@ public partial class BackupImportPage : ContentPage
         ChooseButton.Text = "Choose backup ZIP";
     }
 
-    private void ShowPreview(string fileName, WindowsBackup selected, ImportPreview summary)
+    private void ClearBackup()
     {
+        backup?.Dispose();
+        backup = null;
+    }
+
+    private void ShowPreview(string fileName, WindowsBackup selected, ImportPreview summary, bool preserveSelections = false)
+    {
+        var previousSections = SelectedSections;
+        bool previousTargets = IncludeTargets;
         backup = selected;
         preview = summary;
+        choices = null;
         Heading.Text = "Review backup";
         Instructions.IsVisible = false;
         ChooseButton.Text = "Choose another ZIP";
@@ -98,6 +131,13 @@ public partial class BackupImportPage : ContentPage
         };
         NewEntries.Text = $"{summary.NewEntries:N0}";
         AlreadyImported.Text = $"{summary.AlreadyImported:N0}";
+        UseDiary.IsToggled = UseDiary.IsEnabled = summary.NewEntries > 0 || summary.DiaryChanges.Count > 0;
+        ReviewDifferences.IsVisible = DiaryChangeCount.IsVisible = summary.DiaryChanges.Count > 0;
+        ShowChoiceCount(summary.DiaryChanges.Count);
+        HealthSections.IsVisible = summary.Labs.Total + summary.MedicationNotes.Total + summary.Documents.Total > 0;
+        ShowOption(LabOption, UseLabs, LabCounts, summary.Labs);
+        ShowOption(MedicationOption, UseMedication, MedicationCounts, summary.MedicationNotes);
+        ShowOption(DocumentOption, UseDocuments, DocumentCounts, summary.Documents);
 
         var targets = selected.Targets;
         bool changeTargets = targets.WouldChange(summary.CurrentTargets);
@@ -113,14 +153,57 @@ public partial class BackupImportPage : ContentPage
         TargetStatus.Text = changeTargets
             ? "This updates the matching targets on this device."
             : "These targets are already set on this device.";
+        if (preserveSelections)
+        {
+            UseDiary.IsToggled = UseDiary.IsEnabled && previousSections.HasFlag(WindowsImportSections.Diary);
+            UseLabs.IsToggled = UseLabs.IsEnabled && previousSections.HasFlag(WindowsImportSections.Labs);
+            UseMedication.IsToggled = UseMedication.IsEnabled && previousSections.HasFlag(WindowsImportSections.MedicationNotes);
+            UseDocuments.IsToggled = UseDocuments.IsEnabled && previousSections.HasFlag(WindowsImportSections.Documents);
+            UseTargets.IsToggled = changeTargets && previousTargets;
+        }
         Review.IsVisible = true;
         ContinueButton.IsVisible = true;
-        SemanticScreenReader.Default.Announce($"{summary.NewEntries:N0} entries to add. {summary.AlreadyImported:N0} already imported.");
+        SemanticScreenReader.Default.Announce("Backup ready to review. Choose which records to import.");
     }
 
-    private void TargetsToggled(object? sender, ToggledEventArgs e) => UpdateAction();
+    private async void ReviewDifferencesClicked(object? sender, EventArgs e)
+    {
+        if (busy || reviewOpening || preview is not { DiaryChanges.Count: > 0 } summary)
+            return;
+        reviewOpening = true;
+        try
+        {
+            await Navigation.PushAsync(new WindowsDiaryReviewPage(summary.DiaryChanges, choices, selected =>
+            {
+                choices = selected;
+                ShowChoiceCount(summary.DiaryChanges.Count);
+                UpdateAction();
+            }));
+        }
+        finally { reviewOpening = false; }
+    }
+
+    private void ShowChoiceCount(int count) => DiaryChangeCount.Text = choices is null
+        ? $"{count:N0} {(count == 1 ? "difference" : "differences")} to review"
+        : $"{choices.Values.Count(choice => choice.UseWindows):N0} use Windows · {choices.Values.Count(choice => !choice.UseWindows):N0} keep Android";
+
+    private static void ShowOption(Grid option, Switch choice, Label counts, ImportCounts records)
+    {
+        option.IsVisible = records.Total > 0;
+        choice.IsToggled = choice.IsEnabled = records.Added > 0;
+        counts.Text = records.Added == 0 ? $"{records.Skipped:N0} already imported"
+            : $"{records.Added:N0} to add · {records.Skipped:N0} already imported";
+    }
+
+    private void SelectionChanged(object? sender, ToggledEventArgs e) => UpdateAction();
 
     private bool IncludeTargets => TargetOption.IsVisible && UseTargets.IsToggled;
+
+    private WindowsImportSections SelectedSections =>
+        (UseDiary.IsToggled ? WindowsImportSections.Diary : 0) |
+        (UseLabs.IsToggled ? WindowsImportSections.Labs : 0) |
+        (UseMedication.IsToggled ? WindowsImportSections.MedicationNotes : 0) |
+        (UseDocuments.IsToggled ? WindowsImportSections.Documents : 0);
 
     private void UpdateAction()
     {
@@ -130,17 +213,38 @@ public partial class BackupImportPage : ContentPage
             return;
         }
 
-        int newEntries = preview?.NewEntries ?? 0;
-        ContinueButton.IsEnabled = !busy && (newEntries > 0 || IncludeTargets);
-        ContinueButton.Text = newEntries switch
+        if (preview is not { } summary)
         {
-            1 => "Import 1 entry",
-            > 1 => $"Import {newEntries:N0} entries",
-            _ when TargetOption.IsVisible => "Import targets",
-            _ when preview?.AlreadyImported > 0 => "Backup already imported",
+            ContinueButton.IsEnabled = false;
+            return;
+        }
+        var sections = SelectedSections;
+        if (MustReview(summary, sections))
+        {
+            ContinueButton.IsEnabled = false;
+            ContinueButton.Text = "Review diary differences first";
+            return;
+        }
+        ContinueButton.IsEnabled = !busy && (sections != 0 || IncludeTargets);
+        int healthToAdd = summary.Labs.Added + summary.MedicationNotes.Added + summary.Documents.Added;
+        int alreadyImported = summary.AlreadyImported + summary.Labs.Skipped + summary.MedicationNotes.Skipped + summary.Documents.Skipped;
+        ContinueButton.Text = sections switch
+        {
+            WindowsImportSections.Diary when summary.DiaryChanges.Count > 0 && summary.NewEntries == 0 && !IncludeTargets => "Apply diary choices",
+            WindowsImportSections.Diary when summary.DiaryChanges.Count > 0 => "Import selected",
+            WindowsImportSections.Diary when IncludeTargets => "Import selected",
+            WindowsImportSections.Diary when summary.NewEntries == 1 => "Import 1 entry",
+            WindowsImportSections.Diary => $"Import {summary.NewEntries:N0} entries",
+            not 0 => "Import selected",
+            _ when IncludeTargets => "Import targets",
+            _ when summary.NewEntries > 0 || summary.DiaryChanges.Count > 0 || healthToAdd > 0 || TargetOption.IsVisible => "Choose what to import",
+            _ when alreadyImported > 0 => "Backup already imported",
             _ => "Nothing to import"
         };
     }
+
+    private bool MustReview(ImportPreview summary, WindowsImportSections sections) =>
+        sections.HasFlag(WindowsImportSections.Diary) && summary.DiaryChanges.Count > 0 && choices is null;
 
     private async void ContinueClicked(object? sender, EventArgs e)
     {
@@ -149,22 +253,45 @@ public partial class BackupImportPage : ContentPage
 
         if (result is not null)
         {
-            if ((result.LatestAddedDay ?? backup?.LastDay) is DateOnly day)
+            if (result.LatestDiaryDay is DateOnly day)
                 selectDay(day);
             await Navigation.PopAsync();
             return;
         }
 
-        if (backup is not { } selected || preview is null)
+        if (backup is not { } selected || preview is not { } summary)
             return;
 
         bool useTargets = IncludeTargets;
+        var sections = SelectedSections;
+        if ((sections == 0 && !useTargets) || MustReview(summary, sections))
+            return;
+        var decisions = choices;
         SetBusy(true);
         ShowStatus("Importing…");
         try
         {
-            var imported = await Task.Run(() => diary.Import(selected, useTargets));
-            ShowResult(imported);
+            var imported = await Task.Run(() => diary.Import(selected, useTargets, sections, decisions));
+            ClearBackup();
+            if (IsTopPage)
+                ShowResult(imported);
+        }
+        catch (DiaryReviewRequiredException)
+        {
+            try
+            {
+                var latest = await Task.Run(() => diary.PreviewImport(selected));
+                if (IsTopPage)
+                {
+                    ShowPreview(FileName.Text, selected, latest, preserveSelections: true);
+                    ShowStatus("The diary changed. Review the refreshed preview before importing.");
+                }
+            }
+            catch (Exception error) when (error is SqliteException or InvalidDataException or IOException)
+            {
+                ResetPreview();
+                ShowStatus("The diary could not be compared. Choose the backup ZIP to try again.");
+            }
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException or IOException)
         {
@@ -173,6 +300,8 @@ public partial class BackupImportPage : ContentPage
         finally
         {
             SetBusy(false);
+            if (!IsTopPage)
+                ClearBackup();
         }
     }
 
@@ -186,23 +315,44 @@ public partial class BackupImportPage : ContentPage
         AddedSummary.Text = imported.AddedEntries == 1
             ? "1 diary entry added."
             : $"{imported.AddedEntries:N0} diary entries added.";
-        SkippedSummary.Text = $"{imported.AlreadyImported:N0} already imported and skipped.";
+        AddedSummary.IsVisible = imported.AddedEntries > 0;
+        UpdatedSummary.Text = imported.UpdatedEntries == 1 ? "1 diary entry updated from Windows."
+            : $"{imported.UpdatedEntries:N0} diary entries updated from Windows.";
+        UpdatedSummary.IsVisible = imported.UpdatedEntries > 0;
+        KeptSummary.Text = imported.KeptAndroid == 1 ? "Kept 1 Android diary entry."
+            : $"Kept {imported.KeptAndroid:N0} Android diary entries.";
+        KeptSummary.IsVisible = imported.KeptAndroid > 0;
+        SkippedSummary.Text = imported.AlreadyImported == 1 ? "1 diary entry already on Android."
+            : $"{imported.AlreadyImported:N0} diary entries already on Android.";
         SkippedSummary.IsVisible = imported.AlreadyImported > 0;
+        string[] healthLines =
+        [
+            HealthLine(imported.Labs, "lab result", "lab results"),
+            HealthLine(imported.MedicationNotes, "medication note", "medication notes"),
+            HealthLine(imported.Documents, "document", "documents")
+        ];
+        HealthSummary.Text = string.Join("\n", healthLines.Where(line => line.Length > 0));
+        HealthSummary.IsVisible = HealthSummary.Text.Length > 0;
         TargetsSummary.IsVisible = imported.AppliedTargets;
         Result.IsVisible = true;
-        ContinueButton.Text = (imported.LatestAddedDay ?? backup?.LastDay) is DateOnly day
+        ContinueButton.Text = imported.LatestDiaryDay is DateOnly day
             ? $"View {day:MMM d} diary"
             : "Back to diary";
-        SemanticScreenReader.Default.Announce($"{Heading.Text}. {AddedSummary.Text}");
+        SemanticScreenReader.Default.Announce(Heading.Text);
     }
+
+    private static string HealthLine(ImportCounts counts, string singular, string plural) => counts.Total == 0 ? ""
+        : $"{counts.Added:N0} {(counts.Added == 1 ? singular : plural)} added"
+          + (counts.Skipped > 0 ? $" · {counts.Skipped:N0} already imported" : "");
 
     private void SetBusy(bool value)
     {
         busy = value;
         ChooseButton.IsEnabled = !value;
-        UseTargets.IsEnabled = !value;
+        Review.IsEnabled = !value;
         Activity.IsVisible = value;
         Activity.IsRunning = value;
+        NavigationPage.SetHasBackButton(this, !value);
         UpdateAction();
     }
 

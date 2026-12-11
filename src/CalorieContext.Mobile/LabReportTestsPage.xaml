@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.LabReportTestsPage" Title="Choose tests">
+    <Grid Padding="20,10,20,12" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button Text="Select all" Clicked="SelectAllClicked" AutomationId="LabReportSelectAll" Style="{StaticResource SecondaryButton}" />
+            <Button Text="Clear" Grid.Column="1" Clicked="ClearClicked" AutomationId="LabReportClearTests" Style="{StaticResource SecondaryButton}" />
+        </Grid>
+        <CollectionView Grid.Row="1" x:Name="Tests" SelectionMode="None">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:LabReportTestChoice">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Padding="0,2">
+                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" SemanticProperties.Description="{Binding Name}" />
+                        <Label Grid.Column="1" Text="{Binding Name}" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <Button Grid.Row="2" Text="Apply tests" AutomationId="LabReportApplyTests" Clicked="ApplyClicked" />
+    </Grid>
+</ContentPage>

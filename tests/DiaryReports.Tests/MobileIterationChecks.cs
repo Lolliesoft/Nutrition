@@ -37,6 +37,9 @@ internal static class MobileIterationChecks
                 && diary.ReadFastingPlan() is null, "The upgrade starts with empty new features.");
             var favorite = CheckFoodLibrary(diary);
             var fasting = CheckFasting(diary);
+            CheckDatedFast(folder.FullName);
+            CheckFastingCompletion();
+            CheckFastingStart();
             var care = CheckCare(diary);
 
             using var archive = new MemoryStream();
@@ -122,6 +125,103 @@ internal static class MobileIterationChecks
         Require(springSchedule.Check(march.AddHours(8), eastern).Active?.Start == march.AddHours(7),
             "The spring clock change advances an invalid wall time to the first valid time.");
         return ended;
+    }
+
+    private static void CheckDatedFast(string root)
+    {
+        string path = Path.Combine(root, "dated-fast.sqlite");
+        var diary = new DiaryStore(path);
+        var zone = TimeZoneInfo.Utc;
+        var old = diary.SaveFastingSchedule(new(22, 0), new(8, 0), true, Noon);
+        using (var db = new SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            db.Open();
+            using var command = db.CreateCommand();
+            command.CommandText = MobileHealthRecordChecks.RemoveFastingDates + MobileHealthRecordChecks.RemoveLabMetadata
+                + "PRAGMA user_version = 16;";
+            command.ExecuteNonQuery();
+        }
+        SqliteConnection.ClearAllPools();
+        using var archive = new MemoryStream();
+        using (var snapshot = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            DiaryBackupArchive.WriteAndroid(snapshot, archive, DateTimeOffset.UnixEpoch);
+        archive.Position = 0;
+        using var backup = DiaryStore.PrepareAndroidBackup(archive, root);
+        var restored = new DiaryStore(Path.Combine(root, "restored-dated-fast.sqlite"));
+        restored.RestoreAndroidBackup(backup, root, saveRecovery: null);
+        Require(backup.SchemaVersion == 16 && diary.ReadFastingPlan() == old && restored.ReadFastingPlan() == old,
+            "A v16 timer keeps its daily schedule when upgraded or restored.");
+
+        var once = diary.SaveFastingSchedule(new(12, 2), new(12, 6), true, Noon, Day, repeatDaily: false);
+        var waiting = once.Check(Noon, zone);
+        Require(waiting.NextStart == Noon.AddMinutes(2) && waiting.Describe(Noon, zone).Contains($"Starts today · {Noon:ddd, MMM d}"),
+            "A same-day fast shows today's date and the selected time.");
+        var during = Noon.AddMinutes(3);
+        Require(once.Check(during, zone).Describe(during, zone) == "00:03:00 remaining"
+            && once.Check(Noon.AddDays(1), zone) is { Active: null, NextStart: null, Finished: true },
+            "A one-time fast counts down and has no next occurrence.");
+        var later = diary.SaveFastingSchedule(new(22, 0), new(8, 0), true, Noon, Day.AddDays(10), repeatDaily: true);
+        Require(later.Check(Noon, zone).NextStart == Noon.AddDays(10).AddHours(10)
+            && later.Check(Noon.AddDays(10).AddHours(15), zone).Active?.End == Noon.AddDays(10).AddHours(20),
+            "A future daily start is shown even outside the following week and its first fast can span midnight.");
+        using var datedArchive = new MemoryStream();
+        diary.ExportBackup(datedArchive, root, DateTimeOffset.UnixEpoch);
+        datedArchive.Position = 0;
+        using var datedBackup = DiaryStore.PrepareAndroidBackup(datedArchive, root);
+        restored.RestoreAndroidBackup(datedBackup, root, saveRecovery: recovery => recovery.CopyTo(Stream.Null));
+        Require(restored.ReadFastingPlan() == later, "Android backup round-trips the selected start date and repeat mode.");
+    }
+
+    private static void CheckFastingCompletion()
+    {
+        var zone = TimeZoneInfo.Utc;
+        var start = Noon.AddHours(10);
+        var end = Noon.AddHours(20);
+        var daily = new FastingPlan(new(22, 0), new(8, 0), true, Noon, StartDay: Day);
+        Require(daily.CheckCompletion(Noon, zone, null) == new FastingCompletion(false, end)
+            && daily.CheckCompletion(end.AddSeconds(-1), zone, end) == new FastingCompletion(false, end),
+            "A scheduled overnight fast arms its end before it starts and cannot notify early.");
+        Require(daily.CheckCompletion(end, zone, end) == new FastingCompletion(true, end.AddDays(1))
+            && daily.CheckCompletion(end.AddMinutes(5), zone, end).Due
+            && !daily.CheckCompletion(end.AddMinutes(61), zone, end).Due
+            && !daily.CheckCompletion(end, zone, end.AddDays(1)).Due,
+            "Completion can deliver a queued alarm and advance the schedule. Stale and replaced alarms stay silent.");
+        var once = daily with { RepeatDaily = false };
+        Require(once.CheckCompletion(end, zone, end) == new FastingCompletion(true, null)
+            && once.StopNow(start.AddHours(1), zone).CheckCompletion(end, zone, end) == default
+            && !once.CheckCompletion(end, zone, null).Due,
+            "A one-time fast completes once, and stopping early disarms the original deadline.");
+        var manual = new FastingPlan(new(12, 0), new(13, 0), false, Noon).StartNow(Noon, zone);
+        var manualEnd = Noon.AddHours(1);
+        Require(manual.CheckCompletion(Noon, zone, null) == new FastingCompletion(false, manualEnd)
+            && manual.CheckCompletion(manualEnd, zone, manualEnd) == new FastingCompletion(true, null)
+            && manual.StopNow(Noon.AddMinutes(30), zone).CheckCompletion(manualEnd, zone, manualEnd) == default,
+            "Manual fasts can notify at their actual end and stay silent if stopped beforehand.");
+        Console.WriteLine("Android fasting completion passed for overnight, manual, stopped, late, and recurring windows.");
+    }
+
+    private static void CheckFastingStart()
+    {
+        var zone = TimeZoneInfo.Utc;
+        var start = Noon.AddHours(10);
+        var end = Noon.AddHours(20);
+        var daily = new FastingPlan(new(22, 0), new(8, 0), true, Noon, StartDay: Day);
+        Require(daily.CheckStartReminder(Noon, zone, null) == new FastingStartReminder(false, start) &&
+            daily.CheckStartReminder(start.AddSeconds(-1), zone, start) == new FastingStartReminder(false, start),
+            "An automatic start is armed in advance and cannot alert early.");
+        Require(daily.CheckStartReminder(start, zone, start) == new FastingStartReminder(true, start.AddDays(1)) &&
+            daily.CheckStartReminder(start.AddMinutes(10), zone, start).Due &&
+            !daily.CheckStartReminder(start.AddMinutes(61), zone, start).Due &&
+            !daily.CheckStartReminder(end.AddMinutes(1), zone, start).Due,
+            "A delayed start alert is delivered only for the currently armed, active fast.");
+        var once = daily with { RepeatDaily = false };
+        Require(once.CheckStartReminder(start, zone, start) == new FastingStartReminder(true, null) &&
+            once.CheckStartReminder(start, zone, null) == default &&
+            once.StopNow(start.AddMinutes(1), zone).CheckStartReminder(start.AddMinutes(2), zone, start) == default &&
+            (once with { Automatic = false }).CheckStartReminder(start, zone, start) == default &&
+            !(once with { Start = new(23, 0) }).CheckStartReminder(start, zone, start).Due,
+            "Manual, stopped, and rescheduled plans do not post old automatic start alerts.");
+        Console.WriteLine("Android fasting starts passed for pending, active, stopped, and recurring windows.");
     }
 
     private static AdvisorCareSettings CheckCare(DiaryStore diary)

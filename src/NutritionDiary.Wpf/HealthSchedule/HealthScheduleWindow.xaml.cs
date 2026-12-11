@@ -133,6 +133,7 @@ internal sealed partial class HealthScheduleWindow : Window
         bool changed = !visibleEvents.SequenceEqual(rows);
         visibleEvents = rows;
         ExportCalendar.IsEnabled = !reminders && visibleEvents.Length != 0;
+        ExportSchedule.IsEnabled = events.Count != 0;
         BackPeriod.IsEnabled = NextPeriod.IsEnabled = view is HealthScheduleView.Day or HealthScheduleView.Week or HealthScheduleView.Month;
         SnoozeReminder.Visibility = DismissReminder.Visibility = reminders ? Visibility.Visible : Visibility.Collapsed;
         SchedulePeriod.Text = view switch
@@ -287,24 +288,36 @@ internal sealed partial class HealthScheduleWindow : Window
         });
     }
 
-    private void Export_Click(object sender, RoutedEventArgs e)
+    private void Export_Click(object sender, RoutedEventArgs e) => RunSchedule(() =>
     {
         if (visibleEvents.Length == 0 || View == HealthScheduleView.Reminders) return;
+        var visible = visibleEvents;
+        ExportCalendarFile("Export visible events as iCalendar", ReportRange.Key(range.Start), visible.Length,
+            writer => HealthCalendarFile.Write(writer, visible, DateTimeOffset.UtcNow));
+    });
+
+    private void ExportSchedule_Click(object sender, RoutedEventArgs e) => RunSchedule(() =>
+    {
+        var schedule = store.HealthEvents();
+        if (schedule.Count == 0) return;
+        ExportCalendarFile("Export Health Schedule as iCalendar", ReportRange.Key(DateOnly.FromDateTime(DateTime.Today)), schedule.Count,
+            writer => HealthCalendarFile.WriteSchedule(writer, schedule, TimeZoneInfo.Local, DateTimeOffset.UtcNow));
+    });
+
+    private void ExportCalendarFile(string title, string date, int count, Action<TextWriter> write)
+    {
         var dialog = new SaveFileDialog
         {
-            Title = "Export visible events as iCalendar", Filter = "iCalendar file (*.ics)|*.ics", DefaultExt = ".ics",
-            FileName = $"CalorieContext-health-schedule-{ReportRange.Key(range.Start)}.ics"
+            Title = title, Filter = "iCalendar file (*.ics)|*.ics", DefaultExt = ".ics",
+            FileName = $"CalorieContext-health-schedule-{date}.ics"
         };
         if (dialog.ShowDialog(this) != true) return;
-        RunSchedule(() =>
+        ReportExport.SaveFile(dialog.FileName, stream =>
         {
-            ReportExport.SaveFile(dialog.FileName, stream =>
-            {
-                using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true);
-                HealthCalendarFile.Write(writer, visibleEvents, DateTimeOffset.UtcNow);
-            });
-            ScheduleStatus.Text = $"{Count(visibleEvents.Length, "event")} exported to iCalendar.";
+            using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true);
+            write(writer);
         });
+        ScheduleStatus.Text = $"{Count(count, "event")} exported to iCalendar.";
     }
 
     private void RunSchedule(Action action)

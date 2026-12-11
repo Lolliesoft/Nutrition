@@ -122,6 +122,8 @@ public partial class BackupRestorePage : ContentPage
             ("Health Schedule events", summary.HealthEvents.ToString("N0")),
             ("Lab results", summary.LabResults.ToString("N0")),
             ("Medication changes", summary.MedicationChanges.ToString("N0")),
+            ("Health documents", summary.HealthDocuments.ToString("N0")),
+            ("Body measurements", summary.HasBodyMeasurements ? "Included" : "None"),
             ("Problem foods", summary.ProblemFoods.ToString("N0"))
         ];
         PreviewRows.Children.Clear();
@@ -184,7 +186,7 @@ public partial class BackupRestorePage : ContentPage
             ShowStatus(needsRecovery ? "Saving a recovery copy and restoring…" : "Restoring the backup…");
             string cache = FileSystem.CacheDirectory;
             await Task.Run(() => Restore(selected, cache, recovery, () => recoverySaved = true));
-            await HealthReminders.RefreshAsync();
+            await Task.WhenAll(HealthReminders.RefreshAsync(), FastingReminders.RefreshAsync());
             ShowResult(selected.Summary, recoverySaved);
         }
         catch (InvalidDataException error)

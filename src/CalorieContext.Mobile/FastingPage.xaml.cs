@@ -35,6 +35,8 @@ public partial class FastingPage : ContentPage
         StartTime.Time = plan?.Start.ToTimeSpan();
         EndTime.Time = plan?.End.ToTimeSpan();
         Automatic.IsToggled = plan?.Automatic ?? true;
+        RepeatDaily.IsToggled = plan?.RepeatDaily ?? true;
+        StartDay.Date = plan?.StartDay?.ToDateTime(TimeOnly.MinValue) ?? DateTime.Today;
         RemoveSchedule.IsVisible = plan is not null;
         Timer.Show(plan);
     }
@@ -48,11 +50,18 @@ public partial class FastingPage : ContentPage
             ShowNotice("Choose two different times.");
             return;
         }
+        if (StartDay.Date is not DateTime date || DateOnly.FromDateTime(date) == DateOnly.MaxValue)
+        {
+            ShowNotice("Choose the date you want the fast to begin.");
+            return;
+        }
 
         var startTime = TimeOnly.FromTimeSpan(start);
         var endTime = TimeOnly.FromTimeSpan(end);
         bool auto = Automatic.IsToggled;
-        await UpdateAsync(() => diary.SaveFastingSchedule(startTime, endTime, auto, DateTimeOffset.UtcNow),
+        bool repeat = RepeatDaily.IsToggled;
+        await UpdateAsync(() => diary.SaveFastingSchedule(startTime, endTime, auto, DateTimeOffset.UtcNow,
+                DateOnly.FromDateTime(date), repeat),
             plan =>
             {
                 ShowPlan(plan);
@@ -61,7 +70,7 @@ public partial class FastingPage : ContentPage
     }
 
     private async void TimerRequested(object? sender, bool running) =>
-        await UpdateAsync(() => diary.SetFastingRunning(running, DateTimeOffset.UtcNow, TimeZoneInfo.Local), Timer.Show);
+        await UpdateAsync(() => diary.SetFastingRunning(running, DateTimeOffset.UtcNow, TimeZoneInfo.Local), Timer.Show, running);
 
     private async void RemoveClicked(object? sender, EventArgs e)
     {
@@ -79,7 +88,7 @@ public partial class FastingPage : ContentPage
             });
     }
 
-    private async Task UpdateAsync(Func<FastingPlan?> change, Action<FastingPlan?> show)
+    private async Task UpdateAsync(Func<FastingPlan?> change, Action<FastingPlan?> show, bool startedManually = false)
     {
         if (busy)
             return;
@@ -90,6 +99,7 @@ public partial class FastingPage : ContentPage
         try
         {
             var plan = await Task.Run(change);
+            await FastingReminders.RefreshAsync(startedManually ? plan?.Manual?.Start : null);
             if (ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
                 show(plan);
         }

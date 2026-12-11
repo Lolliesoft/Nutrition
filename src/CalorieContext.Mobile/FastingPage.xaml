@@ -7,8 +7,11 @@
         <VerticalStackLayout Padding="20,16" Spacing="16">
             <local:FastingTimerView x:Name="Timer" />
             <Label Text="Fasting schedule" FontSize="23" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
-            <Label Text="Choose your start and end times. The timer appears in today’s diary after you save."
-                   Style="{StaticResource Caption}" />
+            <VerticalStackLayout Spacing="3">
+                <Label Text="Start date" Style="{StaticResource Caption}" />
+                <DatePicker x:Name="StartDay" AutomationId="FastingStartDate" Format="ddd, MMM d, yyyy"
+                            MinimumHeightRequest="48" SemanticProperties.Description="Fasting start date" />
+            </VerticalStackLayout>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
                 <VerticalStackLayout Spacing="3">
                     <Label Text="Start time" Style="{StaticResource Caption}" />
@@ -22,12 +25,14 @@
                 </VerticalStackLayout>
             </Grid>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                <VerticalStackLayout Spacing="3" VerticalOptions="Center">
-                    <Label Text="Start automatically" FontAttributes="Bold" />
-                    <Label Text="Repeat daily at the times you set." Style="{StaticResource Caption}" />
-                </VerticalStackLayout>
+                <Label Text="Start automatically" FontAttributes="Bold" VerticalOptions="Center" />
                 <Switch x:Name="Automatic" Grid.Column="1" IsToggled="True" AutomationId="FastingAutomatic"
                         SemanticProperties.Description="Start fasting timer automatically" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <Label Text="Repeat daily" FontAttributes="Bold" VerticalOptions="Center" />
+                <Switch x:Name="RepeatDaily" Grid.Column="1" IsToggled="True" AutomationId="FastingRepeatDaily"
+                        SemanticProperties.Description="Repeat fasting daily" />
             </Grid>
             <Label x:Name="Notice" AutomationId="FastingNotice" IsVisible="False" Style="{StaticResource Caption}" />
             <Button x:Name="SaveSchedule" Text="Save schedule" AutomationId="SaveFastingSchedule" Clicked="SaveClicked" />

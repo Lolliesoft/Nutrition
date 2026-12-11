@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.DiaryTransferPage"
+             Title="Export diary to Windows">
+    <ScrollView>
+        <VerticalStackLayout Padding="20,14,20,12" Spacing="14">
+            <Label Text="Choose the dates to export. The file contains food entries with their logged portions and nutrition." />
+            <Border Padding="16" StrokeShape="RoundRectangle 16"
+                    Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                <VerticalStackLayout x:Name="DateFields" Spacing="6">
+                    <Label Text="From" Style="{StaticResource Caption}" />
+                    <DatePicker x:Name="From" AutomationId="DiaryExportFrom" Format="ddd, MMM d, yyyy"
+                                SemanticProperties.Description="Start date" DateSelected="DateChanged" />
+                    <Label Text="Through" Style="{StaticResource Caption}" />
+                    <DatePicker x:Name="Through" AutomationId="DiaryExportThrough" Format="ddd, MMM d, yyyy"
+                                SemanticProperties.Description="End date" DateSelected="DateChanged" />
+                </VerticalStackLayout>
+            </Border>
+            <Button x:Name="SaveButton" Text="Save diary file" AutomationId="SaveDiaryTransfer" Clicked="SaveClicked" />
+            <ActivityIndicator x:Name="Progress" IsVisible="False" />
+            <Label x:Name="Status" AutomationId="DiaryTransferStatus" Style="{StaticResource Caption}" IsVisible="False" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

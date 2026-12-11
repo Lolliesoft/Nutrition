@@ -2,7 +2,7 @@ using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
-internal enum MedicationChangeKind { Started = 0, Stopped = 1, DoseChanged = 2 }
+internal enum MedicationChangeKind { Started = 0, Stopped = 1, DoseChanged = 2, Noted = 3 }
 
 internal sealed record MedicationChange(long Id, DateOnly Day, string Name, MedicationChangeKind Kind, string Notes)
 {
@@ -11,7 +11,7 @@ internal sealed record MedicationChange(long Id, DateOnly Day, string Name, Medi
     public string EditDescription => $"Edit medication change for {Name}, {Day:d}";
 
     internal bool HasValidFields => !string.IsNullOrWhiteSpace(Name) && Name.Length <= SavedMedication.MaxNameLength
-        && Kind is MedicationChangeKind.Started or MedicationChangeKind.Stopped or MedicationChangeKind.DoseChanged
+        && Kind is MedicationChangeKind.Started or MedicationChangeKind.Stopped or MedicationChangeKind.DoseChanged or MedicationChangeKind.Noted
         && Notes.Length <= DiaryStore.MaxNoteLength;
 
     internal static string KindLabel(MedicationChangeKind kind) => kind switch
@@ -19,6 +19,7 @@ internal sealed record MedicationChange(long Id, DateOnly Day, string Name, Medi
         MedicationChangeKind.Started => "Started",
         MedicationChangeKind.Stopped => "Stopped",
         MedicationChangeKind.DoseChanged => "Dose changed",
+        MedicationChangeKind.Noted => "Note",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 }
@@ -27,6 +28,10 @@ internal sealed partial class DiaryStore
 {
     private const string MedicationChangesTable = "medication_changes";
     private const string MedicationChangeColumns = "id, day, name, kind, notes";
+    private const string InsertMedicationChange = $"""
+        INSERT INTO {MedicationChangesTable} (day, name, kind, notes)
+        VALUES ($day, $name, $kind, $notes) RETURNING id;
+        """;
     private const string UnchangedMedicationChange = """
         id = $id AND day = $oldDay AND name = $oldName AND kind = $oldKind AND notes = $oldNotes
         """;
@@ -38,10 +43,32 @@ internal sealed partial class DiaryStore
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 day TEXT NOT NULL,
                 name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND {SavedMedication.MaxNameLength}),
-                kind INTEGER NOT NULL CHECK (kind IN (0, 1, 2)),
+                kind INTEGER NOT NULL CHECK (kind IN (0, 1, 2, 3)),
                 notes TEXT NOT NULL CHECK(length(notes) <= {MaxNoteLength})
             );
             CREATE INDEX medication_changes_day ON {MedicationChangesTable}(day);
+            """;
+        command.ExecuteNonQuery();
+    }
+
+    private static void AllowMedicationNotes(SqliteCommand command)
+    {
+        const string previous = MedicationChangesTable + "_previous";
+        command.CommandText = $"""
+            ALTER TABLE {MedicationChangesTable} RENAME TO {previous};
+            DROP INDEX medication_changes_day;
+            """;
+        command.ExecuteNonQuery();
+        CreateMedicationChanges(command);
+        command.CommandText = $"""
+            INSERT INTO {MedicationChangesTable} ({MedicationChangeColumns})
+                SELECT {MedicationChangeColumns} FROM {previous};
+            UPDATE sqlite_sequence SET seq = MAX(seq, COALESCE((SELECT seq FROM sqlite_sequence WHERE name = '{previous}'), seq))
+                WHERE name = '{MedicationChangesTable}';
+            INSERT INTO sqlite_sequence (name, seq)
+                SELECT '{MedicationChangesTable}', seq FROM sqlite_sequence WHERE name = '{previous}'
+                AND NOT EXISTS(SELECT 1 FROM sqlite_sequence WHERE name = '{MedicationChangesTable}');
+            DROP TABLE {previous};
             """;
         command.ExecuteNonQuery();
     }
@@ -70,7 +97,7 @@ internal sealed partial class DiaryStore
         while (rows.Read())
         {
             if (rows.GetValue(0) is not long id || id <= 0 || rows.GetValue(1) is not string day ||
-                rows.GetValue(2) is not string name || rows.GetValue(3) is not (long and >= 0 and <= 2) ||
+                rows.GetValue(2) is not string name || rows.GetValue(3) is not (long and >= 0 and <= 3) ||
                 rows.GetValue(4) is not string notes)
                 throw new InvalidDataException("The diary contains an unreadable medication change.");
             var change = new MedicationChange(id, ReadDayKey(day), name, (MedicationChangeKind)rows.GetInt32(3), notes);
@@ -89,16 +116,10 @@ internal sealed partial class DiaryStore
 
         using var db = Open();
         using var command = db.CreateCommand();
-        command.Parameters.AddWithValue("$day", DayKey(clean.Day));
-        command.Parameters.AddWithValue("$name", clean.Name);
-        command.Parameters.AddWithValue("$kind", (int)clean.Kind);
-        command.Parameters.AddWithValue("$notes", clean.Notes);
+        BindMedicationChange(command, clean);
         if (original is null)
         {
-            command.CommandText = $"""
-                INSERT INTO {MedicationChangesTable} (day, name, kind, notes)
-                VALUES ($day, $name, $kind, $notes) RETURNING id;
-                """;
+            command.CommandText = InsertMedicationChange;
             return (long)command.ExecuteScalar()!;
         }
 
@@ -109,6 +130,14 @@ internal sealed partial class DiaryStore
             """;
         EnsureMedicationChangeUpdated(command);
         return original.Id;
+    }
+
+    private static void BindMedicationChange(SqliteCommand command, MedicationChange change)
+    {
+        command.Parameters.AddWithValue("$day", DayKey(change.Day));
+        command.Parameters.AddWithValue("$name", change.Name);
+        command.Parameters.AddWithValue("$kind", (int)change.Kind);
+        command.Parameters.AddWithValue("$notes", change.Notes);
     }
 
     internal void DeleteMedicationChange(MedicationChange original)

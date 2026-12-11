@@ -32,7 +32,7 @@
             <Button x:Name="NutrientMode" Grid.Column="1" Text="Nutrients" AutomationId="TrendNutrientMode" Clicked="ModeClicked"
                     Style="{StaticResource SecondaryButton}" />
         </Grid>
-        <Grid x:Name="OverviewRange" Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+        <Grid x:Name="OverviewRange" Grid.Row="1" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="6">
             <Button x:Name="PreviousWeek" Text="‹" AutomationId="PreviousTrendWeek" Clicked="PreviousClicked"
                     SemanticProperties.Description="Previous seven days" Style="{StaticResource WeekArrow}" />
             <Label x:Name="WeekRange" Grid.Column="1" AutomationId="TrendWeekRange" FontAttributes="Bold"
@@ -40,6 +40,8 @@
                    SemanticProperties.HeadingLevel="Level1" />
             <Button x:Name="NextWeek" Grid.Column="2" Text="›" AutomationId="NextTrendWeek" Clicked="NextClicked"
                     SemanticProperties.Description="Next seven days" Style="{StaticResource WeekArrow}" />
+            <Button x:Name="WeeklyReportButton" Grid.Row="1" Grid.ColumnSpan="3" Text="Weekly report" AutomationId="OpenWeeklyReport"
+                    Clicked="WeeklyReportClicked" Style="{StaticResource SecondaryButton}" MinimumHeightRequest="44" />
         </Grid>
 
         <ScrollView x:Name="OverviewScroll" Grid.Row="2">
@@ -71,6 +73,21 @@
                             <Label x:Name="LatestWeight" Grid.Column="1" AutomationId="TrendLatestWeight"
                                    FontAttributes="Bold" VerticalOptions="Center" />
                         </Grid>
+                        <Border x:Name="WeightGoal" IsVisible="False" Padding="12,8" StrokeThickness="0"
+                                StrokeShape="RoundRectangle 14" BackgroundColor="{DynamicResource AccentSurface}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <VerticalStackLayout Spacing="3" VerticalOptions="Center">
+                                    <Label Text="Target weight" Style="{StaticResource Caption}" />
+                                    <Label x:Name="WeightTarget" AutomationId="TrendWeightTarget" FontAttributes="Bold" FontSize="22" />
+                                    <Label x:Name="WeightGoalNote" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                                <Grid Grid.Column="1" x:Name="WeightGoalRing" WidthRequest="84" HeightRequest="84">
+                                    <GraphicsView x:Name="WeightGoalPlot" AutomationProperties.IsInAccessibleTree="False" />
+                                    <Label x:Name="WeightGoalPercent" AutomationId="TrendWeightGoalPercent"
+                                           HorizontalOptions="Center" VerticalOptions="Center" FontAttributes="Bold" />
+                                </Grid>
+                            </Grid>
+                        </Border>
                         <Label x:Name="WeightNote" AutomationId="TrendWeightNote" Style="{StaticResource Caption}" />
                         <GraphicsView x:Name="WeightChart" HeightRequest="168" AutomationId="TrendWeightChart" />
                     </VerticalStackLayout>

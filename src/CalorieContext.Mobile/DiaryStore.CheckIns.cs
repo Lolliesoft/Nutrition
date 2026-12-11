@@ -100,18 +100,32 @@ internal sealed partial class DiaryStore
         using var reader = command.ExecuteReader();
         var weights = new List<WeightCheckIn>();
         while (reader.Read())
-        {
-            var unit = ReadWeightUnit(reader.GetString(2));
-            double amount = reader.GetDouble(1);
-            if (!WeightCheckIn.IsValidAmount(amount, unit))
-                throw new InvalidDataException("The diary contains an unreadable weight.");
-            weights.Add(new WeightCheckIn(ReadDayKey(reader.GetString(0)), amount, unit));
-        }
+            weights.Add(ReadWeight(reader));
         return weights;
+    }
+
+    private static WeightCheckIn? ReadLatestWeight(SqliteConnection db, SqliteTransaction transaction)
+    {
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT day, amount, unit FROM weight_checkins ORDER BY day DESC LIMIT 1;";
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? ReadWeight(reader) : null;
+    }
+
+    private static WeightCheckIn ReadWeight(SqliteDataReader row)
+    {
+        var unit = ReadWeightUnit(row.GetString(2));
+        var amount = row.GetDouble(1);
+        if (!WeightCheckIn.IsValidAmount(amount, unit))
+            throw new InvalidDataException("The diary contains an unreadable weight.");
+        return new(ReadDayKey(row.GetString(0)), amount, unit);
     }
 
     private static WeightUnit ReadPreferredWeightUnit(SqliteConnection db, SqliteTransaction transaction)
     {
+        if (ReadBodySettings(db, transaction).WeightUnit is { } preferred)
+            return preferred;
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = "SELECT unit FROM weight_checkins ORDER BY day DESC LIMIT 1;";
@@ -130,7 +144,18 @@ internal sealed partial class DiaryStore
         if (!WeightCheckIn.IsValidAmount(weight.Amount, weight.Unit))
             throw new ArgumentOutOfRangeException(nameof(weight));
         using var db = Open();
+        using var transaction = db.BeginTransaction();
+        WriteWeight(db, transaction, weight);
+        var body = ReadBodySettings(db, transaction);
+        if (body is { TargetKg: not null, BaselineKg: null })
+            WriteBodySettings(db, transaction, body with { BaselineKg = weight.AmountIn(WeightUnit.Kilograms) });
+        transaction.Commit();
+    }
+
+    private static void WriteWeight(SqliteConnection db, SqliteTransaction transaction, WeightCheckIn weight)
+    {
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = """
             INSERT INTO weight_checkins (day, amount, unit) VALUES ($day, $amount, $unit)
             ON CONFLICT (day) DO UPDATE SET amount = excluded.amount, unit = excluded.unit;

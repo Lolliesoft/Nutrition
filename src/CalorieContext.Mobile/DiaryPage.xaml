@@ -167,13 +167,20 @@
                                 </Grid>
                             </Grid>
                         </Border>
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" Padding="12,3,5,3" IsVisible="{Binding CanSave}"
-                              BackgroundColor="{DynamicResource MealTotalsSurface}">
-                            <local:DiaryTotalsRow Totals="{Binding Totals}" VerticalOptions="Center" />
-                            <Button Grid.Column="1" Text="Save" Style="{StaticResource SecondaryButton}" Padding="6,0"
-                                    AutomationId="SaveDiaryMeal" SemanticProperties.Description="{Binding SaveDescription}"
-                                    CommandParameter="{Binding Name}" Clicked="SaveMealClicked" />
-                        </Grid>
+                        <Border Margin="0,3,0,0" Padding="12,3,5,3" IsVisible="{Binding CanSave}" StrokeThickness="0"
+                                BackgroundColor="{DynamicResource MealTotalsSurface}">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="12,12,0,0" /></Border.StrokeShape>
+                            <Grid ColumnDefinitions="*,48" ColumnSpacing="4">
+                                <local:DiaryTotalsRow Totals="{Binding Totals}" VerticalOptions="Center" />
+                                <Grid Grid.Column="1">
+                                    <Button Style="{StaticResource DiarySectionButton}" HeightRequest="48"
+                                            AutomationId="SaveDiaryMeal" SemanticProperties.Description="{Binding SaveDescription}"
+                                            CommandParameter="{Binding Name}" Clicked="SaveMealClicked" />
+                                    <local:GlyphView Symbol="Bookmark" Tint="{DynamicResource Accent}"
+                                                     WidthRequest="22" HeightRequest="22" HorizontalOptions="Center" VerticalOptions="Center" />
+                                </Grid>
+                            </Grid>
+                        </Border>
                     </VerticalStackLayout>
                 </DataTemplate>
             </CollectionView.GroupHeaderTemplate>

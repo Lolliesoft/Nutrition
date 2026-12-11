@@ -56,7 +56,7 @@
                 <DataTemplate x:DataType="local:HealthLabResult">
                     <Border Style="{StaticResource LabCard}" Margin="0,0,0,8">
                         <VerticalStackLayout Spacing="3">
-                            <Label Text="{Binding ReportedValue}" FontSize="17" FontAttributes="Bold" />
+                            <Label Text="{Binding DisplayValue}" FontSize="17" FontAttributes="Bold" />
                             <Label Text="{Binding Details}" Style="{StaticResource Caption}" />
                             <Label Text="{Binding ReferenceText}" IsVisible="{Binding HasReferenceRange}" Style="{StaticResource Caption}"
                                    LineBreakMode="WordWrap" />

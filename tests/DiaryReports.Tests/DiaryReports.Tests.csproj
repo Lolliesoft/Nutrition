@@ -10,6 +10,8 @@
     <ProjectReference Include="../../src/CalorieContext.Core/CalorieContext.Core.csproj" />
     <Compile Include="../../src/CalorieContext.Mobile/AdvisorCareSettings.cs" Link="Mobile/AdvisorCareSettings.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/CheckIn.cs" Link="Mobile/CheckIn.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/BodyProfile.cs" Link="Mobile/BodyProfile.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.BodyProfile.cs" Link="Mobile/DiaryStore.BodyProfile.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DailyOverview.cs" Link="Mobile/DailyOverview.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DatedReading.cs" Link="Mobile/DatedReading.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryDaySummary.cs" Link="Mobile/DiaryDaySummary.cs" />
@@ -17,9 +19,11 @@
     <Compile Include="../../src/CalorieContext.Mobile/DiaryLocation.cs" Link="Mobile/DiaryLocation.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryNutrient.cs" Link="Mobile/DiaryNutrient.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryWeek.cs" Link="Mobile/DiaryWeek.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/WeeklyReport.cs" Link="Mobile/WeeklyReport.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.cs" Link="Mobile/DiaryStore.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.AdvisorCare.cs" Link="Mobile/DiaryStore.AdvisorCare.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Backup.cs" Link="Mobile/DiaryStore.Backup.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Transfer.cs" Link="Mobile/DiaryStore.Transfer.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.CheckIns.cs" Link="Mobile/DiaryStore.CheckIns.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.DailyOverview.cs" Link="Mobile/DiaryStore.DailyOverview.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Display.cs" Link="Mobile/DiaryStore.Display.cs" />
@@ -27,6 +31,8 @@
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.FoodLibrary.cs" Link="Mobile/DiaryStore.FoodLibrary.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.HealthSchedule.cs" Link="Mobile/DiaryStore.HealthSchedule.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.LabResults.cs" Link="Mobile/DiaryStore.LabResults.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.HealthDocuments.cs" Link="Mobile/DiaryStore.HealthDocuments.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/HealthLabReport.cs" Link="Mobile/HealthLabReport.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.MedicationChanges.cs" Link="Mobile/DiaryStore.MedicationChanges.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.ProblemFoods.cs" Link="Mobile/DiaryStore.ProblemFoods.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/HealthScheduleAgenda.cs" Link="Mobile/HealthScheduleAgenda.cs" />
@@ -52,6 +58,8 @@
     <Compile Include="../../src/NutritionDiary.Wpf/Models.cs" Link="Models.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryLayout.cs" Link="DiaryLayout.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryBackup.cs" Link="DiaryBackup.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/AndroidDiaryImport.cs" Link="AndroidDiaryImport.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryEntryStorage.cs" Link="DiaryEntryStorage.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/HealthProfileStorage.cs" Link="HealthProfileStorage.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/DailyTargetReading.cs" Link="DailyTargetReading.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Reports/DiaryReport.cs" Link="DiaryReport.cs" />

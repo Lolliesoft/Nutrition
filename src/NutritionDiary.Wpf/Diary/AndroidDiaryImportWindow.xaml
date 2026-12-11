@@ -1,0 +1,55 @@
+<Window x:Class="NutritionDiary.Wpf.AndroidDiaryImportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NutritionDiary.Wpf"
+        x:ClassModifier="internal" Title="CalorieContext — Import Android diary" Style="{StaticResource AppWindow}"
+        Width="870" Height="470" MinWidth="570" MinHeight="375" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel Margin="0,0,0,12">
+            <TextBlock Text="Import Android diary" FontSize="24" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock x:Name="DateRange" Margin="0,4,0,5" />
+            <local:LiveStatusText x:Name="Status" TextWrapping="Wrap" />
+            <TextBlock x:Name="MatchNote" Visibility="Collapsed" Margin="0,5,0,0" TextWrapping="Wrap"
+                       Text="Review possible matches before including them. They have the same date, meal, name, portion, and macronutrients as a Windows entry." />
+            <TextBlock x:Name="LinkNote" Visibility="Collapsed" Margin="0,5,0,0" TextWrapping="Wrap"
+                       Text="Select Link existing rows to connect earlier Android imports to their matching Windows entries for future backups." />
+            <TextBlock x:Name="ChangeNote" Visibility="Collapsed" Margin="0,5,0,0" TextWrapping="Wrap"
+                       Text="Review the entries that differ from your Windows diary before applying the import." />
+        </StackPanel>
+        <DataGrid x:Name="Review" Grid.Row="1" AutomationProperties.Name="Food entries in the Android diary file"
+                  AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                  EnableRowVirtualization="True" SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column">
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Header="Include" Width="78" CanUserSort="False">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      IsEnabled="{Binding CanInclude}" IsChecked="{Binding Include, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                      AutomationProperties.Name="{Binding IncludeLabel}" Click="InclusionChanged" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Date" Width="100" Binding="{Binding Date, Mode=OneWay}" IsReadOnly="True" />
+                <DataGridTextColumn Header="Meal" Width="100" Binding="{Binding Meal, Mode=OneWay}" IsReadOnly="True" />
+                <DataGridTextColumn Header="Food" Width="*" MinWidth="120" Binding="{Binding Name, Mode=OneWay}" IsReadOnly="True" />
+                <DataGridTextColumn Header="Portion" Width="120" Binding="{Binding Portion, Mode=OneWay}" IsReadOnly="True" />
+                <DataGridTextColumn Header="kcal" Width="64" Binding="{Binding Calories, Mode=OneWay}" IsReadOnly="True" />
+                <DataGridTextColumn Header="Status" Width="134" Binding="{Binding Status, Mode=OneWay}" IsReadOnly="True" />
+            </DataGrid.Columns>
+        </DataGrid>
+        <DockPanel Grid.Row="2" LastChildFill="False" Margin="0,12,0,0">
+            <ProgressBar x:Name="Progress" Height="6" Width="122" IsIndeterminate="True" Visibility="Collapsed"
+                         AutomationProperties.Name="Diary import progress" />
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="ReviewButton" Content="_Review differences…" Visibility="Collapsed" Click="Review_Click" />
+                <Button x:Name="ImportButton" Content="_Import selected" IsEnabled="False" Click="Import_Click" Style="{StaticResource Primary}" />
+                <Button x:Name="CloseButton" Content="_Close" IsCancel="True" MinWidth="72" />
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

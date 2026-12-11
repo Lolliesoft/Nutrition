@@ -40,6 +40,7 @@ public partial class HealthRecordsPage : ContentPage
             DayFilter.SelectedIndex = selected is DateOnly day ? Array.IndexOf(days, day) + 1 : 0;
             updatingFilter = false;
             loaded = true;
+            PreviewReport.IsEnabled = records.Count > 0;
             ShowResults();
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
@@ -47,6 +48,7 @@ public partial class HealthRecordsPage : ContentPage
             if (request != loadVersion)
                 return;
             loaded = false;
+            PreviewReport.IsEnabled = false;
             Results.ItemsSource = Array.Empty<HealthLabResult>();
             Status.Text = "Lab results could not load. Reopen Health Records to try again.";
         }
@@ -83,6 +85,15 @@ public partial class HealthRecordsPage : ContentPage
 
     private async void MedicationChangesClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new MedicationChangesPage(diary, SelectedDay ?? activeDay));
+
+    private async void DocumentsClicked(object? sender, EventArgs e) =>
+        await OpenPageAsync(() => new HealthDocumentsPage(diary, SelectedDay ?? activeDay));
+
+    private async void ReportClicked(object? sender, EventArgs e)
+    {
+        if (loaded && records.Count > 0)
+            await OpenPageAsync(() => new HealthLabReportPage(records, medicationChanges, SelectedDay, Search.Text));
+    }
 
     private async void EditClicked(object? sender, EventArgs e)
     {

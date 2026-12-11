@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.WindowsDiaryReviewPage" Title="Review diary differences">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="20,12" RowSpacing="10">
+        <Label Text="Choose which version to keep for each entry. Your choices apply when you finish importing."
+               Style="{StaticResource Caption}" />
+        <CollectionView x:Name="Differences" Grid.Row="1" SelectionMode="None" ItemSizingStrategy="MeasureAllItems">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:WindowsDiaryReviewRow">
+                    <Border Margin="0,0,0,10" Padding="12" StrokeShape="RoundRectangle 14"
+                            BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}">
+                        <VerticalStackLayout Spacing="10">
+                            <Label Text="{Binding Name}" FontSize="18" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="Android" FontAttributes="Bold" />
+                                    <Label Text="{Binding AndroidSummary}" LineBreakMode="WordWrap" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                    <Label Text="Windows" FontAttributes="Bold" />
+                                    <Label Text="{Binding WindowsSummary}" LineBreakMode="WordWrap" />
+                                </VerticalStackLayout>
+                            </Grid>
+                            <Label Text="{Binding NutrientDifferences}" IsVisible="{Binding HasNutrientDifferences}"
+                                   Style="{StaticResource Caption}" LineBreakMode="WordWrap" />
+                            <Picker Title="Version to keep" ItemsSource="{Binding Options}" SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
+                                    SemanticProperties.Description="{Binding ChoiceDescription}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <Button Grid.Row="2" AutomationId="ApplyWindowsDiaryChoices" Text="Apply choices" Clicked="ApplyClicked" />
+    </Grid>
+</ContentPage>

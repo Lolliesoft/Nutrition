@@ -25,9 +25,12 @@ internal sealed record LabSeries(LabSeriesKey Key, string Test, IReadOnlyList<He
         var readings = new List<DatedReading>();
         if (Key.Unit.Length > 0)
         {
+            var numberFormat = (NumberFormatInfo)culture.NumberFormat.Clone();
             foreach (var result in history)
             {
-                if (double.TryParse(result.Result.Replace('−', '-'), NumberStyles.Float, culture, out double amount)
+                numberFormat.NumberDecimalSeparator = result.DecimalSeparator.Length > 0
+                    ? result.DecimalSeparator : culture.NumberFormat.NumberDecimalSeparator;
+                if (double.TryParse(result.Result.Replace('−', '-'), NumberStyles.Float, numberFormat, out double amount)
                     && double.IsFinite(amount))
                     readings.Add(new DatedReading(result.Day, amount));
             }

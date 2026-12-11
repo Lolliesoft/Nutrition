@@ -81,6 +81,7 @@ public sealed class MainActivity : MauiAppCompatActivity
             await app.OpenHealthScheduleAsync();
         }
         _ = HealthReminders.RefreshAsync();
+        _ = FastingReminders.RefreshAsync();
         if (Intent is not { } launch || !launch.GetBooleanExtra(RefreshingTask, false)
             || previousRecentTask is not { } replacement || !replacement.TryGetTarget(out var previous)
             || previous.TaskId == TaskId)
@@ -117,7 +118,7 @@ public sealed class MainActivity : MauiAppCompatActivity
 
     internal Task<AndroidUri?> PickCalendarAsync() => PickDocumentAsync();
 
-    private async Task<AndroidUri?> PickDocumentAsync(string[]? mimeTypes = null)
+    internal async Task<AndroidUri?> PickDocumentAsync(string[]? mimeTypes = null)
     {
         using var intent = new Intent(Intent.ActionOpenDocument);
         intent.AddCategory(Intent.CategoryOpenable);
@@ -130,13 +131,24 @@ public sealed class MainActivity : MauiAppCompatActivity
 
     internal Task<AndroidUri?> CreateCalendarDocumentAsync(string fileName) => CreateDocumentAsync(fileName, "text/calendar");
 
-    private async Task<AndroidUri?> CreateDocumentAsync(string fileName, string mimeType)
+    internal async Task<AndroidUri?> CreateDocumentAsync(string fileName, string mimeType)
     {
         using var intent = new Intent(Intent.ActionCreateDocument);
         intent.AddCategory(Intent.CategoryOpenable);
         intent.SetType(mimeType);
         intent.PutExtra(Intent.ExtraTitle, fileName);
         return await OpenDocumentPickerAsync(intent);
+    }
+
+    internal async Task ViewHealthDocumentAsync(string path, string mimeType)
+    {
+        using var file = new Java.IO.File(path);
+        using var uri = AndroidX.Core.Content.FileProvider.GetUriForFile(this, $"{PackageName}.fileProvider", file)
+            ?? throw new IOException("Could not open the attachment in Android.");
+        using var intent = new Intent(Intent.ActionView);
+        intent.SetDataAndType(uri, mimeType);
+        intent.AddFlags(ActivityFlags.GrantReadUriPermission);
+        using var result = await OpenDocumentPickerAsync(intent);
     }
 
     private async Task<AndroidUri?> OpenDocumentPickerAsync(Intent intent)

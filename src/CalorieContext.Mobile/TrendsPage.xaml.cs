@@ -10,6 +10,7 @@ public partial class TrendsPage : ContentPage
     private readonly DailyIntakeChart drawable = new(static amount => amount is > 0 and < 1
         ? "<1" : amount.ToString("0", CultureInfo.CurrentCulture));
     private readonly DatedValueChart weightPlot = new(connect: true);
+    private readonly ProgressRing weightGoalPlot = new();
     private readonly Button[] dayButtons = new Button[DiaryWeek.DaysInWeek];
     private DateOnly end;
     private DateOnly anchor;
@@ -30,6 +31,7 @@ public partial class TrendsPage : ContentPage
         ShowMode(showNutrients: nutrient is not null);
         Chart.Drawable = drawable;
         WeightChart.Drawable = weightPlot;
+        WeightGoalPlot.Drawable = weightGoalPlot;
         for (int index = 0; index < dayButtons.Length; index++)
         {
             var button = new Button
@@ -132,6 +134,32 @@ public partial class TrendsPage : ContentPage
     private async void PreviousClicked(object? sender, EventArgs e) => await LoadWeekAsync(DiaryWeek.Shift(end, -1));
     private async void NextClicked(object? sender, EventArgs e) => await LoadWeekAsync(DiaryWeek.Shift(end, 1));
 
+    private async void WeeklyReportClicked(object? sender, EventArgs e)
+    {
+        if (closing || showingNutrients)
+            return;
+        closing = true;
+        WeeklyReportButton.IsEnabled = false;
+        int request = loadVersion;
+        var selectedEnd = end;
+        try
+        {
+            var report = await Task.Run(() => diary.ReadWeeklyReport(selectedEnd));
+            if (request == loadVersion)
+                await Navigation.PushAsync(new WeeklyReportPage(report));
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            if (request == loadVersion)
+                await DisplayAlertAsync("Weekly report", "This week could not load. Try again.", "OK");
+        }
+        finally
+        {
+            closing = false;
+            WeeklyReportButton.IsEnabled = true;
+        }
+    }
+
     private async Task LoadWeekAsync(DateOnly requestedEnd)
     {
         if (closing)
@@ -146,9 +174,9 @@ public partial class TrendsPage : ContentPage
 
         try
         {
-            var week = await Task.Run(() => diary.ReadWeek(requestedEnd));
+            var (week, body) = await Task.Run(() => diary.ReadWeekWithBodyProfile(requestedEnd));
             if (request == loadVersion)
-                ShowWeek(week);
+                ShowWeek(week, body);
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
@@ -157,7 +185,7 @@ public partial class TrendsPage : ContentPage
         }
     }
 
-    private void ShowWeek(DiaryWeek week)
+    private void ShowWeek(DiaryWeek week, BodyProfileStatus body)
     {
         var chartDays = week.Days.Select(day => new DailyNutrientTotal(day.Date, day.Calories)).ToArray();
         LoggedDays.Text = $"{week.LoggedDays} of {DiaryWeek.DaysInWeek} days logged";
@@ -200,7 +228,7 @@ public partial class TrendsPage : ContentPage
         drawable.Average = week.Calories.Amount;
         CalorieCard.IsVisible = true;
         MacroCard.IsVisible = week.LoggedDays != 0;
-        ShowWeights(week);
+        ShowWeights(week, body);
         WaterCard.IsVisible = week.Water.Count > 0;
         if (WaterCard.IsVisible)
         {
@@ -212,8 +240,22 @@ public partial class TrendsPage : ContentPage
         ShowStatus(week.LoggedDays == 0 ? "No foods logged in these seven days." : null);
     }
 
-    private void ShowWeights(DiaryWeek week)
+    private void ShowWeights(DiaryWeek week, BodyProfileStatus body)
     {
+        WeightGoal.IsVisible = body.TargetText is not null;
+        WeightTarget.Text = body.TargetText;
+        var goal = body.GoalFraction;
+        WeightGoalRing.IsVisible = goal.HasValue;
+        WeightGoalNote.Text = body.Current is { } current
+            ? $"Latest · {current.Format(body.Unit)}"
+            : "Log a weight check-in to track your goal.";
+        if (goal is double progress)
+        {
+            WeightGoalPercent.Text = progress.ToString("P0", CultureInfo.CurrentCulture);
+            SemanticProperties.SetDescription(WeightGoalPercent, $"{WeightGoalPercent.Text} toward weight goal");
+            weightGoalPlot.Fraction = progress;
+            WeightGoalPlot.Invalidate();
+        }
         var weights = week.CheckIns.Weights;
         WeightCard.IsVisible = true;
         WeightChart.IsVisible = LatestWeight.IsVisible = weights.Count > 0;
@@ -223,7 +265,7 @@ public partial class TrendsPage : ContentPage
             return;
         }
         var latest = weights[^1];
-        var unit = latest.Unit;
+        var unit = body.Settings.WeightUnit ?? latest.Unit;
         LatestWeight.Text = latest.Format(unit);
         WeightNote.Text = $"{weights.Count} {(weights.Count == 1 ? "check-in" : "check-ins")} · {WeightCheckIn.Symbol(unit)}";
         weightPlot.Show(week.Days[0].Date, week.Days[^1].Date,

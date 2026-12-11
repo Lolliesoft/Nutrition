@@ -25,6 +25,8 @@
                 <Button x:Name="ImportCalendar" Content="_Import .ics…" Click="Import_Click"/>
                 <Button x:Name="ExportCalendar" Content="E_xport view…" Click="Export_Click" IsEnabled="False"
                         ToolTip="Save the visible events to an iCalendar file"/>
+                <Button x:Name="ExportSchedule" Content="Export sche_dule…" Click="ExportSchedule_Click" IsEnabled="False"
+                        ToolTip="Save all events, including repeating series, for calendar transfer"/>
                 <Button Content="Calendar s_ync…" Click="CalendarSync_Click"/>
             </StackPanel>
             <TextBlock Text="Health schedule" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"

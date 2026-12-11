@@ -5,6 +5,8 @@ public partial class FastingTimerView : ContentView
     private FastingPlan? plan;
     private IDispatcherTimer? clock;
     private bool running;
+    private DateTimeOffset? runningUntil;
+    private DateTimeOffset? startingAt;
 
     public FastingTimerView() => InitializeComponent();
 
@@ -17,6 +19,7 @@ public partial class FastingTimerView : ContentView
         Render();
         if (plan is null)
         {
+            runningUntil = startingAt = null;
             Pause();
             return;
         }
@@ -41,9 +44,15 @@ public partial class FastingTimerView : ContentView
         var now = DateTimeOffset.UtcNow;
         var zone = TimeZoneInfo.Local;
         var status = plan.Check(now, zone);
+        if ((runningUntil is { } end && now >= end) || (startingAt is { } start && now >= start))
+            _ = FastingReminders.RefreshAsync();
+        runningUntil = status.Active?.End;
+        startingAt = status.NextStart;
         running = status.Active is not null;
+        Heading.Text = running ? "Fasting now" : "Fasting";
         TimerText.Text = status.Describe(now, zone);
         ToggleTimer.Text = running ? "Stop" : "Start";
+        ToggleTimer.IsVisible = running || !plan.Automatic;
         SemanticProperties.SetDescription(ToggleTimer, running ? "Stop fast" : "Start fast");
         ElapsedProgress.IsVisible = running;
         if (status.Active is { } window)

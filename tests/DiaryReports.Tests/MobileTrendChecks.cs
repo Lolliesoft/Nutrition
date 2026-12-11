@@ -11,8 +11,10 @@ internal static class MobileTrendChecks
         {
             CheckWeek(new DiaryStore(Path.Combine(folder.FullName, "diary.sqlite")));
             CheckNutrientTrends(new DiaryStore(Path.Combine(folder.FullName, "nutrient-diary.sqlite")));
+            CheckWeeklyReport(new DiaryStore(Path.Combine(folder.FullName, "weekly-report-diary.sqlite")));
             Console.WriteLine("Android weekly trends passed for date ranges, logged zero, missing coverage, and per-nutrient averages.");
             Console.WriteLine("Android nutrient trends passed for 7- and 30-day coverage, saved targets and limits, and historical dates.");
+            Console.WriteLine("Android weekly report passed for imported diary entries, nutrient coverage, water totals, and selected-week weights.");
         }
         finally
         {
@@ -122,6 +124,71 @@ internal static class MobileTrendChecks
             && series.Average == new TrendAverage(null, 0)), "Kidney opt-out removes its series and the earliest date stays in range.");
         Require(diary.ReadNutrientTrends(DateOnly.MaxValue).Series[0].Days[^1].Date == DateOnly.MaxValue,
             "The report handles the latest supported date.");
+    }
+
+    private static void CheckWeeklyReport(DiaryStore diary)
+    {
+        var end = new DateOnly(2026, 12, 8);
+        var first = end.AddDays(-6);
+        var fibre = DiaryNutrient.Optional.Single(nutrient => nutrient.Name == "Fibre");
+        var sodium = DiaryNutrient.Optional.Single(nutrient => nutrient.Name == "Sodium");
+        var selenium = DiaryNutrient.Optional.Single(nutrient => nutrient.Name == "Selenium");
+        diary.SaveDiaryNutrients([fibre, sodium, selenium]);
+
+        diary.Save(Food(first, "Complete", WithDetails(new(400, 10, 50, 10), 300, 8)));
+        diary.Import(new WindowsBackup([
+            new BackupEntry("weekly-import", Food(first.AddDays(1), "Windows diary food", new(500, null, 60, 15)))
+        ], default), useTargets: false);
+        diary.Save(Food(first.AddDays(2), "Partial day", WithDetails(new(300, 20, null, 10), 100, 4)));
+        diary.Save(Food(first.AddDays(2), "Missing energy and sodium", new(null, 5, 20, null)));
+        diary.Save(Food(first.AddDays(3), "Reported zero", WithDetails(new(0, 0, 0, 0), 0, 0)));
+        diary.Save(Food(first.AddDays(-1), "Previous week", WithDetails(new(999, 999, 999, 999), 999, 999)));
+        diary.Save(Food(end.AddDays(1), "Next week", WithDetails(new(999, 999, 999, 999), 999, 999)));
+        diary.Save(Food(end, "Draft only", WithDetails(new(999, 999, 999, 999), 999, 999)), EntryDestination.Draft);
+
+        diary.SaveWater(new WaterEntry(0, first, 100, 480));
+        diary.SaveWater(new WaterEntry(0, first, 650, 670));
+        diary.SaveWater(new WaterEntry(0, end, 1250, 480));
+        diary.SaveWater(new WaterEntry(0, end.AddDays(1), 9999, 480));
+        diary.SaveWeight(new WeightCheckIn(first, 85, WeightUnit.Kilograms));
+        var profile = diary.ReadBodyProfile().Settings;
+        diary.SaveBodyProfile(profile, profile with { TargetKg = 75, WeightUnit = WeightUnit.Kilograms }, firstWeight: null);
+        diary.SaveWeight(new WeightCheckIn(end, 80, WeightUnit.Kilograms));
+        diary.SaveWeight(new WeightCheckIn(end.AddDays(1), 76, WeightUnit.Kilograms));
+
+        var report = diary.ReadWeeklyReport(end);
+        var week = diary.ReadWeek(end);
+        Require(report.End == end && report.DateRange == DiaryWeek.FormatRange(end) && report.LoggedDays == week.LoggedDays
+            && report.LoggedDays == 4, "The report uses the exact selected week and excludes drafts and out-of-range days.");
+        Require(report.Nutrients.SequenceEqual(new WeeklyNutrientRow[]
+        {
+            new("Calories", Nutrition.FormatCalories(300), 3, 4),
+            new("Protein", Nutrition.FormatGrams(35d / 3), 3, 4),
+            new("Carbs", Nutrition.FormatGrams(110d / 3), 3, 4),
+            new("Fat", Nutrition.FormatGrams(25d / 3), 3, 4),
+            new("Fibre", DiaryTargets.Format(4, "g"), 2, 4),
+            new("Sodium", DiaryTargets.Format(150, "mg"), 2, 4),
+            new("Selenium", "—", 0, 4)
+        }), "The report includes imported macro data, preserves true zero, and uses each nutrient's complete days in diary order.");
+        Require(report.WaterMillilitres == 2000 && report.Water.SequenceEqual(new[] {
+            new DatedSummaryRow(first, WaterEntry.Format(750)), new DatedSummaryRow(end, WaterEntry.Format(1250)) }),
+            "Water counts reflect logged days with drinks combined by day.");
+        Require(report.Weights.SequenceEqual(new[] { new DatedSummaryRow(first, DiaryTargets.Format(85, "kg")),
+            new DatedSummaryRow(end, DiaryTargets.Format(80, "kg")) }) &&
+            report.WeightTarget == $"Current target {DiaryTargets.Format(75, "kg")}" &&
+            report.WeightGoalProgress == $"{0.5:P0} toward goal · check-in {end:MMM d}",
+            "Goal progress uses the last check-in in the selected week and the currently saved weight goal.");
+
+        diary.SaveDiaryNutrients([]);
+        var empty = diary.ReadWeeklyReport(end.AddDays(-30));
+        Require(empty.LoggedDays == 0 && empty.Nutrients.Count == 4 && empty.Nutrients.All(row => row.CompleteDays == 0 && row.Value == "—") &&
+            empty.Water.Count == 0 && empty.Weights.Count == 0 && empty.WeightGoalProgress is null,
+            "An empty week or a profile with no additional nutrients still opens a report without invented amounts.");
+
+        static Nutrition WithDetails(Nutrition value, double sodiumAmount, double fibreAmount) => value with
+        {
+            Details = default(NutritionDetails) with { Sodium = sodiumAmount, Fiber = fibreAmount }
+        };
     }
 
     private static Nutrition Facts(double? sodium, double? saturatedFat, double? potassium, double? phosphorus, double? protein) =>

@@ -7,51 +7,80 @@ internal readonly record struct FastingWindow(DateTimeOffset Start, DateTimeOffs
     internal bool Overlaps(FastingWindow other) => Start < other.End && other.Start < End;
 }
 
-internal readonly record struct FastingStatus(FastingWindow? Active, DateTimeOffset? NextStart)
+internal readonly record struct FastingStatus(FastingWindow? Active, DateTimeOffset? NextStart, bool Finished = false)
 {
     internal string Describe(DateTimeOffset now, TimeZoneInfo zone)
     {
         if (Active is { } window)
         {
-            var elapsed = now - window.Start;
-            return $"{(int)elapsed.TotalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00} elapsed";
+            var remaining = TimeSpan.FromSeconds(Math.Ceiling((window.End - now).TotalSeconds));
+            return $"{(int)remaining.TotalHours:00}:{remaining.Minutes:00}:{remaining.Seconds:00} remaining";
         }
         if (NextStart is not { } next)
-            return "Ready to start";
+            return Finished ? "Scheduled fast ended" : "Ready to start";
         var local = TimeZoneInfo.ConvertTime(next, zone);
-        return $"Next start {local:ddd}, {local:t}";
+        var today = TimeZoneInfo.ConvertTime(now, zone).Date;
+        return local.Date == today
+            ? $"Starts today · {local:ddd, MMM d} · {local:t}"
+            : $"Starts {local:ddd, MMM d, yyyy} · {local:t}";
     }
 }
 
+internal readonly record struct FastingCompletion(bool Due, DateTimeOffset? NextEnd);
+internal readonly record struct FastingStartReminder(bool Due, DateTimeOffset? NextStart);
+
 internal sealed record FastingPlan(TimeOnly Start, TimeOnly End, bool Automatic, DateTimeOffset ScheduleFrom,
-    FastingWindow? Manual = null, DateTimeOffset? SkippedStart = null)
+    FastingWindow? Manual = null, DateTimeOffset? SkippedStart = null, DateOnly? StartDay = null, bool RepeatDaily = true)
 {
     private TimeSpan Duration => End.ToTimeSpan() - Start.ToTimeSpan() +
         (End < Start ? TimeSpan.FromDays(1) : TimeSpan.Zero);
 
     internal FastingStatus Check(DateTimeOffset now, TimeZoneInfo zone)
     {
-        if (!Automatic)
-            return new(Manual is { } manual && manual.Contains(now) ? manual : null, null);
-
-        var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
         FastingWindow? active = Manual is { } timer && timer.Contains(now) ? timer : null;
-        DateTimeOffset? next = null;
-        for (int offset = -1; offset <= 3; offset++)
+        if (!Automatic)
+            return new(active, null);
+
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
+        var first = today == DateOnly.MinValue ? today : today.AddDays(-1);
+        if (!RepeatDaily || StartDay > first)
+            first = StartDay ?? first;
+        // One manual session can cover two daily windows, including an overnight window.
+        int attempts = RepeatDaily ? 5 : 1;
+        for (int offset = 0; offset < attempts && offset < DateOnly.MaxValue.DayNumber - first.DayNumber; offset++)
         {
-            var window = AtDay(day.AddDays(offset), zone);
-            if (window.End <= window.Start || window.Start < ScheduleFrom || window.Start == SkippedStart
+            var window = AtDay(first.AddDays(offset), zone);
+            if (window.End <= window.Start || (StartDay is null && window.Start < ScheduleFrom) || window.Start == SkippedStart
                 || Manual is { } recorded && window.Overlaps(recorded))
                 continue;
             if (window.Contains(now))
                 active ??= window;
             else if (window.Start > now)
-            {
-                next = window.Start;
-                break;
-            }
+                return new(active, window.Start);
         }
-        return new(active, next);
+        return new(active, null, Finished: !RepeatDaily && active is null);
+    }
+
+    internal FastingCompletion CheckCompletion(DateTimeOffset now, TimeZoneInfo zone, DateTimeOffset? armedEnd)
+    {
+        var status = Check(now, zone);
+        var nextEnd = status.Active?.End
+            ?? (status.NextStart is { } start ? Check(start, zone).Active?.End : null);
+        // Confirm the armed window still exists in the latest plan, including any manual stop or edit.
+        bool due = armedEnd is { } end && end <= now && now - end <= TimeSpan.FromHours(1)
+            && Check(end.AddTicks(-1), zone).Active?.End == end;
+        return new(due, nextEnd);
+    }
+
+    internal FastingStartReminder CheckStartReminder(DateTimeOffset now, TimeZoneInfo zone, DateTimeOffset? armedStart)
+    {
+        if (!Automatic)
+            return default;
+        var status = Check(now, zone);
+        // A delayed alert is useful only while this scheduled fast is still running.
+        bool due = armedStart is { } start && status.Active is { } active && active.Start == start
+            && active != Manual && now - start <= TimeSpan.FromHours(1);
+        return new(due, status.NextStart);
     }
 
     internal FastingPlan StartNow(DateTimeOffset now, TimeZoneInfo zone) =>

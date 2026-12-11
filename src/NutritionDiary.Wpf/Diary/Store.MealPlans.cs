@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
+using static NutritionDiary.Wpf.DiaryEntryStorage;
 
 namespace NutritionDiary.Wpf;
 

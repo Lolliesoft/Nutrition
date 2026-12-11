@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>0.6.30</Version>
+    <Version>0.6.33</Version>
     <AssemblyName>CalorieContext</AssemblyName>
     <Product>CalorieContext</Product>
     <Company>CalorieContext</Company>

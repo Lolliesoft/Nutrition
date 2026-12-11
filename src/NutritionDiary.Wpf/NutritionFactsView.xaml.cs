@@ -9,7 +9,7 @@ namespace NutritionDiary.Wpf;
 internal enum NutritionFact
 {
     TotalFat, SaturatedFat, TransFat, Cholesterol, Sodium, TotalCarbohydrate,
-    DietaryFiber, TotalSugars, AddedSugars, Protein, VitaminD, Calcium, Iron, Potassium, Phosphorus
+    DietaryFiber, TotalSugars, AddedSugars, Protein, VitaminD, Calcium, Iron, Potassium, Phosphorus, Magnesium, Zinc, Selenium
 }
 
 internal sealed partial class NutritionFactsView : UserControl
@@ -21,7 +21,7 @@ internal sealed partial class NutritionFactsView : UserControl
     [
         new(NutritionFact.TotalFat, "Total Fat", "g", n => n.Fat, Bold: true),
         new(NutritionFact.SaturatedFat, "Saturated Fat", "g", n => n.SatFat, Indent: 16),
-        new(NutritionFact.TransFat, "Fat", "g", Indent: 16, ItalicPrefix: "Trans"),
+        new(NutritionFact.TransFat, "Fat", "g", n => n.Additional.TransFat, Indent: 16, ItalicPrefix: "Trans"),
         new(NutritionFact.Cholesterol, "Cholesterol", "mg", n => n.Cholesterol, Bold: true),
         new(NutritionFact.Sodium, "Sodium", "mg", n => n.Sodium, Bold: true),
         new(NutritionFact.TotalCarbohydrate, "Total Carbohydrate", "g", n => n.Carbs, Bold: true),
@@ -32,11 +32,14 @@ internal sealed partial class NutritionFactsView : UserControl
     ];
     private static readonly Fact[] VitaminsAndMinerals =
     [
-        new(NutritionFact.VitaminD, "Vitamin D", "mcg"),
+        new(NutritionFact.VitaminD, "Vitamin D", "mcg", n => n.Additional.VitaminD),
         new(NutritionFact.Calcium, "Calcium", "mg", n => n.Calcium),
-        new(NutritionFact.Iron, "Iron", "mg"),
+        new(NutritionFact.Iron, "Iron", "mg", n => n.Additional.Iron),
         new(NutritionFact.Potassium, "Potassium", "mg", n => n.Potassium),
-        new(NutritionFact.Phosphorus, "Phosphorus", "mg", n => n.Phosphorus)
+        new(NutritionFact.Phosphorus, "Phosphorus", "mg", n => n.Phosphorus),
+        new(NutritionFact.Magnesium, "Magnesium", "mg", n => n.Additional.Magnesium),
+        new(NutritionFact.Zinc, "Zinc", "mg", n => n.Additional.Zinc),
+        new(NutritionFact.Selenium, "Selenium", "mcg", n => n.Additional.Selenium)
     ];
     private readonly List<(Fact Fact, Run Amount, TextBlock DailyValue, Border Row, Run Name)> rows = [];
 
@@ -75,7 +78,7 @@ internal sealed partial class NutritionFactsView : UserControl
             dailyValue.Text = !availableCarbohydrate && dailyValues is not null && dailyValues.TryGetValue(fact.Id, out var percent)
                 ? $"{percent:0.##}%"
                 : "";
-            if (fact.Id == NutritionFact.Phosphorus)
+            if (fact.Id is NutritionFact.Phosphorus or NutritionFact.Magnesium or NutritionFact.Zinc or NutritionFact.Selenium)
                 row.Visibility = value.HasValue ? Visibility.Visible : Visibility.Collapsed;
         }
         NutrientSourceRows.Children.Clear();

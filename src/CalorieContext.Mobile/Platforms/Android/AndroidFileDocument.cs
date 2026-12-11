@@ -9,13 +9,31 @@ internal static class AndroidFileDocument
     private static ContentResolver Resolver => Android.App.Application.Context.ContentResolver
         ?? throw new IOException("The Android file provider is unavailable.");
 
-    internal static (string Name, Stream Contents) Open(AndroidUri document, string fallbackName = "Selected backup")
+    internal static (string Name, Stream Contents) Open(AndroidUri document, string fallbackName = "Selected backup") =>
+        (ReadName(document, fallbackName), OpenRead(document));
+
+    internal static string ReadName(AndroidUri document, string fallbackName)
     {
-        var resolver = Resolver;
-        using var metadata = resolver.Query(document, [IOpenableColumns.DisplayName], null, null, null);
-        string name = metadata?.MoveToFirst() == true ? metadata.GetString(0) ?? fallbackName : fallbackName;
-        var contents = resolver.OpenInputStream(document) ?? throw new IOException("The selected document could not be opened.");
-        return (name, contents);
+        using var metadata = Resolver.Query(document, [IOpenableColumns.DisplayName], null, null, null);
+        return metadata?.MoveToFirst() == true ? metadata.GetString(0) ?? fallbackName : fallbackName;
+    }
+
+    internal static Stream OpenRead(AndroidUri document) => Resolver.OpenInputStream(document)
+        ?? throw new IOException("The selected document could not be opened.");
+
+    internal static string ReadHealthDocumentMimeType(AndroidUri document, string name)
+    {
+        var type = HealthDocument.NormalizeMimeType(Resolver.GetType(document));
+        return ResolveHealthDocumentMimeType(name, type);
+    }
+
+    internal static string ResolveHealthDocumentMimeType(string name, string? type)
+    {
+        if (type is not null and not "application/octet-stream")
+            return type;
+        string extension = Path.GetExtension(name).TrimStart('.').ToLowerInvariant();
+        return HealthDocument.NormalizeMimeType(Android.Webkit.MimeTypeMap.Singleton?.GetMimeTypeFromExtension(extension))
+            ?? "application/octet-stream";
     }
 
     internal static void Save(AndroidUri document, Stream contents)
@@ -33,6 +51,22 @@ internal static class AndroidFileDocument
             DiscardNewDocument(document);
             throw;
         }
+    }
+
+    internal static Task<bool> SavePdfAsync(MainActivity activity, string fileName, Action<Stream> write) =>
+        SaveAsync(activity, fileName, "application/pdf", write);
+
+    internal static async Task<bool> SaveAsync(MainActivity activity, string fileName, string mimeType, Action<Stream> write)
+    {
+        string cachePath = Path.Combine(FileSystem.CacheDirectory, $"document-{Guid.NewGuid():N}.tmp");
+        using var copy = new FileStream(cachePath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
+            bufferSize: 65536, options: FileOptions.DeleteOnClose);
+        await Task.Run(() => write(copy));
+        using var destination = await activity.CreateDocumentAsync(fileName, mimeType);
+        if (destination is null)
+            return false;
+        await Task.Run(() => Save(destination, copy));
+        return true;
     }
 
     internal static void DiscardNewDocument(AndroidUri document)

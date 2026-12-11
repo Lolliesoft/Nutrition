@@ -2,7 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="CalorieContext.Mobile.BackupImportPage"
-             Title="Import Windows backup">
+             Title="Restore Windows backup">
     <Grid Padding="20,14,20,12" RowDefinitions="*,Auto" RowSpacing="12">
         <ScrollView>
             <VerticalStackLayout Spacing="16">
@@ -27,9 +27,48 @@
                                     <Label x:Name="NewEntries" FontSize="23" FontAttributes="Bold" />
                                 </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Column="1">
-                                    <Label Text="Already imported" Style="{StaticResource Caption}" />
+                                    <Label Text="Already on Android" Style="{StaticResource Caption}" />
                                     <Label x:Name="AlreadyImported" FontSize="23" FontAttributes="Bold" />
                                 </VerticalStackLayout>
+                            </Grid>
+                            <Label x:Name="DiaryChangeCount" AutomationId="WindowsDiaryChangeCount"
+                                   Style="{StaticResource Caption}" IsVisible="False" />
+                            <Button x:Name="ReviewDifferences" Text="Review differences" AutomationId="ReviewWindowsDiaryChanges"
+                                    Style="{StaticResource SecondaryButton}" IsVisible="False" Clicked="ReviewDifferencesClicked" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="Import diary entries" VerticalOptions="Center" />
+                                <Switch x:Name="UseDiary" Grid.Column="1" AutomationId="ImportWindowsDiary"
+                                        Toggled="SelectionChanged" SemanticProperties.Description="Import diary entries" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border x:Name="HealthSections" BackgroundColor="{DynamicResource AccentSurface}"
+                            StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
+                        <VerticalStackLayout Spacing="12">
+                            <Label Text="Health Records" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Grid x:Name="LabOption" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label Text="Lab results" />
+                                    <Label x:Name="LabCounts" AutomationId="WindowsLabCounts" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                                <Switch x:Name="UseLabs" Grid.Column="1" AutomationId="ImportWindowsLabs"
+                                        Toggled="SelectionChanged" SemanticProperties.Description="Import lab results" />
+                            </Grid>
+                            <Grid x:Name="MedicationOption" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label Text="Medication notes" />
+                                    <Label x:Name="MedicationCounts" AutomationId="WindowsMedicationCounts" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                                <Switch x:Name="UseMedication" Grid.Column="1" AutomationId="ImportWindowsMedication"
+                                        Toggled="SelectionChanged" SemanticProperties.Description="Import medication notes" />
+                            </Grid>
+                            <Grid x:Name="DocumentOption" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label Text="Attached documents" />
+                                    <Label x:Name="DocumentCounts" AutomationId="WindowsDocumentCounts" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                                <Switch x:Name="UseDocuments" Grid.Column="1" AutomationId="ImportWindowsDocuments"
+                                        Toggled="SelectionChanged" SemanticProperties.Description="Import attached documents" />
                             </Grid>
                         </VerticalStackLayout>
                     </Border>
@@ -46,7 +85,7 @@
                             </Grid>
                             <Grid x:Name="TargetOption" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                 <Label Text="Use targets from backup" VerticalOptions="Center" />
-                                <Switch x:Name="UseTargets" Grid.Column="1" Toggled="TargetsToggled"
+                                <Switch x:Name="UseTargets" Grid.Column="1" Toggled="SelectionChanged"
                                         SemanticProperties.Description="Use targets from backup" />
                             </Grid>
                             <Label x:Name="TargetStatus" Style="{StaticResource Caption}" IsVisible="False" />
@@ -55,8 +94,11 @@
                 </VerticalStackLayout>
 
                 <VerticalStackLayout x:Name="Result" IsVisible="False" Spacing="8">
-                    <Label x:Name="AddedSummary" FontSize="18" />
+                    <Label x:Name="AddedSummary" FontSize="18" IsVisible="False" />
+                    <Label x:Name="UpdatedSummary" AutomationId="WindowsDiaryUpdated" FontSize="18" IsVisible="False" />
+                    <Label x:Name="KeptSummary" AutomationId="WindowsDiaryKept" Style="{StaticResource Caption}" IsVisible="False" />
                     <Label x:Name="SkippedSummary" Style="{StaticResource Caption}" IsVisible="False" />
+                    <Label x:Name="HealthSummary" AutomationId="WindowsHealthImported" IsVisible="False" />
                     <Label x:Name="TargetsSummary" Text="Nutrition targets imported." Style="{StaticResource Caption}" IsVisible="False" />
                 </VerticalStackLayout>
             </VerticalStackLayout>

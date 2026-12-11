@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Globalization;
 using CalorieContext.Mobile;
 using Microsoft.Data.Sqlite;
 using NutritionDiary.Wpf;
@@ -11,12 +12,111 @@ internal static class MobileBackupImportChecks
         try
         {
             CheckWindowsImport(workspace);
+            CheckWindowsHealthImport(workspace.CreateSubdirectory("health"));
         }
         finally
         {
             SqliteConnection.ClearAllPools();
             workspace.Delete(recursive: true);
         }
+    }
+
+    private static void CheckWindowsHealthImport(DirectoryInfo workspace)
+    {
+        string desktop = Path.Combine(workspace.FullName, "windows.sqlite");
+        string mobile = Path.Combine(workspace.FullName, "android.sqlite");
+        string cache = workspace.CreateSubdirectory("cache").FullName;
+        string archive = Path.Combine(workspace.FullName, "windows.zip");
+        var day = new DateOnly(2026, 12, 3);
+        byte[] pdf = [0x25, 0x50, 0x44, 0x46, 0, 0xFE];
+        Execute(desktop, """
+            CREATE TABLE entries (id INTEGER PRIMARY KEY, day TEXT, meal TEXT, name TEXT,
+                serving TEXT, quantity REAL, calories REAL, protein REAL, carbs REAL, fat REAL);
+            CREATE TABLE settings (key TEXT PRIMARY KEY, value REAL);
+            CREATE TABLE health_calendar_connections (provider INTEGER PRIMARY KEY, credentials BLOB);
+            CREATE TABLE health_calendar_pending_signin (provider INTEGER PRIMARY KEY);
+            CREATE TABLE lab_results (id INTEGER PRIMARY KEY, day TEXT NOT NULL, test_name TEXT NOT NULL, result TEXT NOT NULL,
+                unit TEXT NOT NULL, reference_range TEXT NOT NULL, source TEXT NOT NULL,
+                decimal_separator TEXT NOT NULL, reported_critical INTEGER NOT NULL);
+            CREATE TABLE medication_changes (id INTEGER PRIMARY KEY, day TEXT NOT NULL, note TEXT NOT NULL);
+            CREATE TABLE medical_documents (id INTEGER PRIMARY KEY, day TEXT NOT NULL, title TEXT NOT NULL,
+                file_name TEXT NOT NULL, contents BLOB NOT NULL);
+            INSERT INTO lab_results VALUES
+                (1, '2026-12-02', 'Windows test', '2,5', 'µg/L', '1–3', 'Windows lab', ',', 0),
+                (2, '2026-12-03', 'Windows test', '3,5', 'µg/L', '1–3', 'Windows lab', ',', 1),
+                (3, '2026-12-03', 'Another test', '<0.5', 'µg/L', '', 'Windows lab', '.', 0);
+            INSERT INTO medication_changes VALUES (1, '2026-12-03', 'Original Windows note. Keep wording and date.');
+            INSERT INTO medical_documents VALUES (1, '2026-12-03', 'Original lab PDF', 'lab-result.pdf', X'2550444600FE');
+            """);
+        new DiaryBackup(desktop).Create(archive);
+        var diary = new DiaryStore(mobile);
+        var native = new HealthLabResult(0, day, "Android test", "5", "mg/L", "2-6", "Android lab");
+        long nativeId = diary.SaveLabResult(native);
+
+        using (var backup = ReadBackup(archive, cache))
+        {
+            var preview = diary.PreviewImport(backup);
+            Require(preview.NewEntries == 0 && preview.Labs == new ImportCounts(3, 0) &&
+                preview.MedicationNotes == new ImportCounts(1, 0) && preview.Documents == new ImportCounts(1, 0),
+                "A Windows health-only backup can be previewed.");
+            Execute(mobile, """
+                CREATE TRIGGER reject_document BEFORE INSERT ON health_documents
+                    BEGIN SELECT RAISE(ABORT, 'Test write failure'); END;
+                """);
+            try
+            {
+                diary.Import(backup, false, WindowsImportSections.All);
+                throw new InvalidOperationException("The failing health import should report a write error.");
+            }
+            catch (SqliteException) { }
+            Require(diary.PreviewImport(backup) == preview && diary.ReadLabResults().Single().Id == nativeId &&
+                diary.ReadMedicationChanges().Count == 0 && diary.ReadHealthDocuments().Count == 0,
+                "A failed attachment write rolls back health rows and import history.");
+            Execute(mobile, "DROP TRIGGER reject_document;");
+
+            var labOnly = diary.Import(backup, false, WindowsImportSections.Labs);
+            Require(labOnly.Labs == new ImportCounts(3, 0) && diary.ReadMedicationChanges().Count == 0 &&
+                diary.ReadHealthDocuments().Count == 0, "Only selected health sections are imported.");
+            var labs = diary.ReadLabResults();
+            var critical = labs.Single(row => row.ReportedCritical);
+            Require(critical.Day == day && critical.Result == "3,5" && critical.Unit == "µg/L" &&
+                critical.ReferenceRange == "1–3" && critical.Source == "Windows lab",
+                "Lab dates, decimal and unit text, reference ranges, source and flags are preserved.");
+            var series = LabSeries.Group(labs).Single(series => series.Test == "Windows test");
+            Require(series.InRange(day.AddDays(-1), day, CultureInfo.GetCultureInfo("en-US")).Readings
+                .Select(reading => reading.Value).SequenceEqual(new[] { 3.5, 2.5 }),
+                "The imported decimal separator is used in trends.");
+            diary.SaveLabResult(critical with { Source = "Edited on Android" }, critical);
+            var imported = diary.Import(backup, false, WindowsImportSections.All);
+            Require(imported.Labs == new ImportCounts(0, 3) && imported.MedicationNotes == new ImportCounts(1, 0) &&
+                imported.Documents == new ImportCounts(1, 0) && diary.ReadLabResults().Any(row => row.Source == "Edited on Android"),
+                "Importing the same backup keeps edited records and adds previously excluded sections.");
+
+            var originalDocument = diary.ReadHealthDocuments().Single();
+            var originalNote = diary.ReadMedicationChanges().Single();
+            Require(originalNote.Day == day && originalNote.Kind == MedicationChangeKind.Noted &&
+                originalNote.Notes == "Original Windows note. Keep wording and date.",
+                "Windows medication notes retain their dates and wording without an inferred action.");
+            using var androidZip = new MemoryStream();
+            diary.ExportBackup(androidZip, cache, DateTimeOffset.UnixEpoch);
+            androidZip.Position = 0;
+            using var androidBackup = DiaryStore.PrepareAndroidBackup(androidZip, cache);
+            var restored = new DiaryStore(Path.Combine(workspace.FullName, "restored.sqlite"));
+            restored.RestoreAndroidBackup(androidBackup, cache, saveRecovery: null);
+            using var restoredPdf = new MemoryStream();
+            restored.CopyHealthDocument(restored.ReadHealthDocuments().Single(), restoredPdf);
+            Require(restored.ReadLabResults().SequenceEqual(diary.ReadLabResults()) &&
+                restored.ReadMedicationChanges().Single() == originalNote &&
+                restored.ReadHealthDocuments().Single() == originalDocument && restoredPdf.ToArray().SequenceEqual(pdf) &&
+                restored.PreviewImport(backup).Documents == new ImportCounts(0, 1),
+                "The Android ZIP restores imported records, the original file, and duplicate tracking.");
+            var report = HealthLabReport.Create(day.AddDays(-1), day, new HashSet<string> { "Windows test" }, true,
+                restored.ReadLabResults(), restored.ReadMedicationChanges());
+            Require(report.Results.Count == 2 && report.Results[0].ReportedCritical && report.Changes.Single() == originalNote,
+                "Restored Windows records can be used in the lab report.");
+        }
+        Require(!Directory.EnumerateFileSystemEntries(cache).Any(), "The staged attachment database is removed.");
+        Console.WriteLine("Windows health import passed for section selection, rollback, duplicate tracking, trends, and Android backup and restore.");
     }
 
     private static void CheckWindowsImport(DirectoryInfo workspace)

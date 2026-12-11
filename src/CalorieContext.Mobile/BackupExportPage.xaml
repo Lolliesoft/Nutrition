@@ -13,8 +13,10 @@
                            SemanticProperties.HeadingLevel="Level1" />
                     <Label Text="Food diary and nutrition targets" />
                     <Label Text="Saved meals, recipes, meal drafts, Custom Foods, Favorites, and barcode labels" />
-                    <Label Text="Health Advisor settings, weight, and activity" />
+                    <Label Text="Health Advisor settings, body measurements, weight, and activity" />
+                    <Label Text="Health Schedule, lab results, medication changes, and attached documents" />
                     <Label Text="Water entries, daily water goal, and diary streak setting" />
+                    <Label Text="Intermittent fasting schedule and timer" />
                 </VerticalStackLayout>
             </Border>
             <Button x:Name="SaveButton" Text="Save backup ZIP" AutomationId="SaveBackupZip" Clicked="SaveClicked" />

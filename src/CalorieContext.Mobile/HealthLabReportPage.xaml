@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.HealthLabReportPage" Title="Lab report">
+    <Grid RowDefinitions="*,Auto" Padding="20,10,20,12" RowSpacing="8">
+        <CollectionView x:Name="Entries" AutomationId="LabReportEntries" SelectionMode="None">
+            <CollectionView.Header>
+                <VerticalStackLayout x:Name="Filters" Spacing="8" Padding="0,0,0,10">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="3">
+                            <Label Text="From" Style="{StaticResource Caption}" />
+                            <DatePicker x:Name="From" AutomationId="LabReportFrom" DateSelected="DateChanged"
+                                        SemanticProperties.Description="Report start date" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="3">
+                            <Label Text="Through" Style="{StaticResource Caption}" />
+                            <DatePicker x:Name="Through" AutomationId="LabReportThrough" DateSelected="DateChanged"
+                                        SemanticProperties.Description="Report end date" />
+                        </VerticalStackLayout>
+                    </Grid>
+                    <Button x:Name="ChooseTests" AutomationId="LabReportChooseTests" Clicked="TestsClicked"
+                            Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Label Text="Include medication changes" VerticalOptions="Center" FontAttributes="Bold" />
+                        <Switch Grid.Column="1" x:Name="IncludeMedication" AutomationId="LabReportIncludeMedication"
+                                Toggled="MedicationToggled" SemanticProperties.Description="Include medication changes" />
+                    </Grid>
+                    <Label x:Name="Summary" AutomationId="LabReportSummary" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </CollectionView.Header>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:LabReportPreviewRow">
+                    <Border Margin="0,0,0,6" Padding="11,8" StrokeShape="RoundRectangle 12"
+                            Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                        <VerticalStackLayout Spacing="3">
+                            <Label Text="{Binding Title}" FontAttributes="Bold" />
+                            <Label Text="{Binding Value}" IsVisible="{Binding HasValue}" />
+                            <Label Text="{Binding Details}" IsVisible="{Binding HasDetails}"
+                                   Style="{StaticResource Caption}" LineBreakMode="WordWrap" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <VerticalStackLayout Grid.Row="1" Spacing="5">
+            <Label x:Name="Notice" AutomationId="LabReportNotice" IsVisible="False" Style="{StaticResource Caption}" />
+            <Button x:Name="SavePdf" Text="Save PDF" AutomationId="SaveLabReportPdf" IsEnabled="False" Clicked="SaveClicked" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

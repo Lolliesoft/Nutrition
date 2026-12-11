@@ -1,3 +1,4 @@
+using CalorieContext.Core;
 using CalorieContext.Mobile;
 using Microsoft.Data.Sqlite;
 
@@ -9,13 +10,62 @@ internal static class MobileCheckInChecks
         try
         {
             CheckRecords(Path.Combine(folder.FullName, "diary.sqlite"));
+            CheckBodyProfile(folder.FullName);
             Console.WriteLine("Android check-ins passed for migration, unit conversion, edit and removal, and weekly coverage.");
+            Console.WriteLine("Android body profile passed for first weigh-in, BMI, goal baselines, mixed units, and backup restore.");
         }
         finally
         {
             SqliteConnection.ClearAllPools();
             folder.Delete(recursive: true);
         }
+    }
+
+    private static void CheckBodyProfile(string root)
+    {
+        var diary = new DiaryStore(Path.Combine(root, "body-profile.sqlite"));
+        var day = new DateOnly(2026, 12, 9);
+        var starting = new WeightCheckIn(day, 200, WeightUnit.Pounds);
+        var goal = starting with { Amount = 180 };
+        var empty = diary.ReadBodyProfile();
+        var profile = new BodyProfile(177.8, HeightUnit.FeetAndInches, WeightUnit.Pounds, BodySex.Male,
+            goal.AmountIn(WeightUnit.Kilograms));
+        diary.SaveBodyProfile(empty.Settings, profile, starting);
+        var before = diary.ReadBodyProfile();
+        Require(diary.ReadCheckInDay(day).Weight == starting && before.Settings.HeightText == "5 ft 10 in"
+            && before.TargetText == "180 lb" && before.GoalFraction == 0 && before.Bmi is > 28.69 and < 28.70,
+            "The initial weight creates the first check-in and supplies BMI and the goal's baseline.");
+        RequireThrows<InvalidOperationException>(() => diary.SaveBodyProfile(before.Settings, profile, starting with { Amount = 202 }),
+            "A late first weigh-in cannot overwrite an existing check-in.");
+        var later = starting with { Day = day.AddDays(1), Amount = 190 };
+        diary.SaveWeight(new(later.Day, later.AmountIn(WeightUnit.Kilograms), WeightUnit.Kilograms));
+        var after = diary.ReadBodyProfile();
+        Require(after.Current?.Day == later.Day && after.Bmi is > 27.25 and < 27.27 && Math.Abs(after.GoalFraction!.Value - .5) < 1e-10,
+            "The latest check-in updates BMI and percentage across recorded weight units.");
+        diary.SaveBodyProfile(after.Settings, after.Settings with { HeightUnit = HeightUnit.Centimeters, WeightUnit = WeightUnit.Kilograms }, null);
+        Require(diary.ReadBodyProfile().Settings.BaselineKg == before.Settings.BaselineKg &&
+            diary.ReadCheckInDay(day.AddDays(2)).PreferredUnit == WeightUnit.Kilograms,
+            "Switching measurement units preserves the goal baseline and uses the preferred unit for a new check-in.");
+        var edited = diary.ReadBodyProfile();
+        diary.SaveBodyProfile(edited.Settings, edited.Settings with { TargetKg = 95 }, null);
+        diary.SaveWeight(new(day.AddDays(2), 99, WeightUnit.Kilograms));
+        Require(diary.ReadBodyProfile().GoalFraction == 1, "Progress supports weight gain and stops at 100 percent.");
+
+        var pending = new DiaryStore(Path.Combine(root, "pending-weight.sqlite"));
+        pending.SaveBodyProfile(new BodyProfile(), new BodyProfile(TargetKg: 75), null);
+        Require(pending.ReadBodyProfile().GoalFraction is null, "A target before the first check-in has no progress yet.");
+        pending.SaveWeight(new(day, 80, WeightUnit.Kilograms));
+        pending.SaveWeight(new(day.AddDays(1), 83, WeightUnit.Kilograms));
+        Require(pending.ReadBodyProfile() is { Settings.BaselineKg: 80, GoalFraction: 0 }, "The first check-in anchors a pending goal.");
+
+        using var archive = new MemoryStream();
+        diary.ExportBackup(archive, root, DateTimeOffset.UnixEpoch);
+        archive.Position = 0;
+        using var backup = DiaryStore.PrepareAndroidBackup(archive, root);
+        var restored = new DiaryStore(Path.Combine(root, "restored-body-profile.sqlite"));
+        restored.RestoreAndroidBackup(backup, root, saveRecovery: null);
+        Require(backup.Summary.HasBodyMeasurements && restored.ReadBodyProfile() == diary.ReadBodyProfile(),
+            "Android backup restores measurements, the target and its starting weight.");
     }
 
     private static void CheckRecords(string path)

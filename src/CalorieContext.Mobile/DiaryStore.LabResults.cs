@@ -8,8 +8,12 @@ internal sealed record HealthLabResult(long Id, DateOnly Day, string Test, strin
     public const int ResultLimit = 120;
     public const int UnitLimit = 40;
     public const int DetailLimit = 160;
+    internal string DecimalSeparator { get; init; } = "";
+    public bool ReportedCritical { get; init; }
+    public const string CriticalLabel = "Marked critical by the lab";
 
     public string ReportedValue => Unit.Length == 0 ? Result : $"{Result} {Unit}";
+    public string DisplayValue => ReportedCritical ? $"{ReportedValue}\n{CriticalLabel}" : ReportedValue;
     public string Details => string.Join(" · ", new[] { Day.ToString("d"), Source }.Where(text => text.Length > 0));
     public string ReferenceText => $"Reference range · {ReferenceRange}";
     public bool HasReferenceRange => ReferenceRange.Length > 0;
@@ -18,20 +22,22 @@ internal sealed record HealthLabResult(long Id, DateOnly Day, string Test, strin
 
     internal bool HasValidFields => Test.Length <= TestLimit && !string.IsNullOrWhiteSpace(Test) &&
         Result.Length <= ResultLimit && !string.IsNullOrWhiteSpace(Result) && Unit.Length <= UnitLimit &&
-        ReferenceRange.Length <= DetailLimit && Source.Length <= DetailLimit;
+        ReferenceRange.Length <= DetailLimit && Source.Length <= DetailLimit && DecimalSeparator.Length <= 16;
 }
 
 internal sealed partial class DiaryStore
 {
     private const string LabResultsTable = "lab_results";
-    private const string LabResultColumns = "id, day, test_name, result, unit, reference_range, source";
+    private const string LegacyLabResultColumns = "id, day, test_name, result, unit, reference_range, source";
+    private const string LabResultColumns = LegacyLabResultColumns + ", decimal_separator, reported_critical";
     private const string InsertLabResult = $"""
-        INSERT INTO {LabResultsTable} (day, test_name, result, unit, reference_range, source)
-        VALUES ($day, $test, $result, $unit, $range, $source) RETURNING id;
+        INSERT INTO {LabResultsTable} (day, test_name, result, unit, reference_range, source, decimal_separator, reported_critical)
+        VALUES ($day, $test, $result, $unit, $range, $source, $separator, $critical) RETURNING id;
         """;
     private const string UnchangedLabResult = """
         id = $id AND day = $oldDay AND test_name = $oldTest AND result = $oldResult
         AND unit = $oldUnit AND reference_range = $oldRange AND source = $oldSource
+        AND decimal_separator = $oldSeparator AND reported_critical = $oldCritical
         """;
 
     private static void CreateLabResults(SqliteCommand command)
@@ -51,6 +57,15 @@ internal sealed partial class DiaryStore
         command.ExecuteNonQuery();
     }
 
+    private static void AddLabResultMetadata(SqliteCommand command)
+    {
+        command.CommandText = $"""
+            ALTER TABLE {LabResultsTable} ADD COLUMN decimal_separator TEXT NOT NULL DEFAULT '';
+            ALTER TABLE {LabResultsTable} ADD COLUMN reported_critical INTEGER NOT NULL DEFAULT 0 CHECK(reported_critical IN (0,1));
+            """;
+        command.ExecuteNonQuery();
+    }
+
     internal IReadOnlyList<HealthLabResult> ReadLabResults()
     {
         using var db = Open();
@@ -58,9 +73,10 @@ internal sealed partial class DiaryStore
         return ReadLabResults(command);
     }
 
-    private static List<HealthLabResult> ReadLabResults(SqliteCommand command)
+    private static List<HealthLabResult> ReadLabResults(SqliteCommand command, bool hasMetadata = true)
     {
-        command.CommandText = $"SELECT {LabResultColumns} FROM main.{LabResultsTable} ORDER BY day DESC, id DESC;";
+        string columns = hasMetadata ? LabResultColumns : LegacyLabResultColumns;
+        command.CommandText = $"SELECT {columns} FROM main.{LabResultsTable} ORDER BY day DESC, id DESC;";
         var records = new List<HealthLabResult>();
         using var rows = command.ExecuteReader();
         while (rows.Read())
@@ -70,6 +86,12 @@ internal sealed partial class DiaryStore
                 rows.GetValue(4) is not string unit || rows.GetValue(5) is not string range || rows.GetValue(6) is not string source)
                 throw new InvalidDataException("The diary contains an unreadable lab result.");
             var item = new HealthLabResult(rows.GetInt64(0), ReadDayKey(day), test, result, unit, range, source);
+            if (hasMetadata)
+            {
+                if (rows.GetValue(7) is not string separator || rows.GetValue(8) is not (long and (0 or 1)))
+                    throw new InvalidDataException("The diary contains unreadable lab result details.");
+                item = item with { DecimalSeparator = separator, ReportedCritical = rows.GetBoolean(8) };
+            }
             if (!item.HasValidFields)
                 throw new InvalidDataException("The diary contains an unreadable lab result.");
             records.Add(item);
@@ -92,7 +114,8 @@ internal sealed partial class DiaryStore
         BindPreviousLabResult(command, original);
         command.CommandText = $"""
             UPDATE {LabResultsTable} SET day = $day, test_name = $test, result = $result, unit = $unit,
-                reference_range = $range, source = $source WHERE {UnchangedLabResult};
+                reference_range = $range, source = $source, decimal_separator = $separator, reported_critical = $critical
+            WHERE {UnchangedLabResult};
             """;
         EnsureLabResultChanged(command);
         return original.Id;
@@ -137,6 +160,8 @@ internal sealed partial class DiaryStore
         command.Parameters.AddWithValue("$unit", result.Unit);
         command.Parameters.AddWithValue("$range", result.ReferenceRange);
         command.Parameters.AddWithValue("$source", result.Source);
+        command.Parameters.AddWithValue("$separator", result.DecimalSeparator);
+        command.Parameters.AddWithValue("$critical", result.ReportedCritical);
     }
 
     internal void DeleteLabResult(HealthLabResult original)
@@ -157,6 +182,8 @@ internal sealed partial class DiaryStore
         command.Parameters.AddWithValue("$oldUnit", original.Unit);
         command.Parameters.AddWithValue("$oldRange", original.ReferenceRange);
         command.Parameters.AddWithValue("$oldSource", original.Source);
+        command.Parameters.AddWithValue("$oldSeparator", original.DecimalSeparator);
+        command.Parameters.AddWithValue("$oldCritical", original.ReportedCritical);
     }
 
     private static void EnsureLabResultChanged(SqliteCommand command)

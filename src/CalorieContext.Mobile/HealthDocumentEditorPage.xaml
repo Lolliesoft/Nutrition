@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.HealthDocumentEditorPage" SafeAreaEdges="All">
+    <Grid RowDefinitions="Auto,*" RowSpacing="10" Padding="20,12">
+        <VerticalStackLayout Spacing="5">
+            <Button x:Name="SaveButton" Text="Save document" AutomationId="SaveHealthDocument" Clicked="SaveClicked" />
+            <Label x:Name="Status" AutomationId="HealthDocumentEditStatus" TextColor="{DynamicResource HealthAlert}"
+                   LineBreakMode="WordWrap" IsVisible="False" />
+        </VerticalStackLayout>
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout x:Name="Form" Spacing="10" Padding="0,0,0,12">
+                <Label x:Name="FileName" AutomationId="HealthDocumentFileName" Style="{StaticResource Caption}" LineBreakMode="WordWrap" />
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="Document title" Style="{StaticResource Caption}" />
+                    <Entry x:Name="DocumentTitle" AutomationId="HealthDocumentTitle" SemanticProperties.Description="Document title" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="Document date" Style="{StaticResource Caption}" />
+                    <DatePicker x:Name="DocumentDate" AutomationId="HealthDocumentDate" SemanticProperties.Description="Document date" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

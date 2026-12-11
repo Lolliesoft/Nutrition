@@ -10,6 +10,40 @@
                    Style="{StaticResource Caption}" IsVisible="False" />
             <VerticalStackLayout x:Name="ProfileCards" Spacing="12" IsVisible="False">
                 <Button Text="Set up profile" AutomationId="OpenProfileSetup" Clicked="SetUpProfileClicked" />
+                <Border Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 18"
+                        BackgroundColor="{DynamicResource CardSurface}" Padding="16,10,16,16">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Text="Body measurements" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"
+                                   SemanticProperties.HeadingLevel="Level1" />
+                            <Button Grid.Column="1" Text="Edit" AutomationId="EditBodyProfile" Clicked="EditBodyClicked"
+                                    Style="{StaticResource SecondaryButton}" SemanticProperties.Description="Edit body measurements" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="14" RowSpacing="12">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="Current weight" Style="{StaticResource Caption}" />
+                                <Label x:Name="CurrentWeight" AutomationId="ProfileCurrentWeight" FontAttributes="Bold" />
+                                <Label x:Name="WeightDate" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                <Label Text="Target weight" Style="{StaticResource Caption}" />
+                                <Label x:Name="TargetWeight" AutomationId="ProfileTargetWeight" FontAttributes="Bold" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1" Spacing="2">
+                                <Label Text="Height" Style="{StaticResource Caption}" />
+                                <Label x:Name="HeightValue" AutomationId="ProfileHeight" FontAttributes="Bold" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="2">
+                                <Label Text="BMI" Style="{StaticResource Caption}" />
+                                <Label x:Name="Bmi" AutomationId="ProfileBmi" FontAttributes="Bold" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="2" Spacing="2">
+                                <Label Text="Sex" Style="{StaticResource Caption}" />
+                                <Label x:Name="SexValue" AutomationId="ProfileSex" FontAttributes="Bold" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
                 <local:ProfileSummaryView x:Name="Summary" EditTargets="EditTargetsClicked"
                                           EditAdvisor="EditHealthAdvisorClicked" />
             </VerticalStackLayout>

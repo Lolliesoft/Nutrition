@@ -21,7 +21,7 @@ public sealed class HealthReminderReceiver : BroadcastReceiver
 
         async Task FinishAsync()
         {
-            try { await HealthReminders.RefreshAsync().ConfigureAwait(false); }
+            try { await Task.WhenAll(HealthReminders.RefreshAsync(), FastingReminders.RefreshAsync()).ConfigureAwait(false); }
             finally { pending?.Finish(); }
         }
     }
@@ -36,10 +36,18 @@ internal static class HealthReminders
 
     internal static async Task<bool> RequestAccessAsync()
     {
+        if (!await RequestAppAccessAsync())
+            return false;
+        await FastingReminders.RefreshAsync();
+        return NotificationsEnabled(AndroidApp.Context, Channel);
+    }
+
+    internal static async Task<bool> RequestAppAccessAsync()
+    {
         if (OperatingSystem.IsAndroidVersionAtLeast(33) &&
             await Permissions.CheckStatusAsync<ReminderPermission>() != PermissionStatus.Granted)
             await Permissions.RequestAsync<ReminderPermission>();
-        return NotificationsEnabled(AndroidApp.Context);
+        return NotificationManagerCompat.From(AndroidApp.Context)?.AreNotificationsEnabled() == true;
     }
 
     internal static Task RefreshAsync() => Task.Run(() =>
@@ -63,7 +71,7 @@ internal static class HealthReminders
         if (receiver is null)
             return;
 
-        if (!NotificationsEnabled(context))
+        if (!NotificationsEnabled(context, Channel))
         {
             alarms.Cancel(receiver);
             Preferences.Default.Remove(NextReminder);
@@ -108,13 +116,13 @@ internal static class HealthReminders
         }
     }
 
-    private static bool NotificationsEnabled(Context context)
+    internal static bool NotificationsEnabled(Context context, string channel)
     {
         if (NotificationManagerCompat.From(context)?.AreNotificationsEnabled() != true)
             return false;
         return !OperatingSystem.IsAndroidVersionAtLeast(26)
             || context.GetSystemService(Context.NotificationService) is not NotificationManager manager
-            || manager.GetNotificationChannel(Channel)?.Importance != NotificationImportance.None;
+            || manager.GetNotificationChannel(channel)?.Importance != NotificationImportance.None;
     }
 
     private static void Notify(Context context, HealthOccurrence occurrence)

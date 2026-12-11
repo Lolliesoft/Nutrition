@@ -38,7 +38,11 @@ public partial class HealthLabEditorPage : ContentPage
             return;
         }
         var result = new HealthLabResult(original?.Id ?? 0, DateOnly.FromDateTime(date), TestName.Text, ReportedResult.Text,
-            ReportedUnit.Text ?? "", ReferenceRange.Text ?? "", LabSource.Text ?? "");
+            ReportedUnit.Text ?? "", ReferenceRange.Text ?? "", LabSource.Text ?? "")
+        {
+            DecimalSeparator = ReportedResult.Text.Trim() == original?.Result ? original.DecimalSeparator : "",
+            ReportedCritical = ReportedResult.Text.Trim() == original?.Result && original.ReportedCritical
+        };
         await UpdateAsync(() => diary.SaveLabResult(result, original));
     }
 

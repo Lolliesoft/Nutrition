@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.BodyProfilePage" Title="Body measurements">
+    <Grid Padding="20,12" RowDefinitions="Auto,*" RowSpacing="10">
+        <VerticalStackLayout Spacing="6">
+            <Button x:Name="SaveButton" Text="Save measurements" AutomationId="SaveBodyProfile" Clicked="SaveClicked" />
+            <Label x:Name="Status" AutomationId="BodyProfileStatus" IsVisible="False" TextColor="{DynamicResource HealthAlert}" />
+        </VerticalStackLayout>
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout x:Name="Form" Padding="0,0,0,12" Spacing="13">
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="Weight unit" Style="{StaticResource Caption}" />
+                    <Picker x:Name="WeightUnits" AutomationId="BodyWeightUnit" SemanticProperties.Description="Weight unit"
+                            SelectedIndexChanged="WeightUnitChanged" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="InitialWeightFields" Spacing="3">
+                    <Label x:Name="InitialWeightLabel" Text="Starting weight" Style="{StaticResource Caption}" />
+                    <Entry x:Name="InitialWeight" Keyboard="Numeric" AutomationId="BodyInitialWeight"
+                           SemanticProperties.Description="Starting weight" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="CurrentWeightFields" Spacing="3">
+                    <Label Text="Latest weight check-in" Style="{StaticResource Caption}" />
+                    <Label x:Name="CurrentWeight" AutomationId="BodyLatestWeight" FontAttributes="Bold" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="3">
+                    <Label x:Name="TargetLabel" Text="Target weight" Style="{StaticResource Caption}" />
+                    <Entry x:Name="Target" Keyboard="Numeric" AutomationId="BodyTargetWeight" SemanticProperties.Description="Target weight" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="Height unit" Style="{StaticResource Caption}" />
+                    <Picker x:Name="HeightUnits" AutomationId="BodyHeightUnit" SemanticProperties.Description="Height unit"
+                            SelectedIndexChanged="HeightUnitChanged" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="MetricHeight" Spacing="3">
+                    <Label Text="Height (cm)" Style="{StaticResource Caption}" />
+                    <Entry x:Name="Centimeters" Keyboard="Numeric" AutomationId="BodyHeightCm" SemanticProperties.Description="Height in centimeters" />
+                </VerticalStackLayout>
+                <Grid x:Name="ImperialHeight" ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="False">
+                    <VerticalStackLayout Spacing="3">
+                        <Label Text="Feet" Style="{StaticResource Caption}" />
+                        <Entry x:Name="Feet" Keyboard="Numeric" AutomationId="BodyHeightFeet" SemanticProperties.Description="Feet" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="3">
+                        <Label Text="Inches" Style="{StaticResource Caption}" />
+                        <Entry x:Name="Inches" Keyboard="Numeric" AutomationId="BodyHeightInches" SemanticProperties.Description="Inches" />
+                    </VerticalStackLayout>
+                </Grid>
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="Sex" Style="{StaticResource Caption}" />
+                    <Picker x:Name="Sex" AutomationId="BodySex" SemanticProperties.Description="Sex" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

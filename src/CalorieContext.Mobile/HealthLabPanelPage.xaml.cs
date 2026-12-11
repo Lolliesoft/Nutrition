@@ -1,10 +1,12 @@
+using Android.Views;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
-internal sealed class LabPanelRow(string name)
+internal sealed class LabPanelRow(string name, bool isLast)
 {
     public string Test { get; } = name;
+    public ReturnType ResultReturnType => isLast ? ReturnType.Done : ReturnType.Next;
     public string Result { get; set; } = "";
     public string Unit { get; set; } = "";
     public string ReferenceRange { get; set; } = "";
@@ -26,7 +28,10 @@ public partial class HealthLabPanelPage : ContentPage
     ];
 
     private readonly DiaryStore diary;
-    private readonly LabPanelRow[][] drafts = Panels.Select(panel => panel.Tests.Select(test => new LabPanelRow(test)).ToArray()).ToArray();
+    private readonly LabPanelRow[][] drafts = Panels.Select(panel => panel.Tests
+        .Select((test, index) => new LabPanelRow(test, index == panel.Tests.Length - 1)).ToArray()).ToArray();
+    private Entry? focusedField;
+    private SoftInput? previousSoftInput;
     private bool saving;
 
     internal HealthLabPanelPage(DiaryStore diary, DateOnly day)
@@ -40,11 +45,67 @@ public partial class HealthLabPanelPage : ContentPage
 
     protected override bool OnBackButtonPressed() => saving || base.OnBackButtonPressed();
 
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (Platform.CurrentActivity?.Window is { Attributes: { } attributes } window)
+        {
+            previousSoftInput ??= attributes.SoftInputMode;
+            window.SetSoftInputMode((attributes.SoftInputMode & ~SoftInput.MaskAdjust) | SoftInput.AdjustResize);
+        }
+    }
+
+    protected override void OnDisappearing()
+    {
+        if (previousSoftInput is { } mode)
+            Platform.CurrentActivity?.Window?.SetSoftInputMode(mode);
+        previousSoftInput = null;
+        base.OnDisappearing();
+    }
+
     private void PanelChanged(object? sender, EventArgs e)
     {
         if (PanelChoice.SelectedIndex >= 0)
             BindableLayout.SetItemsSource(Rows, drafts[PanelChoice.SelectedIndex]);
         Status.IsVisible = false;
+    }
+
+    private void FieldFocused(object? sender, FocusEventArgs e)
+    {
+        focusedField = sender as Entry;
+        ScrollToFocusedField();
+    }
+
+    private void FieldUnfocused(object? sender, FocusEventArgs e)
+    {
+        if (ReferenceEquals(focusedField, sender))
+            focusedField = null;
+    }
+
+    private void PanelScrollSizeChanged(object? sender, EventArgs e) => ScrollToFocusedField();
+
+    private void ScrollToFocusedField()
+    {
+        if (focusedField is not { } field)
+            return;
+        Dispatcher.Dispatch(async () =>
+        {
+            if (ReferenceEquals(focusedField, field) && field.IsFocused && PanelScroll.Handler is not null)
+                await PanelScroll.ScrollToAsync(field, ScrollToPosition.MakeVisible, animated: false);
+        });
+    }
+
+    private void ResultCompleted(object? sender, EventArgs e)
+    {
+        if (PanelChoice.SelectedIndex < 0 || sender is not Entry entry || entry.ReturnType != ReturnType.Next)
+            return;
+        var rows = drafts[PanelChoice.SelectedIndex];
+        int next = ReferenceEquals(entry, LabSource) ? 0
+            : entry.BindingContext is LabPanelRow row ? Array.IndexOf(rows, row) + 1 : rows.Length;
+        if (next >= Rows.Children.Count)
+            return;
+        if (Rows.Children[next] is Border card)
+            card.FindByName<Entry>("PanelResult")?.Focus();
     }
 
     private async void SaveClicked(object? sender, EventArgs e)

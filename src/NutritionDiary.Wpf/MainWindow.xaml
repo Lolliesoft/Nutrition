@@ -83,6 +83,7 @@
    <MenuItem x:Name="FileMenu" Header="_File" AutomationProperties.AccessKey="Alt+F">
     <MenuItem Header="_Print diary…" InputGestureText="Ctrl+P" Click="PrintDiary_Click"/>
     <MenuItem Header="_Export diary as CSV…" Click="Export_Click"/>
+    <MenuItem Header="_Import Android diary…" Click="ImportAndroidDiary_Click"/>
     <MenuItem Header="_Backup and restore…" Click="BackupRestore_Click"/>
     <Separator/>
     <MenuItem Header="E_xit" Click="Exit_Click"/>

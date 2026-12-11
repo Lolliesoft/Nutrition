@@ -293,6 +293,7 @@ ScheduleChecks.Run();
 LabReferenceChecks.Run();
 await CalendarSyncChecks.RunAsync();
 DiaryBackupChecks.Run();
+AndroidDiaryTransferChecks.Run();
 MobileBackupImportChecks.Run();
 MobileNutritionFactsChecks.Run();
 MobileNutrientChecks.Run();

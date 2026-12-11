@@ -2,6 +2,8 @@ namespace CalorieContext.Mobile;
 
 internal sealed class DiaryTotalsRow : Grid
 {
+    private static readonly string[] AmountColors = ["MealProteinText", "MealCarbsText", "MealFatText"];
+
     public static readonly BindableProperty TotalsProperty = BindableProperty.Create(
         nameof(Totals), typeof(IReadOnlyList<DiaryNutrientTotal>), typeof(DiaryTotalsRow),
         propertyChanged: (view, _, _) => ((DiaryTotalsRow)view).Render());
@@ -38,7 +40,7 @@ internal sealed class DiaryTotalsRow : Grid
                 "Protein" => "MealProteinText",
                 "Carbs" => "MealCarbsText",
                 "Fat" => "MealFatText",
-                _ => "Accent"
+                _ => AmountColors[index % AmountColors.Length]
             };
             amount.SetDynamicResource(Label.TextColorProperty, color);
             SemanticProperties.SetDescription(amount, total.Description);

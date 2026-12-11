@@ -19,7 +19,11 @@ internal sealed partial class DiaryStore(string databasePath)
     private const long CalendarTransferSchemaVersion = 13;
     private const long HealthRecordsSchemaVersion = 14;
     private const long MedicationChangesSchemaVersion = 15;
-    private const long SchemaVersion = MedicationChangesSchemaVersion;
+    private const long HealthDocumentsSchemaVersion = 16;
+    private const long DatedFastSchemaVersion = 17;
+    private const long WindowsHealthImportSchemaVersion = 18;
+    private const long DiaryTransferSchemaVersion = 19;
+    private const long SchemaVersion = DiaryTransferSchemaVersion;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
@@ -65,11 +69,34 @@ internal sealed partial class DiaryStore(string databasePath)
         return ReadWeek(db, transaction, end);
     }
 
+    internal (DiaryWeek Week, BodyProfileStatus Body) ReadWeekWithBodyProfile(DateOnly end)
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction(deferred: true);
+        return (ReadWeek(db, transaction, end), ReadBodyProfile(db, transaction));
+    }
+
+    internal WeeklyReport ReadWeeklyReport(DateOnly end)
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction(deferred: true);
+        end = DiaryWeek.ClampEnd(end);
+        var entries = ReadDiaryRange(db, transaction, DiaryWeek.FirstDay(end), end);
+        var week = BuildWeek(db, transaction, end, entries);
+        return WeeklyReport.Create(week, entries, ReadDiaryNutrients(db, transaction), ReadBodySettings(db, transaction));
+    }
+
     private static DiaryWeek ReadWeek(SqliteConnection db, SqliteTransaction transaction, DateOnly end)
     {
         end = DiaryWeek.ClampEnd(end);
+        return BuildWeek(db, transaction, end, ReadDiaryRange(db, transaction, DiaryWeek.FirstDay(end), end));
+    }
+
+    private static DiaryWeek BuildWeek(SqliteConnection db, SqliteTransaction transaction, DateOnly end,
+        IReadOnlyList<DiaryEntry> entries)
+    {
         var first = DiaryWeek.FirstDay(end);
-        return DiaryWeek.Create(end, ReadDiaryRange(db, transaction, first, end), DiaryTargets.Read(db, transaction),
+        return DiaryWeek.Create(end, entries, DiaryTargets.Read(db, transaction),
             ReadWeekCheckIns(db, transaction, first, end), ReadWeekWater(db, transaction, first, end));
     }
 
@@ -156,17 +183,17 @@ internal sealed partial class DiaryStore(string databasePath)
         using var reader = command.ExecuteReader();
         var entries = new List<DiaryEntry>();
         while (reader.Read())
-        {
-            var day = ReadDayKey(reader.GetString(1));
-            entries.Add(new DiaryEntry(reader.GetInt64(0), day, reader.GetString(2), reader.GetString(3),
-                Amount(reader, 4), reader.IsDBNull(5) ? null : reader.GetInt32(5), ReadNutrition(reader, 6, 12))
-            {
-                Serving = reader.IsDBNull(10) ? null : reader.GetString(10),
-                Quantity = Amount(reader, 11)
-            });
-        }
+            entries.Add(ReadEntry(reader));
         return entries;
     }
+
+    private static DiaryEntry ReadEntry(SqliteDataReader reader) =>
+        new(reader.GetInt64(0), ReadDayKey(reader.GetString(1)), reader.GetString(2), reader.GetString(3),
+            Amount(reader, 4), reader.IsDBNull(5) ? null : reader.GetInt32(5), ReadNutrition(reader, 6, 12))
+        {
+            Serving = reader.IsDBNull(10) ? null : reader.GetString(10),
+            Quantity = Amount(reader, 11)
+        };
 
     internal void Save(DiaryEntry entry, EntryDestination destination = EntryDestination.Diary)
     {
@@ -178,12 +205,7 @@ internal sealed partial class DiaryStore(string databasePath)
     {
         using var command = db.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = entry.Id == 0 ? InsertEntry(destination) : $"""
-            UPDATE {EntryTable(destination)} SET meal = $meal, name = $name, grams = $grams, food_id = $food,
-                calories = $calories, protein = $protein, carbs = $carbs, fat = $fat,
-                serving = $serving, quantity = $quantity, nutrition_details = $details
-            WHERE id = $id AND day = $day;
-            """;
+        command.CommandText = entry.Id == 0 ? InsertEntry(destination) : UpdateEntry(destination);
         WriteEntry(command, entry);
     }
 
@@ -354,17 +376,38 @@ internal sealed partial class DiaryStore(string databasePath)
     internal ImportPreview PreviewImport(WindowsBackup backup)
     {
         using var db = Open();
-        using var command = db.CreateCommand();
-        command.CommandText = "SELECT fingerprint FROM windows_imports;";
-        var imported = new HashSet<string>(StringComparer.Ordinal);
-        using (var rows = command.ExecuteReader())
-            while (rows.Read()) imported.Add(rows.GetString(0));
+        using var transaction = db.BeginTransaction(deferred: true);
+        var imported = ReadImportHistory(db, transaction);
+        var plan = PlanWindowsDiaryImport(db, transaction, backup.Entries, imported);
+        return new ImportPreview(plan.Count(item => item.Status == WindowsDiaryStatus.Add),
+            plan.Count(item => item.Status == WindowsDiaryStatus.AlreadyPresent), DiaryTargets.Read(db, transaction))
+        {
+            DiaryChanges = plan.Select(item => item.Change).OfType<WindowsDiaryChange>().ToArray(),
+            Labs = Count(backup.Labs),
+            MedicationNotes = Count(backup.MedicationNotes),
+            Documents = Count(backup.Documents)
+        };
 
-        int seen = backup.Entries.Count(entry => imported.Contains(entry.Fingerprint));
-        return new ImportPreview(backup.Entries.Count - seen, seen, DiaryTargets.Read(db));
+        ImportCounts Count<T>(IReadOnlyList<BackupRecord<T>> records)
+        {
+            int existing = records.Count(record => imported.Contains(record.Fingerprint));
+            return new(records.Count - existing, existing);
+        }
     }
 
-    internal ImportResult Import(WindowsBackup backup, bool useTargets)
+    private static HashSet<string> ReadImportHistory(SqliteConnection db, SqliteTransaction transaction)
+    {
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT fingerprint FROM windows_imports;";
+        var imported = new HashSet<string>(StringComparer.Ordinal);
+        using var rows = command.ExecuteReader();
+        while (rows.Read()) imported.Add(rows.GetString(0));
+        return imported;
+    }
+
+    internal ImportResult Import(WindowsBackup backup, bool useTargets, WindowsImportSections sections = WindowsImportSections.Diary,
+        IReadOnlyDictionary<Guid, WindowsDiaryChoice>? choices = null)
     {
         using var db = Open();
         using var transaction = db.BeginTransaction();
@@ -377,29 +420,125 @@ internal sealed partial class DiaryStore(string databasePath)
         var fingerprint = remember.Parameters.Add("$fingerprint", SqliteType.Text);
         using var insert = db.CreateCommand();
         insert.Transaction = transaction;
-        insert.CommandText = InsertEntry(EntryDestination.Diary);
+        insert.CommandText = InsertEntry(EntryDestination.Diary, fromWindows: true);
 
         int added = 0;
+        int alreadyPresent = 0;
+        int updated = 0;
+        int kept = 0;
         DateOnly? latestDay = null;
-        foreach (var item in backup.Entries)
+        DateOnly? latestUpdated = null;
+        if (sections.HasFlag(WindowsImportSections.Diary))
         {
-            fingerprint.Value = item.Fingerprint;
-            if (remember.ExecuteNonQuery() == 0)
-                continue;
+            var plan = PlanWindowsDiaryImport(db, transaction, backup.Entries, ReadImportHistory(db, transaction));
+            var changes = plan.Select(item => item.Change).OfType<WindowsDiaryChange>().ToDictionary(change => change.TransferId);
+            if (changes.Count != (choices?.Count ?? 0) || choices is not null &&
+                choices.Any(pair => !changes.TryGetValue(pair.Key, out var change) || change != pair.Value.Change))
+                throw new DiaryReviewRequiredException();
 
-            WriteEntry(insert, item.Entry);
-            added++;
-            latestDay = item.Entry.Day;
+            using var update = db.CreateCommand();
+            update.Transaction = transaction;
+            update.CommandText = UpdateEntry(EntryDestination.Diary, changeDay: true);
+            foreach (var item in plan)
+            {
+                var source = item.Source;
+                bool firstSeen = Remember(DiaryHistoryKey(source));
+                if (source.TransferId.HasValue)
+                    Remember(source.Fingerprint);
+                switch (item.Status)
+                {
+                    case WindowsDiaryStatus.Add when firstSeen:
+                        WriteEntry(insert, source.Entry, source.Fingerprint, source.TransferId);
+                        added++;
+                        latestDay = source.Entry.Day;
+                        break;
+                    case WindowsDiaryStatus.Add:
+                    case WindowsDiaryStatus.AlreadyPresent:
+                        alreadyPresent++;
+                        break;
+                    case WindowsDiaryStatus.Review:
+                        var change = item.Change!;
+                        if (choices![change.TransferId].UseWindows)
+                        {
+                            WriteEntry(update, MergeWindowsDiaryChange(change));
+                            updated++;
+                            latestUpdated = change.Windows.Day;
+                        }
+                        else
+                        {
+                            Remember(item.KeepKey!);
+                            kept++;
+                        }
+                        break;
+                }
+            }
         }
+
+        var labs = ImportRecords(WindowsImportSections.Labs, backup.Labs, lab =>
+        {
+            insert.CommandText = InsertLabResult;
+            insert.Parameters.Clear();
+            BindLabResult(insert, lab);
+            insert.ExecuteScalar();
+        });
+        var notes = ImportRecords(WindowsImportSections.MedicationNotes, backup.MedicationNotes, note =>
+        {
+            insert.CommandText = InsertMedicationChange;
+            insert.Parameters.Clear();
+            BindMedicationChange(insert, note);
+            insert.ExecuteScalar();
+        });
+        ImportCounts documents;
+        SqliteConnection? documentSource = null;
+        try
+        {
+            documents = ImportRecords(WindowsImportSections.Documents, backup.Documents, document =>
+            {
+                documentSource ??= backup.OpenDocumentSource();
+                using var contents = new SqliteBlob(documentSource, WindowsBackupReader.DocumentsTable, "contents",
+                    document.Id, readOnly: true);
+                InsertHealthDocument(insert, document, contents);
+            });
+        }
+        finally { documentSource?.Dispose(); }
 
         bool appliedTargets = useTargets && backup.Targets.WouldChange(DiaryTargets.Read(db, transaction));
         if (appliedTargets)
             backup.Targets.Save(db, transaction);
         transaction.Commit();
-        return new ImportResult(added, backup.Entries.Count - added, appliedTargets, latestDay);
+        return new ImportResult(added, alreadyPresent, appliedTargets, latestDay)
+        {
+            UpdatedEntries = updated,
+            KeptAndroid = kept,
+            LatestUpdatedDay = latestUpdated,
+            Labs = labs,
+            MedicationNotes = notes,
+            Documents = documents
+        };
+
+        bool Remember(string key)
+        {
+            fingerprint.Value = key;
+            return remember.ExecuteNonQuery() != 0;
+        }
+
+        ImportCounts ImportRecords<T>(WindowsImportSections section, IReadOnlyList<BackupRecord<T>> records, Action<T> write)
+        {
+            if (!sections.HasFlag(section))
+                return default;
+            int inserted = 0;
+            foreach (var item in records)
+            {
+                if (!Remember(item.Fingerprint))
+                    continue;
+                write(item.Record);
+                inserted++;
+            }
+            return new(inserted, records.Count - inserted);
+        }
     }
 
-    private static void WriteEntry(SqliteCommand command, DiaryEntry entry)
+    private static void WriteEntry(SqliteCommand command, DiaryEntry entry, string? windowsOrigin = null, Guid? transferId = null)
     {
         command.Parameters.Clear();
         if (entry.Id != 0)
@@ -411,6 +550,11 @@ internal sealed partial class DiaryStore(string databasePath)
         command.Parameters.AddWithValue("$food", (object?)entry.FoodId ?? DBNull.Value);
         command.Parameters.AddWithValue("$serving", (object?)entry.Serving ?? DBNull.Value);
         command.Parameters.AddWithValue("$quantity", (object?)entry.Quantity ?? DBNull.Value);
+        if (windowsOrigin is not null)
+        {
+            command.Parameters.AddWithValue("$origin", windowsOrigin);
+            command.Parameters.AddWithValue("$transfer", (object?)transferId?.ToString("N") ?? DBNull.Value);
+        }
         BindNutrition(command, entry.Nutrition);
         command.ExecuteNonQuery();
     }
@@ -460,9 +604,16 @@ internal sealed partial class DiaryStore(string databasePath)
     private static string EntryTable(EntryDestination destination) => destination == EntryDestination.Draft
         ? "planned_entries" : "entries";
 
-    private static string InsertEntry(EntryDestination destination) => $"""
-        INSERT INTO {EntryTable(destination)} (day, meal, {FoodColumns})
-        VALUES ($day, $meal, $name, $grams, $food, $calories, $protein, $carbs, $fat, $serving, $quantity, $details);
+    private static string InsertEntry(EntryDestination destination, bool fromWindows = false) => $"""
+        INSERT INTO {EntryTable(destination)} (day, meal, {FoodColumns}{(fromWindows ? ", windows_origin, transfer_id" : "")})
+        VALUES ($day, $meal, $name, $grams, $food, $calories, $protein, $carbs, $fat, $serving, $quantity, $details{(fromWindows ? ", $origin, $transfer" : "")});
+        """;
+
+    private static string UpdateEntry(EntryDestination destination, bool changeDay = false) => $"""
+        UPDATE {EntryTable(destination)} SET {(changeDay ? "day = $day, " : "")}meal = $meal, name = $name, grams = $grams, food_id = $food,
+            calories = $calories, protein = $protein, carbs = $carbs, fat = $fat,
+            serving = $serving, quantity = $quantity, nutrition_details = $details
+        WHERE id = $id{(changeDay ? "" : " AND day = $day")};
         """;
 
     private SqliteConnection Open(bool pooling = true)
@@ -534,6 +685,16 @@ internal sealed partial class DiaryStore(string databasePath)
         }
         if (version < MedicationChangesSchemaVersion)
             CreateMedicationChanges(command);
+        else if (version < WindowsHealthImportSchemaVersion)
+            AllowMedicationNotes(command);
+        if (version < HealthDocumentsSchemaVersion)
+            CreateHealthDocuments(command);
+        if (version < DatedFastSchemaVersion)
+            AddFastingDates(command);
+        if (version < WindowsHealthImportSchemaVersion)
+            AddLabResultMetadata(command);
+        if (version < DiaryTransferSchemaVersion)
+            AddDiaryTransferIdentity(command);
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();
@@ -598,4 +759,6 @@ internal sealed partial class DiaryStore(string databasePath)
 [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(NutritionDetails))]
 [JsonSerializable(typeof(AdvisorCareSettings))]
+[JsonSerializable(typeof(BodyProfile))]
+[JsonSerializable(typeof(AdditionalDiaryNutrients))]
 internal sealed partial class DiaryJsonContext : JsonSerializerContext;

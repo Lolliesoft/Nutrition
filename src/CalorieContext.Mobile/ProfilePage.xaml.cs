@@ -19,6 +19,14 @@ public partial class ProfilePage : ContentPage
         try
         {
             Summary.Show(diary.ReadProfileSettings());
+            var body = diary.ReadBodyProfile();
+            CurrentWeight.Text = body.Current?.Format(body.Unit) ?? "—";
+            WeightDate.IsVisible = body.Current is not null;
+            WeightDate.Text = body.Current?.Day.ToString("d");
+            TargetWeight.Text = body.TargetText ?? "—";
+            HeightValue.Text = body.Settings.HeightText ?? "—";
+            Bmi.Text = body.Bmi?.ToString("0.0") ?? "—";
+            SexValue.Text = body.Settings.Sex?.ToString() ?? "—";
             ProfileCards.IsVisible = true;
             ProfileError.IsVisible = false;
         }
@@ -37,6 +45,9 @@ public partial class ProfilePage : ContentPage
 
     private async void EditHealthAdvisorClicked(object? sender, EventArgs e) =>
         await OpenEditorAsync(() => new HealthAdvisorPage(diary, diary.ReadHealthAdvisorSettings()));
+
+    private async void EditBodyClicked(object? sender, EventArgs e) =>
+        await OpenEditorAsync(() => new BodyProfilePage(diary, diary.ReadBodyProfile()));
 
     private async Task OpenEditorAsync(Func<ContentPage> createPage)
     {

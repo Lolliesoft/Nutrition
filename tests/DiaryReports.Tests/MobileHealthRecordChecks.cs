@@ -5,7 +5,10 @@ using System.Globalization;
 
 internal static class MobileHealthRecordChecks
 {
-    internal const string RemoveHealthRecordTables = "DROP TABLE medication_changes; DROP TABLE problem_foods; DROP TABLE lab_results;";
+    internal const string RemoveFastingDates = "ALTER TABLE fasting_timer DROP COLUMN repeat_daily; ALTER TABLE fasting_timer DROP COLUMN start_day;";
+    internal const string RemoveLabMetadata = "ALTER TABLE lab_results DROP COLUMN decimal_separator; ALTER TABLE lab_results DROP COLUMN reported_critical;";
+    internal const string RemoveHealthRecordTables = RemoveFastingDates +
+        "DROP TABLE health_documents; DROP TABLE medication_changes; DROP TABLE problem_foods; DROP TABLE lab_results;";
 
     internal static void Run()
     {
@@ -74,6 +77,8 @@ internal static class MobileHealthRecordChecks
 
             CheckPanelsAndTrends(Path.Combine(folder.FullName, "lab-panels.sqlite"), day);
             CheckMedicationChanges(folder.FullName, day);
+            CheckHealthDocuments(folder.FullName, day);
+            CheckLabReport(day);
         }
         finally
         {
@@ -83,6 +88,106 @@ internal static class MobileHealthRecordChecks
         Console.WriteLine("Android Health Records and Problem Foods passed for migration, editing, diary flags, backup and restore.");
         Console.WriteLine("Android lab panels and trends passed for atomic saving, reported units, date ranges, and qualified results.");
         Console.WriteLine("Android medication changes passed for upgrade, editing, dated lab markers, and backup restore.");
+        Console.WriteLine("Android health documents passed for upgrade, file limits, editing, byte-for-byte export, and backup restore.");
+        Console.WriteLine("Android lab report passed for date and test filters, faithful lab values, and optional medication changes.");
+    }
+
+    private static void CheckLabReport(DateOnly day)
+    {
+        var result = new HealthLabResult(1, day, "Ferritin", "<0.5", "µg/L", "30–300", "QA laboratory");
+        HealthLabResult[] results =
+        [
+            result, result with { Id = 2, Day = day.AddDays(-1), Test = "ferritin", Result = "Not detected", Unit = "" },
+            result with { Id = 3, Test = "ALT" }, result with { Id = 4, Day = day.AddDays(1) }
+        ];
+        MedicationChange[] changes =
+        [
+            new(1, day, "QA medicine", MedicationChangeKind.Stopped, "QA stop note"),
+            new(2, day.AddDays(-2), "Outside date range", MedicationChangeKind.Started, "")
+        ];
+        var selection = new HashSet<string>(["Ferritin"], StringComparer.OrdinalIgnoreCase);
+        var report = HealthLabReport.Create(day.AddDays(-1), day, selection, false, results, changes);
+        Require(report.Results.SequenceEqual(results.Take(2)) && report.Results[0].ReportedValue == "<0.5 µg/L"
+            && report.Results[0].ReferenceRange == "30–300" && report.Changes.Count == 0 && !report.IncludeMedicationChanges,
+            "The lab report respects inclusive dates and case-insensitive test choices while retaining original data.");
+        var withChanges = HealthLabReport.Create(day.AddDays(-1), day, selection, true, results, changes);
+        Require(withChanges.Changes.Single() == changes[0] && withChanges.Results.SequenceEqual(report.Results),
+            "Including medication changes is explicit and respects the same dates.");
+        Reject<ArgumentException>(() => HealthLabReport.Create(day, day.AddDays(-1), selection, false, results, changes));
+    }
+    private static void CheckHealthDocuments(string root, DateOnly day)
+    {
+        string path = Path.Combine(root, "health-documents.sqlite");
+        var diary = new DiaryStore(path);
+        diary.SaveLabResult(new(0, day, "Sample lab test", "1.2", "U/L", "1–2", "QA lab"));
+        diary.SaveMedicationChange(new(0, day, "QA medication", MedicationChangeKind.Started, "QA note"));
+        using (var db = new SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            db.Open();
+            using var command = db.CreateCommand();
+            command.CommandText = RemoveFastingDates + RemoveLabMetadata + "DROP TABLE health_documents; PRAGMA user_version = 15;";
+            command.ExecuteNonQuery();
+        }
+        using var oldArchive = new MemoryStream();
+        using (var snapshot = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            DiaryBackupArchive.WriteAndroid(snapshot, oldArchive, DateTimeOffset.UnixEpoch);
+        oldArchive.Position = 0;
+        using var oldBackup = DiaryStore.PrepareAndroidBackup(oldArchive, root);
+        Require(oldBackup.SchemaVersion == 15 && oldBackup.Summary is { LabResults: 1, MedicationChanges: 1, HealthDocuments: 0 }
+            && diary.ReadHealthDocuments().Count == 0 && diary.ReadHealthRecords() is { Results.Count: 1, Changes.Count: 1 },
+            "Adding Documents upgrades a v15 diary and preserves its existing health history.");
+
+        byte[] sample = [0, 42, 255, 13, 10];
+        using var source = new MemoryStream(sample);
+        long id = diary.AddHealthDocument(day, "  Lab report  ", "some/../lab:test.pdf", "Application/PDF; version=1.7", source, root);
+        var original = diary.ReadHealthDocuments().Single();
+        Require(original == new HealthDocument(id, day, "Lab report", "lab_test.pdf", "application/pdf", sample.Length),
+            "A stored attachment keeps its title, date, safe file name, MIME type, and file size.");
+        diary.UpdateHealthDocument(original, day.AddDays(-1), "Updated lab report");
+        Reject<InvalidOperationException>(() => diary.DeleteHealthDocument(original));
+        Reject<InvalidOperationException>(() => diary.UpdateHealthDocument(original, day, "Stale title"));
+        var saved = diary.ReadHealthDocuments().Single();
+        using var exported = new MemoryStream();
+        diary.CopyHealthDocument(saved, exported);
+        Require(saved == original with { Day = day.AddDays(-1), Title = "Updated lab report" }
+            && exported.ToArray().SequenceEqual(sample), "Metadata changes preserve the exact file contents.");
+
+        Reject<InvalidDataException>(() => diary.AddHealthDocument(day, "Empty file", "empty.pdf", null, Stream.Null, root));
+        using (var oversized = new FileStream(Path.Combine(root, "oversized.pdf"), FileMode.CreateNew, FileAccess.ReadWrite,
+                   FileShare.None, 4096, FileOptions.DeleteOnClose))
+        {
+            oversized.SetLength(HealthDocument.MaxBytes + 1);
+            oversized.Position = 0;
+            Reject<InvalidDataException>(() => diary.AddHealthDocument(day, "Oversized file", "oversized.pdf", null, oversized, root));
+        }
+        Require(diary.ReadHealthDocuments().Single() == saved && !Directory.EnumerateFiles(root, "health-document-*.tmp").Any(),
+            "An empty or oversized file leaves no attachment record or temporary copy.");
+
+        source.Position = 0;
+        long removedId = diary.AddHealthDocument(day, "Remove this file", "removed.pdf", null, source, root);
+        diary.DeleteHealthDocument(diary.ReadHealthDocuments().Single(row => row.Id == removedId));
+        using var archive = new MemoryStream();
+        diary.ExportBackup(archive, root, DateTimeOffset.UnixEpoch);
+        archive.Position = 0;
+        using var backup = DiaryStore.PrepareAndroidBackup(archive, root);
+        var restored = new DiaryStore(Path.Combine(root, "health-documents-restored.sqlite"));
+        restored.RestoreAndroidBackup(backup, root, saveRecovery: null);
+        var restoredDocument = restored.ReadHealthDocuments().Single();
+        using var restoredFile = new MemoryStream();
+        restored.CopyHealthDocument(restoredDocument, restoredFile);
+        Require(backup.Summary is { LabResults: 1, MedicationChanges: 1, HealthDocuments: 1 } && restoredDocument == saved
+            && restoredFile.ToArray().SequenceEqual(sample), "A v16 backup restores the file and its metadata alongside existing health history.");
+        source.Position = 0;
+        Require(restored.AddHealthDocument(day, "Next file", "next.pdf", null, source, root) > removedId,
+            "A restored diary retains the next attachment ID.");
+
+        var documentsOnly = new DiaryStore(Path.Combine(root, "documents-only.sqlite"));
+        source.Position = 0;
+        documentsOnly.AddHealthDocument(day, "Report", "report.pdf", null, source, root);
+        Reject<InvalidDataException>(() => documentsOnly.RestoreAndroidBackup(oldBackup, root, saveRecovery: null));
+        documentsOnly.RestoreAndroidBackup(oldBackup, root, saveRecovery: recovery => recovery.CopyTo(Stream.Null));
+        Require(documentsOnly.ReadHealthDocuments().Count == 0 && documentsOnly.ReadHealthRecords() is { Results.Count: 1, Changes.Count: 1 },
+            "A documents-only diary requires a recovery copy before restoring a v15 backup.");
     }
 
     private static void CheckMedicationChanges(string root, DateOnly day)
@@ -97,7 +202,8 @@ internal static class MobileHealthRecordChecks
         {
             db.Open();
             using var command = db.CreateCommand();
-            command.CommandText = "DROP TABLE medication_changes; PRAGMA user_version = 14;";
+            command.CommandText = RemoveFastingDates + RemoveLabMetadata +
+                "DROP TABLE health_documents; DROP TABLE medication_changes; PRAGMA user_version = 14;";
             command.ExecuteNonQuery();
         }
         using var previousArchive = new MemoryStream();
