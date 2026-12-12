@@ -94,7 +94,8 @@ internal sealed class DiaryReport
             if (EnergyBalance.IsActive(row.GetString(3))) day.ActiveCalories = (day.ActiveCalories ?? 0) + calories;
             else day.OtherExerciseCalories = (day.OtherExerciseCalories ?? 0) + calories;
         });
-        Read("SELECT day, water FROM daily WHERE day BETWEEN $start AND $end", row => Day(row).Water = Value(row, 1));
+        Read($"SELECT day, water FROM {DiaryWaterStorage.ReportSource(transaction)} WHERE day BETWEEN $start AND $end",
+            row => Day(row).Water = Value(row, 1));
         Read("SELECT day, weight, steps FROM checkins WHERE day BETWEEN $start AND $end AND (weight IS NOT NULL OR steps IS NOT NULL)", row =>
         {
             var day = Day(row);

@@ -10,9 +10,17 @@
                        SemanticProperties.HeadingLevel="Level1" />
                 <Label x:Name="Instructions" Text="On Windows, open Backup and restore and choose Create backup. Copy the ZIP to a location you can open on this device."
                        Style="{StaticResource Caption}" />
-                <Button x:Name="ChooseButton" Text="Choose backup ZIP" Clicked="PickClicked" />
+                <Button x:Name="ChooseButton" Text="Choose backup ZIP" AutomationId="ChooseWindowsImport" Clicked="PickClicked" />
+                <VerticalStackLayout x:Name="UnlockSection" Spacing="6" IsVisible="False">
+                    <Label x:Name="FileToUnlock" Style="{StaticResource Caption}" LineBreakMode="WordWrap" />
+                    <Label Text="Passphrase" Style="{StaticResource Caption}" />
+                    <Entry x:Name="UnlockPassphrase" AutomationId="DiaryUnlockPassphrase" IsPassword="True" ReturnType="Go"
+                           IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" Completed="UnlockClicked"
+                           SemanticProperties.Description="Passphrase for the selected diary file" />
+                    <Button Text="Unlock file" AutomationId="UnlockEncryptedDiary" Clicked="UnlockClicked" />
+                </VerticalStackLayout>
                 <ActivityIndicator x:Name="Activity" IsVisible="False" />
-                <Label x:Name="Status" Style="{StaticResource Caption}" IsVisible="False" />
+                <Label x:Name="Status" AutomationId="WindowsImportStatus" Style="{StaticResource Caption}" IsVisible="False" />
 
                 <VerticalStackLayout x:Name="Review" IsVisible="False" Spacing="12">
                     <Label x:Name="FileName" Style="{StaticResource Caption}" LineBreakMode="WordWrap" />
@@ -31,6 +39,7 @@
                                     <Label x:Name="AlreadyImported" FontSize="23" FontAttributes="Bold" />
                                 </VerticalStackLayout>
                             </Grid>
+                            <Label x:Name="DiaryLinkCount" Style="{StaticResource Caption}" IsVisible="False" />
                             <Label x:Name="DiaryChangeCount" AutomationId="WindowsDiaryChangeCount"
                                    Style="{StaticResource Caption}" IsVisible="False" />
                             <Button x:Name="ReviewDifferences" Text="Review differences" AutomationId="ReviewWindowsDiaryChanges"
@@ -40,6 +49,34 @@
                                 <Switch x:Name="UseDiary" Grid.Column="1" AutomationId="ImportWindowsDiary"
                                         Toggled="SelectionChanged" SemanticProperties.Description="Import diary entries" />
                             </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border x:Name="WaterSection" IsVisible="False" BackgroundColor="{DynamicResource AccentSurface}"
+                            StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Water" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label x:Name="WaterCounts" AutomationId="WindowsWaterCounts" Style="{StaticResource Caption}" />
+                            <Grid x:Name="WaterOption" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="Include daily water totals" VerticalOptions="Center" />
+                                <Switch x:Name="UseWater" Grid.Column="1" AutomationId="ImportWindowsWater"
+                                        Toggled="SelectionChanged" SemanticProperties.Description="Include daily water totals" />
+                            </Grid>
+                            <Button x:Name="ReviewWater" Text="Review water totals" AutomationId="ReviewWindowsWater"
+                                    Style="{StaticResource SecondaryButton}" Clicked="ReviewWaterClicked" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border x:Name="NotesSection" IsVisible="False" BackgroundColor="{DynamicResource AccentSurface}"
+                            StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Diary notes" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label x:Name="NoteCounts" AutomationId="WindowsNoteCounts" Style="{StaticResource Caption}" />
+                            <Grid x:Name="NotesOption" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="Include diary notes" VerticalOptions="Center" />
+                                <Switch x:Name="UseNotes" Grid.Column="1" AutomationId="ImportWindowsDiaryNotes"
+                                        Toggled="SelectionChanged" SemanticProperties.Description="Include diary notes" />
+                            </Grid>
+                            <Button x:Name="ReviewNotes" Text="Review diary notes" AutomationId="ReviewWindowsDiaryNotes"
+                                    Style="{StaticResource SecondaryButton}" Clicked="ReviewNotesClicked" />
                         </VerticalStackLayout>
                     </Border>
                     <Border x:Name="HealthSections" BackgroundColor="{DynamicResource AccentSurface}"
@@ -72,7 +109,7 @@
                             </Grid>
                         </VerticalStackLayout>
                     </Border>
-                    <Border BackgroundColor="{DynamicResource AccentSurface}"
+                    <Border x:Name="TargetSection" BackgroundColor="{DynamicResource AccentSurface}"
                             StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
                         <VerticalStackLayout Spacing="8">
                             <Label Text="Nutrition targets" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
@@ -97,7 +134,10 @@
                     <Label x:Name="AddedSummary" FontSize="18" IsVisible="False" />
                     <Label x:Name="UpdatedSummary" AutomationId="WindowsDiaryUpdated" FontSize="18" IsVisible="False" />
                     <Label x:Name="KeptSummary" AutomationId="WindowsDiaryKept" Style="{StaticResource Caption}" IsVisible="False" />
+                    <Label x:Name="LinkedSummary" Style="{StaticResource Caption}" IsVisible="False" />
                     <Label x:Name="SkippedSummary" Style="{StaticResource Caption}" IsVisible="False" />
+                    <Label x:Name="WaterSummary" AutomationId="WindowsWaterImported" IsVisible="False" />
+                    <Label x:Name="NotesSummary" AutomationId="WindowsDiaryNotesImported" IsVisible="False" />
                     <Label x:Name="HealthSummary" AutomationId="WindowsHealthImported" IsVisible="False" />
                     <Label x:Name="TargetsSummary" Text="Nutrition targets imported." Style="{StaticResource Caption}" IsVisible="False" />
                 </VerticalStackLayout>

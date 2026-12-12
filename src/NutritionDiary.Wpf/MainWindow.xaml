@@ -84,6 +84,12 @@
     <MenuItem Header="_Print diary…" InputGestureText="Ctrl+P" Click="PrintDiary_Click"/>
     <MenuItem Header="_Export diary as CSV…" Click="Export_Click"/>
     <MenuItem Header="_Import Android diary…" Click="ImportAndroidDiary_Click"/>
+    <MenuItem Header="_Encrypted diary transfer">
+     <MenuItem Header="_Shared diary folder…" Click="SharedDiaryFolder_Click"/>
+     <Separator/>
+     <MenuItem Header="_Export encrypted diary…" Click="ExportEncryptedDiary_Click"/>
+     <MenuItem Header="_Import encrypted diary…" Click="ImportEncryptedDiary_Click"/>
+    </MenuItem>
     <MenuItem Header="_Backup and restore…" Click="BackupRestore_Click"/>
     <Separator/>
     <MenuItem Header="E_xit" Click="Exit_Click"/>
@@ -364,6 +370,8 @@
      <Border DockPanel.Dock="Top" Background="{DynamicResource HeadingBackground}" BorderBrush="{DynamicResource BorderLine}" BorderThickness="1" CornerRadius="4" Padding="7,3" Margin="0,0,0,5">
       <DockPanel LastChildFill="True">
        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button Content="Diary notes" Click="DiaryNotes_Click" ToolTip="Write a note for the selected date"
+                AutomationProperties.AutomationId="OpenWindowsDiaryNotes" MinHeight="26" Padding="8,3" Margin="1"/>
         <Button x:Name="CalendarButton" Content="Calendar" Click="Calendar_Click" ToolTip="Choose a diary date" MinHeight="26" Padding="8,3" Margin="1"/>
         <Button Content="‹" Click="PreviousDay" ToolTip="Previous day" AutomationProperties.Name="Previous day" MinHeight="26" Padding="8,3" Margin="1"/>
         <Button Content="Today" Click="Today_Click" ToolTip="Return to today's diary" MinHeight="26" Padding="8,3" Margin="1"/>
@@ -374,7 +382,12 @@
          </Border>
         </Popup>
        </StackPanel>
-       <TextBlock x:Name="DiaryDateLabel" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="Level2"/>
+       <StackPanel VerticalAlignment="Center">
+        <TextBlock x:Name="DiaryDateLabel" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="Level2"/>
+        <Button x:Name="SharedDiaryNoticeButton" AutomationProperties.AutomationId="OpenSharedDiaryNotice"
+                Style="{StaticResource DiaryDialogButton}" Foreground="{DynamicResource InfoText}" Visibility="Collapsed"
+                HorizontalAlignment="Left" Padding="8,3" Margin="0,3,0,0" Click="SharedDiaryNotice_Click"/>
+       </StackPanel>
       </DockPanel>
      </Border>
      <TabControl x:Name="DiaryTabs">
@@ -469,7 +482,7 @@
        </StackPanel>
       </Grid></TabItem>
       <TabItem Header="Exercise &amp; water"><Grid Margin="6"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-       <WrapPanel Grid.Row="0" VerticalAlignment="Center"><TextBlock Text="Water (cups)" VerticalAlignment="Center"/><Button Content="−" Click="WaterMinus_Click" AutomationProperties.Name="Remove one cup of water"/><TextBlock x:Name="WaterCount" FontWeight="Bold" FontSize="20" VerticalAlignment="Center" Margin="10,0"/><Button Content="+" Click="WaterPlus_Click" AutomationProperties.Name="Add one cup of water"/></WrapPanel>
+       <WrapPanel Grid.Row="0" VerticalAlignment="Center"><TextBlock Text="Water" VerticalAlignment="Center"/><Button Content="−" Click="WaterMinus_Click" AutomationProperties.Name="Remove one cup of water" ToolTip="Remove 250 mL"/><TextBlock x:Name="WaterCount" FontWeight="Bold" FontSize="20" VerticalAlignment="Center" Margin="10,0"/><Button Content="+" Click="WaterPlus_Click" AutomationProperties.Name="Add one cup of water" ToolTip="Add 250 mL"/></WrapPanel>
        <WrapPanel Grid.Row="1" Margin="0,8">
         <TextBlock Text="Activity / min / Calories" VerticalAlignment="Center"/>
         <ComboBox x:Name="ExerciseName" Width="175" IsEditable="True" AutomationProperties.Name="Exercise name" ToolTip="Select a recovered exercise or type your own"/>

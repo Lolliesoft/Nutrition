@@ -16,7 +16,7 @@ internal sealed partial class HealthAdvisorWindow : Window
 
     public HealthProfile Profile { get; private set; }
 
-    public HealthAdvisorWindow(Window owner, HealthProfile profile, Nutrients? total, int water, DateTime date,
+    public HealthAdvisorWindow(Window owner, HealthProfile profile, Nutrients? total, long waterMillilitres, DateTime date,
         Nutrients? selected, string? selectedName, string? portionDescription, bool openPortion,
         FoodHealthEvidence? portionEvidence = null, string? oxalateSummary = null, FoodSafetyEvidence? foodSafetyEvidence = null,
         MealCarbohydrates? meal = null, bool isProblemFood = false)
@@ -82,7 +82,7 @@ internal sealed partial class HealthAdvisorWindow : Window
         SwallowNotesBox.Text = profile.SwallowingInstructions ?? "";
 
         DiaryDate.Text = date.ToString("D", CultureInfo.CurrentCulture);
-        WaterSummary.Text = $"Water logged: {water} {(water == 1 ? "cup" : "cups")}";
+        WaterSummary.Text = $"Water logged: {DiaryWaterStorage.Format(waterMillilitres)}";
         OxalateSummary.Text = oxalateSummary;
         DiaryEmpty.Visibility = dailyNutrition is null ? Visibility.Visible : Visibility.Collapsed;
         PortionName.Text = selectedName ?? "Food portion";

@@ -6,7 +6,7 @@ namespace CalorieContext.Mobile;
 
 internal static class AndroidFileDocument
 {
-    private static ContentResolver Resolver => Android.App.Application.Context.ContentResolver
+    internal static ContentResolver Resolver => Android.App.Application.Context.ContentResolver
         ?? throw new IOException("The Android file provider is unavailable.");
 
     internal static (string Name, Stream Contents) Open(AndroidUri document, string fallbackName = "Selected backup") =>

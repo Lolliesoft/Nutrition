@@ -34,13 +34,15 @@ internal sealed partial class DiaryStore
         command.ExecuteNonQuery();
     }
 
-    internal AndroidDiaryFile ReadDiaryTransfer(DateOnly from, DateOnly through)
+    internal AndroidDiaryFile ReadDiaryTransfer(DateOnly from, DateOnly through, bool includeDailyDetails = false)
     {
         if (from > through)
             throw new ArgumentException("Choose an end date on or after the start date.");
 
         using var db = Open();
+        using var transaction = db.BeginTransaction(deferred: true);
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = $"""
             SELECT {DiaryTransferColumns} FROM entries WHERE day BETWEEN $first AND $last ORDER BY day, id;
             """;
@@ -55,7 +57,12 @@ internal sealed partial class DiaryStore
 
             entries.Add(TransferSnapshot(entry, id, rows.IsDBNull(14) ? null : rows.GetString(14)));
         }
-        return new(from, through, entries.ToArray());
+        rows.Close();
+        return new(from, through, entries.ToArray())
+        {
+            Water = includeDailyDetails ? ReadWaterTransfer(db, transaction, from, through) : [],
+            Notes = includeDailyDetails ? ReadNoteTransfer(db, transaction, from, through) : []
+        };
     }
 
     private static (string Serving, double Quantity) TransferPortion(DiaryEntry entry) => entry switch
@@ -77,16 +84,20 @@ internal sealed partial class DiaryStore
                 new(details.TransFat, details.VitaminD, details.Iron, details.Magnesium, details.Zinc, details.Selenium)), windowsOrigin);
     }
 
-    private enum WindowsDiaryStatus { Add, AlreadyPresent, Review }
+    private enum WindowsDiaryStatus { Add, AlreadyPresent, Link, Review }
 
     private sealed record WindowsDiaryItem(BackupEntry Source, WindowsDiaryStatus Status,
-        WindowsDiaryChange? Change = null, string? KeepKey = null);
+        WindowsDiaryChange? Change = null, string? VersionKey = null, long? LinkRow = null);
 
     private static WindowsDiaryItem[] PlanWindowsDiaryImport(SqliteConnection db, SqliteTransaction transaction,
         IReadOnlyList<BackupEntry> entries, IReadOnlySet<string> history)
     {
         var keys = entries.Select(entry => entry.TransferId).OfType<Guid>().ToHashSet();
         var matches = new Dictionary<Guid, DiaryEntry>();
+        var origins = entries.Select(entry => entry.PriorWindowsOrigin).OfType<string>()
+            .GroupBy(origin => origin, StringComparer.OrdinalIgnoreCase).Where(group => group.Count() == 1)
+            .Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var legacy = new Dictionary<string, DiaryEntry?>(StringComparer.OrdinalIgnoreCase);
         if (keys.Count > 0)
         {
             using var command = db.CreateCommand();
@@ -95,29 +106,52 @@ internal sealed partial class DiaryStore
             using var rows = command.ExecuteReader();
             while (rows.Read())
             {
-                if (!rows.IsDBNull(13) && Guid.TryParseExact(rows.GetString(13), "N", out var id) && keys.Contains(id))
+                if (rows.IsDBNull(13) || !Guid.TryParseExact(rows.GetString(13), "N", out var id))
+                    continue;
+                if (keys.Contains(id))
                     matches.Add(id, ReadEntry(rows));
+                else if (!rows.IsDBNull(14) && origins.Contains(rows.GetString(14)) && !history.Contains(LinkedDiaryKey(id)))
+                {
+                    string origin = rows.GetString(14);
+                    if (!legacy.TryAdd(origin, ReadEntry(rows)))
+                        legacy[origin] = null;
+                }
             }
         }
         return entries.Select(PlanEntry).ToArray();
 
         WindowsDiaryItem PlanEntry(BackupEntry item)
         {
-            if (item.TransferId is not Guid id || !matches.TryGetValue(id, out var current))
-                return new(item, history.Contains(DiaryHistoryKey(item)) ? WindowsDiaryStatus.AlreadyPresent : WindowsDiaryStatus.Add);
-
+            if (item.TransferId is not Guid id)
+                return new(item, history.Contains(item.Fingerprint) ? WindowsDiaryStatus.AlreadyPresent : WindowsDiaryStatus.Add);
             var fromWindows = TransferSnapshot(item.Entry, id);
+            string hash = fromWindows.SnapshotFingerprint();
+            string versionKey = "diary-version:" + hash;
+            long? linkRow = null;
+            if (!matches.TryGetValue(id, out var current))
+            {
+                bool known = history.Contains(LinkedDiaryKey(id));
+                string? origin = item.PriorWindowsOrigin;
+                if (!known && origin is not null && legacy.TryGetValue(origin, out current) && current is not null)
+                    linkRow = current.Id;
+                else if (known || origin is not null && history.Contains(origin))
+                    return new(item, WindowsDiaryStatus.AlreadyPresent);
+                else
+                    return new(item, WindowsDiaryStatus.Add, VersionKey: versionKey);
+            }
             if (fromWindows == TransferSnapshot(current, id))
-                return new(item, WindowsDiaryStatus.AlreadyPresent);
-            string keepKey = "keep-android:" + fromWindows.SnapshotFingerprint();
-            return history.Contains(keepKey)
+                return new(item, linkRow.HasValue ? WindowsDiaryStatus.Link : WindowsDiaryStatus.AlreadyPresent,
+                    VersionKey: versionKey, LinkRow: linkRow);
+            return history.Contains(versionKey) || history.Contains("keep-android:" + hash)
                 ? new(item, WindowsDiaryStatus.AlreadyPresent)
-                : new(item, WindowsDiaryStatus.Review, new(id, current, item.Entry), keepKey);
+                : new(item, WindowsDiaryStatus.Review, new(id, current, item.Entry), versionKey, linkRow);
         }
     }
 
     private static string DiaryHistoryKey(BackupEntry item) => item.TransferId is Guid id
-        ? $"linked-diary:{id:N}" : item.Fingerprint;
+        ? LinkedDiaryKey(id) : item.Fingerprint;
+
+    private static string LinkedDiaryKey(Guid id) => $"linked-diary:{id:N}";
 
     private static DiaryEntry MergeWindowsDiaryChange(WindowsDiaryChange change)
     {

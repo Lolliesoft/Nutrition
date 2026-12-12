@@ -1,4 +1,5 @@
 using System.Globalization;
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
@@ -8,6 +9,8 @@ public partial class DiaryPage : ContentPage
     private readonly DiaryStore diary;
     private readonly FoodCatalog catalog;
     private readonly DailyNavigation mainNavigation;
+    private readonly SharedDiaryUpdateCheck sharedDiaryCheck;
+    private SharedDiaryNotice sharedDiaryNotice;
     private bool opening;
     private int refreshVersion;
     private DateOnly day;
@@ -25,6 +28,7 @@ public partial class DiaryPage : ContentPage
         this.diary = diary;
         this.catalog = catalog;
         this.mainNavigation = mainNavigation;
+        sharedDiaryCheck = new(token => AndroidSharedDiaryFolder.CheckForUpdate(diary, token), ShowSharedDiaryNotice);
         Progress.ProfileRequested += ProfileClicked;
         Progress.NutrientsRequested += NutrientsClicked;
         Progress.NutritionModeChanged += NutritionModeChanged;
@@ -35,14 +39,46 @@ public partial class DiaryPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        RefreshSharedDiaryNotice();
         await RefreshSelectedDayAsync();
     }
 
     protected override void OnDisappearing()
     {
         refreshVersion++;
+        CancelSharedDiaryCheck();
         FastingTimer.Pause();
         base.OnDisappearing();
+    }
+
+    internal void RefreshSharedDiaryNotice() => _ = sharedDiaryCheck.RefreshAsync();
+
+    internal void CancelSharedDiaryCheck() => sharedDiaryCheck.Cancel();
+
+    private void ShowSharedDiaryNotice(SharedDiaryNotice notice)
+    {
+        sharedDiaryNotice = notice;
+        SharedDiaryNoticeButton.IsVisible = notice != SharedDiaryNotice.None;
+        SharedDiaryNoticeButton.Text = notice == SharedDiaryNotice.UpdateAvailable
+            ? SharedDiaryUpdateCheck.UpdateLabel : SharedDiaryUpdateCheck.ReconnectLabel;
+        SemanticProperties.SetHint(SharedDiaryNoticeButton, notice == SharedDiaryNotice.UpdateAvailable
+            ? "Unlock and review the latest diary file" : SharedDiaryUpdateCheck.FolderUnavailable);
+    }
+
+    private async void SharedDiaryNoticeClicked(object? sender, EventArgs e)
+    {
+        if (opening || sharedDiaryNotice == SharedDiaryNotice.None)
+            return;
+        opening = true;
+        var notice = sharedDiaryNotice;
+        ShowSharedDiaryNotice(SharedDiaryNotice.None);
+        try
+        {
+            var page = new SharedDiaryFolderPage(diary, day, mainNavigation.SelectDay, notice);
+            await Navigation.PushAsync(page);
+            await page.OpenNoticeAsync();
+        }
+        finally { opening = false; }
     }
 
     internal async Task RefreshSelectedDayAsync()
@@ -355,7 +391,7 @@ public partial class DiaryPage : ContentPage
         try
         {
             var choice = await DisplayActionSheetAsync("Settings", "Close", null, "Themes", "Import Android backup",
-                "Export Android backup", "Restore Windows backup", "Export diary to Windows", "Saved Meals", "Meal planner", "Copy day",
+                "Export Android backup", "Restore Windows backup", "Export diary to Windows", "Encrypted diary transfer", "Saved Meals", "Meal planner", "Copy day",
                 "Intermittent fasting", "Diary streak", "Turn on notifications", "Activities");
             if (choice == "Diary streak")
             {
@@ -383,6 +419,7 @@ public partial class DiaryPage : ContentPage
                 "Activities" => new ActivityPage(diary, day),
                 "Restore Windows backup" => new BackupImportPage(diary, mainNavigation.SelectDay),
                 "Export diary to Windows" => new DiaryTransferPage(diary, day),
+                "Encrypted diary transfer" => new DiaryTransferPage(diary, day, mainNavigation.SelectDay),
                 "Export Android backup" => new BackupExportPage(diary),
                 "Import Android backup" => new BackupRestorePage(diary, mainNavigation.SelectDay),
                 "Meal planner" => new MealPlanPage(diary, catalog, day, mainNavigation.SelectDay),

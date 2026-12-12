@@ -10,7 +10,10 @@ internal enum AndroidDiaryDisposition { Ready, AlreadyInWindows, PossibleMatch, 
 
 internal sealed record AndroidDiaryChange(AndroidDiaryFood Android, DiaryEntry Windows);
 internal sealed record AndroidDiaryChoice(AndroidDiaryChange Change, bool UseAndroid);
-internal sealed record AndroidDiaryPreviewRow(AndroidDiaryFood Food, AndroidDiaryDisposition Disposition, AndroidDiaryChange? Change = null);
+internal sealed record AndroidDiaryPreviewRow(AndroidDiaryFood Food, AndroidDiaryDisposition Disposition, AndroidDiaryChange? Change = null)
+{
+    internal bool CanInclude => Disposition is AndroidDiaryDisposition.Ready or AndroidDiaryDisposition.PossibleMatch or AndroidDiaryDisposition.LinkExisting;
+}
 
 internal sealed class AndroidDiaryReviewRequiredException() : Exception("Review the diary differences again before importing.");
 
@@ -20,7 +23,13 @@ internal readonly record struct AndroidDiaryImportResult(int Added, int AlreadyI
     internal int Updated { get; init; }
     internal int KeptWindows { get; init; }
     internal DateOnly? LatestUpdatedDay { get; init; }
-    internal DateOnly? LatestDiaryDay => new[] { LatestAddedDay, LatestUpdatedDay }.Max();
+    internal int WaterUpdated { get; init; }
+    internal int WaterKept { get; init; }
+    internal DateOnly? LatestWaterDay { get; init; }
+    internal int NotesUpdated { get; init; }
+    internal int NotesKept { get; init; }
+    internal DateOnly? LatestNoteDay { get; init; }
+    internal DateOnly? LatestDiaryDay => new[] { LatestAddedDay, LatestUpdatedDay, LatestWaterDay, LatestNoteDay }.Max();
 }
 
 internal sealed class AndroidDiaryImport(string diaryPath)
@@ -34,7 +43,8 @@ internal sealed class AndroidDiaryImport(string diaryPath)
             CREATE TABLE IF NOT EXISTS android_diary_imports (
                 transfer_id TEXT NOT NULL PRIMARY KEY,
                 entry_id INTEGER REFERENCES entries(id) ON DELETE SET NULL,
-                link_recorded INTEGER NOT NULL DEFAULT 0 CHECK (link_recorded IN (0,1))
+                link_recorded INTEGER NOT NULL DEFAULT 0 CHECK (link_recorded IN (0,1)),
+                export_origin TEXT
             );
             """;
         command.ExecuteNonQuery();
@@ -47,6 +57,12 @@ internal sealed class AndroidDiaryImport(string diaryPath)
                 """;
             command.ExecuteNonQuery();
         }
+        command.CommandText = "SELECT 1 FROM pragma_table_info('android_diary_imports') WHERE name='export_origin';";
+        if (command.ExecuteScalar() is null)
+        {
+            command.CommandText = "ALTER TABLE android_diary_imports ADD COLUMN export_origin TEXT;";
+            command.ExecuteNonQuery();
+        }
         command.CommandText = """
             CREATE UNIQUE INDEX IF NOT EXISTS android_diary_import_entry ON android_diary_imports(entry_id);
             CREATE TABLE IF NOT EXISTS android_diary_versions (
@@ -54,24 +70,114 @@ internal sealed class AndroidDiaryImport(string diaryPath)
                 fingerprint TEXT NOT NULL,
                 PRIMARY KEY (transfer_id, fingerprint)
             );
+            CREATE TABLE IF NOT EXISTS android_shared_diary_reviews (
+                fingerprint TEXT NOT NULL PRIMARY KEY
+            );
             """;
         command.ExecuteNonQuery();
+        DiaryWaterStorage.EnsureTable(command);
+        DiaryNoteStorage.EnsureTable(command);
         transaction.Commit();
     }
 
-    internal AndroidDiaryPreviewRow[] Preview(AndroidDiaryFile file)
+    internal AndroidDiaryFile ReadForExport(DateOnly from, DateOnly through)
+    {
+        if (from > through)
+            throw new ArgumentException("Choose an end date on or after the start date.");
+
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"""
+            SELECT {EntryFields}, link.transfer_id, link.export_origin
+            FROM entries AS entry
+            LEFT JOIN android_diary_imports AS link ON link.entry_id = entry.id
+            WHERE day BETWEEN $first AND $last ORDER BY day, entry.id;
+            """;
+        command.Parameters.AddWithValue("$first", ReportRange.Key(from));
+        command.Parameters.AddWithValue("$last", ReportRange.Key(through));
+
+        var entries = new List<AndroidDiaryFood>();
+        var newLinks = new List<(long Row, AndroidDiaryFood Snapshot)>();
+        using (var rows = command.ExecuteReader())
+        {
+            int transferColumn = rows.GetOrdinal("transfer_id");
+            int originColumn = rows.GetOrdinal("export_origin");
+            while (rows.Read())
+            {
+                var entry = ReadEntry(rows);
+                var day = DateOnly.ParseExact(entry.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+                bool needsLink = rows.IsDBNull(transferColumn);
+                var id = needsLink ? Guid.NewGuid() : Guid.ParseExact(rows.GetString(transferColumn), "N");
+                var food = new AndroidDiaryFood(id, day, entry.Meal, entry.Name, entry.Serving, entry.Quantity, Snapshot(entry.Nutrition),
+                    rows.IsDBNull(originColumn) ? null : rows.GetString(originColumn));
+                if (needsLink)
+                {
+                    // Preserve this origin across Windows edits so Android can link an older backup entry.
+                    food = food with { WindowsOrigin = food.MatchKey.WindowsFingerprint(entry.Id) };
+                    newLinks.Add((entry.Id, food));
+                }
+                entries.Add(food);
+            }
+        }
+
+        command.Parameters.Clear();
+        command.CommandText = """
+            INSERT INTO android_diary_imports (transfer_id, entry_id, link_recorded, export_origin) VALUES ($id, $row, 1, $origin);
+            """;
+        var transferId = command.Parameters.Add("$id", SqliteType.Text);
+        var rowId = command.Parameters.Add("$row", SqliteType.Integer);
+        var origin = command.Parameters.Add("$origin", SqliteType.Text);
+        foreach (var link in newLinks)
+        {
+            transferId.Value = link.Snapshot.Id.ToString("N");
+            rowId.Value = link.Row;
+            origin.Value = link.Snapshot.WindowsOrigin!;
+            command.ExecuteNonQuery();
+        }
+        var water = DiaryWaterStorage.ReadRange(transaction, from, through);
+        var notes = DiaryNoteStorage.ReadRange(transaction, from, through);
+        transaction.Commit();
+        return new(from, through, entries.ToArray()) { Water = water, Notes = notes };
+    }
+
+    internal AndroidDiaryPreviewRow[] Preview(AndroidDiaryFile file, string? sharedFileFingerprint = null) =>
+        Preview(file, out _, sharedFileFingerprint);
+
+    internal AndroidDiaryPreviewRow[] Preview(AndroidDiaryFile file, out WaterDiaryChange[] water, string? sharedFileFingerprint = null)
+        => Preview(file, out water, out _, sharedFileFingerprint);
+
+    internal AndroidDiaryPreviewRow[] Preview(AndroidDiaryFile file, out WaterDiaryChange[] water, out DiaryNoteChange[] notes,
+        string? sharedFileFingerprint = null)
     {
         using var db = Open();
-        using var transaction = db.BeginTransaction(deferred: true);
-        return Plan(transaction, file).Select(item => item.Preview).ToArray();
+        using var transaction = db.BeginTransaction(deferred: sharedFileFingerprint is null);
+        var rows = Plan(transaction, file).Select(item => item.Preview).ToArray();
+        water = PlanWater(transaction, file);
+        notes = PlanNotes(transaction, file);
+        if (sharedFileFingerprint is not null && water.Length == 0 && notes.Length == 0 && rows.All(row =>
+                row.Disposition is AndroidDiaryDisposition.AlreadyInWindows or AndroidDiaryDisposition.Reviewed))
+        {
+            RememberSharedFile(transaction, sharedFileFingerprint);
+            transaction.Commit();
+        }
+        return rows;
     }
 
     internal AndroidDiaryImportResult Apply(AndroidDiaryFile file, IReadOnlySet<Guid> selected,
-        IReadOnlyDictionary<Guid, AndroidDiaryChoice>? choices = null)
+        IReadOnlyDictionary<Guid, AndroidDiaryChoice>? choices = null, string? sharedFileFingerprint = null,
+        bool includeWater = false, IReadOnlyDictionary<DateOnly, WaterDiaryChoice>? waterChoices = null,
+        bool includeNotes = false, IReadOnlyDictionary<DateOnly, DiaryNoteChoice>? noteChoices = null)
     {
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: false);
         var plan = Plan(transaction, file);
+        var water = PlanWater(transaction, file);
+        var notes = PlanNotes(transaction, file);
+        if (includeWater && !WaterDiaryTransfer.ChoicesMatch(water, waterChoices) ||
+            includeNotes && !DiaryNoteTransfer.ChoicesMatch(notes, noteChoices))
+            throw new AndroidDiaryReviewRequiredException();
         var changes = plan.Select(item => item.Preview.Change).OfType<AndroidDiaryChange>().ToDictionary(change => change.Android.Id);
         if (changes.Count != (choices?.Count ?? 0) || choices is not null &&
             choices.Any(pair => !changes.TryGetValue(pair.Key, out var change) || change != pair.Value.Change))
@@ -146,10 +252,47 @@ internal sealed class AndroidDiaryImport(string diaryPath)
                     break;
             }
         }
+        int waterUpdated = 0;
+        int waterKept = 0;
+        DateOnly? latestWaterDay = null;
+        if (includeWater)
+        {
+            foreach (var change in water)
+            {
+                if (waterChoices![change.Day].UseIncoming)
+                {
+                    DiaryWaterStorage.WriteDay(transaction, ReportRange.Key(change.Day), change.IncomingMillilitres);
+                    waterUpdated++;
+                    latestWaterDay = change.Day;
+                }
+                else waterKept++;
+            }
+        }
+        int notesUpdated = 0;
+        int notesKept = 0;
+        DateOnly? latestNoteDay = null;
+        if (includeNotes)
+        {
+            foreach (var note in notes)
+            {
+                if (noteChoices![note.Day].UseIncoming)
+                {
+                    DiaryNoteStorage.WriteDay(transaction, ReportRange.Key(note.Day), note.IncomingText);
+                    notesUpdated++;
+                    latestNoteDay = note.Day;
+                }
+                else notesKept++;
+            }
+        }
+        if (sharedFileFingerprint is not null && (includeWater || water.Length == 0) && (includeNotes || notes.Length == 0) &&
+            plan.All(item => !item.Preview.CanInclude || selected.Contains(item.Preview.Food.Id)))
+            RememberSharedFile(transaction, sharedFileFingerprint);
         transaction.Commit();
         return new(added, alreadyInWindows, latest)
         {
-            Linked = linked, Updated = updated, KeptWindows = kept, LatestUpdatedDay = latestUpdated
+            Linked = linked, Updated = updated, KeptWindows = kept, LatestUpdatedDay = latestUpdated,
+            WaterUpdated = waterUpdated, WaterKept = waterKept, LatestWaterDay = latestWaterDay,
+            NotesUpdated = notesUpdated, NotesKept = notesKept, LatestNoteDay = latestNoteDay
         };
 
         void Remember(Guid transferId, long? rowId)
@@ -165,6 +308,37 @@ internal sealed class AndroidDiaryImport(string diaryPath)
             fingerprint.Value = hash;
             rememberVersion.ExecuteNonQuery();
         }
+    }
+
+    private static WaterDiaryChange[] PlanWater(SqliteTransaction transaction, AndroidDiaryFile file) =>
+        file.Water.Length == 0 ? [] : WaterDiaryTransfer.Compare(file.Water,
+            DiaryWaterStorage.ReadRange(transaction, file.Water.Min(row => row.Day), file.Water.Max(row => row.Day))
+                .ToDictionary(row => row.Day, row => row.Millilitres));
+
+    private static DiaryNoteChange[] PlanNotes(SqliteTransaction transaction, AndroidDiaryFile file) =>
+        file.Notes.Length == 0 ? [] : DiaryNoteTransfer.Compare(file.Notes,
+            DiaryNoteStorage.ReadRange(transaction, file.Notes.Min(note => note.Day), file.Notes.Max(note => note.Day))
+                .ToDictionary(note => note.Day, note => note.Text));
+
+    internal bool HasReviewedSharedFile(string fingerprint)
+    {
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = "SELECT 1 FROM android_shared_diary_reviews WHERE fingerprint=$fingerprint;";
+        command.Parameters.AddWithValue("$fingerprint", fingerprint);
+        return command.ExecuteScalar() is not null;
+    }
+
+    private static void RememberSharedFile(SqliteTransaction transaction, string fingerprint)
+    {
+        using var command = transaction.Connection!.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO android_shared_diary_reviews (fingerprint) VALUES ($fingerprint)
+            ON CONFLICT (fingerprint) DO NOTHING;
+            """;
+        command.Parameters.AddWithValue("$fingerprint", fingerprint);
+        command.ExecuteNonQuery();
     }
 
     private SqliteConnection Open()

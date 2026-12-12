@@ -5,7 +5,11 @@
              Title="Export diary to Windows">
     <ScrollView>
         <VerticalStackLayout Padding="20,14,20,12" Spacing="14">
-            <Label Text="Choose the dates to export. The file contains food entries with their logged portions and nutrition." />
+            <Button x:Name="SharedFolderButton" Text="Shared diary folder" AutomationId="OpenSharedDiaryFolder"
+                    Style="{StaticResource SecondaryButton}" IsVisible="False" Clicked="SharedFolderClicked" />
+            <Button x:Name="ImportButton" Text="Import encrypted diary" AutomationId="OpenEncryptedDiaryImport"
+                    Style="{StaticResource SecondaryButton}" IsVisible="False" Clicked="ImportClicked" />
+            <Label x:Name="Instructions" Text="Choose the dates to export. The file contains food entries with their logged portions and nutrition." />
             <Border Padding="16" StrokeShape="RoundRectangle 16"
                     Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
                 <VerticalStackLayout x:Name="DateFields" Spacing="6">
@@ -17,6 +21,17 @@
                                 SemanticProperties.Description="End date" DateSelected="DateChanged" />
                 </VerticalStackLayout>
             </Border>
+            <VerticalStackLayout x:Name="PassphraseFields" Spacing="6" IsVisible="False">
+                <Label Text="Passphrase" Style="{StaticResource Caption}" />
+                <Entry x:Name="ExportPassphrase" AutomationId="DiaryExportPassphrase" IsPassword="True"
+                       IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"
+                       SemanticProperties.Description="New diary passphrase" />
+                <Label x:Name="PassphraseHint" Style="{StaticResource Caption}" />
+                <Label Text="Confirm passphrase" Style="{StaticResource Caption}" />
+                <Entry x:Name="ConfirmPassphrase" AutomationId="DiaryConfirmPassphrase" IsPassword="True"
+                       IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"
+                       SemanticProperties.Description="Confirm diary passphrase" />
+            </VerticalStackLayout>
             <Button x:Name="SaveButton" Text="Save diary file" AutomationId="SaveDiaryTransfer" Clicked="SaveClicked" />
             <ActivityIndicator x:Name="Progress" IsVisible="False" />
             <Label x:Name="Status" AutomationId="DiaryTransferStatus" Style="{StaticResource Caption}" IsVisible="False" />

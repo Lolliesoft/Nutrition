@@ -16,9 +16,20 @@ internal static class AndroidDiaryTransferChecks
             CheckReturn(workspace.FullName);
             CheckLegacyLink(workspace.FullName);
             CheckWindowsReview(workspace.FullName);
+            CheckEncryptedExchange(workspace.FullName);
+            CheckEncryptedLegacyLink(workspace.FullName);
+            CheckSharedFolderExchange(workspace.FullName);
+            CheckSharedFileReviews(workspace.FullName);
+            CheckWaterExchange(workspace.FullName);
+            CheckNoteExchange(workspace.FullName);
         }
         finally { SqliteConnection.ClearAllPools(); workspace.Delete(recursive: true); }
         Console.WriteLine("Android and Windows diary transfer checks passed for edits, duplicate tracking, older links, and backup restoration.");
+        Console.WriteLine("Encrypted diary transfer passed for both directions, passphrases, file authentication, legacy links, and replays.");
+        Console.WriteLine("Shared diary exchange passed for file selection, conflicting edits, and repeat checks.");
+        Console.WriteLine("Shared file reviews passed for exact bytes, partial imports, replays, and backup restore.");
+        Console.WriteLine("Water diary exchange passed for exact amounts, review choices, corrections to zero, older files, and backup restore.");
+        Console.WriteLine("Diary note exchange passed for multiline text, edits, cleared notes, repeat reviews, older files, and backup restore.");
     }
 
     private static void CheckTransfer(string directory)
@@ -374,6 +385,567 @@ internal static class AndroidDiaryTransferChecks
             rows.Select(row => row.Change).OfType<AndroidDiaryChange>()
                 .ToDictionary(change => change.Android.Id, change => new AndroidDiaryChoice(change, change.Android.Name == "Oats"));
     }
+
+    private static void CheckEncryptedExchange(string directory)
+    {
+        const string passphrase = "Café on the balcony ";
+        var day = new DateOnly(2026, 12, 11);
+        string windowsPath = Path.Combine(directory, "encrypted-windows.sqlite");
+        var phone = new DiaryStore(Path.Combine(directory, "encrypted-android.sqlite"));
+        var oats = new MobileEntry(0, day, "Breakfast", "Oats from Android", 40, 123, new(150, 5, 27, 3)
+        {
+            Details = default(NutritionDetails) with { Magnesium = 10 }
+        });
+        phone.Save(oats);
+        phone.Save(oats with { Name = "Out of range", Day = day.AddDays(1) });
+        phone.Save(oats with { Name = "Only a draft" }, EntryDestination.Draft);
+        using var windows = Open(windowsPath);
+        CreateWindowsTables(windows);
+        Execute(windows, """
+            INSERT INTO entries (id,day,meal,name,serving,quantity,calories,protein,carbs,fat)
+            VALUES (19,'2026-12-11','Lunch','Snack from Windows','1 bar',1,70,NULL,0,2),
+                   (20,'2026-12-12','Lunch','Outside Windows range','1 serving',1,120,10,4,2);
+            INSERT INTO settings VALUES ('calorie_target',1900);
+            """);
+        AndroidDiaryImport.CreateTable(windows);
+        var importer = new AndroidDiaryImport(windowsPath);
+        var initial = phone.ReadDiaryTransfer(day, day);
+        var encrypted = Protect(initial, DiaryTransferSource.Android, passphrase);
+        Check(!encrypted.AsSpan().SequenceEqual(Protect(initial, DiaryTransferSource.Android, passphrase)),
+            "Exports use a new salt and nonce even with the same diary and passphrase");
+        Check(!System.Text.Encoding.UTF8.GetString(encrypted).Contains("Oats from Android", StringComparison.Ordinal),
+            "Food names are inside the encrypted payload");
+        Throws<InvalidDataException>(() => Unlock(encrypted, DiaryTransferSource.Android, passphrase.TrimEnd()),
+            "A different passphrase cannot unlock the diary");
+        Throws<InvalidDataException>(() => Unlock(encrypted, DiaryTransferSource.Windows, passphrase),
+            "The authenticated source is checked");
+        var tampered = (byte[])encrypted.Clone();
+        tampered[^17] ^= 0x01;
+        Throws<InvalidDataException>(() => Unlock(tampered, DiaryTransferSource.Android, passphrase), "Ciphertext changes are rejected");
+        tampered = (byte[])encrypted.Clone();
+        tampered[9] = (byte)DiaryTransferSource.Windows;
+        Throws<InvalidDataException>(() => Unlock(tampered, DiaryTransferSource.Windows, passphrase), "Header changes are rejected");
+        Throws<InvalidDataException>(() => Unlock(encrypted[..^1], DiaryTransferSource.Android, passphrase), "Truncation is rejected");
+        Throws<InvalidDataException>(() => Unlock([.. encrypted, 42], DiaryTransferSource.Android, passphrase), "Trailing data is rejected");
+        Equal(2L, (long)Scalar(windows, "SELECT count(*) FROM entries;"), "Failed unlocks leave the Windows diary untouched");
+
+        var androidFile = Unlock(encrypted, DiaryTransferSource.Android, passphrase);
+        Check(initial.Entries.SequenceEqual(androidFile.Entries), "Encryption preserves the dated Android food snapshots");
+        Equal(1, importer.Apply(androidFile, Ids(androidFile)).Added, "Windows adds the Android food once");
+        Execute(windows, "UPDATE entries SET meal='Dinner',quantity=80,calories=300,protein=10,carbs=54,fat=6,additional_nutrients='{\"Magnesium\":20}' WHERE name='Oats from Android';");
+        var windowsFile = importer.ReadForExport(day, day);
+        Check(windowsFile.Entries.SequenceEqual(importer.ReadForExport(day, day).Entries), "New Windows foods have a stable transfer ID");
+        Equal(2, windowsFile.Entries.Length, "Windows exports only the selected dates");
+        Equal(1900d, (double)Scalar(windows, "SELECT value FROM settings WHERE key='calorie_target';"), "Diary exchange leaves the Windows target intact");
+
+        var returnBytes = Protect(windowsFile, DiaryTransferSource.Windows, passphrase);
+        Throws<InvalidDataException>(() => Unlock(returnBytes, DiaryTransferSource.Windows, "wrong passphrase"),
+            "Android cannot preview a file with the wrong passphrase");
+        Check(initial.Entries.SequenceEqual(phone.ReadDiaryTransfer(day, day).Entries), "The Android diary is untouched by a failed unlock");
+        using var returned = WindowsBackup.FromDiaryTransfer(Unlock(returnBytes, DiaryTransferSource.Windows, passphrase));
+        var preview = phone.PreviewImport(returned);
+        Equal(1, preview.NewEntries, "A new Windows food is ready to import");
+        var change = preview.DiaryChanges.Single();
+        Equal(initial.Entries.Single().Id, change.TransferId, "Android compares its original row to the edited Windows row");
+        Throws<DiaryReviewRequiredException>(() => phone.Import(returned, useTargets: false), "Differences require a choice before import");
+        var result = phone.Import(returned, useTargets: false, choices: new Dictionary<Guid, WindowsDiaryChoice>
+        {
+            [change.TransferId] = new(change, UseWindows: true)
+        });
+        Equal(1, result.UpdatedEntries, "The Windows portion is applied to the original Android food");
+        Equal(1, result.AddedEntries, "The Windows-only entry is added");
+        var importedOats = phone.ReadDay(day).Single(entry => entry.Name == oats.Name);
+        Equal<double?>(80d, importedOats.Grams, "The new portion is logged in grams");
+        Equal<double?>(20d, importedOats.Nutrition.Details.Magnesium, "Logged micronutrients cross in both directions");
+        Equal("Dinner", importedOats.Meal, "The Windows meal is applied");
+        Equal(2, phone.Import(returned, useTargets: false).AlreadyImported, "Opening the same file recognizes both foods");
+
+        phone.Save(importedOats with { Meal = "Breakfast" });
+        Equal(2, phone.Import(returned, useTargets: false).AlreadyImported, "Replaying a previously used revision preserves a later local edit");
+        Equal("Breakfast", phone.ReadDay(day).Single(entry => entry.Name == oats.Name).Meal, "Android keeps its later change");
+        var snack = phone.ReadDay(day).Single(entry => entry.Name == "Snack from Windows");
+        phone.Save(snack with { Meal = "Snacks" });
+        var androidEdits = Unlock(Protect(phone.ReadDiaryTransfer(day, day), DiaryTransferSource.Android, passphrase),
+            DiaryTransferSource.Android, passphrase);
+        var choices = importer.Preview(androidEdits).Select(row => row.Change).OfType<AndroidDiaryChange>()
+            .ToDictionary(edit => edit.Android.Id, edit => new AndroidDiaryChoice(edit, UseAndroid: true));
+        Equal(2, importer.Apply(androidEdits, Ids(androidEdits), choices).Updated, "Windows can review later edits from Android");
+        Equal("Snacks", Scalar(windows, "SELECT meal FROM entries WHERE id=19;"), "The Windows-origin food retains its original Windows row");
+        Equal(3L, (long)Scalar(windows, "SELECT count(*) FROM entries;"), "Neither direction creates a duplicate");
+    }
+
+    private static void CheckEncryptedLegacyLink(string directory)
+    {
+        var day = new DateOnly(2026, 12, 11);
+        string path = Path.Combine(directory, "encrypted-legacy-windows.sqlite");
+        var phone = new DiaryStore(Path.Combine(directory, "encrypted-legacy-android.sqlite"));
+        using var windows = Open(path);
+        CreateWindowsTables(windows);
+        AndroidDiaryImport.CreateTable(windows);
+        Execute(windows, """
+            INSERT INTO entries (id,day,meal,name,serving,quantity,calories,protein,carbs,fat)
+            VALUES (20,'2026-12-11','Lunch','Legacy snack','1 bar',1,70,NULL,0,2);
+            """);
+        using (var backup = BackupWindows(windows, directory))
+            Equal(1, phone.Import(backup, useTargets: false).AddedEntries, "An older Windows ZIP imported the food without a shared ID");
+        var importer = new AndroidDiaryImport(path);
+        var snapshot = importer.ReadForExport(day, day).Entries.Single();
+        using var transfer = WindowsBackup.FromDiaryTransfer(importer.ReadForExport(day, day));
+        Equal(1, phone.PreviewImport(transfer).EntriesToLink, "The original Windows fingerprint finds the legacy food");
+        Equal(1, phone.Import(transfer, useTargets: false).LinkedEntries, "The legacy diary food adopts the new shared ID");
+        Equal(snapshot.Id, phone.ReadDiaryTransfer(day, day).Entries.Single().Id, "The existing food is linked in place");
+        Execute(windows, "UPDATE entries SET quantity=2,calories=140 WHERE id=20;");
+        var revised = importer.ReadForExport(day, day);
+        Equal(snapshot.WindowsOrigin, revised.Entries.Single().WindowsOrigin, "The Windows origin remains stable after editing");
+        using var returned = WindowsBackup.FromDiaryTransfer(revised);
+        Equal(1, phone.PreviewImport(returned).DiaryChanges.Count, "Later Windows edits are reviewable after a legacy link");
+    }
+
+    private static void CheckSharedFolderExchange(string directory)
+    {
+        const string passphrase = "Shared folder test phrase";
+        var time = new DateTimeOffset(2026, 12, 11, 18, 30, 0, TimeSpan.FromHours(-5));
+        var day = new DateOnly(2026, 12, 11);
+        string folder = Directory.CreateDirectory(Path.Combine(directory, "shared")).FullName;
+        string windowsPath = Path.Combine(directory, "shared-windows.sqlite");
+        var phone = new DiaryStore(Path.Combine(directory, "shared-android.sqlite"));
+        phone.Save(new MobileEntry(0, day, "Breakfast", "Shared oatmeal", 100, 123, new(100, 3, 19, 2)));
+        using var windows = Open(windowsPath);
+        CreateWindowsTables(windows);
+        AndroidDiaryImport.CreateTable(windows);
+        var importer = new AndroidDiaryImport(windowsPath);
+
+        Equal<string?>(null, Latest(DiaryTransferSource.Windows), "An empty folder has no Windows updates");
+        var original = phone.ReadDiaryTransfer(day, day);
+        var androidFile = Send(original, DiaryTransferSource.Android, time);
+        Equal(androidFile, Latest(DiaryTransferSource.Android), "Windows finds Android's outgoing file");
+        var received = ReadLatest(DiaryTransferSource.Android);
+        Equal(1, importer.Apply(received, Ids(received)).Added, "Windows applies the first exchange");
+
+        Send(importer.ReadForExport(day, day), DiaryTransferSource.Windows, time);
+        var mobileEntry = phone.ReadDay(day).Single();
+        phone.Save(mobileEntry with { Meal = "Lunch", Grams = 125, Nutrition = mobileEntry.Nutrition.Scale(1.25) });
+        Execute(windows, "UPDATE entries SET meal='Dinner',quantity=150,calories=150,protein=4.5,carbs=28.5,fat=3;");
+        var edited = importer.ReadForExport(day, day);
+        var windowsFile = Send(edited, DiaryTransferSource.Windows, time.AddMinutes(1));
+
+        // A provider may expose a staging file before publishing the final name.
+        string pending = SharedDiaryExchange.CreateFileName(DiaryTransferSource.Windows, time.AddMinutes(4)) + ".partial";
+        File.WriteAllText(Path.Combine(folder, pending), "incomplete");
+        File.WriteAllText(Path.Combine(folder, "CalorieContext-Windows.ccdiary"), "manual export");
+        File.WriteAllText(Path.Combine(folder, Path.GetFileName(windowsFile).Replace("20261211", "20261311")), "invalid stamp");
+        Send(original, DiaryTransferSource.Android, time.AddMinutes(5));
+        Equal(windowsFile, Latest(DiaryTransferSource.Windows), "Only the newest published file from the other platform is selected");
+
+        using var changeFile = WindowsBackup.FromDiaryTransfer(ReadLatest(DiaryTransferSource.Windows));
+        var change = phone.PreviewImport(changeFile).DiaryChanges.Single();
+        Equal<double?>(125, change.Android.Grams, "The pending Android edit is shown");
+        Equal<double?>(150, change.Windows.Grams, "The pending Windows edit is shown");
+        Equal(1, phone.Import(changeFile, useTargets: false, choices: new Dictionary<Guid, WindowsDiaryChoice>
+        {
+            [change.TransferId] = new(change, UseWindows: true)
+        }).UpdatedEntries, "The shared file applies the chosen Windows version");
+        Equal(mobileEntry.Id, phone.ReadDay(day).Single().Id, "The reviewed entry retains its original local ID");
+        Equal(1, phone.Import(changeFile, useTargets: false).AlreadyImported, "Checking again does not reapply the same file");
+
+        var final = phone.ReadDiaryTransfer(day, day);
+        Send(final, DiaryTransferSource.Android, time.AddMinutes(6));
+        var returned = ReadLatest(DiaryTransferSource.Android);
+        Equal(AndroidDiaryDisposition.AlreadyInWindows, importer.Preview(returned).Single().Disposition,
+            "Windows recognizes the chosen version when it comes back");
+        Equal(0, importer.Apply(returned, Ids(returned)).Added, "Neither side duplicates the entry");
+        Equal("Dinner", final.Entries.Single().Meal, "The chosen meal is retained");
+        Equal(150d, final.Entries.Single().Quantity, "The chosen portion is retained");
+
+        string Send(AndroidDiaryFile file, DiaryTransferSource source, DateTimeOffset sent)
+        {
+            string path = Path.Combine(folder, SharedDiaryExchange.CreateFileName(source, sent));
+            File.WriteAllBytes(path, Protect(file, source, passphrase));
+            return path;
+        }
+        string? Latest(DiaryTransferSource source) => SharedDiaryExchange.FindLatest(Directory.EnumerateFiles(folder),
+            path => Path.GetFileName(path), source);
+        AndroidDiaryFile ReadLatest(DiaryTransferSource source) => Unlock(File.ReadAllBytes(Latest(source)!), source, passphrase);
+    }
+
+    private static void CheckSharedFileReviews(string directory)
+    {
+        const string passphrase = "A shared file test passphrase";
+        var day = new DateOnly(2026, 12, 11);
+        string windowsPath = Path.Combine(directory, "receipt-windows.sqlite");
+        var phone = new DiaryStore(Path.Combine(directory, "receipt-android.sqlite"));
+        phone.Save(new MobileEntry(0, day, "Breakfast", "Oatmeal", 100, 123, new(100, 3, 19, 2)));
+        phone.Save(new MobileEntry(0, day, "Dinner", "Soup", 200, 124, new(160, 5, 25, 4)));
+        var original = phone.ReadDiaryTransfer(day, day);
+        using var windows = Open(windowsPath);
+        CreateWindowsTables(windows);
+        AndroidDiaryImport.CreateTable(windows);
+        var importer = new AndroidDiaryImport(windowsPath);
+
+        var bytes = Protect(original, DiaryTransferSource.Android, passphrase);
+        var locked = ReadLocked(bytes);
+        string fingerprint = locked.Fingerprint;
+        Equal(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)), fingerprint,
+            "The fingerprint represents the whole encrypted file");
+        Equal(fingerprint, FingerprintFromProvider(bytes), "A background check reads the same fingerprint from a non-seekable provider");
+        Equal(fingerprint, ReadLocked(bytes).Fingerprint, "Copying the same bytes leaves the fingerprint intact");
+        var changed = (byte[])bytes.Clone();
+        changed[^1] ^= 1;
+        Check(fingerprint != ReadLocked(changed).Fingerprint, "Changing just the tag changes the fingerprint");
+        Check(fingerprint != FingerprintFromProvider(changed), "The background check notices same-name replacements");
+        Throws<InvalidDataException>(() => ReadLocked(changed).Unlock(DiaryTransferSource.Android, passphrase),
+            "A tampered file cannot obtain a review record");
+        Throws<InvalidDataException>(() => ReadLocked(bytes[..^1]), "A partial file cannot obtain a fingerprint");
+        Throws<InvalidDataException>(() => FingerprintFromProvider(bytes[..^1]), "A provider's incomplete file cannot advertise an update");
+        Throws<InvalidDataException>(() => FingerprintFromProvider([.. bytes, 0]), "Unexpected bytes invalidate an update");
+        using (var canceled = new CancellationTokenSource())
+        {
+            canceled.Cancel();
+            using var input = new MemoryStream(bytes);
+            Throws<OperationCanceledException>(() => EncryptedDiaryFile.ReadFingerprint(input, canceled.Token),
+                "A background check honors cancellation");
+            Equal(0L, input.Position, "Cancellation before the check leaves the file unread");
+        }
+        Throws<InvalidDataException>(() => locked.Unlock(DiaryTransferSource.Android, "wrong passphrase"),
+            "Reading a fingerprint does not unlock the file");
+        Check(!importer.HasReviewedSharedFile(fingerprint), "Windows has no receipt before authentication");
+        var incoming = locked.Unlock(DiaryTransferSource.Android, passphrase);
+        Check(importer.Preview(incoming, fingerprint).All(row => row.CanInclude), "Both foods still need an import");
+        Check(!importer.HasReviewedSharedFile(fingerprint), "Previewing unimported foods does not mark the file reviewed");
+        importer.Apply(incoming, new HashSet<Guid> { incoming.Entries[0].Id }, sharedFileFingerprint: fingerprint);
+        Check(!importer.HasReviewedSharedFile(fingerprint), "A partial Windows selection leaves the file available for review");
+
+        string windowsBefore = Path.Combine(directory, "receipt-windows-before.sqlite");
+        using (var snapshot = Open(windowsBefore)) windows.BackupDatabase(snapshot);
+        Execute(windows, """
+            CREATE TRIGGER receipt_fail BEFORE INSERT ON entries WHEN new.name='Soup'
+            BEGIN SELECT RAISE(ABORT, 'Test rollback'); END;
+            """);
+        Throws<SqliteException>(() => importer.Apply(incoming, Ids(incoming), sharedFileFingerprint: fingerprint),
+            "A rollback prevents the receipt from being saved");
+        Check(!importer.HasReviewedSharedFile(fingerprint), "The failed import left no receipt");
+        Execute(windows, "DROP TRIGGER receipt_fail;");
+        Equal(1, importer.Apply(incoming, Ids(incoming), sharedFileFingerprint: fingerprint).Added,
+            "The remaining food can be imported on a repeat review");
+        Check(new AndroidDiaryImport(windowsPath).HasReviewedSharedFile(fingerprint), "The completed Windows receipt survives reopening");
+        Check(!new AndroidDiaryImport(windowsBefore).HasReviewedSharedFile(fingerprint), "A Windows snapshot has only its own review history");
+
+        var repacked = ReadLocked(Protect(original, DiaryTransferSource.Android, passphrase));
+        Check(!importer.HasReviewedSharedFile(repacked.Fingerprint), "A fresh export starts with a new fingerprint");
+        Check(importer.Preview(repacked.Unlock(DiaryTransferSource.Android, passphrase), repacked.Fingerprint)
+            .All(row => row.Disposition == AndroidDiaryDisposition.AlreadyInWindows), "The fresh export can authenticate as already present");
+        Check(importer.HasReviewedSharedFile(repacked.Fingerprint), "An authenticated no-op Windows preview can be skipped next time");
+
+        var unchanged = ReadLocked(Protect(importer.ReadForExport(day, day), DiaryTransferSource.Windows, passphrase));
+        using (var present = WindowsBackup.FromDiaryTransfer(unchanged.Unlock(DiaryTransferSource.Windows, passphrase)))
+            Equal(2, phone.PreviewImport(present, unchanged.Fingerprint).AlreadyImported, "An unchanged Windows file previews as present on Android");
+        Check(phone.HasReviewedSharedFile(unchanged.Fingerprint), "Android remembers the authenticated no-op");
+
+        using var before = new MemoryStream();
+        phone.ExportBackup(before, directory, DateTimeOffset.UtcNow);
+        Execute(windows, "UPDATE entries SET meal='Lunch', quantity=120 WHERE name='Oatmeal';");
+        var revised = ReadLocked(Protect(importer.ReadForExport(day, day), DiaryTransferSource.Windows, passphrase));
+        using var folderFile = WindowsBackup.FromDiaryTransfer(revised.Unlock(DiaryTransferSource.Windows, passphrase));
+        var preview = phone.PreviewImport(folderFile, revised.Fingerprint);
+        var change = preview.DiaryChanges.Single();
+        phone.Import(folderFile, useTargets: false, sections: WindowsImportSections.Labs, sharedFileFingerprint: revised.Fingerprint);
+        Check(!phone.HasReviewedSharedFile(revised.Fingerprint), "Skipping the diary leaves it eligible for review");
+        Throws<DiaryReviewRequiredException>(() => phone.Import(folderFile, useTargets: false, sharedFileFingerprint: revised.Fingerprint),
+            "Unreviewed edits cannot produce an Android receipt");
+        Check(!phone.HasReviewedSharedFile(revised.Fingerprint), "Android has no receipt until the choice is applied");
+        Equal(1, phone.Import(folderFile, useTargets: false, choices: new Dictionary<Guid, WindowsDiaryChoice>
+            { [change.TransferId] = new(change, UseWindows: false) }, sharedFileFingerprint: revised.Fingerprint).KeptAndroid,
+            "Keeping the Android version completes the review");
+        Check(phone.HasReviewedSharedFile(revised.Fingerprint), "Android can skip the passphrase on an exact repeat");
+        Equal<double?>(100, phone.ReadDay(day).Single(entry => entry.Name == "Oatmeal").Grams, "The chosen local portion was preserved");
+
+        using var after = new MemoryStream();
+        phone.ExportBackup(after, directory, DateTimeOffset.UtcNow);
+        var priorBackup = Restore(before, "receipt-android-before.sqlite");
+        var currentBackup = Restore(after, "receipt-android-after.sqlite");
+        Check(priorBackup.HasReviewedSharedFile(unchanged.Fingerprint) && !priorBackup.HasReviewedSharedFile(revised.Fingerprint),
+            "An older Android backup does not carry a future receipt");
+        Check(currentBackup.HasReviewedSharedFile(revised.Fingerprint), "An Android backup preserves the receipt with the matching diary");
+
+        DiaryStore Restore(Stream archive, string name)
+        {
+            archive.Position = 0;
+            using var backup = DiaryStore.PrepareAndroidBackup(archive, directory);
+            var restored = new DiaryStore(Path.Combine(directory, name));
+            restored.RestoreAndroidBackup(backup, directory, null);
+            return restored;
+        }
+    }
+
+    private static void CheckWaterExchange(string directory)
+    {
+        const string passphrase = "Water transfer test passphrase";
+        var day = new DateOnly(2026, 12, 12);
+        string date = ReportRange.Key(day);
+        var phone = new DiaryStore(Path.Combine(directory, "water-android.sqlite"));
+        phone.SaveWater(new(0, day, 300, 480));
+        phone.SaveWater(new(0, day, 575, 600));
+        phone.SaveWater(new(0, day.AddDays(-1), 500, 450));
+
+        string path = Path.Combine(directory, "water-windows.sqlite");
+        using var windows = Open(path);
+        CreateWindowsTables(windows);
+        Execute(windows, "CREATE TABLE daily(day TEXT PRIMARY KEY, water INTEGER NOT NULL DEFAULT 0);");
+        Execute(windows, $"INSERT INTO daily VALUES('{date}', 2);");
+        AndroidDiaryImport.CreateTable(windows);
+        var importer = new AndroidDiaryImport(path);
+
+        var original = phone.ReadDiaryTransfer(day, day, includeDailyDetails: true);
+        var outgoing = ReadLocked(Protect(original, DiaryTransferSource.Android, passphrase));
+        var incoming = outgoing.Unlock(DiaryTransferSource.Android, passphrase);
+        Equal(0, incoming.Entries.Length, "A water-only diary is a complete exchange");
+        Equal(new DiaryTransferWater(day, 875), incoming.Water.Single(), "Encryption preserves millilitres and the selected dates");
+        Throws<InvalidDataException>(() => Protect(incoming with { Water = [incoming.Water[0], incoming.Water[0]] },
+            DiaryTransferSource.Android, passphrase), "A file must have at most one water total for a date");
+        Throws<InvalidDataException>(() => Protect(incoming with { Water = [new(day, -1)] },
+            DiaryTransferSource.Android, passphrase), "A negative daily total is invalid");
+
+        importer.Preview(incoming, out var firstReview, outgoing.Fingerprint);
+        Equal(new WaterDiaryChange(day, 500, 875), firstReview.Single(), "Windows converts previous whole cups for the comparison");
+        Check(!importer.HasReviewedSharedFile(outgoing.Fingerprint), "A pending water choice keeps the shared alert active");
+        importer.Apply(incoming, Ids(incoming), sharedFileFingerprint: outgoing.Fingerprint);
+        Check(!importer.HasReviewedSharedFile(outgoing.Fingerprint), "Leaving water out of an import leaves the file pending");
+        Throws<AndroidDiaryReviewRequiredException>(() => importer.Apply(incoming, Ids(incoming), includeWater: true),
+            "Windows requires a choice before replacing a water total");
+
+        Execute(windows, "UPDATE daily SET water = 3;");
+        Throws<AndroidDiaryReviewRequiredException>(() => importer.Apply(incoming, Ids(incoming), includeWater: true,
+            waterChoices: Choose(firstReview, true)), "A newer local water edit invalidates an open Windows review");
+        importer.Preview(incoming, out var latestReview, outgoing.Fingerprint);
+        Equal(1, importer.Apply(incoming, Ids(incoming), sharedFileFingerprint: outgoing.Fingerprint,
+            includeWater: true, waterChoices: Choose(latestReview, true)).WaterUpdated, "Windows applies the reviewed amount once");
+        Equal(875L, DiaryWaterStorage.ReadDay(windows, null, date), "Windows retains every millilitre");
+        Check(importer.HasReviewedSharedFile(outgoing.Fingerprint), "A completed water-only review is remembered");
+        importer.Preview(incoming, out var repeat);
+        Equal(0, repeat.Length, "The same incoming total requires no further change");
+
+        string windowsCopy = Path.Combine(directory, "water-windows-copy.sqlite");
+        using (var snapshot = Open(windowsCopy)) windows.BackupDatabase(snapshot);
+        var restoredWindows = new AndroidDiaryImport(windowsCopy);
+        Equal(875L, restoredWindows.ReadForExport(day, day).Water.Single().Millilitres,
+            "The Windows backup preserves the exact amount");
+        Check(restoredWindows.HasReviewedSharedFile(outgoing.Fingerprint), "The Windows backup keeps its matching review history");
+
+        Execute(windows, "UPDATE daily SET water = water + 1;");
+        var returning = ReadLocked(Protect(importer.ReadForExport(day, day), DiaryTransferSource.Windows, passphrase));
+        using var fromWindows = WindowsBackup.FromDiaryTransfer(returning.Unlock(DiaryTransferSource.Windows, passphrase));
+        Equal<DateOnly?>(day, fromWindows.FirstDay, "Android shows the date for a water-only file");
+        var androidReview = phone.PreviewImport(fromWindows, returning.Fingerprint).WaterChanges;
+        Equal(new WaterDiaryChange(day, 875, 1125), androidReview.Single(), "Adding a Windows cup preserves the fractional amount");
+        phone.Import(fromWindows, useTargets: false, sharedFileFingerprint: returning.Fingerprint);
+        Check(!phone.HasReviewedSharedFile(returning.Fingerprint), "Previewing or skipping water is not a completed Android review");
+        Equal(1, phone.Import(fromWindows, useTargets: false, sections: WindowsImportSections.Water,
+            sharedFileFingerprint: returning.Fingerprint, waterChoices: Choose(androidReview, false)).WaterKept,
+            "Android can keep its own amount");
+        Equal(2, phone.ReadWaterDay(day).Entries.Count, "Keeping the Android total preserves both original drinking times");
+        Check(phone.HasReviewedSharedFile(returning.Fingerprint), "Keeping the local amount completes the exact file review");
+
+        Execute(windows, "UPDATE daily SET water = water + 1;");
+        var corrected = ReadLocked(Protect(importer.ReadForExport(day, day), DiaryTransferSource.Windows, passphrase));
+        using var correctedFile = WindowsBackup.FromDiaryTransfer(corrected.Unlock(DiaryTransferSource.Windows, passphrase));
+        var unmodifiedReview = phone.PreviewImport(correctedFile).WaterChanges;
+        phone.SaveWater(new(0, day, 50, 660));
+        Throws<DiaryReviewRequiredException>(() => phone.Import(correctedFile, useTargets: false, sections: WindowsImportSections.Water,
+            waterChoices: Choose(unmodifiedReview, true)), "A newer Android water edit invalidates an open review");
+        var correctedReview = phone.PreviewImport(correctedFile).WaterChanges;
+        Equal(1, phone.Import(correctedFile, useTargets: false, sections: WindowsImportSections.Water,
+            sharedFileFingerprint: corrected.Fingerprint, waterChoices: Choose(correctedReview, true)).WaterUpdated,
+            "Android applies the selected Windows amount as a daily total");
+        var total = phone.ReadWaterDay(day).Entries.Single();
+        Check(total is { IsDailyTotal: true, Millilitres: 1375 }, "Android shows the imported amount without inventing a drinking time");
+        Equal(0, phone.PreviewImport(correctedFile).WaterChanges.Count, "The received amount never adds to the same day's total twice");
+
+        using var androidCopy = new MemoryStream();
+        phone.ExportBackup(androidCopy, directory, DateTimeOffset.UtcNow);
+        androidCopy.Position = 0;
+        using var backup = DiaryStore.PrepareAndroidBackup(androidCopy, directory);
+        var restoredPhone = new DiaryStore(Path.Combine(directory, "water-android-copy.sqlite"));
+        restoredPhone.RestoreAndroidBackup(backup, directory, null);
+        Equal(1375L, restoredPhone.ReadWaterDay(day).Millilitres, "Android restores the exact daily water amount from backup");
+        Check(restoredPhone.HasReviewedSharedFile(corrected.Fingerprint), "The Android backup preserves the completed water review");
+
+        var foodOnly = ReadLocked(Protect(phone.ReadDiaryTransfer(day, day), DiaryTransferSource.Android, passphrase))
+            .Unlock(DiaryTransferSource.Android, passphrase);
+        Equal(0, foodOnly.Water.Length, "Older food-only files carry no water values");
+        importer.Apply(foodOnly, Ids(foodOnly));
+        Equal(1375L, DiaryWaterStorage.ReadDay(windows, null, date), "A food-only transfer leaves the Windows amount intact");
+
+        phone.DeleteWater(total);
+        var cleared = phone.ReadDiaryTransfer(day, day, includeDailyDetails: true);
+        Equal(new DiaryTransferWater(day, 0), cleared.Water.Single(), "Deleting the last water amount publishes an explicit zero");
+        importer.Preview(cleared, out var clearedReview);
+        importer.Apply(cleared, Ids(cleared), includeWater: true, waterChoices: Choose(clearedReview, true));
+        Equal(0L, DiaryWaterStorage.ReadDay(windows, null, date), "Windows applies an explicit zero instead of treating it as missing");
+        var previousDay = day.AddDays(-1);
+        phone.DeleteWater(phone.ReadWaterDay(previousDay).Entries.Single());
+        Equal(new DiaryTransferWater(previousDay, 0), phone.ReadDiaryTransfer(previousDay, previousDay, includeDailyDetails: true).Water.Single(),
+            "Removing the last locally logged drink also records an explicit zero");
+
+        static IReadOnlyDictionary<DateOnly, WaterDiaryChoice> Choose(IEnumerable<WaterDiaryChange> changes, bool useIncoming) =>
+            changes.ToDictionary(change => change.Day, change => new WaterDiaryChoice(change, useIncoming));
+    }
+
+    private static void CheckNoteExchange(string directory)
+    {
+        const string passphrase = "Diary note transfer test passphrase";
+        var day = new DateOnly(2026, 12, 12);
+        string key = ReportRange.Key(day);
+        const string original = "Morning ☀\n\n  Lunch notes\nDinner";
+        const string windowsEdit = "Windows revision\nSecond line";
+        var phone = new DiaryStore(Path.Combine(directory, "notes-android.sqlite"));
+        phone.SaveDiaryNote(day, original.Replace("\n", "\r\n", StringComparison.Ordinal));
+        phone.SaveDiaryNote(day.AddDays(-1), "Outside the date range");
+        phone.SaveDiaryNote(day.AddDays(1), "");
+        Equal(0, phone.ReadDiaryTransfer(day.AddDays(1), day.AddDays(1), includeDailyDetails: true).Notes.Length,
+            "Saving a blank untouched note does not advertise a deletion");
+
+        string path = Path.Combine(directory, "notes-windows.sqlite");
+        using var windows = Open(path);
+        CreateWindowsTables(windows);
+        AndroidDiaryImport.CreateTable(windows);
+        var importer = new AndroidDiaryImport(path);
+
+        var outgoing = FromPhone();
+        var received = outgoing.Unlock(DiaryTransferSource.Android, passphrase);
+        Equal(0, received.Entries.Length + received.Water.Length, "A note-only file is valid");
+        Equal(new DiaryTransferNote(day, original), received.Notes.Single(), "Notes keep indentation and line breaks within the selected dates");
+        Throws<InvalidDataException>(() => Protect(received with { Notes = [received.Notes[0], received.Notes[0]] },
+            DiaryTransferSource.Android, passphrase), "A file cannot contain two notes for the same date");
+        Throws<InvalidDataException>(() => Protect(received with { Notes = [new(day, new string('a', DiaryNoteTransfer.MaxLength + 1))] },
+            DiaryTransferSource.Android, passphrase), "A note larger than the editor limit is rejected");
+        importer.Preview(received, out _, out var preview, outgoing.Fingerprint);
+        Equal(new DiaryNoteChange(day, null, original), preview.Single(), "Windows previews a previously unused note");
+        importer.Apply(received, Ids(received), sharedFileFingerprint: outgoing.Fingerprint);
+        Check(!importer.HasReviewedSharedFile(outgoing.Fingerprint), "Skipping notes leaves the file available for review");
+        WriteWindows("Unrelated Windows draft");
+        Throws<AndroidDiaryReviewRequiredException>(() => importer.Apply(received, Ids(received), includeNotes: true,
+            noteChoices: Choose(preview, true)), "An intervening desktop edit requires a new decision");
+        importer.Preview(received, out _, out preview, outgoing.Fingerprint);
+        Equal(1, importer.Apply(received, Ids(received), sharedFileFingerprint: outgoing.Fingerprint,
+            includeNotes: true, noteChoices: Choose(preview, true)).NotesUpdated, "Windows applies the selected Android note");
+        Equal(original, DiaryNoteStorage.ReadDay(windows, null, key), "Windows stores the exact Android note");
+        Check(importer.HasReviewedSharedFile(outgoing.Fingerprint), "Windows remembers a completed note review");
+        importer.Preview(received, out _, out preview, outgoing.Fingerprint);
+        Equal(0, preview.Length, "Reopening the same content needs no new choice");
+
+        WriteWindows(windowsEdit.Replace("\n", "\r\n", StringComparison.Ordinal));
+        var fromWindows = FromWindows();
+        using var windowsFile = WindowsBackup.FromDiaryTransfer(fromWindows.Unlock(DiaryTransferSource.Windows, passphrase));
+        Equal<DateOnly?>(day, windowsFile.FirstDay, "Android shows the date for a note-only file");
+        var androidPreview = phone.PreviewImport(windowsFile, fromWindows.Fingerprint).NoteChanges;
+        Equal(new DiaryNoteChange(day, original, windowsEdit), androidPreview.Single(), "Android compares the local and incoming text");
+        phone.SaveDiaryNote(day, original + "\nLocal edit");
+        Throws<DiaryReviewRequiredException>(() => phone.Import(windowsFile, useTargets: false, sections: WindowsImportSections.Notes,
+            noteChoices: Choose(androidPreview, true)), "An intervening Android edit requires a new decision");
+        androidPreview = phone.PreviewImport(windowsFile, fromWindows.Fingerprint).NoteChanges;
+        Equal(1, phone.Import(windowsFile, useTargets: false, sections: WindowsImportSections.Notes,
+            sharedFileFingerprint: fromWindows.Fingerprint, noteChoices: Choose(androidPreview, true)).NotesUpdated,
+            "Android applies the selected Windows edit");
+        Equal(windowsEdit, FromPhone().Unlock(DiaryTransferSource.Android, passphrase).Notes.Single().Text, "The edited text makes a complete round trip");
+        Equal(0, phone.PreviewImport(windowsFile).NoteChanges.Count, "Line-ending differences do not create repeated conflicts");
+        Check(phone.HasReviewedSharedFile(fromWindows.Fingerprint), "Android remembers the completed review");
+
+        using var backupStream = new MemoryStream();
+        phone.ExportBackup(backupStream, directory, DateTimeOffset.UtcNow);
+        var restored = Restore(backupStream, "notes-restored.sqlite");
+        Equal(windowsEdit, restored.ReadDiaryTransfer(day, day, includeDailyDetails: true).Notes.Single().Text,
+            "An Android backup restores the multiline note");
+        Check(restored.HasReviewedSharedFile(fromWindows.Fingerprint), "An Android backup restores its matching review history");
+
+        var oldFile = ReadLocked(Protect(new AndroidDiaryFile(day, day, []) { Water = [new(day, 500)] },
+            DiaryTransferSource.Windows, passphrase));
+        using var older = WindowsBackup.FromDiaryTransfer(oldFile.Unlock(DiaryTransferSource.Windows, passphrase));
+        Equal(0, phone.PreviewImport(older).NoteChanges.Count, "An older water export carries no note changes");
+        phone.Import(older, useTargets: false);
+        Equal(windowsEdit, FromPhone().Unlock(DiaryTransferSource.Android, passphrase).Notes.Single().Text, "Older exports preserve the note");
+
+        phone.SaveDiaryNote(day, " ");
+        var cleared = FromPhone().Unlock(DiaryTransferSource.Android, passphrase);
+        Equal(new DiaryTransferNote(day, ""), cleared.Notes.Single(), "Clearing on Android publishes an explicit empty note");
+        importer.Preview(cleared, out _, out var clearReview);
+        importer.Apply(cleared, Ids(cleared), includeNotes: true, noteChoices: Choose(clearReview, true));
+        Equal("", DiaryNoteStorage.ReadDay(windows, null, key), "Windows applies the reviewed clearing");
+        string windowsBackup = Path.Combine(directory, "notes-windows-backup.sqlite");
+        using (var snapshot = Open(windowsBackup)) windows.BackupDatabase(snapshot);
+        Equal(new DiaryTransferNote(day, ""), new AndroidDiaryImport(windowsBackup).ReadForExport(day, day).Notes.Single(),
+            "Windows backups preserve explicit clears");
+
+        phone.SaveDiaryNote(day, "New Android note");
+        var windowsClear = FromWindows();
+        using var deleted = WindowsBackup.FromDiaryTransfer(windowsClear.Unlock(DiaryTransferSource.Windows, passphrase));
+        var clearOnPhone = phone.PreviewImport(deleted).NoteChanges;
+        phone.Import(deleted, useTargets: false, sections: WindowsImportSections.Notes, sharedFileFingerprint: windowsClear.Fingerprint,
+            noteChoices: Choose(clearOnPhone, true));
+        Equal("", FromPhone().Unlock(DiaryTransferSource.Android, passphrase).Notes.Single().Text, "Android applies an explicit clear from Windows");
+        using var deletedBackup = new MemoryStream();
+        phone.ExportBackup(deletedBackup, directory, DateTimeOffset.UtcNow);
+        Equal("", Restore(deletedBackup, "notes-cleared-restored.sqlite").ReadDiaryTransfer(day, day, includeDailyDetails: true).Notes.Single().Text,
+            "Android backups preserve explicit clears");
+
+        EncryptedDiaryFile.LockedDiary FromPhone() =>
+            ReadLocked(Protect(phone.ReadDiaryTransfer(day, day, includeDailyDetails: true), DiaryTransferSource.Android, passphrase));
+
+        EncryptedDiaryFile.LockedDiary FromWindows() =>
+            ReadLocked(Protect(importer.ReadForExport(day, day), DiaryTransferSource.Windows, passphrase));
+
+        void WriteWindows(string text)
+        {
+            using var transaction = windows.BeginTransaction();
+            DiaryNoteStorage.WriteDay(transaction, key, text);
+            transaction.Commit();
+        }
+
+        DiaryStore Restore(Stream archive, string name)
+        {
+            archive.Position = 0;
+            using var backup = DiaryStore.PrepareAndroidBackup(archive, directory);
+            var copy = new DiaryStore(Path.Combine(directory, name));
+            copy.RestoreAndroidBackup(backup, directory, null);
+            return copy;
+        }
+
+        static IReadOnlyDictionary<DateOnly, DiaryNoteChoice> Choose(IEnumerable<DiaryNoteChange> changes, bool useIncoming) =>
+            changes.ToDictionary(change => change.Day, change => new DiaryNoteChoice(change, useIncoming));
+    }
+
+    private static EncryptedDiaryFile.LockedDiary ReadLocked(byte[] contents)
+    {
+        using var input = new MemoryStream(contents);
+        return EncryptedDiaryFile.ReadLocked(input);
+    }
+
+    private static string FingerprintFromProvider(byte[] contents)
+    {
+        using var input = new ProviderDiaryStream(contents);
+        return EncryptedDiaryFile.ReadFingerprint(input);
+    }
+
+    private sealed class ProviderDiaryStream(byte[] contents) : MemoryStream(contents, writable: false)
+    {
+        public override bool CanSeek => false;
+        public override long Length => throw new NotSupportedException();
+        public override int Read(Span<byte> buffer) => base.Read(buffer[..Math.Min(buffer.Length, 11)]);
+    }
+
+    private static byte[] Protect(AndroidDiaryFile file, DiaryTransferSource source, string passphrase)
+    {
+        using var output = new MemoryStream();
+        EncryptedDiaryFile.Write(output, file, source, passphrase);
+        return output.ToArray();
+    }
+
+    private static AndroidDiaryFile Unlock(byte[] contents, DiaryTransferSource source, string passphrase)
+    {
+        using var input = new MemoryStream(contents);
+        return EncryptedDiaryFile.Read(input, source, passphrase);
+    }
+
+    private static HashSet<Guid> Ids(AndroidDiaryFile file) => file.Entries.Select(food => food.Id).ToHashSet();
 
     private static void CreateWindowsTables(SqliteConnection windows) => Execute(windows, """
         CREATE TABLE settings (key TEXT PRIMARY KEY, value REAL);

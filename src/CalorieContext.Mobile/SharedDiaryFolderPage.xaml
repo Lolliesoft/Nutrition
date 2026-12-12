@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.SharedDiaryFolderPage"
+             Title="Shared diary folder">
+    <ScrollView>
+        <VerticalStackLayout Padding="20,14,20,18" Spacing="14">
+            <Label Text="Choose a folder you can open on both Android and Windows." />
+            <Border Padding="16" StrokeShape="RoundRectangle 16"
+                    Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Folder" Style="{StaticResource Caption}" />
+                    <Label x:Name="FolderName" AutomationId="SharedDiaryFolderName" FontSize="19"
+                           FontAttributes="Bold" LineBreakMode="WordWrap" />
+                    <Button x:Name="ChooseFolder" Text="Choose folder" AutomationId="ChooseSharedDiaryFolder"
+                            Style="{StaticResource SecondaryButton}" Clicked="ChooseClicked" />
+                </VerticalStackLayout>
+            </Border>
+            <Button x:Name="SendDiary" Text="Send diary" AutomationId="SendSharedDiary" Clicked="SendClicked" />
+            <Button x:Name="CheckUpdates" Text="Check for updates" AutomationId="CheckSharedDiary"
+                    Style="{StaticResource SecondaryButton}" Clicked="CheckClicked" />
+            <ActivityIndicator x:Name="Progress" IsVisible="False" />
+            <Label x:Name="Status" AutomationId="SharedDiaryStatus" Style="{StaticResource Caption}" IsVisible="False" />
+            <Border Padding="16" StrokeShape="RoundRectangle 16"
+                    Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Last sent" Style="{StaticResource Caption}" />
+                    <Label x:Name="LastSent" AutomationId="SharedDiaryLastSent" />
+                    <Label Text="Last imported" Style="{StaticResource Caption}" />
+                    <Label x:Name="LastImported" AutomationId="SharedDiaryLastImported" />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

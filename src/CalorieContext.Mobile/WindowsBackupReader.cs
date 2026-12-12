@@ -7,7 +7,11 @@ using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
-internal sealed record BackupEntry(string Fingerprint, DiaryEntry Entry, Guid? TransferId = null);
+internal sealed record BackupEntry(string Fingerprint, DiaryEntry Entry, Guid? TransferId = null)
+{
+    internal string? Origin { get; init; } = Fingerprint;
+    internal string? PriorWindowsOrigin { get; init; }
+}
 internal sealed record BackupRecord<T>(string Fingerprint, T Record);
 internal sealed record WindowsDiaryChange(Guid TransferId, DiaryEntry Android, DiaryEntry Windows);
 internal sealed record WindowsDiaryChoice(WindowsDiaryChange Change, bool UseWindows);
@@ -21,9 +25,38 @@ internal sealed class WindowsBackup(IReadOnlyList<BackupEntry> entries, DiaryTar
     internal IReadOnlyList<BackupRecord<HealthLabResult>> Labs { get; init; } = [];
     internal IReadOnlyList<BackupRecord<MedicationChange>> MedicationNotes { get; init; } = [];
     internal IReadOnlyList<BackupRecord<HealthDocument>> Documents { get; init; } = [];
+    internal IReadOnlyList<DiaryTransferWater> Water { get; init; } = [];
+    internal IReadOnlyList<DiaryTransferNote> Notes { get; init; } = [];
     internal DirectoryInfo? DocumentWorkspace { get; init; }
-    internal DateOnly? FirstDay => Entries.Count == 0 ? null : Entries[0].Entry.Day;
-    internal DateOnly? LastDay => Entries.Count == 0 ? null : Entries[^1].Entry.Day;
+    internal DateOnly? FirstDay => DetailDays.Append(Entries.FirstOrDefault()?.Entry.Day).Min();
+    internal DateOnly? LastDay => DetailDays.Append(Entries.LastOrDefault()?.Entry.Day).Max();
+    private IEnumerable<DateOnly?> DetailDays => Water.Select(item => (DateOnly?)item.Day).Concat(Notes.Select(note => (DateOnly?)note.Day));
+
+    internal static WindowsBackup FromDiaryTransfer(AndroidDiaryFile diary) =>
+        new(diary.Entries.OrderBy(food => food.Day).Select(ToBackupEntry).ToArray(), default) { Water = diary.Water, Notes = diary.Notes };
+
+    private static BackupEntry ToBackupEntry(AndroidDiaryFood food)
+    {
+        var value = food.Nutrition;
+        var nutrition = new Nutrition(value.Calories, value.Protein, value.Carbs, value.Fat)
+        {
+            Details = new NutritionDetails(value.SaturatedFat, value.Additional.TransFat, value.Cholesterol, value.Sodium,
+                value.Fiber, value.TotalSugars, value.AddedSugars, value.Additional.VitaminD, value.Calcium,
+                value.Additional.Iron, value.Potassium, value.Phosphorus, value.Additional.Magnesium,
+                value.Additional.Zinc, value.Additional.Selenium)
+        };
+        bool grams = food.Serving == "g";
+        var entry = new DiaryEntry(0, food.Day, food.Meal, food.Name, grams ? food.Quantity : null, null, nutrition)
+        {
+            Serving = grams ? null : food.Serving, Quantity = grams ? null : food.Quantity
+        };
+        string? origin = food.WindowsOrigin?.ToUpperInvariant();
+        return new(origin ?? food.SnapshotFingerprint(), entry, food.Id)
+        {
+            Origin = origin, PriorWindowsOrigin = origin
+        };
+    }
+
 
     internal SqliteConnection OpenDocumentSource() => WindowsBackupReader.OpenSnapshot(
         Path.Combine(DocumentWorkspace!.FullName, WindowsBackupReader.DatabaseName));
@@ -39,7 +72,9 @@ internal sealed class WindowsBackup(IReadOnlyList<BackupEntry> entries, DiaryTar
 internal enum WindowsImportSections
 {
     Diary = 1, Labs = 2, MedicationNotes = 4, Documents = 8,
-    All = Diary | Labs | MedicationNotes | Documents
+    Water = 16,
+    Notes = 32,
+    All = Diary | Labs | MedicationNotes | Documents | Water | Notes
 }
 
 internal readonly record struct ImportCounts(int Added, int Skipped)
@@ -50,6 +85,9 @@ internal readonly record struct ImportCounts(int Added, int Skipped)
 internal sealed record ImportPreview(int NewEntries, int AlreadyImported, DiaryTargets CurrentTargets)
 {
     internal IReadOnlyList<WindowsDiaryChange> DiaryChanges { get; init; } = [];
+    internal IReadOnlyList<WaterDiaryChange> WaterChanges { get; init; } = [];
+    internal IReadOnlyList<DiaryNoteChange> NoteChanges { get; init; } = [];
+    internal int EntriesToLink { get; init; }
     internal ImportCounts Labs { get; init; }
     internal ImportCounts MedicationNotes { get; init; }
     internal ImportCounts Documents { get; init; }
@@ -57,10 +95,17 @@ internal sealed record ImportPreview(int NewEntries, int AlreadyImported, DiaryT
 
 internal sealed record ImportResult(int AddedEntries, int AlreadyImported, bool AppliedTargets, DateOnly? LatestAddedDay)
 {
+    internal int LinkedEntries { get; init; }
     internal int UpdatedEntries { get; init; }
     internal int KeptAndroid { get; init; }
     internal DateOnly? LatestUpdatedDay { get; init; }
-    internal DateOnly? LatestDiaryDay => new[] { LatestAddedDay, LatestUpdatedDay }.Max();
+    internal int WaterUpdated { get; init; }
+    internal int WaterKept { get; init; }
+    internal DateOnly? LatestWaterDay { get; init; }
+    internal int NotesUpdated { get; init; }
+    internal int NotesKept { get; init; }
+    internal DateOnly? LatestNoteDay { get; init; }
+    internal DateOnly? LatestDiaryDay => new[] { LatestAddedDay, LatestUpdatedDay, LatestWaterDay, LatestNoteDay }.Max();
     internal ImportCounts Labs { get; init; }
     internal ImportCounts MedicationNotes { get; init; }
     internal ImportCounts Documents { get; init; }
@@ -163,12 +208,13 @@ internal static class WindowsBackupReader
         var fields = ReadColumns(command, "entries");
         var linkFields = hasImportLedger ? ReadColumns(command, "android_diary_imports") : [];
         bool hasLinks = linkFields.Contains("entry_id") && linkFields.Contains("transfer_id");
+        bool hasExportOrigins = hasLinks && linkFields.Contains("export_origin");
         string[] optionalNutrition = ["satfat", "cholesterol", "sodium", "fiber", "sugar", "added_sugars", "calcium",
             "potassium", "phosphorus", "additional_nutrients"];
         string projection = string.Join(", ", optionalNutrition.Select(name => fields.Contains(name) ? $"e.{name}" : "NULL"));
         command.CommandText = $"""
             SELECT e.id, e.day, e.meal, e.name, e.serving, e.quantity, e.calories, e.protein, e.carbs, e.fat,
-                   {projection}, {(hasLinks ? "link.transfer_id" : "NULL")}
+                   {projection}, {(hasLinks ? "link.transfer_id" : "NULL")}, {(hasExportOrigins ? "link.export_origin" : "NULL")}
             FROM main.entries AS e
             {(hasLinks ? "LEFT JOIN main.android_diary_imports AS link ON e.id = link.entry_id" : "")}
             ORDER BY e.day, e.id;
@@ -213,7 +259,11 @@ internal static class WindowsBackupReader
                 };
                 var key = new DiaryEntryKey(day, entry.Meal, entry.Name, serving, quantity,
                     nutrition.Calories, nutrition.Protein, nutrition.Carbs, nutrition.Fat);
-                entries.Add(new BackupEntry(key.WindowsFingerprint(rows.GetInt64(0)), entry, transferId));
+                string? exportOrigin = rows.IsDBNull(21) ? null : rows.GetString(21);
+                if (exportOrigin is not null && (!transferId.HasValue || !AndroidDiaryFile.IsWindowsFingerprint(exportOrigin)))
+                    throw new InvalidDataException("The Windows backup has an invalid diary origin.");
+                entries.Add(new BackupEntry(key.WindowsFingerprint(rows.GetInt64(0)), entry, transferId)
+                    { PriorWindowsOrigin = exportOrigin?.ToUpperInvariant() });
             }
         }
         return entries;

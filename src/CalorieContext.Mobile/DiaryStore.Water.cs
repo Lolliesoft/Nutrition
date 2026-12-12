@@ -1,3 +1,4 @@
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
@@ -6,6 +7,8 @@ internal sealed partial class DiaryStore
 {
     private const string WaterTable = "water_entries";
     private const string WaterColumns = "id, day, millilitres, minute_added";
+    private const string WaterTransferTable = "water_daily_totals";
+    private const string WaterTransferColumns = "day, millilitres";
     private const string WaterGoalKey = "water_goal_ml";
 
     private static void CreateWaterTable(SqliteCommand command)
@@ -20,6 +23,18 @@ internal sealed partial class DiaryStore
                     AND minute_added BETWEEN 0 AND 1439)
             );
             CREATE INDEX water_entries_day ON {WaterTable} (day);
+            """;
+        command.ExecuteNonQuery();
+    }
+
+    private static void CreateWaterTransferTable(SqliteCommand command)
+    {
+        command.CommandText = $"""
+            CREATE TABLE IF NOT EXISTS {WaterTransferTable} (
+                day TEXT NOT NULL PRIMARY KEY,
+                millilitres INTEGER NOT NULL CHECK (typeof(millilitres) = 'integer'
+                    AND millilitres BETWEEN 0 AND {WaterDiaryTransfer.MaxMillilitres})
+            );
             """;
         command.ExecuteNonQuery();
     }
@@ -49,24 +64,61 @@ internal sealed partial class DiaryStore
                 entries.Add(new WaterEntry(reader.GetInt64(0), day, amount, minute));
             }
         }
+        command.CommandText = $"SELECT millilitres FROM {WaterTransferTable} WHERE day = $day;";
+        if (command.ExecuteScalar() is long fromWindows && fromWindows > 0)
+            entries.Insert(0, new WaterEntry(0, day, fromWindows, null));
         return new WaterDay(entries, ReadWaterGoal(db, transaction));
     }
 
     private static IReadOnlyList<WaterDayTotal> ReadWeekWater(SqliteConnection db, SqliteTransaction transaction,
+        DateOnly first, DateOnly last) =>
+        ReadWaterTransfer(db, transaction, first, last).Where(day => day.Millilitres > 0)
+            .Select(day => new WaterDayTotal(day.Day, day.Millilitres)).ToArray();
+
+    private static DiaryTransferWater[] ReadWaterTransfer(SqliteConnection db, SqliteTransaction transaction,
         DateOnly first, DateOnly last)
     {
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = $"""
-            SELECT day, SUM(millilitres) FROM {WaterTable}
-            WHERE day BETWEEN $first AND $last GROUP BY day ORDER BY day;
+            SELECT day, SUM(millilitres) FROM (
+                SELECT day, millilitres FROM {WaterTable} WHERE day BETWEEN $first AND $last
+                UNION ALL
+                SELECT day, millilitres FROM {WaterTransferTable} WHERE day BETWEEN $first AND $last
+            )
+            GROUP BY day ORDER BY day;
             """;
         BindDateRange(command, first, last);
         using var reader = command.ExecuteReader();
-        var totals = new List<WaterDayTotal>();
+        var totals = new List<DiaryTransferWater>();
         while (reader.Read())
-            totals.Add(new WaterDayTotal(ReadDayKey(reader.GetString(0)), reader.GetInt64(1)));
-        return totals;
+            totals.Add(new(ReadDayKey(reader.GetString(0)), reader.GetInt64(1)));
+        return totals.ToArray();
+    }
+
+    private static WaterDiaryChange[] PlanWaterImport(SqliteConnection db, SqliteTransaction transaction,
+        IReadOnlyList<DiaryTransferWater> incoming)
+    {
+        if (incoming.Count == 0)
+            return [];
+        var local = ReadWaterTransfer(db, transaction, incoming.Min(row => row.Day), incoming.Max(row => row.Day))
+            .ToDictionary(row => row.Day, row => row.Millilitres);
+        return WaterDiaryTransfer.Compare(incoming, local);
+    }
+
+    private static void ReplaceWaterTotal(SqliteConnection db, SqliteTransaction transaction, WaterDiaryChange change)
+    {
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        command.Parameters.AddWithValue("$day", DayKey(change.Day));
+        command.CommandText = $"DELETE FROM {WaterTable} WHERE day = $day;";
+        command.ExecuteNonQuery();
+        command.CommandText = $"""
+            INSERT INTO {WaterTransferTable} (day, millilitres) VALUES ($day, $amount)
+            ON CONFLICT (day) DO UPDATE SET millilitres = excluded.millilitres;
+            """;
+        command.Parameters.AddWithValue("$amount", change.IncomingMillilitres);
+        command.ExecuteNonQuery();
     }
 
     private static int? ReadWaterGoal(SqliteConnection db, SqliteTransaction? transaction = null)
@@ -85,31 +137,77 @@ internal sealed partial class DiaryStore
 
     internal void SaveWater(WaterEntry entry)
     {
+        if (entry.IsDailyTotal)
+        {
+            if (!WaterDiaryTransfer.IsValidTotal(entry.Millilitres) || entry.Id != 0)
+                throw new ArgumentOutOfRangeException(nameof(entry));
+            EditWaterTransferTotal(entry.Day, entry.Millilitres);
+            return;
+        }
+
         if (!WaterEntry.IsValidAmount(entry.Millilitres) || entry.MinuteAdded is < 0 or >= 1440 || entry.Id < 0)
             throw new ArgumentOutOfRangeException(nameof(entry));
         using var db = Open();
+        using var transaction = db.BeginTransaction();
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = entry.Id == 0
             ? $"INSERT INTO {WaterTable} (day, millilitres, minute_added) VALUES ($day, $amount, $minute);"
             : $"UPDATE {WaterTable} SET millilitres = $amount WHERE id = $id AND day = $day;";
         if (entry.Id == 0)
-            command.Parameters.AddWithValue("$minute", entry.MinuteAdded);
+            command.Parameters.AddWithValue("$minute", entry.MinuteAdded!.Value);
         else
             command.Parameters.AddWithValue("$id", entry.Id);
         command.Parameters.AddWithValue("$day", DayKey(entry.Day));
         command.Parameters.AddWithValue("$amount", entry.Millilitres);
         if (command.ExecuteNonQuery() == 0)
             throw new InvalidOperationException("This water entry is no longer available.");
+        ValidateWaterTotal(db, transaction, entry.Day);
+        transaction.Commit();
     }
 
     internal void DeleteWater(WaterEntry entry)
     {
+        if (entry.IsDailyTotal)
+        {
+            EditWaterTransferTotal(entry.Day, 0);
+            return;
+        }
         using var db = Open();
+        using var transaction = db.BeginTransaction();
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = $"DELETE FROM {WaterTable} WHERE id = $id AND day = $day;";
         command.Parameters.AddWithValue("$id", entry.Id);
         command.Parameters.AddWithValue("$day", DayKey(entry.Day));
         if (command.ExecuteNonQuery() == 0)
             throw new InvalidOperationException("This water entry is no longer available.");
+        // Keep an explicit zero available for exchange if the last log for the day was removed.
+        command.CommandText = $"INSERT INTO {WaterTransferTable} (day, millilitres) VALUES ($day, 0) ON CONFLICT (day) DO NOTHING;";
+        command.Parameters.RemoveAt("$id");
+        command.ExecuteNonQuery();
+        transaction.Commit();
+    }
+
+    private void EditWaterTransferTotal(DateOnly day, long millilitres)
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"UPDATE {WaterTransferTable} SET millilitres = $amount WHERE day = $day AND millilitres > 0;";
+        command.Parameters.AddWithValue("$amount", millilitres);
+        command.Parameters.AddWithValue("$day", DayKey(day));
+        if (command.ExecuteNonQuery() == 0)
+            throw new InvalidOperationException("This water entry is no longer available.");
+        ValidateWaterTotal(db, transaction, day);
+        transaction.Commit();
+    }
+
+    private static void ValidateWaterTotal(SqliteConnection db, SqliteTransaction transaction, DateOnly day)
+    {
+        long amount = ReadWaterTransfer(db, transaction, day, day).Single().Millilitres;
+        if (!WaterDiaryTransfer.IsValidTotal(amount))
+            throw new InvalidOperationException("The daily water total is too large.");
     }
 }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
@@ -93,12 +94,14 @@ public partial class WaterPage : ContentPage
         {
             await EditAsync(async () =>
             {
-                string? text = await PromptAmountAsync("Edit water entry", AmountHelp, entry.Millilitres);
+                string help = entry.IsDailyTotal ? "Enter the daily amount from Windows in mL." : AmountHelp;
+                string? text = await PromptAmountAsync("Edit water entry", help, entry.Millilitres, entry.IsDailyTotal ? 12 : 4);
                 if (text is null)
                     return;
-                if (!TryReadAmount(text, out int amount))
+                if (!long.TryParse(text, NumberStyles.Integer, CultureInfo.CurrentCulture, out long amount) ||
+                    !(entry.IsDailyTotal ? WaterDiaryTransfer.IsValidTotal(amount) : WaterEntry.IsValidAmount(amount)))
                 {
-                    ShowStatus(AmountHelp);
+                    ShowStatus(help);
                     return;
                 }
                 await Task.Run(() => diary.SaveWater(entry with { Millilitres = amount }));
@@ -144,8 +147,8 @@ public partial class WaterPage : ContentPage
         });
     }
 
-    private Task<string> PromptAmountAsync(string title, string message, int? amount) =>
-        DisplayPromptAsync(title, message, "Save", "Cancel", "mL", maxLength: 4, keyboard: Keyboard.Numeric,
+    private Task<string> PromptAmountAsync(string title, string message, long? amount, int maxLength = 4) =>
+        DisplayPromptAsync(title, message, "Save", "Cancel", "mL", maxLength: maxLength, keyboard: Keyboard.Numeric,
             initialValue: amount?.ToString(CultureInfo.CurrentCulture));
 
     private async Task EditAsync(Func<Task> edit)

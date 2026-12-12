@@ -1,0 +1,40 @@
+<Window x:Class="NutritionDiary.Wpf.SharedDiaryFolderWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NutritionDiary.Wpf" x:ClassModifier="internal"
+        Title="CalorieContext — Shared diary folder" Style="{StaticResource AppWindow}"
+        Width="570" MinWidth="470" SizeToContent="Height" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="20">
+        <TextBlock Text="Shared diary folder" FontSize="24" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1" />
+        <TextBlock Text="Choose a folder you can open on both Android and Windows." TextWrapping="Wrap" Margin="0,6,0,14" />
+        <Border Style="{StaticResource Panel}" Padding="12">
+            <StackPanel>
+                <TextBlock Text="Folder" FontWeight="SemiBold" />
+                <TextBlock x:Name="FolderName" TextWrapping="Wrap" Margin="0,5,0,8" />
+                <Button x:Name="ChooseButton" Content="_Choose folder…" HorizontalAlignment="Left" Click="Choose_Click" />
+            </StackPanel>
+        </Border>
+        <WrapPanel Margin="0,12,0,0">
+            <Button x:Name="SendButton" Content="_Send diary…" Style="{StaticResource Primary}" Click="Send_Click" />
+            <Button x:Name="CheckButton" Content="Check for _updates" Click="Check_Click" />
+        </WrapPanel>
+        <local:LiveStatusText x:Name="Status" TextWrapping="Wrap" Margin="0,8,0,10" />
+        <Border Style="{StaticResource Panel}" Padding="12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="110" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Last sent" Foreground="{DynamicResource MutedText}" Margin="0,0,8,5" />
+                <TextBlock x:Name="LastSent" Grid.Column="1" Margin="0,0,0,5" />
+                <TextBlock Grid.Row="1" Text="Last imported" Foreground="{DynamicResource MutedText}" Margin="0,0,8,0" />
+                <TextBlock x:Name="LastImported" Grid.Row="1" Grid.Column="1" />
+            </Grid>
+        </Border>
+        <Button Content="_Close" IsCancel="True" MinWidth="72" HorizontalAlignment="Right" Margin="0,12,0,0" />
+    </StackPanel>
+</Window>

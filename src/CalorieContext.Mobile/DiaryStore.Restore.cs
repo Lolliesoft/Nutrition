@@ -52,6 +52,7 @@ internal sealed partial class DiaryStore
         ("weight_checkins", "day, amount, unit"),
         ("activity_checkins", "id, day, name, minutes"),
         (WaterTable, WaterColumns),
+        (WaterTransferTable, WaterTransferColumns),
         (OffProductTable, ProductColumns),
         (CustomFoodTable, CustomFoodColumns),
         (FavoriteFoodTable, FavoriteFoodColumns),
@@ -60,6 +61,7 @@ internal sealed partial class DiaryStore
         (RecipeTable, RecipeColumns),
         (IngredientTable, IngredientColumns),
         (NotesTable, NoteColumns),
+        (NoteClearsTable, "day"),
         (MedicationTable, MedicationColumns),
         (MedicationLogTable, MedicationLogColumns),
         (HealthEventTable, HealthEventColumns),
@@ -71,6 +73,8 @@ internal sealed partial class DiaryStore
 
     private static IEnumerable<(string Name, string Columns)> BackupSourceTables(long version) =>
         BackupTables.Where(table => (table.Name != WaterTable || version >= WaterSchemaVersion)
+            && (table.Name != WaterTransferTable || version >= WaterTransferSchemaVersion)
+            && (table.Name != NoteClearsTable || version >= NoteTransferSchemaVersion)
             && (table.Name != OffProductTable || version >= ProductSourceSchemaVersion)
             && (table.Name is not (CustomFoodTable or FavoriteFoodTable or FastingTable or AdvisorCareTable)
                 || version >= FoodLibrarySchemaVersion)
@@ -170,10 +174,10 @@ internal sealed partial class DiaryStore
 
         var targets = DiaryTargets.Read(source);
         var bodyProfile = ReadBodySettings(source);
-        var water = version >= WaterSchemaVersion ? ReadBackupWater(command) : default;
+        var water = version >= WaterSchemaVersion ? ReadBackupWater(command, version >= WaterTransferSchemaVersion) : default;
         long openFoodFactsLabels = version >= ProductSourceSchemaVersion ? ReadBackupFoodFacts(command) : 0;
         long recipes = version >= RecipeSchemaVersion ? ReadRecipes(command).Count : 0;
-        var journal = version >= JournalSchemaVersion ? ReadBackupJournal(command) : default;
+        var journal = version >= JournalSchemaVersion ? ReadBackupJournal(command, version >= NoteTransferSchemaVersion) : default;
         int healthEvents = version >= HealthScheduleSchemaVersion ? ReadHealthEvents(command).Count : 0;
         int labResults = version >= HealthRecordsSchemaVersion
             ? ReadLabResults(command, hasMetadata: version >= WindowsHealthImportSchemaVersion).Count : 0;
@@ -202,7 +206,7 @@ internal sealed partial class DiaryStore
             healthEvents, labResults, problemFoods, medicationChanges, healthDocuments, bodyProfile != new BodyProfile()));
     }
 
-    private static (long Notes, long Saved, long Logs, DateOnly? LastDay) ReadBackupJournal(SqliteCommand command)
+    private static (long Notes, long Saved, long Logs, DateOnly? LastDay) ReadBackupJournal(SqliteCommand command, bool hasNoteClears)
     {
         command.CommandText = $"SELECT {NoteColumns} FROM main.{NotesTable};";
         using (var notes = command.ExecuteReader())
@@ -214,6 +218,18 @@ internal sealed partial class DiaryStore
                     throw new InvalidDataException("The backup contains an unreadable diary note.");
                 ReadDayKey(day);
             }
+        }
+        if (hasNoteClears)
+        {
+            command.CommandText = $"""
+                SELECT 1 FROM main.{NoteClearsTable} AS cleared
+                WHERE typeof(cleared.day) <> 'text' OR cleared.day NOT BETWEEN '0001-01-01' AND '9999-12-31'
+                    OR date(cleared.day, '+0 days') IS NOT cleared.day
+                    OR EXISTS (SELECT 1 FROM main.{NotesTable} AS note WHERE note.day = cleared.day)
+                LIMIT 1;
+                """;
+            if (command.ExecuteScalar() is not null)
+                throw new InvalidDataException("The backup contains an unreadable cleared diary note.");
         }
         command.CommandText = $"""
             SELECT {MedicationColumns}, NULL, NULL, NULL, 0 FROM main.{MedicationTable}
@@ -301,7 +317,7 @@ internal sealed partial class DiaryStore
         }
     }
 
-    private static (long Count, DateOnly? LastDay) ReadBackupWater(SqliteCommand command)
+    private static (long Count, DateOnly? LastDay) ReadBackupWater(SqliteCommand command, bool includesDailyTotals)
     {
         command.CommandText = $"""
             SELECT 1 FROM main.{WaterTable}
@@ -314,7 +330,22 @@ internal sealed partial class DiaryStore
         if (command.ExecuteScalar() is not null)
             throw new InvalidDataException("The backup contains an unreadable water entry.");
 
-        command.CommandText = $"SELECT COUNT(*), MAX(day) FROM main.{WaterTable};";
+        if (includesDailyTotals)
+        {
+            command.CommandText = $"""
+                SELECT 1 FROM main.{WaterTransferTable}
+                WHERE typeof(day) <> 'text' OR day NOT BETWEEN '0001-01-01' AND '9999-12-31'
+                    OR date(day, '+0 days') IS NOT day OR typeof(millilitres) <> 'integer'
+                    OR millilitres NOT BETWEEN 0 AND {CalorieContext.Core.WaterDiaryTransfer.MaxMillilitres}
+                LIMIT 1;
+                """;
+            if (command.ExecuteScalar() is not null)
+                throw new InvalidDataException("The backup contains an unreadable daily water total.");
+        }
+
+        command.CommandText = includesDailyTotals
+            ? $"SELECT COUNT(*), MAX(day) FROM (SELECT day FROM main.{WaterTable} UNION ALL SELECT day FROM main.{WaterTransferTable} WHERE millilitres > 0);"
+            : $"SELECT COUNT(*), MAX(day) FROM main.{WaterTable};";
         using var row = command.ExecuteReader();
         row.Read();
         return (row.GetInt64(0), row.IsDBNull(1) ? null : ReadDayKey(row.GetString(1)));

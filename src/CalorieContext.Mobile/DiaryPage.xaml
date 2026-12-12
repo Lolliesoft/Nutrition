@@ -130,6 +130,9 @@
                     <local:GlyphView Symbol="Barcode" Style="{StaticResource DashboardShortcutGlyph}" />
                 </Grid>
             </Grid>
+            <Button x:Name="SharedDiaryNoticeButton" AutomationId="OpenSharedDiaryNotice" IsVisible="False"
+                    Style="{StaticResource SecondaryButton}" FontSize="14" MinimumHeightRequest="44"
+                    Padding="8,0" Clicked="SharedDiaryNoticeClicked" />
         </VerticalStackLayout>
 
         <CollectionView x:Name="Meals" Grid.Row="1" IsGrouped="True" SelectionMode="None">

@@ -1,10 +1,16 @@
+using System.IO;
 using System.Windows;
+using CalorieContext.Core;
 using Microsoft.Win32;
 
 namespace NutritionDiary.Wpf;
 
 public partial class MainWindow
 {
+    private SharedDiaryUpdateCheck? sharedDiaryCheck;
+    private SharedDiaryNotice sharedDiaryNotice;
+    private bool sharedDiaryFolderOpen;
+
     private void BackupRestore_Click(object sender, RoutedEventArgs e) => Run(() =>
     {
         var dialog = new BackupRestoreWindow(this, S.LocalPath);
@@ -14,18 +20,105 @@ public partial class MainWindow
         Application.Current.Shutdown();
     });
 
-    private void ImportAndroidDiary_Click(object sender, RoutedEventArgs e) => Run(() =>
+    private void ImportAndroidDiary_Click(object sender, RoutedEventArgs e) => ImportDiary(encrypted: false);
+
+    private void ImportEncryptedDiary_Click(object sender, RoutedEventArgs e) => ImportDiary(encrypted: true);
+
+    private string SharedDiarySettingsFile => Path.Combine(Path.GetDirectoryName(S.LocalPath)!, "shared-diary-folder.json");
+
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        RefreshSharedDiaryNotice();
+    }
+
+    protected override void OnDeactivated(EventArgs e)
+    {
+        sharedDiaryCheck?.Cancel();
+        base.OnDeactivated(e);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        sharedDiaryCheck?.Cancel();
+        base.OnClosed(e);
+    }
+
+    private void RefreshSharedDiaryNotice()
+    {
+        if (!ready || !IsActive || sharedDiaryFolderOpen)
+            return;
+
+        if (sharedDiaryCheck is null)
+        {
+            string settings = SharedDiarySettingsFile;
+            var importer = S.CreateAndroidDiaryImporter();
+            sharedDiaryCheck = new(token => SharedDiaryFolderWindow.CheckForUpdate(settings, importer, token), ShowSharedDiaryNotice);
+        }
+        _ = sharedDiaryCheck.RefreshAsync();
+    }
+
+    private void ShowSharedDiaryNotice(SharedDiaryNotice notice)
+    {
+        sharedDiaryNotice = notice;
+        SharedDiaryNoticeButton.Visibility = notice == SharedDiaryNotice.None ? Visibility.Collapsed : Visibility.Visible;
+        SharedDiaryNoticeButton.Content = notice == SharedDiaryNotice.UpdateAvailable
+            ? SharedDiaryUpdateCheck.UpdateLabel : SharedDiaryUpdateCheck.ReconnectLabel;
+        SharedDiaryNoticeButton.ToolTip = notice == SharedDiaryNotice.UpdateAvailable
+            ? "Unlock and review the latest diary file" : SharedDiaryUpdateCheck.FolderUnavailable;
+        System.Windows.Automation.AutomationProperties.SetHelpText(SharedDiaryNoticeButton, (string)SharedDiaryNoticeButton.ToolTip);
+    }
+
+    private void SharedDiaryFolder_Click(object sender, RoutedEventArgs e) => OpenSharedDiaryFolder(SharedDiaryNotice.None);
+
+    private void SharedDiaryNotice_Click(object sender, RoutedEventArgs e) => OpenSharedDiaryFolder(sharedDiaryNotice);
+
+    private void OpenSharedDiaryFolder(SharedDiaryNotice notice) => Run(() =>
+    {
+        if (!ready || sharedDiaryFolderOpen)
+            return;
+        sharedDiaryFolderOpen = true;
+        sharedDiaryCheck?.Cancel();
+        ShowSharedDiaryNotice(SharedDiaryNotice.None);
+        try
+        {
+            var selectedDay = DateOnly.FromDateTime(Day.SelectedDate ?? DateTime.Today);
+            var window = new SharedDiaryFolderWindow(this, S.CreateAndroidDiaryImporter(), selectedDay, SharedDiarySettingsFile,
+                result => Run(() => PresentDiaryImport(result)), notice);
+            window.ShowDialog();
+        }
+        finally
+        {
+            sharedDiaryFolderOpen = false;
+            RefreshSharedDiaryNotice();
+        }
+    });
+
+    private void ExportEncryptedDiary_Click(object sender, RoutedEventArgs e) => Run(() =>
+    {
+        if (!ready) return;
+        var selectedDay = DateOnly.FromDateTime(Day.SelectedDate ?? DateTime.Today);
+        var dialog = new EncryptedDiaryExportWindow(this, S.CreateAndroidDiaryImporter(), selectedDay);
+        if (dialog.ShowDialog() == true)
+            Status.Text = $"Saved {dialog.SavedContents} in the encrypted diary file.";
+    });
+
+    private void ImportDiary(bool encrypted) => Run(() =>
     {
         if (!ready) return;
         var picker = new OpenFileDialog
         {
-            Title = "Open Android diary file", Filter = "CalorieContext Android diary (*.json)|*.json", CheckFileExists = true
+            Title = encrypted ? "Open encrypted diary file" : "Open Android diary file",
+            Filter = encrypted ? "CalorieContext encrypted diary (*.ccdiary)|*.ccdiary" : "CalorieContext Android diary (*.json)|*.json",
+            CheckFileExists = true
         };
         if (picker.ShowDialog(this) != true) return;
-        var dialog = new AndroidDiaryImportWindow(this, S.CreateAndroidDiaryImporter(), picker.FileName);
-        if (dialog.ShowDialog() != true) return;
+        var dialog = new AndroidDiaryImportWindow(this, S.CreateAndroidDiaryImporter(), picker.FileName, encrypted);
+        if (dialog.ShowDialog() == true) PresentDiaryImport(dialog.Result);
+    });
 
-        var result = dialog.Result;
+    private void PresentDiaryImport(AndroidDiaryImportResult result)
+    {
         if (result.LatestDiaryDay is DateOnly latest)
         {
             DiaryTabs.SelectedIndex = 0;
@@ -41,7 +134,15 @@ public partial class MainWindow
             summary += $"Linked {result.Linked:N0} existing {(result.Linked == 1 ? "entry" : "entries")} to Android for future backups. ";
         int otherMatches = result.AlreadyInWindows - result.Linked;
         if (result.Added > 0 || (result.Linked > 0 && otherMatches > 0))
-            summary += $"{otherMatches:N0} already in Windows.";
+            summary += $"{otherMatches:N0} already in Windows. ";
+        if (result.WaterUpdated > 0)
+            summary += $"Updated water for {result.WaterUpdated:N0} {(result.WaterUpdated == 1 ? "day" : "days")}. ";
+        if (result.WaterKept > 0)
+            summary += $"Kept Windows water totals for {result.WaterKept:N0} {(result.WaterKept == 1 ? "day" : "days")}. ";
+        if (result.NotesUpdated > 0)
+            summary += $"Updated diary notes for {result.NotesUpdated:N0} {(result.NotesUpdated == 1 ? "day" : "days")}. ";
+        if (result.NotesKept > 0)
+            summary += $"Kept Windows diary notes for {result.NotesKept:N0} {(result.NotesKept == 1 ? "day" : "days")}. ";
         Status.Text = summary.Length == 0 ? "The selected food entries are already in Windows." : summary.TrimEnd();
-    });
+    }
 }

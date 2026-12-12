@@ -17,7 +17,7 @@ public sealed class MainActivity : MauiAppCompatActivity
     private const string RefreshingTask = "com.lolliesoft.caloriecontext.refreshing_task_icon";
     private static WeakReference<MainActivity>? previousRecentTask;
     private ActivityResultLauncher documentPicker = null!;
-    private TaskCompletionSource<AndroidUri?>? pendingDocument;
+    private TaskCompletionSource<(AndroidUri Uri, ActivityFlags Flags)?>? pendingDocument;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -118,13 +118,21 @@ public sealed class MainActivity : MauiAppCompatActivity
 
     internal Task<AndroidUri?> PickCalendarAsync() => PickDocumentAsync();
 
+    internal async Task<(AndroidUri Uri, ActivityFlags Flags)?> PickDiaryFolderAsync()
+    {
+        using var intent = new Intent(Intent.ActionOpenDocumentTree);
+        intent.AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantWriteUriPermission |
+            ActivityFlags.GrantPersistableUriPermission | ActivityFlags.GrantPrefixUriPermission);
+        return await OpenDocumentPickerAsync(intent);
+    }
+
     internal async Task<AndroidUri?> PickDocumentAsync(string[]? mimeTypes = null)
     {
         using var intent = new Intent(Intent.ActionOpenDocument);
         intent.AddCategory(Intent.CategoryOpenable);
         intent.SetType("*/*");
         if (mimeTypes is not null) intent.PutExtra(Intent.ExtraMimeTypes, mimeTypes);
-        return await OpenDocumentPickerAsync(intent);
+        return (await OpenDocumentPickerAsync(intent))?.Uri;
     }
 
     internal Task<AndroidUri?> CreateBackupDocumentAsync(string fileName) => CreateDocumentAsync(fileName, "application/zip");
@@ -137,7 +145,7 @@ public sealed class MainActivity : MauiAppCompatActivity
         intent.AddCategory(Intent.CategoryOpenable);
         intent.SetType(mimeType);
         intent.PutExtra(Intent.ExtraTitle, fileName);
-        return await OpenDocumentPickerAsync(intent);
+        return (await OpenDocumentPickerAsync(intent))?.Uri;
     }
 
     internal async Task ViewHealthDocumentAsync(string path, string mimeType)
@@ -148,10 +156,10 @@ public sealed class MainActivity : MauiAppCompatActivity
         using var intent = new Intent(Intent.ActionView);
         intent.SetDataAndType(uri, mimeType);
         intent.AddFlags(ActivityFlags.GrantReadUriPermission);
-        using var result = await OpenDocumentPickerAsync(intent);
+        using var result = (await OpenDocumentPickerAsync(intent))?.Uri;
     }
 
-    private async Task<AndroidUri?> OpenDocumentPickerAsync(Intent intent)
+    private async Task<(AndroidUri Uri, ActivityFlags Flags)?> OpenDocumentPickerAsync(Intent intent)
     {
         if (pendingDocument is not null)
             return null;
@@ -173,12 +181,13 @@ public sealed class MainActivity : MauiAppCompatActivity
         base.OnDestroy();
     }
 
-    private sealed class DocumentPickerCallback(Action<AndroidUri?> complete) : Java.Lang.Object, IActivityResultCallback
+    private sealed class DocumentPickerCallback(Action<(AndroidUri Uri, ActivityFlags Flags)?> complete) : Java.Lang.Object, IActivityResultCallback
     {
         public void OnActivityResult(Java.Lang.Object? value)
         {
             var result = value as ActivityResult;
-            complete(result?.ResultCode == (int)Result.Ok ? result.Data?.Data : null);
+            complete(result?.ResultCode == (int)Result.Ok && result.Data is { } data && data.Data is { } uri
+                ? (uri, data.Flags) : null);
         }
     }
 }

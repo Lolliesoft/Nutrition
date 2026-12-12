@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using CalorieContext.Core;
 using System.IO;
 using static NutritionDiary.Wpf.DiaryEntryStorage;
 namespace NutritionDiary.Wpf;
@@ -166,6 +167,22 @@ public sealed partial class Store : IDisposable
     }
     public List<DiaryEntry> Entries(string date) => ReadDayEntries("entries", date);
 
+    internal string? ReadDiaryNote(string day) => DiaryNoteStorage.ReadDay(local, null, day);
+
+    internal void SaveDiaryNote(string day, string? original, string text)
+    {
+        string note = DiaryNoteTransfer.Normalize(text);
+        if (note.Length > DiaryNoteTransfer.MaxLength)
+            throw new ArgumentException($"Enter a diary note of up to {DiaryNoteTransfer.MaxLength:N0} characters.");
+        using var transaction = local.BeginTransaction();
+        string? current = DiaryNoteStorage.ReadDay(local, transaction, day);
+        if (!string.Equals(current, original, StringComparison.Ordinal))
+            throw new InvalidOperationException("The diary note changed. Reopen the note and try again.");
+        if (!string.Equals(DiaryNoteTransfer.Normalize(current), note, StringComparison.Ordinal))
+            DiaryNoteStorage.WriteDay(transaction, day, note);
+        transaction.Commit();
+    }
+
     private List<DiaryEntry> ReadDayEntries(string table, string date, SqliteTransaction? transaction = null)
     {
         using var command = Cmd(local, $"""
@@ -189,8 +206,8 @@ public sealed partial class Store : IDisposable
             row => Day(row.GetString(1)).Entries.Add(ReadEntry(row)));
         Read($"SELECT {ExerciseFields},day FROM exercises WHERE day BETWEEN $start AND $end ORDER BY day,id",
             row => Day(row.GetString(8)).Exercises.Add(ReadExercise(row)));
-        Read("SELECT day,water FROM daily WHERE day BETWEEN $start AND $end",
-            row => Day(row.GetString(0)).Water = row.GetInt32(1));
+        Read($"SELECT day,water FROM {DiaryWaterStorage.ReportSource(transaction)} WHERE day BETWEEN $start AND $end",
+            row => Day(row.GetString(0)).Water = row.GetDouble(1));
         transaction.Commit();
         return days.Values.ToArray();
 
@@ -274,8 +291,19 @@ public sealed partial class Store : IDisposable
     public List<Exercise> Exercises(string d){using var c=Cmd(local,$"SELECT {ExerciseFields} FROM exercises WHERE day=$d ORDER BY id",("$d",d));using var r=c.ExecuteReader();var list=new List<Exercise>();while(r.Read())list.Add(ReadExercise(r));return list;}
     public void AddExercise(string d,string name,double min,double cal,string method="unspecified",double? weight=null,double? rate=null,double? met=null)=>Execute(local,"INSERT INTO exercises(day,name,minutes,calories,energy_method,estimate_weight,estimate_rate,estimate_met) VALUES($d,$n,$m,$c,$method,$w,$r,$met)",("$d",d),("$n",name),("$m",min),("$c",cal),("$method",method),("$w",weight),("$r",rate),("$met",met));
     public void RemoveExercise(long id)=>Execute(local,"DELETE FROM exercises WHERE id=$id",("$id",id));
-    public int Water(string d){using var c=Cmd(local,"SELECT water FROM daily WHERE day=$d",("$d",d));return Convert.ToInt32(c.ExecuteScalar()??0);}
-    public void SetWater(string d,int cups)=>Execute(local,"INSERT INTO daily VALUES($d,$w) ON CONFLICT(day) DO UPDATE SET water=excluded.water",("$d",d),("$w",cups));
+    internal long WaterMillilitres(string day) => DiaryWaterStorage.ReadDay(local, null, day);
+
+    internal long ChangeWaterCups(string day, int cups)
+    {
+        using var transaction = local.BeginTransaction();
+        long previous = DiaryWaterStorage.ReadDay(local, transaction, day);
+        long amount = Math.Clamp(previous + (long)cups * CalorieContext.Core.WaterDiaryTransfer.MillilitresPerCup,
+            0, CalorieContext.Core.WaterDiaryTransfer.MaxMillilitres);
+        if (amount != previous)
+            DiaryWaterStorage.WriteDay(transaction, day, amount);
+        transaction.Commit();
+        return amount;
+    }
     public CheckIn CheckInFor(string date)
     {
         using var command = Cmd(local, ReadCheckIns + " WHERE c.day=$day", ("$day", date));

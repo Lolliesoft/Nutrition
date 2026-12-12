@@ -1,5 +1,7 @@
 using Android.Content;
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
+using System.Security.Cryptography;
 using AndroidUri = Android.Net.Uri;
 
 namespace CalorieContext.Mobile;
@@ -8,21 +10,43 @@ public partial class BackupImportPage : ContentPage
 {
     private readonly DiaryStore diary;
     private readonly Action<DateOnly> selectDay;
+    private readonly bool encryptedDiary;
+    private readonly SharedDiaryDocument? sharedDocument;
+    private AndroidUri? lockedDocument;
     private WindowsBackup? backup;
     private ImportPreview? preview;
     private ImportResult? result;
     private IReadOnlyDictionary<Guid, WindowsDiaryChoice>? choices;
+    private IReadOnlyDictionary<DateOnly, WaterDiaryChoice>? waterChoices;
+    private IReadOnlyDictionary<DateOnly, DiaryNoteChoice>? noteChoices;
     private bool busy;
     private bool reviewOpening;
 
-    internal BackupImportPage(DiaryStore diary, Action<DateOnly> selectDay)
+    internal BackupImportPage(DiaryStore diary, Action<DateOnly> selectDay, bool encryptedDiary = false,
+        SharedDiaryDocument? sharedDocument = null)
     {
         this.diary = diary;
         this.selectDay = selectDay;
+        this.encryptedDiary = encryptedDiary || sharedDocument is not null;
+        this.sharedDocument = sharedDocument;
         InitializeComponent();
+        if (this.encryptedDiary)
+        {
+            Title = "Import encrypted diary";
+            ResetPreview();
+            Instructions.Text = "Choose the encrypted diary file you exported from CalorieContext for Windows.";
+            TargetSection.IsVisible = false;
+            UnlockPassphrase.MaxLength = EncryptedDiaryFile.MaximumPassphraseLength;
+            if (sharedDocument is not null)
+            {
+                ChooseButton.IsVisible = Instructions.IsVisible = false;
+                OpenLockedDocument(null, sharedDocument.Name);
+            }
+        }
     }
 
     private bool IsTopPage => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);
+    private string? SharedFingerprint => sharedDocument?.Contents.Fingerprint;
 
     protected override bool OnBackButtonPressed() => busy || base.OnBackButtonPressed();
 
@@ -30,7 +54,10 @@ public partial class BackupImportPage : ContentPage
     {
         base.OnNavigatedFrom(args);
         if (!busy && !Navigation.NavigationStack.Contains(this))
+        {
+            ClearLockedDocument();
             ClearBackup();
+        }
     }
 
     private async void PickClicked(object? sender, EventArgs e)
@@ -39,15 +66,23 @@ public partial class BackupImportPage : ContentPage
             return;
 
         SetBusy(true);
+        AndroidUri? document = null;
         try
         {
             if (Platform.CurrentActivity is not MainActivity activity)
                 throw new IOException("Could not open the Android file picker.");
-            using var document = await activity.PickBackupAsync();
+            document = await (encryptedDiary ? activity.PickDocumentAsync() : activity.PickBackupAsync());
             if (document is null || !IsTopPage)
                 return;
 
             ResetPreview();
+            if (encryptedDiary)
+            {
+                OpenLockedDocument(document, AndroidFileDocument.ReadName(document, "Selected diary file"));
+                document = null;
+                return;
+            }
+
             ShowStatus("Checking the backup…");
             string cache = FileSystem.CacheDirectory;
             var (name, selected, summary) = await Task.Run(() =>
@@ -74,7 +109,8 @@ public partial class BackupImportPage : ContentPage
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ActivityNotFoundException
             or Java.IO.IOException or Java.Lang.SecurityException)
         {
-            ShowStatus("The backup could not be opened. Choose a CalorieContext backup ZIP and try again.");
+            ShowStatus(encryptedDiary ? "The diary file could not be opened. Choose it again."
+                : "The backup could not be opened. Choose a CalorieContext backup ZIP and try again.");
         }
         catch (SqliteException)
         {
@@ -82,8 +118,71 @@ public partial class BackupImportPage : ContentPage
         }
         finally
         {
+            document?.Dispose();
             SetBusy(false);
         }
+    }
+
+    private void OpenLockedDocument(AndroidUri? document, string name)
+    {
+        lockedDocument = document;
+        FileToUnlock.Text = name;
+        UnlockSection.IsVisible = true;
+        Heading.Text = "Unlock diary";
+        ChooseButton.Text = "Choose another file";
+        Status.IsVisible = false;
+    }
+
+    private async void UnlockClicked(object? sender, EventArgs e)
+    {
+        if (busy || !UnlockSection.IsVisible || (lockedDocument is null && sharedDocument is null))
+            return;
+        string passphrase = UnlockPassphrase.Text ?? "";
+        if (!EncryptedDiaryFile.CanUnlock(passphrase))
+        {
+            ShowStatus("Enter the passphrase for the diary file.");
+            return;
+        }
+
+        string name = FileToUnlock.Text;
+        var document = lockedDocument;
+        UnlockPassphrase.Text = "";
+        SetBusy(true);
+        ShowStatus("Unlocking diary…");
+        try
+        {
+            var (contents, summary) = await Task.Run(() =>
+            {
+                var file = ReadEncryptedDiary(document, passphrase);
+                var selected = WindowsBackup.FromDiaryTransfer(file);
+                return (selected, diary.PreviewImport(selected, SharedFingerprint));
+            });
+            ClearLockedDocument();
+            if (IsTopPage)
+                ShowPreview(name, contents, summary);
+            else
+                contents.Dispose();
+        }
+        catch (InvalidDataException error)
+        {
+            ShowStatus(error.Message);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or SqliteException
+            or Java.IO.IOException or Java.Lang.SecurityException or CryptographicException or PlatformNotSupportedException)
+        {
+            ShowStatus(sharedDocument is null ? "The diary file could not be unlocked. Choose it again and retry."
+                : "The diary file could not be opened. Go back and check the shared folder again.");
+        }
+        finally { SetBusy(false); }
+    }
+
+    private AndroidDiaryFile ReadEncryptedDiary(AndroidUri? document, string passphrase)
+    {
+        if (sharedDocument is { } shared)
+            return shared.Contents.Unlock(DiaryTransferSource.Windows, passphrase);
+        using var stream = AndroidFileDocument.OpenRead(document
+            ?? throw new IOException("The diary file is unavailable."));
+        return EncryptedDiaryFile.Read(stream, DiaryTransferSource.Windows, passphrase);
     }
 
     private static (string Name, WindowsBackup Contents) ReadBackup(AndroidUri document, string cache)
@@ -95,14 +194,25 @@ public partial class BackupImportPage : ContentPage
 
     private void ResetPreview()
     {
+        ClearLockedDocument();
         ClearBackup();
         preview = null;
         choices = null;
+        waterChoices = null;
+        noteChoices = null;
         Review.IsVisible = false;
         ContinueButton.IsVisible = false;
-        Heading.Text = "Choose a backup";
+        Heading.Text = encryptedDiary ? "Choose a diary file" : "Choose a backup";
         Instructions.IsVisible = true;
-        ChooseButton.Text = "Choose backup ZIP";
+        ChooseButton.Text = encryptedDiary ? "Choose encrypted file" : "Choose backup ZIP";
+    }
+
+    private void ClearLockedDocument()
+    {
+        lockedDocument?.Dispose();
+        lockedDocument = null;
+        UnlockPassphrase.Text = "";
+        UnlockSection.IsVisible = false;
     }
 
     private void ClearBackup()
@@ -118,22 +228,36 @@ public partial class BackupImportPage : ContentPage
         backup = selected;
         preview = summary;
         choices = null;
-        Heading.Text = "Review backup";
+        waterChoices = null;
+        noteChoices = null;
+        Heading.Text = encryptedDiary ? "Review encrypted diary" : "Review backup";
         Instructions.IsVisible = false;
-        ChooseButton.Text = "Choose another ZIP";
+        ChooseButton.Text = encryptedDiary ? "Choose another file" : "Choose another ZIP";
         Status.IsVisible = false;
         FileName.Text = fileName;
         DateRange.Text = (selected.FirstDay, selected.LastDay) switch
         {
             (DateOnly first, DateOnly last) when first == last => first.ToString("D"),
             (DateOnly first, DateOnly last) => $"{first:d} – {last:d}",
-            _ => "No diary entries in this backup."
+            _ => "No diary entries in this file."
         };
         NewEntries.Text = $"{summary.NewEntries:N0}";
         AlreadyImported.Text = $"{summary.AlreadyImported:N0}";
-        UseDiary.IsToggled = UseDiary.IsEnabled = summary.NewEntries > 0 || summary.DiaryChanges.Count > 0;
+        UseDiary.IsToggled = UseDiary.IsEnabled = summary.NewEntries + summary.EntriesToLink + summary.DiaryChanges.Count > 0;
+        DiaryLinkCount.IsVisible = summary.EntriesToLink > 0;
+        DiaryLinkCount.Text = $"{summary.EntriesToLink:N0} existing {(summary.EntriesToLink == 1 ? "entry" : "entries")} to link";
         ReviewDifferences.IsVisible = DiaryChangeCount.IsVisible = summary.DiaryChanges.Count > 0;
         ShowChoiceCount(summary.DiaryChanges.Count);
+        WaterSection.IsVisible = selected.Water.Count > 0;
+        WaterOption.IsVisible = ReviewWater.IsVisible = summary.WaterChanges.Count > 0;
+        UseWater.IsToggled = summary.WaterChanges.Count > 0 &&
+            (!preserveSelections || previousSections.HasFlag(WindowsImportSections.Water));
+        ShowWaterChoiceCount(summary.WaterChanges.Count);
+        NotesSection.IsVisible = selected.Notes.Count > 0;
+        NotesOption.IsVisible = ReviewNotes.IsVisible = summary.NoteChanges.Count > 0;
+        UseNotes.IsToggled = summary.NoteChanges.Count > 0 &&
+            (!preserveSelections || previousSections.HasFlag(WindowsImportSections.Notes));
+        ShowNoteChoiceCount(summary.NoteChanges.Count);
         HealthSections.IsVisible = summary.Labs.Total + summary.MedicationNotes.Total + summary.Documents.Total > 0;
         ShowOption(LabOption, UseLabs, LabCounts, summary.Labs);
         ShowOption(MedicationOption, UseMedication, MedicationCounts, summary.MedicationNotes);
@@ -163,7 +287,7 @@ public partial class BackupImportPage : ContentPage
         }
         Review.IsVisible = true;
         ContinueButton.IsVisible = true;
-        SemanticScreenReader.Default.Announce("Backup ready to review. Choose which records to import.");
+        SemanticScreenReader.Default.Announce("File ready to review. Choose which records to import.");
     }
 
     private async void ReviewDifferencesClicked(object? sender, EventArgs e)
@@ -187,6 +311,48 @@ public partial class BackupImportPage : ContentPage
         ? $"{count:N0} {(count == 1 ? "difference" : "differences")} to review"
         : $"{choices.Values.Count(choice => choice.UseWindows):N0} use Windows · {choices.Values.Count(choice => !choice.UseWindows):N0} keep Android";
 
+    private async void ReviewWaterClicked(object? sender, EventArgs e)
+    {
+        if (busy || reviewOpening || preview is not { WaterChanges.Count: > 0 } summary)
+            return;
+        reviewOpening = true;
+        try
+        {
+            await Navigation.PushAsync(new WaterDiaryReviewPage(summary.WaterChanges, waterChoices, selected =>
+            {
+                waterChoices = selected;
+                ShowWaterChoiceCount(summary.WaterChanges.Count);
+                UpdateAction();
+            }));
+        }
+        finally { reviewOpening = false; }
+    }
+
+    private void ShowWaterChoiceCount(int count) => WaterCounts.Text = count == 0 ? "The water totals match your diary."
+        : waterChoices is null ? $"{count:N0} {(count == 1 ? "day" : "days")} to review"
+        : $"{waterChoices.Values.Count(choice => choice.UseIncoming):N0} use Windows · {waterChoices.Values.Count(choice => !choice.UseIncoming):N0} keep Android";
+
+    private async void ReviewNotesClicked(object? sender, EventArgs e)
+    {
+        if (busy || reviewOpening || preview is not { NoteChanges.Count: > 0 } summary)
+            return;
+        reviewOpening = true;
+        try
+        {
+            await Navigation.PushAsync(new DiaryNoteReviewPage(summary.NoteChanges, noteChoices, selected =>
+            {
+                noteChoices = selected;
+                ShowNoteChoiceCount(summary.NoteChanges.Count);
+                UpdateAction();
+            }));
+        }
+        finally { reviewOpening = false; }
+    }
+
+    private void ShowNoteChoiceCount(int count) => NoteCounts.Text = count == 0 ? "The notes match your diary."
+        : noteChoices is null ? $"{count:N0} {(count == 1 ? "date" : "dates")} to review"
+        : $"{noteChoices.Values.Count(choice => choice.UseIncoming):N0} use Windows · {noteChoices.Values.Count(choice => !choice.UseIncoming):N0} keep Android";
+
     private static void ShowOption(Grid option, Switch choice, Label counts, ImportCounts records)
     {
         option.IsVisible = records.Total > 0;
@@ -201,6 +367,8 @@ public partial class BackupImportPage : ContentPage
 
     private WindowsImportSections SelectedSections =>
         (UseDiary.IsToggled ? WindowsImportSections.Diary : 0) |
+        (UseWater.IsToggled ? WindowsImportSections.Water : 0) |
+        (UseNotes.IsToggled ? WindowsImportSections.Notes : 0) |
         (UseLabs.IsToggled ? WindowsImportSections.Labs : 0) |
         (UseMedication.IsToggled ? WindowsImportSections.MedicationNotes : 0) |
         (UseDocuments.IsToggled ? WindowsImportSections.Documents : 0);
@@ -222,7 +390,9 @@ public partial class BackupImportPage : ContentPage
         if (MustReview(summary, sections))
         {
             ContinueButton.IsEnabled = false;
-            ContinueButton.Text = "Review diary differences first";
+            ContinueButton.Text = sections.HasFlag(WindowsImportSections.Notes) && noteChoices is null
+                ? "Review diary notes first"
+                : sections.HasFlag(WindowsImportSections.Water) && waterChoices is null ? "Review water totals first" : "Review diary differences first";
             return;
         }
         ContinueButton.IsEnabled = !busy && (sections != 0 || IncludeTargets);
@@ -230,21 +400,30 @@ public partial class BackupImportPage : ContentPage
         int alreadyImported = summary.AlreadyImported + summary.Labs.Skipped + summary.MedicationNotes.Skipped + summary.Documents.Skipped;
         ContinueButton.Text = sections switch
         {
-            WindowsImportSections.Diary when summary.DiaryChanges.Count > 0 && summary.NewEntries == 0 && !IncludeTargets => "Apply diary choices",
+            WindowsImportSections.Diary when summary.DiaryChanges.Count > 0 && summary.NewEntries + summary.EntriesToLink == 0 && !IncludeTargets
+                => "Apply diary choices",
             WindowsImportSections.Diary when summary.DiaryChanges.Count > 0 => "Import selected",
             WindowsImportSections.Diary when IncludeTargets => "Import selected",
+            WindowsImportSections.Diary when summary.EntriesToLink > 0 && summary.NewEntries == 0 => "Link diary entries",
+            WindowsImportSections.Diary when summary.EntriesToLink > 0 => "Import and link diary entries",
             WindowsImportSections.Diary when summary.NewEntries == 1 => "Import 1 entry",
             WindowsImportSections.Diary => $"Import {summary.NewEntries:N0} entries",
+            WindowsImportSections.Water when !IncludeTargets => "Apply water choices",
+            WindowsImportSections.Notes when !IncludeTargets => "Apply note choices",
             not 0 => "Import selected",
             _ when IncludeTargets => "Import targets",
-            _ when summary.NewEntries > 0 || summary.DiaryChanges.Count > 0 || healthToAdd > 0 || TargetOption.IsVisible => "Choose what to import",
-            _ when alreadyImported > 0 => "Backup already imported",
+            _ when summary.NewEntries + summary.EntriesToLink + summary.DiaryChanges.Count + summary.WaterChanges.Count + summary.NoteChanges.Count > 0 ||
+                healthToAdd > 0 || TargetOption.IsVisible
+                => "Choose what to import",
+            _ when alreadyImported > 0 || backup?.Water.Count > 0 || backup?.Notes.Count > 0 => encryptedDiary ? "Diary already imported" : "Backup already imported",
             _ => "Nothing to import"
         };
     }
 
     private bool MustReview(ImportPreview summary, WindowsImportSections sections) =>
-        sections.HasFlag(WindowsImportSections.Diary) && summary.DiaryChanges.Count > 0 && choices is null;
+        sections.HasFlag(WindowsImportSections.Diary) && summary.DiaryChanges.Count > 0 && choices is null ||
+        sections.HasFlag(WindowsImportSections.Water) && summary.WaterChanges.Count > 0 && waterChoices is null ||
+        sections.HasFlag(WindowsImportSections.Notes) && summary.NoteChanges.Count > 0 && noteChoices is null;
 
     private async void ContinueClicked(object? sender, EventArgs e)
     {
@@ -267,11 +446,14 @@ public partial class BackupImportPage : ContentPage
         if ((sections == 0 && !useTargets) || MustReview(summary, sections))
             return;
         var decisions = choices;
+        var waterDecisions = waterChoices;
+        var noteDecisions = noteChoices;
         SetBusy(true);
         ShowStatus("Importing…");
         try
         {
-            var imported = await Task.Run(() => diary.Import(selected, useTargets, sections, decisions));
+            var imported = await Task.Run(() => diary.Import(selected, useTargets, sections, decisions, SharedFingerprint, waterDecisions, noteDecisions));
+            sharedDocument?.Folder.MarkImported();
             ClearBackup();
             if (IsTopPage)
                 ShowResult(imported);
@@ -280,7 +462,7 @@ public partial class BackupImportPage : ContentPage
         {
             try
             {
-                var latest = await Task.Run(() => diary.PreviewImport(selected));
+                var latest = await Task.Run(() => diary.PreviewImport(selected, SharedFingerprint));
                 if (IsTopPage)
                 {
                     ShowPreview(FileName.Text, selected, latest, preserveSelections: true);
@@ -290,7 +472,8 @@ public partial class BackupImportPage : ContentPage
             catch (Exception error) when (error is SqliteException or InvalidDataException or IOException)
             {
                 ResetPreview();
-                ShowStatus("The diary could not be compared. Choose the backup ZIP to try again.");
+                ShowStatus(sharedDocument is null ? "The diary could not be compared. Choose the file to try again."
+                    : "The diary could not be compared. Go back and check the shared folder again.");
             }
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException or IOException)
@@ -322,9 +505,25 @@ public partial class BackupImportPage : ContentPage
         KeptSummary.Text = imported.KeptAndroid == 1 ? "Kept 1 Android diary entry."
             : $"Kept {imported.KeptAndroid:N0} Android diary entries.";
         KeptSummary.IsVisible = imported.KeptAndroid > 0;
+        LinkedSummary.Text = $"Linked {imported.LinkedEntries:N0} existing {(imported.LinkedEntries == 1 ? "entry" : "entries")}.";
+        LinkedSummary.IsVisible = imported.LinkedEntries > 0;
         SkippedSummary.Text = imported.AlreadyImported == 1 ? "1 diary entry already on Android."
             : $"{imported.AlreadyImported:N0} diary entries already on Android.";
         SkippedSummary.IsVisible = imported.AlreadyImported > 0;
+        string[] waterLines =
+        [
+            imported.WaterUpdated > 0 ? $"Updated water for {imported.WaterUpdated:N0} {(imported.WaterUpdated == 1 ? "day" : "days")}." : "",
+            imported.WaterKept > 0 ? $"Kept Android water totals for {imported.WaterKept:N0} {(imported.WaterKept == 1 ? "day" : "days")}." : ""
+        ];
+        WaterSummary.Text = string.Join("\n", waterLines.Where(line => line.Length > 0));
+        WaterSummary.IsVisible = WaterSummary.Text.Length > 0;
+        string[] noteLines =
+        [
+            imported.NotesUpdated > 0 ? $"Updated diary notes for {imported.NotesUpdated:N0} {(imported.NotesUpdated == 1 ? "day" : "days")}." : "",
+            imported.NotesKept > 0 ? $"Kept Android diary notes for {imported.NotesKept:N0} {(imported.NotesKept == 1 ? "day" : "days")}." : ""
+        ];
+        NotesSummary.Text = string.Join("\n", noteLines.Where(line => line.Length > 0));
+        NotesSummary.IsVisible = NotesSummary.Text.Length > 0;
         string[] healthLines =
         [
             HealthLine(imported.Labs, "lab result", "lab results"),
@@ -349,6 +548,7 @@ public partial class BackupImportPage : ContentPage
     {
         busy = value;
         ChooseButton.IsEnabled = !value;
+        UnlockSection.IsEnabled = !value;
         Review.IsEnabled = !value;
         Activity.IsVisible = value;
         Activity.IsRunning = value;

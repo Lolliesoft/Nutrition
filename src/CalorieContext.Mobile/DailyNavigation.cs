@@ -19,6 +19,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         navigation.SetDynamicResource(NavigationPage.BarTextColorProperty, "ToolbarText");
         var window = new Window(navigation);
         window.Resumed += ResumeVisibleDay;
+        window.Stopped += (_, _) => (navigation.CurrentPage as DiaryPage)?.CancelSharedDiaryCheck();
         return window;
     }
 
@@ -209,6 +210,8 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
 
     private async void ResumeVisibleDay(object? sender, EventArgs e)
     {
+        if (navigation?.CurrentPage is DiaryPage visible && navigation.Navigation.ModalStack.Count == 0)
+            visible.RefreshSharedDiaryNotice();
         var today = Today;
         if (today == lastLocalDay)
             return;

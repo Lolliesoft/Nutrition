@@ -12,7 +12,7 @@ internal sealed class DiaryPrintDay(DateOnly date)
     public DateOnly Date { get; } = date;
     public List<DiaryEntry> Entries { get; } = [];
     public List<Exercise> Exercises { get; } = [];
-    public int? Water { get; set; }
+    public double? Water { get; set; }
 }
 
 internal sealed record DiaryPrintOptions(
@@ -166,7 +166,7 @@ internal sealed class DiaryPrintDocument : DocumentPaginator
         }
 
         if (options.Water)
-            lines.Add(new(LineKind.Section, "Water", day?.Water is int cups ? $"{cups} {(cups == 1 ? "cup" : "cups")}" : "—"));
+            lines.Add(new(LineKind.Section, "Water", day?.Water is double cups ? $"{cups:0.###} {(cups == 1 ? "cup" : "cups")}" : "—"));
         return lines;
     }
 

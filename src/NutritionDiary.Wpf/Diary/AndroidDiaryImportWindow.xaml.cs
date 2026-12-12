@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.IO;
+using System.Security.Cryptography;
 using System.Windows;
 using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
@@ -10,46 +11,105 @@ internal partial class AndroidDiaryImportWindow : Window
 {
     private readonly AndroidDiaryImport importer;
     private readonly string path;
+    private readonly bool encrypted;
+    private readonly EncryptedDiaryFile.LockedDiary? sharedFile;
     private AndroidDiaryFile? file;
     private ReviewItem[] items = [];
     private IReadOnlyDictionary<Guid, AndroidDiaryChoice>? choices;
+    private WaterDiaryChange[] water = [];
+    private IReadOnlyDictionary<DateOnly, WaterDiaryChoice>? waterChoices;
+    private DiaryNoteChange[] notes = [];
+    private IReadOnlyDictionary<DateOnly, DiaryNoteChoice>? noteChoices;
     private bool busy;
 
     internal AndroidDiaryImportResult Result { get; private set; }
 
-    internal AndroidDiaryImportWindow(Window owner, AndroidDiaryImport importer, string path)
+    internal AndroidDiaryImportWindow(Window owner, AndroidDiaryImport importer, string path, bool encrypted = false,
+        EncryptedDiaryFile.LockedDiary? sharedFile = null)
     {
         this.importer = importer;
         this.path = path;
+        this.encrypted = encrypted;
+        this.sharedFile = sharedFile;
         InitializeComponent();
         Owner = owner;
+        if (encrypted)
+        {
+            Title = "CalorieContext — Import encrypted diary";
+            Heading.Text = "Import encrypted diary";
+            Review.Visibility = Visibility.Collapsed;
+            UnlockPanel.Visibility = Visibility.Visible;
+            Passphrase.MaxLength = EncryptedDiaryFile.MaximumPassphraseLength;
+        }
         Loaded += LoadPreview;
     }
+
+    private string? SharedFingerprint => sharedFile?.Fingerprint;
 
     private async void LoadPreview(object sender, RoutedEventArgs e)
     {
         Loaded -= LoadPreview;
-        SetBusy(true, "Reading the Android diary file…");
+        if (encrypted)
+            Passphrase.Focus();
+        else
+            await LoadFile();
+    }
+
+    private async void Unlock_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy) return;
+        string passphrase = Passphrase.Password;
+        if (!EncryptedDiaryFile.CanUnlock(passphrase))
+        {
+            Status.Text = "Enter the passphrase for the diary file.";
+            Passphrase.Focus();
+            return;
+        }
+        Passphrase.Clear();
+        await LoadFile(passphrase);
+        if (UnlockPanel.IsVisible) Passphrase.Focus();
+    }
+
+    private async Task LoadFile(string? passphrase = null)
+    {
+        SetBusy(true, encrypted ? "Unlocking diary…" : "Reading the Android diary file…");
         try
         {
             var snapshot = await Task.Run(() =>
             {
-                var transfer = AndroidDiaryFile.Read(path);
-                return (File: transfer, Rows: importer.Preview(transfer));
+                var transfer = passphrase is null ? AndroidDiaryFile.Read(path) : ReadEncrypted(passphrase);
+                var rows = importer.Preview(transfer, out var water, out var notes, SharedFingerprint);
+                return (File: transfer, Rows: rows, Water: water, Notes: notes);
             });
-            ShowPreview(snapshot.File, snapshot.Rows);
+            UnlockPanel.Visibility = Visibility.Collapsed;
+            ShowPreview(snapshot.File, snapshot.Rows, snapshot.Water, snapshot.Notes);
         }
         catch (Exception error) when (IsImportError(error))
         {
-            SetBusy(false, error is InvalidDataException ? error.Message : "The Android diary file could not be opened. Try again.");
+            SetBusy(false, error is InvalidDataException ? error.Message : "The diary file could not be opened. Try again.");
         }
     }
 
-    private void ShowPreview(AndroidDiaryFile snapshot, AndroidDiaryPreviewRow[] rows)
+    private AndroidDiaryFile ReadEncrypted(string passphrase)
+    {
+        if (sharedFile is not null)
+            return sharedFile.Unlock(DiaryTransferSource.Android, passphrase);
+        using var input = File.OpenRead(path);
+        return EncryptedDiaryFile.Read(input, DiaryTransferSource.Android, passphrase);
+    }
+
+    private void ShowPreview(AndroidDiaryFile snapshot, AndroidDiaryPreviewRow[] rows, WaterDiaryChange[] waterChanges,
+        DiaryNoteChange[] noteChanges)
     {
         var previous = items.ToDictionary(item => item.Food.Id);
+        bool includeWater = !ReferenceEquals(file, snapshot) || UseWater.IsChecked == true;
+        bool includeNotes = !ReferenceEquals(file, snapshot) || UseNotes.IsChecked == true;
         file = snapshot;
         choices = null;
+        water = waterChanges;
+        waterChoices = null;
+        notes = noteChanges;
+        noteChoices = null;
         DateRange.Text = new ReportRange(file.Start, file.End).Label;
         items = rows.Select(row => new ReviewItem(row)
         {
@@ -57,9 +117,16 @@ internal partial class AndroidDiaryImportWindow : Window
                 ? item.Include : row.Disposition == AndroidDiaryDisposition.Ready
         }).ToArray();
         Review.ItemsSource = items;
+        Review.Visibility = rows.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         MatchNote.Visibility = VisibleIf(AndroidDiaryDisposition.PossibleMatch);
         LinkNote.Visibility = VisibleIf(AndroidDiaryDisposition.LinkExisting);
         ChangeNote.Visibility = ReviewButton.Visibility = VisibleIf(AndroidDiaryDisposition.NeedsReview);
+        WaterSection.Visibility = snapshot.Water.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        WaterActions.Visibility = water.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UseWater.IsChecked = water.Length > 0 && includeWater;
+        NotesSection.Visibility = snapshot.Notes.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        NotesActions.Visibility = notes.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UseNotes.IsChecked = notes.Length > 0 && includeNotes;
         SetBusy(false);
         ShowSelection();
 
@@ -82,19 +149,46 @@ internal partial class AndroidDiaryImportWindow : Window
         ShowSelection();
     }
 
+    private void ReviewWater_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || water.Length == 0)
+            return;
+        var dialog = new WaterDiaryReviewWindow(this, water, waterChoices);
+        if (dialog.ShowDialog() != true)
+            return;
+        waterChoices = dialog.Choices;
+        ShowSelection();
+    }
+
+    private void ReviewNotes_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || notes.Length == 0)
+            return;
+        var dialog = new DiaryNoteReviewWindow(this, notes, noteChoices);
+        if (dialog.ShowDialog() != true)
+            return;
+        noteChoices = dialog.Choices;
+        ShowSelection();
+    }
+
     private async void Import_Click(object sender, RoutedEventArgs e)
     {
         if (busy || file is not { } snapshot)
             return;
         var selection = items.Where(item => item.CanInclude && item.Include).Select(item => item.Food.Id).ToHashSet();
         var decisions = choices;
+        var waterDecisions = waterChoices;
+        bool includeWater = IncludeWater;
+        var noteDecisions = noteChoices;
+        bool includeNotes = IncludeNotes;
         if (!CanApply(selection.Count))
             return;
 
-        SetBusy(true, "Importing food entries…");
+        SetBusy(true, includeWater || includeNotes ? "Applying diary choices…" : "Importing food entries…");
         try
         {
-            Result = await Task.Run(() => importer.Apply(snapshot, selection, decisions));
+            Result = await Task.Run(() => importer.Apply(snapshot, selection, decisions, SharedFingerprint,
+                includeWater, waterDecisions, includeNotes, noteDecisions));
             SetBusy(false);
             DialogResult = true;
         }
@@ -102,8 +196,13 @@ internal partial class AndroidDiaryImportWindow : Window
         {
             try
             {
-                ShowPreview(snapshot, await Task.Run(() => importer.Preview(snapshot)));
-                Status.Text = "The Windows diary changed. Review the refreshed entries before applying your choices.";
+                var updated = await Task.Run(() =>
+                {
+                    var rows = importer.Preview(snapshot, out var water, out var notes, SharedFingerprint);
+                    return (Rows: rows, Water: water, Notes: notes);
+                });
+                ShowPreview(snapshot, updated.Rows, updated.Water, updated.Notes);
+                Status.Text = "The Windows diary changed. Review the refreshed preview before applying your choices.";
             }
             catch (Exception error) when (IsImportError(error))
             {
@@ -121,15 +220,22 @@ internal partial class AndroidDiaryImportWindow : Window
     {
         busy = value;
         CloseButton.IsEnabled = Review.IsEnabled = !value;
+        UnlockPanel.IsEnabled = !value;
         ReviewButton.IsEnabled = !value && file is not null;
+        WaterActions.IsEnabled = !value;
+        NotesActions.IsEnabled = !value;
         ImportButton.IsEnabled = CanApply(items.Count(item => item.CanInclude && item.Include));
         Progress.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
         if (message is not null)
             Status.Text = message;
     }
 
+    private bool IncludeWater => water.Length > 0 && UseWater.IsChecked == true;
+    private bool IncludeNotes => notes.Length > 0 && UseNotes.IsChecked == true;
+
     private bool CanApply(int selected) => !busy && file is not null &&
-        (selected > 0 || choices is { Count: > 0 }) &&
+        (selected > 0 || choices is { Count: > 0 } || IncludeWater || IncludeNotes) &&
+        (!IncludeWater || waterChoices is not null) && (!IncludeNotes || noteChoices is not null) &&
         (choices is not null || items.All(item => item.Change is null));
 
     private void ShowSelection()
@@ -145,7 +251,15 @@ internal partial class AndroidDiaryImportWindow : Window
             : $"{selected:N0} selected • {existing:N0} already in Windows • {possible:N0} possible {(possible == 1 ? "match" : "matches")}" +
                 (linkable > 0 ? $" • {linkable:N0} can link" : "") + (reviewed > 0 ? $" • {reviewed:N0} already reviewed" : "") +
                 (changes > 0 ? choices is null ? $" • {changes:N0} to review" : $" • {changes:N0} choices ready" : "");
-        ImportButton.Content = changes > 0 ? selected == 0 ? "_Apply diary choices" : "_Apply selected"
+        WaterNote.Text = water.Length == 0 ? "The water totals match your diary."
+            : waterChoices is null ? $"{water.Length:N0} water {(water.Length == 1 ? "day" : "days")} to review"
+            : $"{waterChoices.Values.Count(choice => choice.UseIncoming):N0} use Android · {waterChoices.Values.Count(choice => !choice.UseIncoming):N0} keep Windows";
+        NotesStatus.Text = notes.Length == 0 ? "The notes match your diary."
+            : noteChoices is null ? $"{notes.Length:N0} diary {(notes.Length == 1 ? "note" : "notes")} to review"
+            : $"{noteChoices.Values.Count(choice => choice.UseIncoming):N0} use Android · {noteChoices.Values.Count(choice => !choice.UseIncoming):N0} keep Windows";
+        ImportButton.Content = IncludeNotes ? selected == 0 && changes == 0 && !IncludeWater ? "_Apply note choices" : "_Apply selected"
+            : IncludeWater ? selected == 0 && changes == 0 ? "_Apply water choices" : "_Apply selected"
+            : changes > 0 ? selected == 0 ? "_Apply diary choices" : "_Apply selected"
             : selected > 0 && selected == selectedLinks ? "_Link selected"
             : selectedLinks > 0 ? "_Apply selected" : "_Import selected";
         ImportButton.IsEnabled = CanApply(selected);
@@ -155,10 +269,11 @@ internal partial class AndroidDiaryImportWindow : Window
     {
         base.OnClosing(e);
         if (busy) e.Cancel = true;
+        if (!e.Cancel) Passphrase.Clear();
     }
 
     private static bool IsImportError(Exception error) => error is IOException or UnauthorizedAccessException
-        or InvalidDataException or SqliteException or FormatException;
+        or InvalidDataException or SqliteException or FormatException or CryptographicException or PlatformNotSupportedException;
 
     internal static string FormatPortion(string serving, double quantity) => serving == "g" ? $"{quantity:0.####} g"
         : quantity == 1 ? serving : $"{quantity:0.####} × {serving}";
@@ -168,7 +283,7 @@ internal partial class AndroidDiaryImportWindow : Window
         internal AndroidDiaryFood Food => row.Food;
         internal AndroidDiaryDisposition Disposition => row.Disposition;
         internal AndroidDiaryChange? Change => row.Change;
-        public bool CanInclude => Disposition is AndroidDiaryDisposition.Ready or AndroidDiaryDisposition.PossibleMatch or AndroidDiaryDisposition.LinkExisting;
+        public bool CanInclude => row.CanInclude;
         public bool Include { get; set; }
         public string IncludeLabel => $"{(Disposition == AndroidDiaryDisposition.LinkExisting ? "Link" : "Include")} {Food.Name} on {Date} for {Meal}";
         public string Date => Food.Day.ToString("d");

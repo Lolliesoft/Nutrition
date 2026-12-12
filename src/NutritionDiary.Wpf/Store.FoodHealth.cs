@@ -137,7 +137,8 @@ public sealed partial class Store
             """, (day, row) => day.Foods.Add(new(ReadNutritionSnapshot(row, 1, 14),
                 !row.IsDBNull(11) && !row.IsDBNull(12), !row.IsDBNull(13))
                 { Name = row.GetString(20), Meal = row.GetString(21) }));
-        Read("SELECT day,water FROM daily WHERE day BETWEEN $start AND $end", (day, row) => day.Water = row.GetInt32(1));
+        Read($"SELECT day,water FROM {DiaryWaterStorage.ReportSource(transaction)} WHERE day BETWEEN $start AND $end",
+            (day, row) => day.Water = row.GetDouble(1));
         Read(ReadCheckIns + " WHERE c.day BETWEEN $start AND $end", (day, row) => day.CheckIn = ReadCheckIn(row));
         transaction.Commit();
         return days;

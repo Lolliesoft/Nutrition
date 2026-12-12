@@ -472,6 +472,7 @@ public partial class MainWindow : Window
         StartHealthReminders();
         releaseTimer.Start();
         _ = CheckCatalogReleases();
+        RefreshSharedDiaryNotice();
         App.MarkApplicationStarted();
     });
     void Window_Closed(object? sender,EventArgs e){ready=false;searchTimer.Stop();searchCancellation?.Cancel();foodSearch?.Cancel();releaseTimer.Stop();releaseTimer.Tick-=ReleaseTimer_Tick;releaseCancellation?.Cancel();StopDragScroll();dragScrollTimer.Tick-=DragScrollTick;StopHealthReminders();store?.Dispose();}
@@ -633,7 +634,7 @@ public partial class MainWindow : Window
         }
 
         Nutrients? total = entries.Count == 0 ? null : Nutrients.Sum(entries.Select(entry => entry.Nutrition));
-        var dialog = new HealthAdvisorWindow(owner, healthProfile, total, S.Water(DateKey), Day.SelectedDate ?? DateTime.Today,
+        var dialog = new HealthAdvisorWindow(owner, healthProfile, total, S.WaterMillilitres(DateKey), Day.SelectedDate ?? DateTime.Today,
             portion, selectedFood?.Name, portionDescription, openPortion, evidence, HealthIntegration.OxalateSummary(entries), safetyEvidence, meal, isProblemFood);
         if (dialog.ShowDialog() != true) return;
 
@@ -772,11 +773,9 @@ public partial class MainWindow : Window
         if (!ready) return;
         Run(() =>
         {
-            string date = DateKey;
-            int cups = (int)Math.Clamp((long)S.Water(date) + change, 0, int.MaxValue);
-            S.SetWater(date, cups);
+            long water = S.ChangeWaterCups(DateKey, change);
             RefreshTargets();
-            Status.Text = $"Water total is {cups} {(cups == 1 ? "cup" : "cups")} for the selected day.";
+            Status.Text = $"Water total is {DiaryWaterStorage.Format(water)} for the selected day.";
         });
     }
     void AddExercise_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{var name=Required(ExerciseName.Text,"exercise name");var activity=S.Activities(false).FirstOrDefault(a=>a.Name==name)??new Activity(0,name,true,null);var mins=Optional(ExerciseMinutes.Text,"minutes",true);var cal=Optional(ExerciseCalories.Text,"calories");if(!LogActivity(activity,mins,cal))return;ExerciseName.SelectedIndex=-1;ExerciseName.Text="";ExerciseMinutes.Clear();ExerciseCalories.Clear();});}
@@ -849,13 +848,13 @@ public partial class MainWindow : Window
         string date = DateKey;
         var nutrition = Nutrients.Sum(entries.Select(entry => entry.Nutrition));
         var exercises = S.Exercises(date);
-        int water = S.Water(date);
-        WaterCount.Text = water.ToString(CultureInfo.CurrentCulture);
+        long water = S.WaterMillilitres(date);
+        WaterCount.Text = DiaryWaterStorage.Format(water);
         RefreshCalorieBudget(nutrition.Calories, S.Goal("calorie_target"), exercises);
 
         var fibre = DiaryFibreTotal.From(entries);
         double?[] current = [nutrition.Calories, nutrition.Carbs, nutrition.Fat, nutrition.Protein, fibre.Grams,
-            exercises.Sum(exercise => exercise.Minutes), water];
+            exercises.Sum(exercise => exercise.Minutes), WaterDiaryTransfer.Cups(water)];
         for (int index = 1; index < Goals.Count; index++)
         {
             var goal = Goals[index];

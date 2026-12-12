@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.WaterDiaryReviewPage"
+             Title="Review water totals">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="20,14,20,16" RowSpacing="12">
+        <Label Text="Using a Windows total replaces that day’s Android water entries with one daily total."
+               Style="{StaticResource Caption}" />
+        <CollectionView x:Name="Days" Grid.Row="1" SelectionMode="None" ItemsLayout="VerticalList">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:WaterDiaryReviewRow">
+                    <Border Margin="0,0,0,8" Padding="14" StrokeShape="RoundRectangle 14"
+                            Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="{Binding Date}" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                <VerticalStackLayout>
+                                    <Label Text="Android" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding LocalAmount}" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1">
+                                    <Label Text="Windows" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding IncomingAmount}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                            <Picker ItemsSource="{Binding Options}" SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
+                                    AutomationId="WaterDiaryVersion" SemanticProperties.Description="{Binding ChoiceDescription}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <Button Grid.Row="2" Text="Confirm water choices" AutomationId="ConfirmWaterDiaryChoices" Clicked="ConfirmClicked" />
+    </Grid>
+</ContentPage>

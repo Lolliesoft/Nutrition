@@ -1,11 +1,13 @@
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
 internal sealed partial class DiaryStore
 {
-    internal const int MaxNoteLength = 4000;
+    internal const int MaxNoteLength = DiaryNoteTransfer.MaxLength;
     private const string NotesTable = "day_notes";
+    private const string NoteClearsTable = "day_note_clears";
     private const string MedicationTable = "saved_medications";
     private const string MedicationLogTable = "medication_log";
     private const string NoteColumns = "day, note";
@@ -46,24 +48,73 @@ internal sealed partial class DiaryStore
         return command.ExecuteScalar() as string;
     }
 
+    private static void CreateNoteClearsTable(SqliteCommand command)
+    {
+        command.CommandText = $"CREATE TABLE IF NOT EXISTS {NoteClearsTable} (day TEXT NOT NULL PRIMARY KEY);";
+        command.ExecuteNonQuery();
+    }
+
     internal void SaveDiaryNote(DateOnly day, string? note)
     {
         if (note?.Length > MaxNoteLength)
             throw new ArgumentOutOfRangeException(nameof(note));
         using var db = Open();
+        using var transaction = db.BeginTransaction();
+        WriteDiaryNote(db, transaction, day, DiaryNoteTransfer.Normalize(note), recordClear: false);
+        transaction.Commit();
+    }
+
+    private static void WriteDiaryNote(SqliteConnection db, SqliteTransaction transaction, DateOnly day, string note, bool recordClear)
+    {
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         command.Parameters.AddWithValue("$day", DayKey(day));
-        if (string.IsNullOrWhiteSpace(note))
+        if (note.Length == 0)
+        {
             command.CommandText = $"DELETE FROM {NotesTable} WHERE day = $day;";
+            // An explicitly cleared note can be sent back to the other diary.
+            if (command.ExecuteNonQuery() == 0 && !recordClear)
+                return;
+            command.CommandText = $"INSERT INTO {NoteClearsTable} (day) VALUES ($day) ON CONFLICT(day) DO NOTHING;";
+        }
         else
         {
             command.CommandText = $"""
                 INSERT INTO {NotesTable} (day, note) VALUES ($day, $note)
                 ON CONFLICT (day) DO UPDATE SET note = excluded.note;
+                DELETE FROM {NoteClearsTable} WHERE day = $day;
                 """;
             command.Parameters.AddWithValue("$note", note);
         }
         command.ExecuteNonQuery();
+    }
+
+    private static DiaryTransferNote[] ReadNoteTransfer(SqliteConnection db, SqliteTransaction transaction, DateOnly first, DateOnly last)
+    {
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"""
+            SELECT day, note FROM {NotesTable} WHERE day BETWEEN $first AND $last
+            UNION ALL
+            SELECT day, '' FROM {NoteClearsTable} WHERE day BETWEEN $first AND $last
+            ORDER BY day;
+            """;
+        BindDateRange(command, first, last);
+        using var rows = command.ExecuteReader();
+        var notes = new List<DiaryTransferNote>();
+        while (rows.Read())
+            notes.Add(new(ReadDayKey(rows.GetString(0)), DiaryNoteTransfer.Normalize(rows.GetString(1))));
+        return notes.ToArray();
+    }
+
+    private static DiaryNoteChange[] PlanNoteImport(SqliteConnection db, SqliteTransaction transaction,
+        IReadOnlyList<DiaryTransferNote> incoming)
+    {
+        if (incoming.Count == 0)
+            return [];
+        var local = ReadNoteTransfer(db, transaction, incoming.Min(note => note.Day), incoming.Max(note => note.Day))
+            .ToDictionary(note => note.Day, note => note.Text);
+        return DiaryNoteTransfer.Compare(incoming, local);
     }
 
     internal IReadOnlyList<SavedMedication> ReadSavedMedications()

@@ -11,7 +11,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <StackPanel Margin="0,0,0,12">
-            <TextBlock Text="Import Android diary" FontSize="24" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock x:Name="Heading" Text="Import Android diary" FontSize="24" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1" />
             <TextBlock x:Name="DateRange" Margin="0,4,0,5" />
             <local:LiveStatusText x:Name="Status" TextWrapping="Wrap" />
             <TextBlock x:Name="MatchNote" Visibility="Collapsed" Margin="0,5,0,0" TextWrapping="Wrap"
@@ -20,6 +20,31 @@
                        Text="Select Link existing rows to connect earlier Android imports to their matching Windows entries for future backups." />
             <TextBlock x:Name="ChangeNote" Visibility="Collapsed" Margin="0,5,0,0" TextWrapping="Wrap"
                        Text="Review the entries that differ from your Windows diary before applying the import." />
+            <StackPanel x:Name="WaterSection" Visibility="Collapsed" Margin="0,8,0,0">
+                <TextBlock x:Name="WaterNote" TextWrapping="Wrap" />
+                <WrapPanel x:Name="WaterActions">
+                    <CheckBox x:Name="UseWater" Content="Include daily water totals" VerticalAlignment="Center"
+                              Margin="0,0,8,0" Checked="InclusionChanged" Unchecked="InclusionChanged" />
+                    <Button x:Name="ReviewWaterButton" Content="Review _water totals…" Click="ReviewWater_Click" />
+                </WrapPanel>
+            </StackPanel>
+            <StackPanel x:Name="NotesSection" Visibility="Collapsed" Margin="0,8,0,0">
+                <TextBlock x:Name="NotesStatus" TextWrapping="Wrap" />
+                <WrapPanel x:Name="NotesActions">
+                    <CheckBox x:Name="UseNotes" Content="Include diary notes" VerticalAlignment="Center"
+                              Margin="0,0,8,0" Checked="InclusionChanged" Unchecked="InclusionChanged" />
+                    <Button x:Name="ReviewNotesButton" Content="Review diary _notes…" Click="ReviewNotes_Click" />
+                </WrapPanel>
+            </StackPanel>
+        </StackPanel>
+        <StackPanel x:Name="UnlockPanel" Grid.Row="1" Visibility="Collapsed" MaxWidth="440" HorizontalAlignment="Left">
+            <TextBlock Text="Enter the passphrase you used on Android." TextWrapping="Wrap" Margin="0,0,0,10" />
+            <TextBlock x:Name="PassphraseLabel" Text="Passphrase" Margin="0,0,0,4" />
+            <PasswordBox x:Name="Passphrase" AutomationProperties.LabeledBy="{Binding ElementName=PassphraseLabel}"
+                         Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}"
+                         BorderBrush="{DynamicResource BorderLine}" Padding="6" MinWidth="300" />
+            <Button x:Name="UnlockButton" Content="_Unlock file" Click="Unlock_Click" IsDefault="True"
+                    Style="{StaticResource Primary}" HorizontalAlignment="Left" Margin="0,12,0,0" />
         </StackPanel>
         <DataGrid x:Name="Review" Grid.Row="1" AutomationProperties.Name="Food entries in the Android diary file"
                   AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
