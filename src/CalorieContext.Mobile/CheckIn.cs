@@ -1,26 +1,19 @@
+using CalorieContext.Core;
+
 namespace CalorieContext.Mobile;
 
 internal enum WeightUnit { Kilograms, Pounds }
 
 internal sealed record WeightCheckIn(DateOnly Day, double Amount, WeightUnit Unit)
 {
-    private const double KilogramsPerPound = 0.45359237;
-
-    internal double AmountIn(WeightUnit unit) => unit == Unit ? Amount
-        : unit == WeightUnit.Kilograms ? Amount * KilogramsPerPound : Amount / KilogramsPerPound;
+    internal double AmountIn(WeightUnit unit) => WeightDiaryTransfer.AmountIn(Amount, Symbol(Unit), Symbol(unit));
 
     internal string Format(WeightUnit unit) => DiaryTargets.Format(AmountIn(unit), Symbol(unit));
 
     internal static bool IsValidAmount(double amount, WeightUnit unit) =>
-        double.IsFinite(amount) && amount > 0 &&
-        (unit switch
-        {
-            WeightUnit.Kilograms => double.IsFinite(amount / KilogramsPerPound),
-            WeightUnit.Pounds => amount * KilogramsPerPound > 0,
-            _ => false
-        });
+        (unit is WeightUnit.Kilograms or WeightUnit.Pounds) && WeightDiaryTransfer.IsValidAmount(amount, Symbol(unit));
 
-    internal static string Symbol(WeightUnit unit) => unit == WeightUnit.Kilograms ? "kg" : "lb";
+    internal static string Symbol(WeightUnit unit) => unit == WeightUnit.Kilograms ? WeightDiaryTransfer.Kilograms : WeightDiaryTransfer.Pounds;
 }
 
 internal sealed record ActivityCheckIn(long Id, DateOnly Day, string Name, int Minutes)

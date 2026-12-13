@@ -50,6 +50,7 @@ internal sealed partial class DiaryStore
         (MyProductTable, ProductColumns),
         ("planned_entries", EntryColumns),
         ("weight_checkins", "day, amount, unit"),
+        (WeightClearsTable, "day"),
         ("activity_checkins", "id, day, name, minutes"),
         (WaterTable, WaterColumns),
         (WaterTransferTable, WaterTransferColumns),
@@ -75,6 +76,7 @@ internal sealed partial class DiaryStore
         BackupTables.Where(table => (table.Name != WaterTable || version >= WaterSchemaVersion)
             && (table.Name != WaterTransferTable || version >= WaterTransferSchemaVersion)
             && (table.Name != NoteClearsTable || version >= NoteTransferSchemaVersion)
+            && (table.Name != WeightClearsTable || version >= WeightTransferSchemaVersion)
             && (table.Name != OffProductTable || version >= ProductSourceSchemaVersion)
             && (table.Name is not (CustomFoodTable or FavoriteFoodTable or FastingTable or AdvisorCareTable)
                 || version >= FoodLibrarySchemaVersion)
@@ -158,6 +160,8 @@ internal sealed partial class DiaryStore
             command.ExecuteNonQuery();
         }
         ValidateBackupRecords(command);
+        if (version >= WeightTransferSchemaVersion)
+            ValidateBackupClearedDates(command, WeightClearsTable, "weight_checkins", "The backup contains an unreadable cleared weight.");
         if (version >= FoodLibrarySchemaVersion)
         {
             ValidateFoodLibrary(command);
@@ -220,17 +224,7 @@ internal sealed partial class DiaryStore
             }
         }
         if (hasNoteClears)
-        {
-            command.CommandText = $"""
-                SELECT 1 FROM main.{NoteClearsTable} AS cleared
-                WHERE typeof(cleared.day) <> 'text' OR cleared.day NOT BETWEEN '0001-01-01' AND '9999-12-31'
-                    OR date(cleared.day, '+0 days') IS NOT cleared.day
-                    OR EXISTS (SELECT 1 FROM main.{NotesTable} AS note WHERE note.day = cleared.day)
-                LIMIT 1;
-                """;
-            if (command.ExecuteScalar() is not null)
-                throw new InvalidDataException("The backup contains an unreadable cleared diary note.");
-        }
+            ValidateBackupClearedDates(command, NoteClearsTable, NotesTable, "The backup contains an unreadable cleared diary note.");
         command.CommandText = $"""
             SELECT {MedicationColumns}, NULL, NULL, NULL, 0 FROM main.{MedicationTable}
             UNION ALL
@@ -349,6 +343,19 @@ internal sealed partial class DiaryStore
         using var row = command.ExecuteReader();
         row.Read();
         return (row.GetInt64(0), row.IsDBNull(1) ? null : ReadDayKey(row.GetString(1)));
+    }
+
+    private static void ValidateBackupClearedDates(SqliteCommand command, string clearedTable, string recordsTable, string message)
+    {
+        command.CommandText = $"""
+            SELECT 1 FROM main.{clearedTable} AS cleared
+            WHERE typeof(cleared.day) <> 'text' OR cleared.day NOT BETWEEN '0001-01-01' AND '9999-12-31'
+                OR date(cleared.day, '+0 days') IS NOT cleared.day
+                OR EXISTS (SELECT 1 FROM main.{recordsTable} AS record WHERE record.day = cleared.day)
+            LIMIT 1;
+            """;
+        if (command.ExecuteScalar() is not null)
+            throw new InvalidDataException(message);
     }
 
     private static void ValidateBackupRecords(SqliteCommand command)

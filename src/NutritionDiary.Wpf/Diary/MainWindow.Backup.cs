@@ -143,6 +143,10 @@ public partial class MainWindow
             summary += $"Updated diary notes for {result.NotesUpdated:N0} {(result.NotesUpdated == 1 ? "day" : "days")}. ";
         if (result.NotesKept > 0)
             summary += $"Kept Windows diary notes for {result.NotesKept:N0} {(result.NotesKept == 1 ? "day" : "days")}. ";
+        if (result.WeightsUpdated > 0)
+            summary += $"Updated weight check-ins for {result.WeightsUpdated:N0} {(result.WeightsUpdated == 1 ? "day" : "days")}. ";
+        if (result.WeightsKept > 0)
+            summary += $"Kept Windows weight check-ins for {result.WeightsKept:N0} {(result.WeightsKept == 1 ? "day" : "days")}. ";
         Status.Text = summary.Length == 0 ? "The selected food entries are already in Windows." : summary.TrimEnd();
     }
 }

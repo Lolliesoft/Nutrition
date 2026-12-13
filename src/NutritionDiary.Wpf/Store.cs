@@ -329,6 +329,8 @@ public sealed partial class Store : IDisposable
 
     public void SaveCheckIn(CheckIn checkIn)
     {
+        if (checkIn.Weight is double pounds && !WeightDiaryTransfer.IsValidAmount(pounds, WeightDiaryTransfer.Pounds))
+            throw new ArgumentException("Enter a valid weight in pounds.");
         using var transaction = local.BeginTransaction();
         using var command = Cmd(local, """
             INSERT INTO checkins(day,weight,steps,note) VALUES($day,$weight,$steps,$note)

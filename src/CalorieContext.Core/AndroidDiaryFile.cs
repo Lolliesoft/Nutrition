@@ -11,18 +11,22 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
     private const int FoodOnlyVersion = 1;
     private const int WaterVersion = 2;
     private const int NotesVersion = 3;
+    private const int WeightsVersion = 4;
     private const long MaxFileBytes = 64 * 1024 * 1024;
     private const int MaxEntries = 100_000;
 
     public DiaryTransferWater[] Water { get; init; } = [];
     public DiaryTransferNote[] Notes { get; init; } = [];
+    public DiaryTransferWeight[] Weights { get; init; } = [];
+    public bool HasContents => Entries.Length > 0 || Water.Length > 0 || Notes.Length > 0 || Weights.Length > 0;
 
     public void Write(Stream output)
     {
         Validate();
-        int version = Notes.Length > 0 ? NotesVersion : Water.Length > 0 ? WaterVersion : FoodOnlyVersion;
+        int version = Weights.Length > 0 ? WeightsVersion : Notes.Length > 0 ? NotesVersion
+            : Water.Length > 0 ? WaterVersion : FoodOnlyVersion;
         JsonSerializer.Serialize(output, new AndroidDiaryDocument(FileKind, version, Start, End, Entries,
-                Water.Length == 0 ? null : Water, Notes.Length == 0 ? null : Notes),
+                Water.Length == 0 ? null : Water, Notes.Length == 0 ? null : Notes, Weights.Length == 0 ? null : Weights),
             AndroidDiaryJsonContext.Default.AndroidDiaryDocument);
         if (output.CanSeek && output.Length > MaxFileBytes)
             throw new InvalidDataException("This diary export is too large. Choose a shorter date range.");
@@ -50,17 +54,20 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
         }
         if (document?.Kind != FileKind)
             throw new InvalidDataException("On Android, use Export diary to Windows to create the diary file.");
-        if (document.Version is not (FoodOnlyVersion or WaterVersion or NotesVersion))
+        if (document.Version is < FoodOnlyVersion or > WeightsVersion)
             throw new InvalidDataException("This diary file requires a newer version of CalorieContext.");
         if (document.Version == FoodOnlyVersion && document.Water is { Length: > 0 })
             throw new InvalidDataException("This diary file has an invalid water section.");
         if (document.Version < NotesVersion && document.Notes is { Length: > 0 })
             throw new InvalidDataException("This diary file has an invalid notes section.");
+        if (document.Version < WeightsVersion && document.Weights is { Length: > 0 })
+            throw new InvalidDataException("This diary file has an invalid weight section.");
 
         var file = new AndroidDiaryFile(document.Start, document.End, document.Entries)
         {
             Water = document.Water ?? [],
-            Notes = document.Notes ?? []
+            Notes = document.Notes ?? [],
+            Weights = document.Weights ?? []
         };
         file.Validate();
         return file;
@@ -98,25 +105,35 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
             if (note.Day < Start || note.Day > End || !noteDays.Add(note.Day) ||
                 note.Text is null || note.Text.Length > DiaryNoteTransfer.MaxLength)
                 throw new InvalidDataException("The diary file contains an invalid or repeated diary note.");
+
+        if (Weights is null || Weights.Length > MaxEntries)
+            throw new InvalidDataException("The diary file contains too many weight check-ins.");
+        var weightDays = new HashSet<DateOnly>();
+        foreach (var weight in Weights)
+            if (weight.Day < Start || weight.Day > End || !weightDays.Add(weight.Day) ||
+                weight.Value is DiaryWeight entry && !WeightDiaryTransfer.IsValidAmount(entry.Amount, entry.Unit))
+                throw new InvalidDataException("The diary file contains an invalid or repeated weight check-in.");
     }
 
     private static bool ValidText(string? text) => text is { Length: <= 8192 } && !string.IsNullOrWhiteSpace(text);
 
     public string DescribeContents()
     {
-        var parts = new List<string>(3);
+        var parts = new List<string>(4);
         if (Entries.Length > 0)
             parts.Add($"{Entries.Length:N0} food {(Entries.Length == 1 ? "entry" : "entries")}");
         if (Water.Length > 0)
             parts.Add($"water for {Water.Length:N0} {(Water.Length == 1 ? "day" : "days")}");
         if (Notes.Length > 0)
             parts.Add($"{Notes.Length:N0} diary note {(Notes.Length == 1 ? "record" : "records")}");
+        if (Weights.Length > 0)
+            parts.Add($"{Weights.Length:N0} weight {(Weights.Length == 1 ? "record" : "records")}");
         return parts.Count switch
         {
             0 => "an empty diary",
             1 => parts[0],
             2 => $"{parts[0]} and {parts[1]}",
-            _ => $"{parts[0]}, {parts[1]}, and {parts[2]}"
+            _ => $"{string.Join(", ", parts.Take(parts.Count - 1))}, and {parts[^1]}"
         };
     }
 
@@ -186,7 +203,8 @@ public readonly record struct DiaryEntryKey(DateOnly Day, string Meal, string Na
 internal sealed record AndroidDiaryDocument(
     [property: JsonRequired] string Kind, [property: JsonRequired] int Version,
     [property: JsonRequired] DateOnly Start, [property: JsonRequired] DateOnly End,
-    [property: JsonRequired] AndroidDiaryFood[] Entries, DiaryTransferWater[]? Water = null, DiaryTransferNote[]? Notes = null);
+    [property: JsonRequired] AndroidDiaryFood[] Entries, DiaryTransferWater[]? Water = null, DiaryTransferNote[]? Notes = null,
+    DiaryTransferWeight[]? Weights = null);
 
 [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, IgnoreReadOnlyProperties = true)]
 [JsonSerializable(typeof(AndroidDiaryDocument))]

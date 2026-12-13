@@ -1,9 +1,12 @@
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
 internal sealed partial class DiaryStore
 {
+    private const string WeightClearsTable = "weight_checkin_clears";
+
     private static void CreateCheckInTables(SqliteCommand command)
     {
         command.CommandText = $"""
@@ -134,8 +137,8 @@ internal sealed partial class DiaryStore
 
     private static WeightUnit ReadWeightUnit(string unit) => unit switch
     {
-        "kg" => WeightUnit.Kilograms,
-        "lb" => WeightUnit.Pounds,
+        WeightDiaryTransfer.Kilograms => WeightUnit.Kilograms,
+        WeightDiaryTransfer.Pounds => WeightUnit.Pounds,
         _ => throw new InvalidDataException("The diary contains an unreadable weight unit.")
     };
 
@@ -145,20 +148,26 @@ internal sealed partial class DiaryStore
             throw new ArgumentOutOfRangeException(nameof(weight));
         using var db = Open();
         using var transaction = db.BeginTransaction();
+        WriteWeightWithGoalBaseline(db, transaction, weight);
+        transaction.Commit();
+    }
+
+    private static void WriteWeightWithGoalBaseline(SqliteConnection db, SqliteTransaction transaction, WeightCheckIn weight)
+    {
         WriteWeight(db, transaction, weight);
         var body = ReadBodySettings(db, transaction);
         if (body is { TargetKg: not null, BaselineKg: null })
             WriteBodySettings(db, transaction, body with { BaselineKg = weight.AmountIn(WeightUnit.Kilograms) });
-        transaction.Commit();
     }
 
     private static void WriteWeight(SqliteConnection db, SqliteTransaction transaction, WeightCheckIn weight)
     {
         using var command = db.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = """
+        command.CommandText = $"""
             INSERT INTO weight_checkins (day, amount, unit) VALUES ($day, $amount, $unit)
             ON CONFLICT (day) DO UPDATE SET amount = excluded.amount, unit = excluded.unit;
+            DELETE FROM {WeightClearsTable} WHERE day = $day;
             """;
         command.Parameters.AddWithValue("$day", DayKey(weight.Day));
         command.Parameters.AddWithValue("$amount", weight.Amount);
@@ -169,10 +178,64 @@ internal sealed partial class DiaryStore
     internal void DeleteWeight(DateOnly day)
     {
         using var db = Open();
+        using var transaction = db.BeginTransaction();
+        ClearWeight(db, transaction, day, recordClear: false);
+        transaction.Commit();
+    }
+
+    private static void ClearWeight(SqliteConnection db, SqliteTransaction transaction, DateOnly day, bool recordClear)
+    {
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = "DELETE FROM weight_checkins WHERE day = $day;";
         command.Parameters.AddWithValue("$day", DayKey(day));
+        if (command.ExecuteNonQuery() == 0 && !recordClear)
+            return;
+        command.CommandText = $"INSERT INTO {WeightClearsTable} (day) VALUES ($day) ON CONFLICT (day) DO NOTHING;";
         command.ExecuteNonQuery();
+    }
+
+    private static void CreateWeightClearsTable(SqliteCommand command)
+    {
+        command.CommandText = $"CREATE TABLE IF NOT EXISTS {WeightClearsTable} (day TEXT NOT NULL PRIMARY KEY);";
+        command.ExecuteNonQuery();
+    }
+
+    private static DiaryTransferWeight[] ReadWeightTransfer(SqliteConnection db, SqliteTransaction transaction,
+        DateOnly first, DateOnly last)
+    {
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"""
+            SELECT day, amount, unit FROM weight_checkins WHERE day BETWEEN $first AND $last
+            UNION ALL
+            SELECT day, NULL, NULL FROM {WeightClearsTable} WHERE day BETWEEN $first AND $last
+            ORDER BY day;
+            """;
+        BindDateRange(command, first, last);
+        using var rows = command.ExecuteReader();
+        var weights = new List<DiaryTransferWeight>();
+        while (rows.Read())
+        {
+            if (rows.IsDBNull(1))
+                weights.Add(new(ReadDayKey(rows.GetString(0)), null));
+            else
+            {
+                var weight = ReadWeight(rows);
+                weights.Add(new(weight.Day, new(weight.Amount, WeightCheckIn.Symbol(weight.Unit))));
+            }
+        }
+        return weights.ToArray();
+    }
+
+    private static WeightDiaryChange[] PlanWeightImport(SqliteConnection db, SqliteTransaction transaction,
+        IReadOnlyList<DiaryTransferWeight> incoming)
+    {
+        if (incoming.Count == 0)
+            return [];
+        var local = ReadWeightTransfer(db, transaction, incoming.Min(item => item.Day), incoming.Max(item => item.Day))
+            .ToDictionary(item => item.Day);
+        return WeightDiaryTransfer.Compare(incoming, local);
     }
 
     internal void SaveActivity(ActivityCheckIn activity)

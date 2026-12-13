@@ -27,13 +27,19 @@ internal sealed class WindowsBackup(IReadOnlyList<BackupEntry> entries, DiaryTar
     internal IReadOnlyList<BackupRecord<HealthDocument>> Documents { get; init; } = [];
     internal IReadOnlyList<DiaryTransferWater> Water { get; init; } = [];
     internal IReadOnlyList<DiaryTransferNote> Notes { get; init; } = [];
+    internal IReadOnlyList<DiaryTransferWeight> Weights { get; init; } = [];
     internal DirectoryInfo? DocumentWorkspace { get; init; }
     internal DateOnly? FirstDay => DetailDays.Append(Entries.FirstOrDefault()?.Entry.Day).Min();
     internal DateOnly? LastDay => DetailDays.Append(Entries.LastOrDefault()?.Entry.Day).Max();
-    private IEnumerable<DateOnly?> DetailDays => Water.Select(item => (DateOnly?)item.Day).Concat(Notes.Select(note => (DateOnly?)note.Day));
+    private IEnumerable<DateOnly?> DetailDays => Water.Select(item => (DateOnly?)item.Day)
+        .Concat(Notes.Select(note => (DateOnly?)note.Day))
+        .Concat(Weights.Select(weight => (DateOnly?)weight.Day));
 
     internal static WindowsBackup FromDiaryTransfer(AndroidDiaryFile diary) =>
-        new(diary.Entries.OrderBy(food => food.Day).Select(ToBackupEntry).ToArray(), default) { Water = diary.Water, Notes = diary.Notes };
+        new(diary.Entries.OrderBy(food => food.Day).Select(ToBackupEntry).ToArray(), default)
+        {
+            Water = diary.Water, Notes = diary.Notes, Weights = diary.Weights
+        };
 
     private static BackupEntry ToBackupEntry(AndroidDiaryFood food)
     {
@@ -74,7 +80,8 @@ internal enum WindowsImportSections
     Diary = 1, Labs = 2, MedicationNotes = 4, Documents = 8,
     Water = 16,
     Notes = 32,
-    All = Diary | Labs | MedicationNotes | Documents | Water | Notes
+    Weights = 64,
+    All = Diary | Labs | MedicationNotes | Documents | Water | Notes | Weights
 }
 
 internal readonly record struct ImportCounts(int Added, int Skipped)
@@ -87,6 +94,7 @@ internal sealed record ImportPreview(int NewEntries, int AlreadyImported, DiaryT
     internal IReadOnlyList<WindowsDiaryChange> DiaryChanges { get; init; } = [];
     internal IReadOnlyList<WaterDiaryChange> WaterChanges { get; init; } = [];
     internal IReadOnlyList<DiaryNoteChange> NoteChanges { get; init; } = [];
+    internal IReadOnlyList<WeightDiaryChange> WeightChanges { get; init; } = [];
     internal int EntriesToLink { get; init; }
     internal ImportCounts Labs { get; init; }
     internal ImportCounts MedicationNotes { get; init; }
@@ -105,7 +113,10 @@ internal sealed record ImportResult(int AddedEntries, int AlreadyImported, bool 
     internal int NotesUpdated { get; init; }
     internal int NotesKept { get; init; }
     internal DateOnly? LatestNoteDay { get; init; }
-    internal DateOnly? LatestDiaryDay => new[] { LatestAddedDay, LatestUpdatedDay, LatestWaterDay, LatestNoteDay }.Max();
+    internal int WeightsUpdated { get; init; }
+    internal int WeightsKept { get; init; }
+    internal DateOnly? LatestWeightDay { get; init; }
+    internal DateOnly? LatestDiaryDay => new[] { LatestAddedDay, LatestUpdatedDay, LatestWaterDay, LatestNoteDay, LatestWeightDay }.Max();
     internal ImportCounts Labs { get; init; }
     internal ImportCounts MedicationNotes { get; init; }
     internal ImportCounts Documents { get; init; }

@@ -25,7 +25,8 @@ internal sealed partial class DiaryStore(string databasePath)
     private const long DiaryTransferSchemaVersion = 19;
     private const long WaterTransferSchemaVersion = 20;
     private const long NoteTransferSchemaVersion = 21;
-    private const long SchemaVersion = NoteTransferSchemaVersion;
+    private const long WeightTransferSchemaVersion = 22;
+    private const long SchemaVersion = WeightTransferSchemaVersion;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
@@ -387,12 +388,14 @@ internal sealed partial class DiaryStore(string databasePath)
             DiaryChanges = plan.Select(item => item.Change).OfType<WindowsDiaryChange>().ToArray(),
             WaterChanges = PlanWaterImport(db, transaction, backup.Water),
             NoteChanges = PlanNoteImport(db, transaction, backup.Notes),
+            WeightChanges = PlanWeightImport(db, transaction, backup.Weights),
             EntriesToLink = plan.Count(item => item.Status == WindowsDiaryStatus.Link),
             Labs = Count(backup.Labs),
             MedicationNotes = Count(backup.MedicationNotes),
             Documents = Count(backup.Documents)
         };
         if (sharedFileFingerprint is not null && preview.WaterChanges.Count == 0 && preview.NoteChanges.Count == 0 &&
+            preview.WeightChanges.Count == 0 &&
             plan.All(item => item.Status == WindowsDiaryStatus.AlreadyPresent))
         {
             using var remember = CreateImportHistoryWriter(db, transaction);
@@ -446,7 +449,8 @@ internal sealed partial class DiaryStore(string databasePath)
     internal ImportResult Import(WindowsBackup backup, bool useTargets, WindowsImportSections sections = WindowsImportSections.Diary,
         IReadOnlyDictionary<Guid, WindowsDiaryChoice>? choices = null, string? sharedFileFingerprint = null,
         IReadOnlyDictionary<DateOnly, WaterDiaryChoice>? waterChoices = null,
-        IReadOnlyDictionary<DateOnly, DiaryNoteChoice>? noteChoices = null)
+        IReadOnlyDictionary<DateOnly, DiaryNoteChoice>? noteChoices = null,
+        IReadOnlyDictionary<DateOnly, WeightDiaryChoice>? weightChoices = null)
     {
         using var db = Open();
         using var transaction = db.BeginTransaction();
@@ -456,8 +460,11 @@ internal sealed partial class DiaryStore(string databasePath)
         bool importWater = sections.HasFlag(WindowsImportSections.Water);
         var notePlan = PlanNoteImport(db, transaction, backup.Notes);
         bool importNotes = sections.HasFlag(WindowsImportSections.Notes);
+        var weightPlan = PlanWeightImport(db, transaction, backup.Weights);
+        bool importWeights = sections.HasFlag(WindowsImportSections.Weights);
         if (importWater && !WaterDiaryTransfer.ChoicesMatch(waterPlan, waterChoices) ||
-            importNotes && !DiaryNoteTransfer.ChoicesMatch(notePlan, noteChoices))
+            importNotes && !DiaryNoteTransfer.ChoicesMatch(notePlan, noteChoices) ||
+            importWeights && !WeightDiaryTransfer.ChoicesMatch(weightPlan, weightChoices))
             throw new DiaryReviewRequiredException();
         using var insert = db.CreateCommand();
         insert.Transaction = transaction;
@@ -562,8 +569,27 @@ internal sealed partial class DiaryStore(string databasePath)
                 else notesKept++;
             }
         }
+        int weightsUpdated = 0;
+        int weightsKept = 0;
+        DateOnly? latestWeightDay = null;
+        if (importWeights)
+        {
+            foreach (var weight in weightPlan)
+            {
+                if (weightChoices![weight.Day].UseIncoming)
+                {
+                    if (weight.Incoming.Value is DiaryWeight entry)
+                        WriteWeightWithGoalBaseline(db, transaction, new(weight.Day, entry.Amount, ReadWeightUnit(entry.Unit)));
+                    else
+                        ClearWeight(db, transaction, weight.Day, recordClear: true);
+                    weightsUpdated++;
+                    latestWeightDay = weight.Day;
+                }
+                else weightsKept++;
+            }
+        }
         if (sharedFileFingerprint is not null && (importDiary || plan.All(item => item.Status == WindowsDiaryStatus.AlreadyPresent)) &&
-            (importWater || waterPlan.Length == 0) && (importNotes || notePlan.Length == 0))
+            (importWater || waterPlan.Length == 0) && (importNotes || notePlan.Length == 0) && (importWeights || weightPlan.Length == 0))
             Remember(SharedFileHistoryKey(sharedFileFingerprint));
 
         var labs = ImportRecords(WindowsImportSections.Labs, backup.Labs, lab =>
@@ -610,6 +636,9 @@ internal sealed partial class DiaryStore(string databasePath)
             NotesUpdated = notesUpdated,
             NotesKept = notesKept,
             LatestNoteDay = latestNoteDay,
+            WeightsUpdated = weightsUpdated,
+            WeightsKept = weightsKept,
+            LatestWeightDay = latestWeightDay,
             Labs = labs,
             MedicationNotes = notes,
             Documents = documents
@@ -798,6 +827,8 @@ internal sealed partial class DiaryStore(string databasePath)
             CreateWaterTransferTable(command);
         if (version < NoteTransferSchemaVersion)
             CreateNoteClearsTable(command);
+        if (version < WeightTransferSchemaVersion)
+            CreateWeightClearsTable(command);
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();

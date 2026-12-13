@@ -1,0 +1,36 @@
+<Window x:Class="NutritionDiary.Wpf.WeightDiaryReviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:ClassModifier="internal"
+        Title="CalorieContext — Review weight check-ins" Style="{StaticResource AppWindow}"
+        Width="680" Height="420" MinWidth="570" MinHeight="330" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock Text="Review weight check-ins" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,12"
+                   AutomationProperties.HeadingLevel="Level1" />
+        <DataGrid x:Name="Days" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False"
+                  CanUserDeleteRows="False" HeadersVisibility="Column" AutomationProperties.Name="Weight check-ins to review">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Date" Binding="{Binding Date}" Width="105" IsReadOnly="True" />
+                <DataGridTextColumn Header="Windows" Binding="{Binding LocalAmount}" Width="*" MinWidth="120" IsReadOnly="True" />
+                <DataGridTextColumn Header="Android" Binding="{Binding IncomingAmount}" Width="*" MinWidth="120" IsReadOnly="True" />
+                <DataGridTemplateColumn Header="Weight to keep" Width="145" CanUserSort="False">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <ComboBox ItemsSource="{Binding Options}" SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
+                                      AutomationProperties.Name="{Binding ChoiceDescription}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button x:Name="ConfirmButton" Content="_Confirm weight choices" Click="Confirm_Click" IsDefault="True"
+                    Style="{StaticResource Primary}" />
+            <Button Content="_Cancel" IsCancel="True" MinWidth="72" />
+        </StackPanel>
+    </Grid>
+</Window>

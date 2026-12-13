@@ -20,6 +20,8 @@ internal partial class AndroidDiaryImportWindow : Window
     private IReadOnlyDictionary<DateOnly, WaterDiaryChoice>? waterChoices;
     private DiaryNoteChange[] notes = [];
     private IReadOnlyDictionary<DateOnly, DiaryNoteChoice>? noteChoices;
+    private WeightDiaryChange[] weights = [];
+    private IReadOnlyDictionary<DateOnly, WeightDiaryChoice>? weightChoices;
     private bool busy;
 
     internal AndroidDiaryImportResult Result { get; private set; }
@@ -78,11 +80,10 @@ internal partial class AndroidDiaryImportWindow : Window
             var snapshot = await Task.Run(() =>
             {
                 var transfer = passphrase is null ? AndroidDiaryFile.Read(path) : ReadEncrypted(passphrase);
-                var rows = importer.Preview(transfer, out var water, out var notes, SharedFingerprint);
-                return (File: transfer, Rows: rows, Water: water, Notes: notes);
+                return (File: transfer, Preview: importer.PreviewTransfer(transfer, SharedFingerprint));
             });
             UnlockPanel.Visibility = Visibility.Collapsed;
-            ShowPreview(snapshot.File, snapshot.Rows, snapshot.Water, snapshot.Notes);
+            ShowPreview(snapshot.File, snapshot.Preview);
         }
         catch (Exception error) when (IsImportError(error))
         {
@@ -98,26 +99,28 @@ internal partial class AndroidDiaryImportWindow : Window
         return EncryptedDiaryFile.Read(input, DiaryTransferSource.Android, passphrase);
     }
 
-    private void ShowPreview(AndroidDiaryFile snapshot, AndroidDiaryPreviewRow[] rows, WaterDiaryChange[] waterChanges,
-        DiaryNoteChange[] noteChanges)
+    private void ShowPreview(AndroidDiaryFile snapshot, AndroidDiaryTransferPreview preview)
     {
         var previous = items.ToDictionary(item => item.Food.Id);
         bool includeWater = !ReferenceEquals(file, snapshot) || UseWater.IsChecked == true;
         bool includeNotes = !ReferenceEquals(file, snapshot) || UseNotes.IsChecked == true;
+        bool includeWeights = !ReferenceEquals(file, snapshot) || UseWeights.IsChecked == true;
         file = snapshot;
         choices = null;
-        water = waterChanges;
+        water = preview.Water;
         waterChoices = null;
-        notes = noteChanges;
+        notes = preview.Notes;
         noteChoices = null;
+        weights = preview.Weights;
+        weightChoices = null;
         DateRange.Text = new ReportRange(file.Start, file.End).Label;
-        items = rows.Select(row => new ReviewItem(row)
+        items = preview.Foods.Select(row => new ReviewItem(row)
         {
             Include = previous.TryGetValue(row.Food.Id, out var item) && item.Disposition == row.Disposition
                 ? item.Include : row.Disposition == AndroidDiaryDisposition.Ready
         }).ToArray();
         Review.ItemsSource = items;
-        Review.Visibility = rows.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        Review.Visibility = items.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         MatchNote.Visibility = VisibleIf(AndroidDiaryDisposition.PossibleMatch);
         LinkNote.Visibility = VisibleIf(AndroidDiaryDisposition.LinkExisting);
         ChangeNote.Visibility = ReviewButton.Visibility = VisibleIf(AndroidDiaryDisposition.NeedsReview);
@@ -127,6 +130,9 @@ internal partial class AndroidDiaryImportWindow : Window
         NotesSection.Visibility = snapshot.Notes.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         NotesActions.Visibility = notes.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         UseNotes.IsChecked = notes.Length > 0 && includeNotes;
+        WeightsSection.Visibility = snapshot.Weights.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        WeightsActions.Visibility = weights.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UseWeights.IsChecked = weights.Length > 0 && includeWeights;
         SetBusy(false);
         ShowSelection();
 
@@ -171,6 +177,17 @@ internal partial class AndroidDiaryImportWindow : Window
         ShowSelection();
     }
 
+    private void ReviewWeights_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || weights.Length == 0)
+            return;
+        var dialog = new WeightDiaryReviewWindow(this, weights, weightChoices);
+        if (dialog.ShowDialog() != true)
+            return;
+        weightChoices = dialog.Choices;
+        ShowSelection();
+    }
+
     private async void Import_Click(object sender, RoutedEventArgs e)
     {
         if (busy || file is not { } snapshot)
@@ -181,14 +198,15 @@ internal partial class AndroidDiaryImportWindow : Window
         bool includeWater = IncludeWater;
         var noteDecisions = noteChoices;
         bool includeNotes = IncludeNotes;
+        var weightDecisions = IncludeWeights ? weightChoices : null;
         if (!CanApply(selection.Count))
             return;
 
-        SetBusy(true, includeWater || includeNotes ? "Applying diary choices…" : "Importing food entries…");
+        SetBusy(true, includeWater || includeNotes || weightDecisions is not null ? "Applying diary choices…" : "Importing food entries…");
         try
         {
             Result = await Task.Run(() => importer.Apply(snapshot, selection, decisions, SharedFingerprint,
-                includeWater, waterDecisions, includeNotes, noteDecisions));
+                includeWater, waterDecisions, includeNotes, noteDecisions, weightDecisions));
             SetBusy(false);
             DialogResult = true;
         }
@@ -196,12 +214,8 @@ internal partial class AndroidDiaryImportWindow : Window
         {
             try
             {
-                var updated = await Task.Run(() =>
-                {
-                    var rows = importer.Preview(snapshot, out var water, out var notes, SharedFingerprint);
-                    return (Rows: rows, Water: water, Notes: notes);
-                });
-                ShowPreview(snapshot, updated.Rows, updated.Water, updated.Notes);
+                var updated = await Task.Run(() => importer.PreviewTransfer(snapshot, SharedFingerprint));
+                ShowPreview(snapshot, updated);
                 Status.Text = "The Windows diary changed. Review the refreshed preview before applying your choices.";
             }
             catch (Exception error) when (IsImportError(error))
@@ -224,6 +238,7 @@ internal partial class AndroidDiaryImportWindow : Window
         ReviewButton.IsEnabled = !value && file is not null;
         WaterActions.IsEnabled = !value;
         NotesActions.IsEnabled = !value;
+        WeightsActions.IsEnabled = !value;
         ImportButton.IsEnabled = CanApply(items.Count(item => item.CanInclude && item.Include));
         Progress.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
         if (message is not null)
@@ -232,10 +247,12 @@ internal partial class AndroidDiaryImportWindow : Window
 
     private bool IncludeWater => water.Length > 0 && UseWater.IsChecked == true;
     private bool IncludeNotes => notes.Length > 0 && UseNotes.IsChecked == true;
+    private bool IncludeWeights => weights.Length > 0 && UseWeights.IsChecked == true;
 
     private bool CanApply(int selected) => !busy && file is not null &&
-        (selected > 0 || choices is { Count: > 0 } || IncludeWater || IncludeNotes) &&
+        (selected > 0 || choices is { Count: > 0 } || IncludeWater || IncludeNotes || IncludeWeights) &&
         (!IncludeWater || waterChoices is not null) && (!IncludeNotes || noteChoices is not null) &&
+        (!IncludeWeights || weightChoices is not null) &&
         (choices is not null || items.All(item => item.Change is null));
 
     private void ShowSelection()
@@ -257,7 +274,12 @@ internal partial class AndroidDiaryImportWindow : Window
         NotesStatus.Text = notes.Length == 0 ? "The notes match your diary."
             : noteChoices is null ? $"{notes.Length:N0} diary {(notes.Length == 1 ? "note" : "notes")} to review"
             : $"{noteChoices.Values.Count(choice => choice.UseIncoming):N0} use Android · {noteChoices.Values.Count(choice => !choice.UseIncoming):N0} keep Windows";
-        ImportButton.Content = IncludeNotes ? selected == 0 && changes == 0 && !IncludeWater ? "_Apply note choices" : "_Apply selected"
+        WeightsStatus.Text = weights.Length == 0 ? "The weight check-ins match your diary."
+            : weightChoices is null ? $"{weights.Length:N0} weight {(weights.Length == 1 ? "check-in" : "check-ins")} to review"
+            : $"{weightChoices.Values.Count(choice => choice.UseIncoming):N0} use Android · {weightChoices.Values.Count(choice => !choice.UseIncoming):N0} keep Windows";
+        ImportButton.Content = IncludeWeights ? selected == 0 && changes == 0 && !IncludeWater && !IncludeNotes
+            ? "_Apply weight choices" : "_Apply selected"
+            : IncludeNotes ? selected == 0 && changes == 0 && !IncludeWater ? "_Apply note choices" : "_Apply selected"
             : IncludeWater ? selected == 0 && changes == 0 ? "_Apply water choices" : "_Apply selected"
             : changes > 0 ? selected == 0 ? "_Apply diary choices" : "_Apply selected"
             : selected > 0 && selected == selectedLinks ? "_Link selected"

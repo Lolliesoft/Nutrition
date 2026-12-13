@@ -61,7 +61,8 @@ internal sealed partial class DiaryStore
         return new(from, through, entries.ToArray())
         {
             Water = includeDailyDetails ? ReadWaterTransfer(db, transaction, from, through) : [],
-            Notes = includeDailyDetails ? ReadNoteTransfer(db, transaction, from, through) : []
+            Notes = includeDailyDetails ? ReadNoteTransfer(db, transaction, from, through) : [],
+            Weights = includeDailyDetails ? ReadWeightTransfer(db, transaction, from, through) : []
         };
     }
 

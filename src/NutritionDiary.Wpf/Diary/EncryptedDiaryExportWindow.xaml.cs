@@ -24,7 +24,7 @@ internal partial class EncryptedDiaryExportWindow : Window
         {
             Title = "CalorieContext — Send diary";
             Heading.Text = "Send diary";
-            Instructions.Text = "Choose dates to send food entries, water totals, and diary notes to the shared folder.";
+            Instructions.Text = "Choose dates to send food entries, water totals, diary notes, and weight check-ins to the shared folder.";
             SaveButton.Content = "_Send diary";
         }
         From.SelectedDate = ReportRange.EndingOn(selectedDay, 7).Start.ToDateTime(TimeOnly.MinValue);
@@ -77,7 +77,7 @@ internal partial class EncryptedDiaryExportWindow : Window
             SavedContents = await Task.Run(() =>
             {
                 var diary = transfer.ReadForExport(DateOnly.FromDateTime(first), DateOnly.FromDateTime(last));
-                if (diary.Entries.Length == 0 && diary.Water.Length == 0 && diary.Notes.Length == 0)
+                if (!diary.HasContents)
                     return null;
                 string destination = fileName ?? Path.Combine(sharedFolder!,
                     SharedDiaryExchange.CreateFileName(DiaryTransferSource.Windows, DateTimeOffset.UtcNow));
@@ -86,7 +86,7 @@ internal partial class EncryptedDiaryExportWindow : Window
                 return diary.DescribeContents();
             });
             if (SavedContents is null)
-                Status.Text = "There are no food entries, water totals, or diary notes in this date range.";
+                Status.Text = "There are no diary records to send in this date range.";
         }
         catch (InvalidDataException error)
         {

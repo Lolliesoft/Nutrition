@@ -30,8 +30,8 @@ public partial class DiaryTransferPage : ContentPage
             ImportButton.IsVisible = SharedFolderButton.IsVisible = sharedFolder is null;
             SaveButton.Text = sharedFolder is null ? "Save encrypted diary" : "Send diary";
             Instructions.Text = sharedFolder is null
-                ? "Choose dates to export food entries, water totals, and diary notes."
-                : $"Choose dates to send food entries, water totals, and diary notes to {sharedFolder.Name}.";
+                ? "Choose dates to export food entries, water totals, diary notes, and weight check-ins."
+                : $"Choose dates to send food entries, water totals, diary notes, and weight check-ins to {sharedFolder.Name}.";
             ExportPassphrase.MaxLength = ConfirmPassphrase.MaxLength = EncryptedDiaryFile.MaximumPassphraseLength;
             PassphraseHint.Text = EncryptedDiaryFile.PassphraseHint;
         }
@@ -89,9 +89,9 @@ public partial class DiaryTransferPage : ContentPage
                 includeDailyDetails: passphrase is not null));
             if (!IsTopPage)
                 return;
-            if (file.Entries.Length == 0 && file.Water.Length == 0 && file.Notes.Length == 0)
+            if (!file.HasContents)
             {
-                ShowStatus(Encrypted ? "There are no food entries, water totals, or diary notes in this date range."
+                ShowStatus(Encrypted ? "There are no diary records to send in this date range."
                     : "There are no food entries in this date range.");
                 return;
             }

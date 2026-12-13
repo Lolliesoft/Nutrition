@@ -79,6 +79,20 @@
                                     Style="{StaticResource SecondaryButton}" Clicked="ReviewNotesClicked" />
                         </VerticalStackLayout>
                     </Border>
+                    <Border x:Name="WeightsSection" IsVisible="False" BackgroundColor="{DynamicResource AccentSurface}"
+                            StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Weight check-ins" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label x:Name="WeightCounts" AutomationId="WindowsWeightCounts" Style="{StaticResource Caption}" />
+                            <Grid x:Name="WeightsOption" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="Include weight check-ins" VerticalOptions="Center" />
+                                <Switch x:Name="UseWeights" Grid.Column="1" AutomationId="ImportWindowsWeights"
+                                        Toggled="SelectionChanged" SemanticProperties.Description="Include weight check-ins" />
+                            </Grid>
+                            <Button x:Name="ReviewWeights" Text="Review weight check-ins" AutomationId="ReviewWindowsWeights"
+                                    Style="{StaticResource SecondaryButton}" Clicked="ReviewWeightsClicked" />
+                        </VerticalStackLayout>
+                    </Border>
                     <Border x:Name="HealthSections" BackgroundColor="{DynamicResource AccentSurface}"
                             StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
                         <VerticalStackLayout Spacing="12">
@@ -138,6 +152,7 @@
                     <Label x:Name="SkippedSummary" Style="{StaticResource Caption}" IsVisible="False" />
                     <Label x:Name="WaterSummary" AutomationId="WindowsWaterImported" IsVisible="False" />
                     <Label x:Name="NotesSummary" AutomationId="WindowsDiaryNotesImported" IsVisible="False" />
+                    <Label x:Name="WeightsSummary" AutomationId="WindowsWeightsImported" IsVisible="False" />
                     <Label x:Name="HealthSummary" AutomationId="WindowsHealthImported" IsVisible="False" />
                     <Label x:Name="TargetsSummary" Text="Nutrition targets imported." Style="{StaticResource Caption}" IsVisible="False" />
                 </VerticalStackLayout>

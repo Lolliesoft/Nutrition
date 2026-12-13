@@ -19,6 +19,7 @@ public partial class BackupImportPage : ContentPage
     private IReadOnlyDictionary<Guid, WindowsDiaryChoice>? choices;
     private IReadOnlyDictionary<DateOnly, WaterDiaryChoice>? waterChoices;
     private IReadOnlyDictionary<DateOnly, DiaryNoteChoice>? noteChoices;
+    private IReadOnlyDictionary<DateOnly, WeightDiaryChoice>? weightChoices;
     private bool busy;
     private bool reviewOpening;
 
@@ -200,6 +201,7 @@ public partial class BackupImportPage : ContentPage
         choices = null;
         waterChoices = null;
         noteChoices = null;
+        weightChoices = null;
         Review.IsVisible = false;
         ContinueButton.IsVisible = false;
         Heading.Text = encryptedDiary ? "Choose a diary file" : "Choose a backup";
@@ -230,6 +232,7 @@ public partial class BackupImportPage : ContentPage
         choices = null;
         waterChoices = null;
         noteChoices = null;
+        weightChoices = null;
         Heading.Text = encryptedDiary ? "Review encrypted diary" : "Review backup";
         Instructions.IsVisible = false;
         ChooseButton.Text = encryptedDiary ? "Choose another file" : "Choose another ZIP";
@@ -258,6 +261,11 @@ public partial class BackupImportPage : ContentPage
         UseNotes.IsToggled = summary.NoteChanges.Count > 0 &&
             (!preserveSelections || previousSections.HasFlag(WindowsImportSections.Notes));
         ShowNoteChoiceCount(summary.NoteChanges.Count);
+        WeightsSection.IsVisible = selected.Weights.Count > 0;
+        WeightsOption.IsVisible = ReviewWeights.IsVisible = summary.WeightChanges.Count > 0;
+        UseWeights.IsToggled = summary.WeightChanges.Count > 0 &&
+            (!preserveSelections || previousSections.HasFlag(WindowsImportSections.Weights));
+        ShowWeightChoiceCount(summary.WeightChanges.Count);
         HealthSections.IsVisible = summary.Labs.Total + summary.MedicationNotes.Total + summary.Documents.Total > 0;
         ShowOption(LabOption, UseLabs, LabCounts, summary.Labs);
         ShowOption(MedicationOption, UseMedication, MedicationCounts, summary.MedicationNotes);
@@ -353,6 +361,27 @@ public partial class BackupImportPage : ContentPage
         : noteChoices is null ? $"{count:N0} {(count == 1 ? "date" : "dates")} to review"
         : $"{noteChoices.Values.Count(choice => choice.UseIncoming):N0} use Windows · {noteChoices.Values.Count(choice => !choice.UseIncoming):N0} keep Android";
 
+    private async void ReviewWeightsClicked(object? sender, EventArgs e)
+    {
+        if (busy || reviewOpening || preview is not { WeightChanges.Count: > 0 } summary)
+            return;
+        reviewOpening = true;
+        try
+        {
+            await Navigation.PushAsync(new WeightDiaryReviewPage(summary.WeightChanges, weightChoices, selected =>
+            {
+                weightChoices = selected;
+                ShowWeightChoiceCount(summary.WeightChanges.Count);
+                UpdateAction();
+            }));
+        }
+        finally { reviewOpening = false; }
+    }
+
+    private void ShowWeightChoiceCount(int count) => WeightCounts.Text = count == 0 ? "The weight check-ins match your diary."
+        : weightChoices is null ? $"{count:N0} {(count == 1 ? "date" : "dates")} to review"
+        : $"{weightChoices.Values.Count(choice => choice.UseIncoming):N0} use Windows · {weightChoices.Values.Count(choice => !choice.UseIncoming):N0} keep Android";
+
     private static void ShowOption(Grid option, Switch choice, Label counts, ImportCounts records)
     {
         option.IsVisible = records.Total > 0;
@@ -369,6 +398,7 @@ public partial class BackupImportPage : ContentPage
         (UseDiary.IsToggled ? WindowsImportSections.Diary : 0) |
         (UseWater.IsToggled ? WindowsImportSections.Water : 0) |
         (UseNotes.IsToggled ? WindowsImportSections.Notes : 0) |
+        (UseWeights.IsToggled ? WindowsImportSections.Weights : 0) |
         (UseLabs.IsToggled ? WindowsImportSections.Labs : 0) |
         (UseMedication.IsToggled ? WindowsImportSections.MedicationNotes : 0) |
         (UseDocuments.IsToggled ? WindowsImportSections.Documents : 0);
@@ -387,12 +417,10 @@ public partial class BackupImportPage : ContentPage
             return;
         }
         var sections = SelectedSections;
-        if (MustReview(summary, sections))
+        if (MissingReview(summary, sections) is string message)
         {
             ContinueButton.IsEnabled = false;
-            ContinueButton.Text = sections.HasFlag(WindowsImportSections.Notes) && noteChoices is null
-                ? "Review diary notes first"
-                : sections.HasFlag(WindowsImportSections.Water) && waterChoices is null ? "Review water totals first" : "Review diary differences first";
+            ContinueButton.Text = message;
             return;
         }
         ContinueButton.IsEnabled = !busy && (sections != 0 || IncludeTargets);
@@ -410,20 +438,31 @@ public partial class BackupImportPage : ContentPage
             WindowsImportSections.Diary => $"Import {summary.NewEntries:N0} entries",
             WindowsImportSections.Water when !IncludeTargets => "Apply water choices",
             WindowsImportSections.Notes when !IncludeTargets => "Apply note choices",
+            WindowsImportSections.Weights when !IncludeTargets => "Apply weight choices",
             not 0 => "Import selected",
             _ when IncludeTargets => "Import targets",
-            _ when summary.NewEntries + summary.EntriesToLink + summary.DiaryChanges.Count + summary.WaterChanges.Count + summary.NoteChanges.Count > 0 ||
+            _ when summary.NewEntries + summary.EntriesToLink + summary.DiaryChanges.Count + summary.WaterChanges.Count +
+                summary.NoteChanges.Count + summary.WeightChanges.Count > 0 ||
                 healthToAdd > 0 || TargetOption.IsVisible
                 => "Choose what to import",
-            _ when alreadyImported > 0 || backup?.Water.Count > 0 || backup?.Notes.Count > 0 => encryptedDiary ? "Diary already imported" : "Backup already imported",
+            _ when alreadyImported > 0 || backup?.Water.Count > 0 || backup?.Notes.Count > 0 || backup?.Weights.Count > 0
+                => encryptedDiary ? "Diary already imported" : "Backup already imported",
             _ => "Nothing to import"
         };
     }
 
-    private bool MustReview(ImportPreview summary, WindowsImportSections sections) =>
-        sections.HasFlag(WindowsImportSections.Diary) && summary.DiaryChanges.Count > 0 && choices is null ||
-        sections.HasFlag(WindowsImportSections.Water) && summary.WaterChanges.Count > 0 && waterChoices is null ||
-        sections.HasFlag(WindowsImportSections.Notes) && summary.NoteChanges.Count > 0 && noteChoices is null;
+    private string? MissingReview(ImportPreview summary, WindowsImportSections sections)
+    {
+        if (sections.HasFlag(WindowsImportSections.Notes) && summary.NoteChanges.Count > 0 && noteChoices is null)
+            return "Review diary notes first";
+        if (sections.HasFlag(WindowsImportSections.Water) && summary.WaterChanges.Count > 0 && waterChoices is null)
+            return "Review water totals first";
+        if (sections.HasFlag(WindowsImportSections.Diary) && summary.DiaryChanges.Count > 0 && choices is null)
+            return "Review diary differences first";
+        if (sections.HasFlag(WindowsImportSections.Weights) && summary.WeightChanges.Count > 0 && weightChoices is null)
+            return "Review weight check-ins first";
+        return null;
+    }
 
     private async void ContinueClicked(object? sender, EventArgs e)
     {
@@ -443,16 +482,18 @@ public partial class BackupImportPage : ContentPage
 
         bool useTargets = IncludeTargets;
         var sections = SelectedSections;
-        if ((sections == 0 && !useTargets) || MustReview(summary, sections))
+        if ((sections == 0 && !useTargets) || MissingReview(summary, sections) is not null)
             return;
         var decisions = choices;
         var waterDecisions = waterChoices;
         var noteDecisions = noteChoices;
+        var weightDecisions = weightChoices;
         SetBusy(true);
         ShowStatus("Importing…");
         try
         {
-            var imported = await Task.Run(() => diary.Import(selected, useTargets, sections, decisions, SharedFingerprint, waterDecisions, noteDecisions));
+            var imported = await Task.Run(() => diary.Import(selected, useTargets, sections, decisions, SharedFingerprint,
+                waterDecisions, noteDecisions, weightDecisions));
             sharedDocument?.Folder.MarkImported();
             ClearBackup();
             if (IsTopPage)
@@ -524,6 +565,13 @@ public partial class BackupImportPage : ContentPage
         ];
         NotesSummary.Text = string.Join("\n", noteLines.Where(line => line.Length > 0));
         NotesSummary.IsVisible = NotesSummary.Text.Length > 0;
+        string[] weightLines =
+        [
+            imported.WeightsUpdated > 0 ? $"Updated weight check-ins for {imported.WeightsUpdated:N0} {(imported.WeightsUpdated == 1 ? "day" : "days")}." : "",
+            imported.WeightsKept > 0 ? $"Kept Android weight check-ins for {imported.WeightsKept:N0} {(imported.WeightsKept == 1 ? "day" : "days")}." : ""
+        ];
+        WeightsSummary.Text = string.Join("\n", weightLines.Where(line => line.Length > 0));
+        WeightsSummary.IsVisible = WeightsSummary.Text.Length > 0;
         string[] healthLines =
         [
             HealthLine(imported.Labs, "lab result", "lab results"),

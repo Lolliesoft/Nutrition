@@ -22,6 +22,7 @@ internal static class AndroidDiaryTransferChecks
             CheckSharedFileReviews(workspace.FullName);
             CheckWaterExchange(workspace.FullName);
             CheckNoteExchange(workspace.FullName);
+            CheckWeightExchange(workspace.FullName);
         }
         finally { SqliteConnection.ClearAllPools(); workspace.Delete(recursive: true); }
         Console.WriteLine("Android and Windows diary transfer checks passed for edits, duplicate tracking, older links, and backup restoration.");
@@ -30,6 +31,7 @@ internal static class AndroidDiaryTransferChecks
         Console.WriteLine("Shared file reviews passed for exact bytes, partial imports, replays, and backup restore.");
         Console.WriteLine("Water diary exchange passed for exact amounts, review choices, corrections to zero, older files, and backup restore.");
         Console.WriteLine("Diary note exchange passed for multiline text, edits, cleared notes, repeat reviews, older files, and backup restore.");
+        Console.WriteLine("Weight check-in exchange passed for original units, corrected and cleared values, repeat reviews, and backup restore.");
     }
 
     private static void CheckTransfer(string directory)
@@ -911,6 +913,129 @@ internal static class AndroidDiaryTransferChecks
 
         static IReadOnlyDictionary<DateOnly, DiaryNoteChoice> Choose(IEnumerable<DiaryNoteChange> changes, bool useIncoming) =>
             changes.ToDictionary(change => change.Day, change => new DiaryNoteChoice(change, useIncoming));
+    }
+
+    private static void CheckWeightExchange(string directory)
+    {
+        const string passphrase = "Weight transfer test passphrase";
+        var day = new DateOnly(2026, 12, 12);
+        var nextDay = day.AddDays(1);
+        var kilos = new DiaryTransferWeight(day, new(79.125, "kg"));
+        var pounds = new DiaryTransferWeight(nextDay, new(176.5, "lb"));
+        var cleared = new DiaryTransferWeight(day, null);
+        var phone = new DiaryStore(Path.Combine(directory, "weights-android.sqlite"));
+        phone.SaveWeight(new(day.AddDays(-1), 80, WeightUnit.Kilograms));
+        phone.SaveWeight(new(day, 79.125, WeightUnit.Kilograms));
+        phone.SaveWeight(new(nextDay, 176.5, WeightUnit.Pounds));
+        phone.DeleteWeight(nextDay.AddDays(1));
+
+        string path = Path.Combine(directory, "weights-windows.sqlite");
+        using var windows = Open(path);
+        CreateWindowsTables(windows);
+        Execute(windows, "CREATE TABLE checkins (day TEXT PRIMARY KEY, weight REAL, steps INTEGER, note TEXT NOT NULL DEFAULT '');");
+        Execute(windows, "INSERT INTO checkins VALUES('2026-12-12', 175.5, 2500, 'Check-in note');");
+        Execute(windows, "CREATE TABLE checkin_symptoms(day TEXT PRIMARY KEY, fatigue INTEGER); INSERT INTO checkin_symptoms VALUES('2026-12-12', 1);");
+        AndroidDiaryImport.CreateTable(windows);
+        var importer = new AndroidDiaryImport(path);
+        Equal(new DiaryTransferWeight(day, new(175.5, "lb")), importer.ReadForExport(day, day).Weights.Single(),
+            "Windows exports legacy weigh-ins as pounds");
+
+        var outgoing = FromPhone();
+        var received = outgoing.Unlock(DiaryTransferSource.Android, passphrase);
+        Check(received.HasContents && received.Entries.Length + received.Water.Length + received.Notes.Length == 0,
+            "Weight check-ins can be exchanged without other diary sections");
+        Check(received.Weights.SequenceEqual([kilos, pounds]), "Encryption preserves both units and excludes dates outside the range");
+        foreach (var invalid in new[] { new DiaryWeight(75, "g"), new DiaryWeight(0, "lb"), new DiaryWeight(double.NaN, "kg") })
+            Throws<InvalidDataException>(() => Protect(received with { Weights = [new(day, invalid)] },
+                DiaryTransferSource.Android, passphrase), "Invalid weight amounts and units are rejected");
+        Throws<InvalidDataException>(() => Protect(received with { Weights = [kilos, kilos] }, DiaryTransferSource.Android, passphrase),
+            "Only one weigh-in per date is allowed");
+
+        var review = importer.PreviewTransfer(received, outgoing.Fingerprint).Weights;
+        Equal(new WeightDiaryChange(new(day, new(175.5, "lb")), kilos), review[0], "Windows compares the exact values and their source units");
+        Equal(new WeightDiaryChange(null, pounds), review[1], "A new check-in has no Windows value to replace");
+        importer.Apply(received, Ids(received), sharedFileFingerprint: outgoing.Fingerprint);
+        Check(!importer.HasReviewedSharedFile(outgoing.Fingerprint), "Leaving weights out of the import leaves their review pending");
+        Execute(windows, "UPDATE checkins SET weight = 178.25 WHERE day = '2026-12-12';");
+        Throws<AndroidDiaryReviewRequiredException>(() => importer.Apply(received, Ids(received), weightChoices: Choose(review, true)),
+            "Windows requires a fresh review when the local weight has changed");
+        review = importer.PreviewTransfer(received).Weights;
+        Equal(2, importer.Apply(received, Ids(received), sharedFileFingerprint: outgoing.Fingerprint,
+            weightChoices: Choose(review, true)).WeightsUpdated, "Windows saves a weight for each reviewed date");
+        Equal(WeightDiaryTransfer.AmountIn(79.125, "kg", "lb"), (double)Scalar(windows, "SELECT weight FROM checkins WHERE day = '2026-12-12';"),
+            "The Windows check-in and weight graph read pounds");
+        Equal("2500:Check-in note:1", (string)Scalar(windows, "SELECT steps || ':' || note || ':' || fatigue FROM checkins JOIN checkin_symptoms USING(day);"),
+            "Importing weight preserves other fields from the check-in");
+        Execute(windows, "UPDATE checkins SET weight = weight, steps = 2700 WHERE day = '2026-12-12';");
+        Check(importer.ReadForExport(day, nextDay).Weights.SequenceEqual([kilos, pounds]),
+            "The original unit and precision survive an unrelated edit and a round trip");
+        Equal(0, importer.PreviewTransfer(received).Weights.Length, "Repeated measurements match existing Windows records");
+        Check(importer.HasReviewedSharedFile(outgoing.Fingerprint), "A completed weight review is remembered");
+
+        Execute(windows, "UPDATE checkins SET weight = 174.75 WHERE day = '2026-12-12';");
+        var corrected = new DiaryTransferWeight(day, new(174.75, "lb"));
+        var returning = FromWindows();
+        using var windowsFile = WindowsBackup.FromDiaryTransfer(returning.Unlock(DiaryTransferSource.Windows, passphrase));
+        Equal<DateOnly?>(day, windowsFile.FirstDay, "Weight-only data supplies the preview date");
+        var phoneReview = phone.PreviewImport(windowsFile, returning.Fingerprint).WeightChanges;
+        Equal(new WeightDiaryChange(kilos, corrected), phoneReview.Single(), "A Windows weight edit is now in pounds");
+        phone.SaveWeight(new(day, 79.5, WeightUnit.Kilograms));
+        Throws<DiaryReviewRequiredException>(() => phone.Import(windowsFile, useTargets: false, sections: WindowsImportSections.Weights,
+            weightChoices: Choose(phoneReview, true)), "Android requires a fresh review when the local weight has changed");
+        phoneReview = phone.PreviewImport(windowsFile, returning.Fingerprint).WeightChanges;
+        Equal(1, phone.Import(windowsFile, useTargets: false, sections: WindowsImportSections.Weights,
+            sharedFileFingerprint: returning.Fingerprint, weightChoices: Choose(phoneReview, false)).WeightsKept,
+            "Android can keep its current weight");
+        Check(phone.HasReviewedSharedFile(returning.Fingerprint), "Keeping Android's version completes the shared review");
+        Equal(1, phone.Import(windowsFile, useTargets: false, sections: WindowsImportSections.Weights,
+            weightChoices: Choose(phoneReview, true)).WeightsUpdated, "Android can apply the correction from the file later");
+        var androidWeight = new WeightCheckIn(day, 174.75, WeightUnit.Pounds);
+        Equal(androidWeight, phone.ReadCheckInDay(day).Weight, "Android check-ins read the imported weight");
+        Check(phone.ReadWeekCheckIns(day).Weights.Contains(androidWeight), "The imported weight feeds Android Progress");
+        Equal(0, phone.PreviewImport(windowsFile).WeightChanges.Count, "Importing the same weight twice creates no duplicates");
+
+        var old = Unlock(Protect(new AndroidDiaryFile(day, day, []) { Notes = [new(day, "Earlier diary file")] },
+            DiaryTransferSource.Windows, passphrase), DiaryTransferSource.Windows, passphrase);
+        using var older = WindowsBackup.FromDiaryTransfer(old);
+        Equal(0, phone.PreviewImport(older).WeightChanges.Count, "Earlier diary files have no weight changes");
+        Equal(0, importer.PreviewTransfer(old).Weights.Length, "Windows can open earlier diary files without altering weight");
+
+        phone.DeleteWeight(day);
+        var phoneClear = FromPhone().Unlock(DiaryTransferSource.Android, passphrase);
+        Equal(cleared, phoneClear.Weights[0], "An Android deletion survives encryption as an explicit clear");
+        importer.Apply(phoneClear, Ids(phoneClear), weightChoices: Choose(importer.PreviewTransfer(phoneClear).Weights, true));
+        Equal(DBNull.Value, Scalar(windows, "SELECT weight FROM checkins WHERE day = '2026-12-12';"), "Windows removes the weight by choice");
+        Equal(2700L, (long)Scalar(windows, "SELECT steps FROM checkins WHERE day = '2026-12-12';"), "The weight clear keeps other check-in fields");
+
+        string windowsBackup = Path.Combine(directory, "weights-windows-backup.sqlite");
+        using (var snapshot = Open(windowsBackup)) windows.BackupDatabase(snapshot);
+        Check(new AndroidDiaryImport(windowsBackup).ReadForExport(day, nextDay).Weights.SequenceEqual([cleared, pounds]),
+            "A Windows backup preserves both weigh-ins and explicit clears");
+
+        phone.SaveWeight(new(day, 79, WeightUnit.Kilograms));
+        using var windowsClear = WindowsBackup.FromDiaryTransfer(FromWindows().Unlock(DiaryTransferSource.Windows, passphrase));
+        phone.Import(windowsClear, useTargets: false, sections: WindowsImportSections.Weights,
+            weightChoices: Choose(phone.PreviewImport(windowsClear).WeightChanges, true));
+        Check(phone.ReadCheckInDay(day).Weight is null && !phone.ReadWeekCheckIns(day).Weights.Any(weight => weight.Day == day),
+            "Applying the Windows clear also removes the record from Android Progress");
+        using var backupStream = new MemoryStream();
+        phone.ExportBackup(backupStream, directory, DateTimeOffset.UtcNow);
+        backupStream.Position = 0;
+        using var backup = DiaryStore.PrepareAndroidBackup(backupStream, directory);
+        var restored = new DiaryStore(Path.Combine(directory, "weights-android-backup.sqlite"));
+        restored.RestoreAndroidBackup(backup, directory, null);
+        Check(restored.ReadDiaryTransfer(day, nextDay, includeDailyDetails: true).Weights.SequenceEqual([cleared, pounds]),
+            "An Android backup preserves both weigh-ins and explicit clears");
+        Check(restored.HasReviewedSharedFile(returning.Fingerprint), "An Android backup preserves the shared review receipt");
+
+        EncryptedDiaryFile.LockedDiary FromPhone() =>
+            ReadLocked(Protect(phone.ReadDiaryTransfer(day, nextDay.AddDays(1), includeDailyDetails: true), DiaryTransferSource.Android, passphrase));
+
+        EncryptedDiaryFile.LockedDiary FromWindows() =>
+            ReadLocked(Protect(importer.ReadForExport(day, day), DiaryTransferSource.Windows, passphrase));
+
+        static IReadOnlyDictionary<DateOnly, WeightDiaryChoice> Choose(IEnumerable<WeightDiaryChange> changes, bool useIncoming) =>
+            changes.ToDictionary(change => change.Day, change => new WeightDiaryChoice(change, useIncoming));
     }
 
     private static EncryptedDiaryFile.LockedDiary ReadLocked(byte[] contents)

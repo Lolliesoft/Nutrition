@@ -36,6 +36,14 @@
                     <Button x:Name="ReviewNotesButton" Content="Review diary _notes…" Click="ReviewNotes_Click" />
                 </WrapPanel>
             </StackPanel>
+            <StackPanel x:Name="WeightsSection" Visibility="Collapsed" Margin="0,8,0,0">
+                <TextBlock x:Name="WeightsStatus" TextWrapping="Wrap" />
+                <WrapPanel x:Name="WeightsActions">
+                    <CheckBox x:Name="UseWeights" Content="Include weight check-ins" VerticalAlignment="Center"
+                              Margin="0,0,8,0" Checked="InclusionChanged" Unchecked="InclusionChanged" />
+                    <Button x:Name="ReviewWeightsButton" Content="Review weight _check-ins…" Click="ReviewWeights_Click" />
+                </WrapPanel>
+            </StackPanel>
         </StackPanel>
         <StackPanel x:Name="UnlockPanel" Grid.Row="1" Visibility="Collapsed" MaxWidth="440" HorizontalAlignment="Left">
             <TextBlock Text="Enter the passphrase you used on Android." TextWrapping="Wrap" Margin="0,0,0,10" />

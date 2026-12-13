@@ -61,6 +61,7 @@
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/AndroidDiaryImport.cs" Link="AndroidDiaryImport.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryWaterStorage.cs" Link="DiaryWaterStorage.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryNoteStorage.cs" Link="DiaryNoteStorage.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryWeightStorage.cs" Link="DiaryWeightStorage.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryEntryStorage.cs" Link="DiaryEntryStorage.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/HealthProfileStorage.cs" Link="HealthProfileStorage.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/DailyTargetReading.cs" Link="DailyTargetReading.cs" />

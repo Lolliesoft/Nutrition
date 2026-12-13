@@ -6,7 +6,7 @@
         Width="510" MinWidth="470" SizeToContent="Height" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <StackPanel Margin="20">
         <TextBlock x:Name="Heading" Text="Export encrypted diary" FontSize="24" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1" />
-        <TextBlock x:Name="Instructions" Text="Choose dates to export food entries, water totals, and diary notes to Android." TextWrapping="Wrap" Margin="0,6,0,14" />
+        <TextBlock x:Name="Instructions" Text="Choose dates to export food entries, water totals, diary notes, and weight check-ins to Android." TextWrapping="Wrap" Margin="0,6,0,14" />
         <StackPanel x:Name="Fields">
             <UniformGrid Columns="2" Margin="-3,0">
                 <StackPanel Margin="3,0,9,0">
