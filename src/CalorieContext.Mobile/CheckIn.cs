@@ -16,22 +16,24 @@ internal sealed record WeightCheckIn(DateOnly Day, double Amount, WeightUnit Uni
     internal static string Symbol(WeightUnit unit) => unit == WeightUnit.Kilograms ? WeightDiaryTransfer.Kilograms : WeightDiaryTransfer.Pounds;
 }
 
-internal sealed record ActivityCheckIn(long Id, DateOnly Day, string Name, int Minutes)
+internal sealed record ActivityCheckIn(long Id, DateOnly Day, string Name, double Minutes)
 {
     internal const int MaxNameLength = 80;
     internal const int MaxMinutes = 24 * 60;
 
-    public string Duration => FormatMinutes(Minutes);
-    internal static string FormatMinutes(long minutes) => $"{minutes:N0} min";
-    internal static bool IsValidDuration(int minutes) => minutes is > 0 and <= MaxMinutes;
+    internal DiaryActivityEnergy? Energy { get; init; }
+    public string Details => $"{FormatMinutes(Minutes)} · {EnergyLabel}";
+    internal string EnergyLabel => Energy is { } energy ? $"{energy.Calories:#,##0.##} kcal logged" : "Calories unavailable";
+    internal static string FormatMinutes(double minutes) => $"{minutes:#,##0.##} min";
+    internal static bool IsValidDuration(double minutes) => minutes is > 0 and <= MaxMinutes;
 }
 
 internal sealed record CheckInDay(WeightCheckIn? Weight, IReadOnlyList<ActivityCheckIn> Activities, WeightUnit PreferredUnit)
 {
-    internal long ActivityMinutes => Activities.Sum(static activity => (long)activity.Minutes);
+    internal double ActivityMinutes => Activities.Sum(static activity => activity.Minutes);
 }
 
-internal readonly record struct ActivityDayTotal(DateOnly Day, long Minutes);
+internal readonly record struct ActivityDayTotal(DateOnly Day, double Minutes);
 
 internal sealed record DatedSummaryRow(DateOnly Day, string Value)
 {
@@ -41,5 +43,5 @@ internal sealed record DatedSummaryRow(DateOnly Day, string Value)
 internal sealed record WeekCheckIns(IReadOnlyList<WeightCheckIn> Weights, IReadOnlyList<ActivityDayTotal> ActivityDays)
 {
     internal static readonly WeekCheckIns Empty = new([], []);
-    internal long ActivityMinutes => ActivityDays.Sum(static day => day.Minutes);
+    internal double ActivityMinutes => ActivityDays.Sum(static day => day.Minutes);
 }

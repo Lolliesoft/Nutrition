@@ -28,31 +28,31 @@ internal sealed class WindowsBackup(IReadOnlyList<BackupEntry> entries, DiaryTar
     internal IReadOnlyList<DiaryTransferWater> Water { get; init; } = [];
     internal IReadOnlyList<DiaryTransferNote> Notes { get; init; } = [];
     internal IReadOnlyList<DiaryTransferWeight> Weights { get; init; } = [];
+    internal IReadOnlyList<DiaryTransferActivity> Activities { get; init; } = [];
+    internal DiaryTransferTargets? TransferTargets { get; init; }
+    internal IReadOnlyList<CustomFoodTransfer> CustomFoods { get; init; } = [];
+    internal IReadOnlyList<SavedMealTransfer> SavedMeals { get; init; } = [];
+    internal IReadOnlyList<MealDraftTransfer> MealDrafts { get; init; } = [];
+    internal bool HasUndatedContents => TransferTargets is not null || CustomFoods.Count > 0 || SavedMeals.Count > 0;
     internal DirectoryInfo? DocumentWorkspace { get; init; }
     internal DateOnly? FirstDay => DetailDays.Append(Entries.FirstOrDefault()?.Entry.Day).Min();
     internal DateOnly? LastDay => DetailDays.Append(Entries.LastOrDefault()?.Entry.Day).Max();
     private IEnumerable<DateOnly?> DetailDays => Water.Select(item => (DateOnly?)item.Day)
         .Concat(Notes.Select(note => (DateOnly?)note.Day))
-        .Concat(Weights.Select(weight => (DateOnly?)weight.Day));
+        .Concat(Weights.Select(weight => (DateOnly?)weight.Day))
+        .Concat(Activities.Select(activity => (DateOnly?)activity.Day));
 
     internal static WindowsBackup FromDiaryTransfer(AndroidDiaryFile diary) =>
         new(diary.Entries.OrderBy(food => food.Day).Select(ToBackupEntry).ToArray(), default)
         {
-            Water = diary.Water, Notes = diary.Notes, Weights = diary.Weights
+            Water = diary.Water, Notes = diary.Notes, Weights = diary.Weights, Activities = diary.Activities, TransferTargets = diary.Targets,
+            CustomFoods = diary.CustomFoods, SavedMeals = diary.SavedMeals, MealDrafts = diary.MealDrafts
         };
 
     private static BackupEntry ToBackupEntry(AndroidDiaryFood food)
     {
-        var value = food.Nutrition;
-        var nutrition = new Nutrition(value.Calories, value.Protein, value.Carbs, value.Fat)
-        {
-            Details = new NutritionDetails(value.SaturatedFat, value.Additional.TransFat, value.Cholesterol, value.Sodium,
-                value.Fiber, value.TotalSugars, value.AddedSugars, value.Additional.VitaminD, value.Calcium,
-                value.Additional.Iron, value.Potassium, value.Phosphorus, value.Additional.Magnesium,
-                value.Additional.Zinc, value.Additional.Selenium)
-        };
         bool grams = food.Serving == "g";
-        var entry = new DiaryEntry(0, food.Day, food.Meal, food.Name, grams ? food.Quantity : null, null, nutrition)
+        var entry = new DiaryEntry(0, food.Day, food.Meal, food.Name, grams ? food.Quantity : null, null, ToNutrition(food.Nutrition))
         {
             Serving = grams ? null : food.Serving, Quantity = grams ? null : food.Quantity
         };
@@ -63,6 +63,13 @@ internal sealed class WindowsBackup(IReadOnlyList<BackupEntry> entries, DiaryTar
         };
     }
 
+    internal static Nutrition ToNutrition(DiaryTransferNutrition value) => new(value.Calories, value.Protein, value.Carbs, value.Fat)
+    {
+        Details = new NutritionDetails(value.SaturatedFat, value.Additional.TransFat, value.Cholesterol, value.Sodium,
+            value.Fiber, value.TotalSugars, value.AddedSugars, value.Additional.VitaminD, value.Calcium,
+            value.Additional.Iron, value.Potassium, value.Phosphorus, value.Additional.Magnesium,
+            value.Additional.Zinc, value.Additional.Selenium)
+    };
 
     internal SqliteConnection OpenDocumentSource() => WindowsBackupReader.OpenSnapshot(
         Path.Combine(DocumentWorkspace!.FullName, WindowsBackupReader.DatabaseName));
@@ -81,7 +88,12 @@ internal enum WindowsImportSections
     Water = 16,
     Notes = 32,
     Weights = 64,
-    All = Diary | Labs | MedicationNotes | Documents | Water | Notes | Weights
+    Activities = 128,
+    DailyTargets = 256,
+    CustomFoods = 512,
+    SavedMeals = 1024,
+    MealDrafts = 2048,
+    All = Diary | Labs | MedicationNotes | Documents | Water | Notes | Weights | Activities | DailyTargets | CustomFoods | SavedMeals | MealDrafts
 }
 
 internal readonly record struct ImportCounts(int Added, int Skipped)
@@ -95,6 +107,11 @@ internal sealed record ImportPreview(int NewEntries, int AlreadyImported, DiaryT
     internal IReadOnlyList<WaterDiaryChange> WaterChanges { get; init; } = [];
     internal IReadOnlyList<DiaryNoteChange> NoteChanges { get; init; } = [];
     internal IReadOnlyList<WeightDiaryChange> WeightChanges { get; init; } = [];
+    internal IReadOnlyList<ActivityDiaryChange> ActivityChanges { get; init; } = [];
+    internal IReadOnlyList<TargetDiaryChange> TargetChanges { get; init; } = [];
+    internal IReadOnlyList<CustomFoodChange> CustomFoodChanges { get; init; } = [];
+    internal IReadOnlyList<SavedMealChange> SavedMealChanges { get; init; } = [];
+    internal IReadOnlyList<MealDraftChange> MealDraftChanges { get; init; } = [];
     internal int EntriesToLink { get; init; }
     internal ImportCounts Labs { get; init; }
     internal ImportCounts MedicationNotes { get; init; }
@@ -116,7 +133,15 @@ internal sealed record ImportResult(int AddedEntries, int AlreadyImported, bool 
     internal int WeightsUpdated { get; init; }
     internal int WeightsKept { get; init; }
     internal DateOnly? LatestWeightDay { get; init; }
-    internal DateOnly? LatestDiaryDay => new[] { LatestAddedDay, LatestUpdatedDay, LatestWaterDay, LatestNoteDay, LatestWeightDay }.Max();
+    internal int ActivitiesUpdated { get; init; }
+    internal int ActivitiesKept { get; init; }
+    internal int TargetsUpdated { get; init; }
+    internal int TargetsKept { get; init; }
+    internal CustomFoodImportCounts CustomFoods { get; init; }
+    internal SavedMealImportCounts SavedMeals { get; init; }
+    internal MealDraftImportCounts MealDrafts { get; init; }
+    internal DateOnly? LatestActivityDay { get; init; }
+    internal DateOnly? LatestDiaryDay => new[] { LatestAddedDay, LatestUpdatedDay, LatestWaterDay, LatestNoteDay, LatestWeightDay, LatestActivityDay }.Max();
     internal ImportCounts Labs { get; init; }
     internal ImportCounts MedicationNotes { get; init; }
     internal ImportCounts Documents { get; init; }

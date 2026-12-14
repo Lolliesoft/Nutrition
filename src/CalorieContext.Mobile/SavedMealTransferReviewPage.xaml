@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:core="clr-namespace:CalorieContext.Core;assembly=CalorieContext.Core"
+             x:Class="CalorieContext.Mobile.SavedMealTransferReviewPage" Title="Review saved meals">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="16,14,16,14" RowSpacing="12">
+        <VerticalStackLayout Spacing="4">
+            <Label Text="Saved meal" Style="{StaticResource Caption}" />
+            <Picker x:Name="Meals" AutomationId="SavedMealToReview" SelectedIndexChanged="MealChanged"
+                    SemanticProperties.Description="Saved meal to review" />
+        </VerticalStackLayout>
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Spacing="8">
+                <Grid ColumnDefinitions="*,1.5*,1.5*" ColumnSpacing="8">
+                    <Label Grid.Column="1" Text="Android" FontAttributes="Bold" />
+                    <Label Grid.Column="2" Text="Windows" FontAttributes="Bold" />
+                </Grid>
+                <VerticalStackLayout x:Name="Comparison" Spacing="4">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="core:SavedMealComparisonRow">
+                            <Grid ColumnDefinitions="*,1.5*,1.5*" ColumnSpacing="8" Padding="0,5">
+                                <Label Text="{Binding Label}" Style="{StaticResource Caption}" />
+                                <Label Grid.Column="1" Text="{Binding Local}" />
+                                <Label Grid.Column="2" Text="{Binding Incoming}" />
+                            </Grid>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="2" Spacing="6">
+            <Picker x:Name="Choice" AutomationId="SavedMealVersionChoice" SelectedIndexChanged="ChoiceChanged"
+                    SemanticProperties.Description="Which saved meal version to use" />
+            <Button Text="Confirm meal choices" AutomationId="ConfirmSavedMealChoices" Clicked="ConfirmClicked" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

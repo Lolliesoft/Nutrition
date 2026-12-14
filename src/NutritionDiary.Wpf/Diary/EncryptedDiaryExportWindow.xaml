@@ -6,9 +6,12 @@
         Width="510" MinWidth="470" SizeToContent="Height" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <StackPanel Margin="20">
         <TextBlock x:Name="Heading" Text="Export encrypted diary" FontSize="24" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1" />
-        <TextBlock x:Name="Instructions" Text="Choose dates to export food entries, water totals, diary notes, and weight check-ins to Android." TextWrapping="Wrap" Margin="0,6,0,14" />
+        <TextBlock x:Name="Instructions" Text="The date range applies to diary records." TextWrapping="Wrap" Margin="0,6,0,14" />
         <StackPanel x:Name="Fields">
-            <UniformGrid Columns="2" Margin="-3,0">
+            <TextBlock x:Name="ContentsLabel" Text="Contents" />
+            <ComboBox x:Name="ContentsMode" AutomationProperties.LabeledBy="{Binding ElementName=ContentsLabel}"
+                      SelectionChanged="Contents_Changed" Margin="0,3,0,10" />
+            <UniformGrid x:Name="DateFields" Columns="2" Margin="-3,0">
                 <StackPanel Margin="3,0,9,0">
                     <TextBlock x:Name="FromLabel" Text="From" />
                     <DatePicker x:Name="From" AutomationProperties.LabeledBy="{Binding ElementName=FromLabel}" />

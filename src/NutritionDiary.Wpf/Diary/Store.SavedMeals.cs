@@ -5,29 +5,8 @@ namespace NutritionDiary.Wpf;
 
 internal sealed record SavedMeal(long Id, string Name, string SourceMeal);
 
-internal sealed record SavedMealItem(string Name, string Serving, double Quantity, Nutrients Nutrition,
-    long? FoodId, string? FoodKind)
-{
-    public double? Calories => Nutrition.Calories;
-}
-
 public sealed partial class Store
 {
-    void CreateSavedMealTables() => Execute(local, $"""
-        CREATE TABLE IF NOT EXISTS saved_meals(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL COLLATE NOCASE UNIQUE,
-            source_meal TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS saved_meal_items(
-            meal_id INTEGER NOT NULL REFERENCES saved_meals(id) ON DELETE CASCADE,
-            position INTEGER NOT NULL,
-            name TEXT NOT NULL, serving TEXT NOT NULL, quantity REAL NOT NULL CHECK(quantity>0),
-            {Defs}, food_id INTEGER, food_kind TEXT,
-            PRIMARY KEY(meal_id, position)
-        );
-        """);
-
     internal List<SavedMeal> SavedMeals()
     {
         using var command = Cmd(local, "SELECT id,name,source_meal FROM saved_meals ORDER BY name");
@@ -37,22 +16,8 @@ public sealed partial class Store
         return meals;
     }
 
-    internal List<SavedMealItem> SavedMealItems(long mealId, SqliteTransaction? transaction = null)
-    {
-        using var command = Cmd(local, $"""
-            SELECT name,serving,quantity,{Fields},food_id,food_kind,{HealthSnapshotFields}
-            FROM saved_meal_items WHERE meal_id=$mealId ORDER BY position
-            """, ("$mealId", mealId));
-        command.Transaction = transaction;
-        using var rows = command.ExecuteReader();
-        var items = new List<SavedMealItem>();
-        while (rows.Read())
-        {
-            items.Add(new(rows.GetString(0), rows.GetString(1), rows.GetDouble(2), ReadNutritionSnapshot(rows, 3, 15),
-                rows.IsDBNull(13) ? null : rows.GetInt64(13), rows.IsDBNull(14) ? null : rows.GetString(14)));
-        }
-        return items;
-    }
+    internal List<SavedMealItem> SavedMealItems(long mealId, SqliteTransaction? transaction = null) =>
+        WindowsSavedMealStorage.ReadItems(local, transaction, mealId);
 
     internal long SaveMeal(string day, string meal, string name)
     {

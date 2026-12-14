@@ -45,17 +45,22 @@ internal sealed partial class DiaryStore
         ("entries", DiaryTransferColumns),
         ("settings", "key, value"),
         ("windows_imports", "fingerprint"),
-        ("saved_meals", "id, name, source_meal"),
+        ("saved_meals", SavedMealSyncStorage.TransferColumns),
         ("saved_meal_items", "meal_id, position, " + FoodColumns),
+        (LibraryTransferRevisions.SavedMealReviews, LibraryTransferRevisions.ReviewColumns),
         (MyProductTable, ProductColumns),
         ("planned_entries", EntryColumns),
+        (MealDraftSyncStorage.VersionsTable, MealDraftSyncStorage.VersionColumns),
+        (MealDraftSyncStorage.ReviewsTable, MealDraftSyncStorage.ReviewColumns),
         ("weight_checkins", "day, amount, unit"),
         (WeightClearsTable, "day"),
-        ("activity_checkins", "id, day, name, minutes"),
+        (ActivityTable, ActivityBackupColumns),
+        (ActivityDiaryStorage.Table, ActivityDiaryStorage.LinkColumns),
         (WaterTable, WaterColumns),
         (WaterTransferTable, WaterTransferColumns),
         (OffProductTable, ProductColumns),
         (CustomFoodTable, CustomFoodColumns),
+        (CustomFoodSyncStorage.ReviewsTable, CustomFoodSyncStorage.ReviewColumns),
         (FavoriteFoodTable, FavoriteFoodColumns),
         (FastingTable, FastingColumns),
         (AdvisorCareTable, AdvisorCareColumns),
@@ -77,6 +82,10 @@ internal sealed partial class DiaryStore
             && (table.Name != WaterTransferTable || version >= WaterTransferSchemaVersion)
             && (table.Name != NoteClearsTable || version >= NoteTransferSchemaVersion)
             && (table.Name != WeightClearsTable || version >= WeightTransferSchemaVersion)
+            && (table.Name != ActivityDiaryStorage.Table || version >= ActivityTransferSchemaVersion)
+            && (table.Name != CustomFoodSyncStorage.ReviewsTable || version >= CustomFoodTransferSchemaVersion)
+            && (table.Name != LibraryTransferRevisions.SavedMealReviews || version >= SavedMealTransferSchemaVersion)
+            && (table.Name is not (MealDraftSyncStorage.VersionsTable or MealDraftSyncStorage.ReviewsTable) || version >= MealDraftTransferSchemaVersion)
             && (table.Name != OffProductTable || version >= ProductSourceSchemaVersion)
             && (table.Name is not (CustomFoodTable or FavoriteFoodTable or FastingTable or AdvisorCareTable)
                 || version >= FoodLibrarySchemaVersion)
@@ -89,6 +98,9 @@ internal sealed partial class DiaryStore
         .Select(table => table.Name switch
         {
             "entries" when version < DiaryTransferSchemaVersion => ("entries", EntryColumns),
+            "saved_meals" when version < SavedMealTransferSchemaVersion => ("saved_meals", SavedMealSyncStorage.BaseColumns),
+            ActivityTable when version < ActivityTransferSchemaVersion => (ActivityTable, HistoricActivityColumns),
+            CustomFoodTable when version < CustomFoodTransferSchemaVersion => (CustomFoodTable, CustomFoodValueColumns),
             FastingTable when version < DatedFastSchemaVersion => (FastingTable, LegacyFastingColumns),
             LabResultsTable when version < WindowsHealthImportSchemaVersion => (LabResultsTable, LegacyLabResultColumns),
             _ => table
@@ -160,11 +172,21 @@ internal sealed partial class DiaryStore
             command.ExecuteNonQuery();
         }
         ValidateBackupRecords(command);
+        if (version >= MealDraftTransferSchemaVersion)
+            MealDraftSyncStorage.ValidateBackup(command);
+        if (version >= SavedMealTransferSchemaVersion)
+        {
+            command.CommandText = $"SELECT {LibraryTransferRevisions.MetadataColumns} FROM main.saved_meals;";
+            using var meals = command.ExecuteReader();
+            while (meals.Read()) LibraryTransferRevisions.ReadIdentity(meals, 0);
+        }
         if (version >= WeightTransferSchemaVersion)
             ValidateBackupClearedDates(command, WeightClearsTable, "weight_checkins", "The backup contains an unreadable cleared weight.");
+        if (version >= ActivityTransferSchemaVersion)
+            ActivityDiaryStorage.ValidateBackup(command, ActivityTable);
         if (version >= FoodLibrarySchemaVersion)
         {
-            ValidateFoodLibrary(command);
+            ValidateFoodLibrary(command, version >= CustomFoodTransferSchemaVersion);
             bool dated = version >= DatedFastSchemaVersion;
             command.CommandText = $"SELECT {(dated ? FastingColumns : LegacyFastingColumns)} FROM main.{FastingTable};";
             using (var fasting = command.ExecuteReader())
@@ -279,18 +301,21 @@ internal sealed partial class DiaryStore
         return count;
     }
 
-    private static void ValidateFoodLibrary(SqliteCommand command)
+    private static void ValidateFoodLibrary(SqliteCommand command, bool hasTransferIdentity)
     {
-        command.CommandText = $"SELECT {CustomFoodColumns} FROM main.{CustomFoodTable};";
+        command.CommandText = $"SELECT {(hasTransferIdentity ? CustomFoodColumns : CustomFoodValueColumns)} FROM main.{CustomFoodTable};";
         using (var foods = command.ExecuteReader())
         {
             while (foods.Read())
             {
+                var calories = Amount(foods, 3);
                 if (!Guid.TryParseExact(foods.GetString(0), "N", out _)
                     || string.IsNullOrWhiteSpace(foods.GetString(1)) || string.IsNullOrWhiteSpace(foods.GetString(2))
-                    || EnergyBalance.Known(Amount(foods, 3)) is not >= 0)
+                    || ((calories.HasValue || !hasTransferIdentity) && EnergyBalance.Known(calories) is not >= 0))
                     throw new InvalidDataException("The backup contains an unreadable custom food.");
                 ReadDetails(foods, 7);
+                if (hasTransferIdentity)
+                    CustomFoodSyncStorage.ReadIdentity(foods, 8);
             }
         }
         command.CommandText = $"SELECT {FavoriteFoodColumns} FROM main.{FavoriteFoodTable};";

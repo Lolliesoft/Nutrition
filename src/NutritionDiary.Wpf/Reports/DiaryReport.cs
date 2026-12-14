@@ -88,10 +88,13 @@ internal sealed class DiaryReport
         Read("SELECT day, minutes, calories, energy_method FROM exercises WHERE day BETWEEN $start AND $end", row =>
         {
             var day = Day(row);
-            double calories = row.GetDouble(2);
             day.ExerciseMinutes = (day.ExerciseMinutes ?? 0) + row.GetDouble(1);
+            string method = row.GetString(3);
+            if (method == ActivityDiaryTransfer.UnavailableEnergy)
+                return;
+            double calories = row.GetDouble(2);
             day.ExerciseCalories = (day.ExerciseCalories ?? 0) + calories;
-            if (EnergyBalance.IsActive(row.GetString(3))) day.ActiveCalories = (day.ActiveCalories ?? 0) + calories;
+            if (EnergyBalance.IsActive(method)) day.ActiveCalories = (day.ActiveCalories ?? 0) + calories;
             else day.OtherExerciseCalories = (day.OtherExerciseCalories ?? 0) + calories;
         });
         Read($"SELECT day, water FROM {DiaryWaterStorage.ReportSource(transaction)} WHERE day BETWEEN $start AND $end",

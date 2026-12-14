@@ -6,6 +6,25 @@ namespace CalorieContext.Mobile;
 internal sealed partial class DiaryStore
 {
     private const string WeightClearsTable = "weight_checkin_clears";
+    private const string ActivityTable = "activity_checkins";
+    private const string HistoricActivityColumns = "id, day, name, minutes";
+    private const string ActivityBackupColumns = "id, day, " + ActivityDiaryStorage.ActivityColumns;
+
+    private static readonly string ActivityTableDefinition = $"""
+        CREATE TABLE {ActivityTable} (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            day TEXT NOT NULL,
+            name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND {ActivityDiaryTransfer.MaxNameLength}),
+            minutes REAL NOT NULL CHECK (minutes > 0),
+            calories REAL NOT NULL DEFAULT 0 CHECK (calories >= 0),
+            energy_method TEXT NOT NULL DEFAULT '{ActivityDiaryTransfer.UnavailableEnergy}',
+            estimate_weight REAL,
+            estimate_rate REAL,
+            estimate_met REAL
+        );
+        """;
+
+    private const string ActivityDayIndex = $"CREATE INDEX IF NOT EXISTS activity_checkins_day ON {ActivityTable}(day);";
 
     private static void CreateCheckInTables(SqliteCommand command)
     {
@@ -15,15 +34,33 @@ internal sealed partial class DiaryStore
                 amount REAL NOT NULL CHECK (amount > 0),
                 unit TEXT NOT NULL CHECK (unit IN ('kg', 'lb'))
             );
-            CREATE TABLE activity_checkins (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                day TEXT NOT NULL,
-                name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND {ActivityCheckIn.MaxNameLength}),
-                minutes INTEGER NOT NULL CHECK (minutes BETWEEN 1 AND {ActivityCheckIn.MaxMinutes})
-            );
-            CREATE INDEX activity_checkins_day ON activity_checkins (day);
+            {ActivityTableDefinition}
+            {ActivityDayIndex}
             """;
         command.ExecuteNonQuery();
+    }
+
+    private static void UpgradeActivityDiary(SqliteCommand command)
+    {
+        command.CommandText = $"SELECT 1 FROM pragma_table_info('{ActivityTable}') WHERE name = 'energy_method';";
+        if (command.ExecuteScalar() is null)
+        {
+            command.CommandText = $"""
+                ALTER TABLE {ActivityTable} RENAME TO activity_checkins_legacy;
+                {ActivityTableDefinition}
+                INSERT INTO {ActivityTable} ({HistoricActivityColumns})
+                    SELECT {HistoricActivityColumns} FROM activity_checkins_legacy;
+                UPDATE sqlite_sequence SET seq = max(seq, coalesce((SELECT seq FROM sqlite_sequence
+                    WHERE name = 'activity_checkins_legacy'), 0)) WHERE name = '{ActivityTable}';
+                INSERT INTO sqlite_sequence (name, seq) SELECT '{ActivityTable}', seq FROM sqlite_sequence
+                    WHERE name = 'activity_checkins_legacy' AND NOT EXISTS
+                        (SELECT 1 FROM sqlite_sequence WHERE name = '{ActivityTable}');
+                DROP TABLE activity_checkins_legacy;
+                {ActivityDayIndex}
+                """;
+            command.ExecuteNonQuery();
+        }
+        ActivityDiaryStorage.EnsureTable(command, ActivityTable);
     }
 
     internal CheckInDay ReadCheckInDay(DateOnly day)
@@ -34,14 +71,17 @@ internal sealed partial class DiaryStore
         var unit = weight?.Unit ?? ReadPreferredWeightUnit(db, transaction);
         using var command = db.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = """
-            SELECT id, name, minutes FROM activity_checkins WHERE day = $day ORDER BY id;
+        command.CommandText = $"""
+            SELECT id, {ActivityDiaryStorage.ActivityColumns} FROM {ActivityTable} WHERE day = $day ORDER BY id;
             """;
         command.Parameters.AddWithValue("$day", DayKey(day));
         using var reader = command.ExecuteReader();
         var activities = new List<ActivityCheckIn>();
         while (reader.Read())
-            activities.Add(new ActivityCheckIn(reader.GetInt64(0), day, reader.GetString(1), reader.GetInt32(2)));
+        {
+            var value = ActivityDiaryStorage.ReadActivity(reader, 1);
+            activities.Add(new ActivityCheckIn(reader.GetInt64(0), day, value.Name, value.Minutes) { Energy = value.Energy });
+        }
         return new CheckInDay(weight, activities, unit);
     }
 
@@ -87,7 +127,7 @@ internal sealed partial class DiaryStore
         using var reader = command.ExecuteReader();
         var totals = new List<ActivityDayTotal>();
         while (reader.Read())
-            totals.Add(new ActivityDayTotal(ReadDayKey(reader.GetString(0)), reader.GetInt64(1)));
+            totals.Add(new ActivityDayTotal(ReadDayKey(reader.GetString(0)), reader.GetDouble(1)));
         return new WeekCheckIns(weights, totals);
     }
 
@@ -241,9 +281,10 @@ internal sealed partial class DiaryStore
     internal void SaveActivity(ActivityCheckIn activity)
     {
         string name = activity.Name.Trim();
-        if (name.Length == 0 || name.Length > ActivityCheckIn.MaxNameLength)
+        int maxNameLength = activity.Id == 0 ? ActivityCheckIn.MaxNameLength : ActivityDiaryTransfer.MaxNameLength;
+        if (name.Length == 0 || name.Length > maxNameLength)
             throw new ArgumentException("Enter an activity name.", nameof(activity));
-        if (!ActivityCheckIn.IsValidDuration(activity.Minutes))
+        if (!ActivityDiaryTransfer.IsValidMinutes(activity.Minutes) || activity.Id == 0 && !ActivityCheckIn.IsValidDuration(activity.Minutes))
             throw new ArgumentOutOfRangeException(nameof(activity));
 
         using var db = Open();

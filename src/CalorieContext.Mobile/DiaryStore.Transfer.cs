@@ -34,13 +34,26 @@ internal sealed partial class DiaryStore
         command.ExecuteNonQuery();
     }
 
-    internal AndroidDiaryFile ReadDiaryTransfer(DateOnly from, DateOnly through, bool includeDailyDetails = false)
+    internal AndroidDiaryFile ReadDiaryTransfer(DateOnly from, DateOnly through, bool includeDailyDetails = false,
+        bool includeTargets = false, bool includeDiary = true, bool includeCustomFoods = false, bool includeSavedMeals = false,
+        bool includeMealDrafts = false)
     {
         if (from > through)
             throw new ArgumentException("Choose an end date on or after the start date.");
 
         using var db = Open();
-        using var transaction = db.BeginTransaction(deferred: true);
+        using var transaction = db.BeginTransaction(deferred: !includeCustomFoods && !includeSavedMeals && !includeMealDrafts &&
+            (!includeDailyDetails || !includeDiary));
+        var targets = includeTargets ? DiaryTargetStorage.Read(db, transaction) : null;
+        var customFoods = includeCustomFoods ? CustomFoodSyncStorage.Export(transaction, ReadCustomFoodTransfers(transaction)) : [];
+        var savedMeals = includeSavedMeals ? SavedMealSyncStorage.Export(transaction, ReadSavedMealTransfers(transaction)) : [];
+        var mealDrafts = includeMealDrafts ? MealDraftSyncStorage.Export(transaction, from, through, ReadDraftTransfers(transaction, from, through)) : [];
+        if (!includeDiary)
+        {
+            transaction.Commit();
+            return new(from, through, []) { Targets = targets, CustomFoods = customFoods, SavedMeals = savedMeals, MealDrafts = mealDrafts };
+        }
+
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = $"""
@@ -58,12 +71,19 @@ internal sealed partial class DiaryStore
             entries.Add(TransferSnapshot(entry, id, rows.IsDBNull(14) ? null : rows.GetString(14)));
         }
         rows.Close();
-        return new(from, through, entries.ToArray())
+        var transfer = new AndroidDiaryFile(from, through, entries.ToArray())
         {
             Water = includeDailyDetails ? ReadWaterTransfer(db, transaction, from, through) : [],
             Notes = includeDailyDetails ? ReadNoteTransfer(db, transaction, from, through) : [],
-            Weights = includeDailyDetails ? ReadWeightTransfer(db, transaction, from, through) : []
+            Weights = includeDailyDetails ? ReadWeightTransfer(db, transaction, from, through) : [],
+            Activities = includeDailyDetails ? ActivityDiaryStorage.Export(transaction, ActivityTable, from, through) : [],
+            Targets = targets,
+            CustomFoods = customFoods,
+            SavedMeals = savedMeals,
+            MealDrafts = mealDrafts
         };
+        transaction.Commit();
+        return transfer;
     }
 
     private static (string Serving, double Quantity) TransferPortion(DiaryEntry entry) => entry switch
@@ -76,13 +96,16 @@ internal sealed partial class DiaryStore
     private static AndroidDiaryFood TransferSnapshot(DiaryEntry entry, Guid id, string? windowsOrigin = null)
     {
         var (serving, quantity) = TransferPortion(entry);
-        var nutrition = entry.Nutrition;
+        return new(id, entry.Day, entry.Meal, entry.Name, serving, quantity, TransferNutrition(entry.Nutrition), windowsOrigin);
+    }
+
+    private static DiaryTransferNutrition TransferNutrition(Nutrition nutrition)
+    {
         var details = nutrition.Details;
-        return new(id, entry.Day, entry.Meal, entry.Name, serving, quantity,
-            new(nutrition.Calories, nutrition.Protein, nutrition.Carbs, nutrition.Fat, details.Fiber,
-                details.SaturatedFat, details.Cholesterol, details.Sodium, details.TotalSugars, details.Calcium,
-                details.AddedSugars, details.Potassium, details.Phosphorus,
-                new(details.TransFat, details.VitaminD, details.Iron, details.Magnesium, details.Zinc, details.Selenium)), windowsOrigin);
+        return new(nutrition.Calories, nutrition.Protein, nutrition.Carbs, nutrition.Fat, details.Fiber,
+            details.SaturatedFat, details.Cholesterol, details.Sodium, details.TotalSugars, details.Calcium,
+            details.AddedSugars, details.Potassium, details.Phosphorus,
+            new(details.TransFat, details.VitaminD, details.Iron, details.Magnesium, details.Zinc, details.Selenium));
     }
 
     private enum WindowsDiaryStatus { Add, AlreadyPresent, Link, Review }

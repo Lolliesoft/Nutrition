@@ -830,7 +830,8 @@ public partial class MainWindow : Window
     void RefreshCalorieBudget(double? value,double? baseGoal,List<Exercise> exercises)
     {
         double pct=EnergyBalance.Adjustment(S.Goal("exercise_credit_percent"));
-        double logged=exercises.Sum(x=>x.Calories),active=exercises.Sum(x=>x.ActiveCredit);
+        double? logged=Exercise.TotalLoggedCalories(exercises);
+        double active=exercises.Sum(x=>x.ActiveCredit);
         double? goal=EnergyBalance.Budget(baseGoal,active,pct);value=EnergyBalance.Known(value);
         bool hasGoal=goal.HasValue,known=value.HasValue,over=hasGoal&&known&&value!.Value>goal!.Value;
         CalorieBudgetAmount.Text=hasGoal?$"{F(value)} / {F(goal)}":$"{F(value)} Calories";
@@ -839,7 +840,7 @@ public partial class MainWindow : Window
         CalorieBudgetBar.SetResourceReference(ForegroundProperty,over?"DangerText":"Accent");
         CalorieBudgetStatus.SetResourceReference(TextBlock.ForegroundProperty,over?"DangerText":"MutedText");
         CalorieBudgetStatus.Text=!known?"Food Calories unknown: one or more entries lack calorie information.":!hasGoal?"Set a daily calorie target to see your remaining budget.":$"{F(Math.Abs(goal!.Value-value!.Value))} Calories {(over?"over budget":"remaining")} • {(pct==0?"fixed budget":$"base {F(baseGoal)} + {F(active*pct/100)} exercise credit ({F(pct)}%)")}";
-        EnergySummary.Text=$"Food: {F(value)}  •  Exercise logged: {F(logged)}  •  Net logged: {F(EnergyBalance.Net(value,logged))} Calories";
+        EnergySummary.Text=$"Food: {F(value)}  •  Exercise logged: {F(logged)}  •  Net logged: {F(EnergyBalance.Net(value,logged ?? 0))} Calories";
         EnergyBasis.Text=logged>active?$"Active exercise: {F(active)} Calories; {F(logged-active)} total/unknown-basis excluded from credit.":"Exercise values are estimates or reported amounts. Net logged is not total energy balance.";
         EnergyBasis.ToolTip="Net logged = food Calories minus all logged exercise Calories; not total energy balance. Only active Calories qualify for optional budget credit. Avoid double counting activity already in your target.";
     }
@@ -876,7 +877,7 @@ public partial class MainWindow : Window
     void EditActivity(Activity? a){var d=new InputDialog(this,a is null?"New custom exercise":"Edit custom exercise",[("name","Exercise name",a?.Name??""),("rate","Calories per minute (optional; blank = manual entry)",a?.Rate?.ToString(CultureInfo.CurrentCulture)??"")]);if(d.ShowDialog()!=true)return;var name=Required(d.Get("name"),"exercise name");S.SaveActivity(a?.Id,name,Optional(d.Get("rate"),"calories per minute"));SetLibrary(3);FavoritesOnly.IsChecked=false;SearchBox.Text=name;Search();Status.Text="Custom exercise saved.";}
     void DeleteActivity_Click(object sender,RoutedEventArgs e){if(ready)Run(()=>{if(selectedActivity is not Activity {IsCustom:true} a)throw new ArgumentException("Select a custom exercise first.");if(MessageBox.Show(this,$"Delete {a.Name} from the custom library? Existing diary entries will stay.","Confirm",MessageBoxButton.YesNo)==MessageBoxResult.Yes){S.DeleteActivity(a.Id);LoadFavorites();Search();}});}
     void ExerciseGridDoubleClick(object sender,MouseButtonEventArgs e){if(FindAncestor<DataGridRow>(e.OriginalSource as DependencyObject)!=null)RibbonEdit_Click(sender,e);}
-    void ExerciseReport_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{var end=Day.SelectedDate??DateTime.Today;var rows=Enumerable.Range(0,7).Select(i=>{var date=end.AddDays(i-6);var ex=S.Exercises(date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));return new ExerciseReportRow(date.ToString("ddd, dd MMM"),ex.Sum(x=>x.Minutes),ex.Sum(x=>x.Calories),ex.Sum(x=>x.ActiveCredit));}).ToList();new ExerciseReportWindow(this,rows).ShowDialog();});}
+    void ExerciseReport_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{var end=Day.SelectedDate??DateTime.Today;var rows=Enumerable.Range(0,7).Select(i=>{var date=end.AddDays(i-6);var ex=S.Exercises(date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));return new ExerciseReportRow(date.ToString("ddd, dd MMM"),ex.Sum(x=>x.Minutes),Exercise.TotalLoggedCalories(ex),ex.Sum(x=>x.ActiveCredit));}).ToList();new ExerciseReportWindow(this,rows).ShowDialog();});}
     void Charts_Click(object sender, RoutedEventArgs e) => ShowReports(ReportView.Overview);
     void ExerciseCharts_Click(object sender, RoutedEventArgs e) => ShowReports(ReportView.Exercise);
 

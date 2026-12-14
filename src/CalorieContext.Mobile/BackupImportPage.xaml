@@ -24,7 +24,7 @@
 
                 <VerticalStackLayout x:Name="Review" IsVisible="False" Spacing="12">
                     <Label x:Name="FileName" Style="{StaticResource Caption}" LineBreakMode="WordWrap" />
-                    <Border BackgroundColor="{DynamicResource AccentSurface}"
+                    <Border x:Name="DiarySection" BackgroundColor="{DynamicResource AccentSurface}"
                             StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
                         <VerticalStackLayout Spacing="8">
                             <Label Text="Diary entries" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
@@ -93,6 +93,76 @@
                                     Style="{StaticResource SecondaryButton}" Clicked="ReviewWeightsClicked" />
                         </VerticalStackLayout>
                     </Border>
+                    <Border x:Name="ActivitiesSection" IsVisible="False" BackgroundColor="{DynamicResource AccentSurface}"
+                            StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Activities" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label x:Name="ActivityCounts" AutomationId="WindowsActivityCounts" Style="{StaticResource Caption}" />
+                            <Grid x:Name="ActivitiesOption" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="Include activities" VerticalOptions="Center" />
+                                <Switch x:Name="UseActivities" Grid.Column="1" AutomationId="ImportWindowsActivities"
+                                        Toggled="SelectionChanged" SemanticProperties.Description="Include activities" />
+                            </Grid>
+                            <Button x:Name="ReviewActivities" Text="Review activities" AutomationId="ReviewWindowsActivities"
+                                    Style="{StaticResource SecondaryButton}" Clicked="ReviewActivitiesClicked" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border x:Name="DailyTargetsSection" IsVisible="False" BackgroundColor="{DynamicResource AccentSurface}"
+                            StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Daily targets" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label x:Name="DailyTargetCounts" AutomationId="WindowsDailyTargetCounts" Style="{StaticResource Caption}" />
+                            <Grid x:Name="DailyTargetsOption" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="Include daily targets" VerticalOptions="Center" />
+                                <Switch x:Name="UseDailyTargets" Grid.Column="1" AutomationId="ImportWindowsDailyTargets"
+                                        Toggled="SelectionChanged" SemanticProperties.Description="Include daily targets" />
+                            </Grid>
+                            <Button x:Name="ReviewDailyTargets" Text="Review daily targets" AutomationId="ReviewWindowsDailyTargets"
+                                    Style="{StaticResource SecondaryButton}" Clicked="ReviewDailyTargetsClicked" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border x:Name="CustomFoodsSection" IsVisible="False" BackgroundColor="{DynamicResource AccentSurface}"
+                            StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Custom Foods" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label x:Name="CustomFoodCounts" AutomationId="WindowsCustomFoodCounts" Style="{StaticResource Caption}" />
+                            <Grid x:Name="CustomFoodsOption" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="Include custom foods" VerticalOptions="Center" />
+                                <Switch x:Name="UseCustomFoods" Grid.Column="1" AutomationId="ImportWindowsCustomFoods"
+                                        Toggled="SelectionChanged" SemanticProperties.Description="Include custom foods" />
+                            </Grid>
+                            <Button x:Name="ReviewCustomFoods" Text="Review custom foods" AutomationId="ReviewWindowsCustomFoods"
+                                    Style="{StaticResource SecondaryButton}" Clicked="ReviewCustomFoodsClicked" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border x:Name="SavedMealsSection" IsVisible="False" BackgroundColor="{DynamicResource AccentSurface}"
+                            StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Saved meals" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label x:Name="SavedMealCounts" AutomationId="WindowsSavedMealCounts" Style="{StaticResource Caption}" />
+                            <Grid x:Name="SavedMealsOption" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="Include saved meals" VerticalOptions="Center" />
+                                <Switch x:Name="UseSavedMeals" Grid.Column="1" AutomationId="ImportWindowsSavedMeals"
+                                        Toggled="SelectionChanged" SemanticProperties.Description="Include saved meals" />
+                            </Grid>
+                            <Button x:Name="ReviewSavedMeals" Text="Review saved meals" AutomationId="ReviewWindowsSavedMeals"
+                                    Style="{StaticResource SecondaryButton}" Clicked="ReviewSavedMealsClicked" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border x:Name="MealDraftsSection" IsVisible="False" BackgroundColor="{DynamicResource AccentSurface}"
+                            StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Meal Planner drafts" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label x:Name="MealDraftCounts" AutomationId="WindowsMealDraftCounts" Style="{StaticResource Caption}" />
+                            <Grid x:Name="MealDraftsOption" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="Include meal drafts" VerticalOptions="Center" />
+                                <Switch x:Name="UseMealDrafts" Grid.Column="1" AutomationId="ImportWindowsMealDrafts"
+                                        Toggled="SelectionChanged" SemanticProperties.Description="Include meal drafts" />
+                            </Grid>
+                            <Button x:Name="ReviewMealDrafts" Text="Review meal drafts" AutomationId="ReviewWindowsMealDrafts"
+                                    Style="{StaticResource SecondaryButton}" Clicked="ReviewMealDraftsClicked" />
+                        </VerticalStackLayout>
+                    </Border>
                     <Border x:Name="HealthSections" BackgroundColor="{DynamicResource AccentSurface}"
                             StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
                         <VerticalStackLayout Spacing="12">
@@ -153,6 +223,11 @@
                     <Label x:Name="WaterSummary" AutomationId="WindowsWaterImported" IsVisible="False" />
                     <Label x:Name="NotesSummary" AutomationId="WindowsDiaryNotesImported" IsVisible="False" />
                     <Label x:Name="WeightsSummary" AutomationId="WindowsWeightsImported" IsVisible="False" />
+                    <Label x:Name="ActivitiesSummary" AutomationId="WindowsActivitiesImported" IsVisible="False" />
+                    <Label x:Name="DailyTargetsSummary" AutomationId="WindowsDailyTargetsImported" IsVisible="False" />
+                    <Label x:Name="CustomFoodsSummary" AutomationId="WindowsCustomFoodsImported" IsVisible="False" />
+                    <Label x:Name="SavedMealsSummary" AutomationId="WindowsSavedMealsImported" IsVisible="False" />
+                    <Label x:Name="MealDraftsSummary" AutomationId="WindowsMealDraftsImported" IsVisible="False" />
                     <Label x:Name="HealthSummary" AutomationId="WindowsHealthImported" IsVisible="False" />
                     <Label x:Name="TargetsSummary" Text="Nutrition targets imported." Style="{StaticResource Caption}" IsVisible="False" />
                 </VerticalStackLayout>

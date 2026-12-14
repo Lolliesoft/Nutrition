@@ -1,4 +1,5 @@
 using System.Globalization;
+using Android.Views;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
@@ -10,6 +11,7 @@ public partial class CheckInEditorPage : ContentPage
     private readonly bool editingWeight;
     private readonly WeightCheckIn? weight;
     private readonly ActivityCheckIn? activity;
+    private SoftInput? previousSoftInput;
     private bool working;
 
     private CheckInEditorPage(DiaryStore diary, DateOnly day)
@@ -42,10 +44,32 @@ public partial class CheckInEditorPage : ContentPage
         Title = activity is null ? "Add activity" : "Edit activity";
         SaveButton.Text = "Save activity";
         ActivityFields.IsVisible = true;
-        ActivityName.MaxLength = ActivityCheckIn.MaxNameLength;
+        ActivityName.MaxLength = Math.Max(ActivityCheckIn.MaxNameLength, activity?.Name.Length ?? 0);
         ActivityName.Text = activity?.Name;
-        ActivityMinutes.Text = activity?.Minutes.ToString(CultureInfo.CurrentCulture);
+        string? minutes = activity?.Minutes.ToString(CultureInfo.CurrentCulture);
+        ActivityMinutes.MaxLength = Math.Max(ActivityMinutes.MaxLength, minutes?.Length ?? 0);
+        ActivityMinutes.Text = minutes;
+        ActivityEnergy.IsVisible = activity is not null;
+        ActivityEnergy.Text = activity?.EnergyLabel;
         SetRemoveVisibility(activity is not null);
+    }
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (Platform.CurrentActivity?.Window is { Attributes: { } attributes } window)
+        {
+            previousSoftInput ??= attributes.SoftInputMode;
+            window.SetSoftInputMode((attributes.SoftInputMode & ~SoftInput.MaskAdjust) | SoftInput.AdjustResize);
+        }
+    }
+
+    protected override void OnDisappearing()
+    {
+        if (previousSoftInput is { } mode)
+            Platform.CurrentActivity?.Window?.SetSoftInputMode(mode);
+        previousSoftInput = null;
+        base.OnDisappearing();
     }
 
     private string Subject => editingWeight ? "weight" : "activity";
@@ -85,10 +109,10 @@ public partial class CheckInEditorPage : ContentPage
             ShowError("Enter an activity name.");
             return;
         }
-        if (!int.TryParse(ActivityMinutes.Text?.Trim(), NumberStyles.None, CultureInfo.CurrentCulture, out int minutes)
-            || !ActivityCheckIn.IsValidDuration(minutes))
+        if (!Nutrition.TryParseOptionalAmount(ActivityMinutes.Text, activity?.Minutes, out var duration) || duration is not double minutes ||
+            !ActivityCheckIn.IsValidDuration(minutes) && activity?.Minutes != minutes)
         {
-            ShowError($"Enter a duration from 1 to {ActivityCheckIn.MaxMinutes:N0} whole minutes.");
+            ShowError($"Enter a duration greater than zero and up to {ActivityCheckIn.MaxMinutes:N0} minutes.");
             return;
         }
         await PersistAsync(() => diary.SaveActivity(new ActivityCheckIn(activity?.Id ?? 0, day, name, minutes)));

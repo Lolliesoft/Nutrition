@@ -60,47 +60,30 @@ internal sealed record AndroidSharedDiaryFolder(string Location, string Name)
         ReadFolderName(root);
     }
 
-    internal SharedDiaryDocument? FindWindowsDiary()
+    internal SharedDiaryDocument OpenWindowsDiary(SharedDiaryInboxItem item)
     {
         using var tree = OpenTree();
-        var latest = FindWindowsDocument(tree, default, out bool loading);
-        if (latest is null)
-        {
-            if (loading)
-                throw new IOException("The folder is still loading. Check for updates again in a moment.");
-            return null;
-        }
-        using var file = DiaryDocumentUri(tree, latest.Id);
-        using var stream = OpenRead(file);
-        return new(this, latest.Name, EncryptedDiaryFile.ReadLocked(stream));
+        using var stream = OpenDocument(tree, item.Location);
+        return new(this, item.Name, SharedDiaryExchange.ReadSelected(stream, item));
     }
 
-    internal static SharedDiaryNotice CheckForUpdate(DiaryStore diary, CancellationToken token)
+    internal static SharedDiaryCheckResult CheckForUpdates(DiaryStore diary, CancellationToken token)
     {
         var folder = Load();
         if (folder is null)
-            return SharedDiaryNotice.None;
+            return default;
 
         try
         {
-            using var tree = folder.OpenTree();
-            var latest = FindWindowsDocument(tree, token, out bool loading);
-            if (loading)
-                return SharedDiaryNotice.TryAgain;
-            if (latest is null)
-                return SharedDiaryNotice.None;
-            using var document = DiaryDocumentUri(tree, latest.Id);
-            using var stream = OpenRead(document);
-            string fingerprint = EncryptedDiaryFile.ReadFingerprint(stream, token);
-            return diary.HasReviewedSharedFile(fingerprint) ? SharedDiaryNotice.None : SharedDiaryNotice.UpdateAvailable;
+            return folder.ReadInbox(diary.ReadReviewedSharedFiles(token), token).CheckResult;
         }
-        catch (Exception error) when (error is InvalidDataException or FileNotFoundException or Java.IO.FileNotFoundException or SqliteException)
+        catch (SqliteException)
         {
-            return SharedDiaryNotice.TryAgain;
+            return new(SharedDiaryNotice.TryAgain);
         }
         catch (Exception error) when (IsFolderError(error))
         {
-            return SharedDiaryNotice.ReconnectFolder;
+            return new(SharedDiaryNotice.ReconnectFolder);
         }
     }
 
@@ -108,9 +91,10 @@ internal sealed record AndroidSharedDiaryFolder(string Location, string Name)
         error is IOException or UnauthorizedAccessException or ActivityNotFoundException
             or Java.IO.IOException or Java.Lang.RuntimeException;
 
-    private static FolderDocument? FindWindowsDocument(AndroidUri tree, CancellationToken token, out bool loading)
+    internal SharedDiaryInbox ReadInbox(IReadOnlySet<string> reviewed, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
+        using var tree = OpenTree();
         using var root = RootDocument(tree);
         ReadFolderName(root);
         using var children = DocumentsContract.BuildChildDocumentsUriUsingTree(tree, DocumentsContract.GetTreeDocumentId(tree))
@@ -118,11 +102,11 @@ internal sealed record AndroidSharedDiaryFolder(string Location, string Name)
         using var rows = Resolver.Query(children, [Document.ColumnDocumentId, Document.ColumnDisplayName, Document.ColumnMimeType],
             null, null, null) ?? throw new IOException("The shared folder could not be read.");
 
-        var latest = SharedDiaryExchange.FindLatest(ReadFiles(), file => file.Name, DiaryTransferSource.Windows, token);
-        loading = rows.Extras?.GetBoolean(DocumentsContract.ExtraLoading) == true;
-        return latest;
+        var inbox = SharedDiaryExchange.ReadInbox(ReadFiles(), id => OpenDocument(tree, id), DiaryTransferSource.Windows,
+            reviewed, token, error => error is Java.IO.IOException or Java.Lang.RuntimeException);
+        return inbox with { IsLoading = rows.Extras?.GetBoolean(DocumentsContract.ExtraLoading) == true };
 
-        IEnumerable<FolderDocument> ReadFiles()
+        IEnumerable<SharedDiaryCandidate> ReadFiles()
         {
             while (rows.MoveToNext())
             {
@@ -134,8 +118,12 @@ internal sealed record AndroidSharedDiaryFolder(string Location, string Name)
         }
     }
 
-    private static AndroidUri DiaryDocumentUri(AndroidUri tree, string id) =>
-        DocumentsContract.BuildDocumentUriUsingTree(tree, id) ?? throw new IOException("The Windows diary file is unavailable.");
+    private static Stream OpenDocument(AndroidUri tree, string id)
+    {
+        using var file = DocumentsContract.BuildDocumentUriUsingTree(tree, id)
+            ?? throw new IOException("The Windows diary file is unavailable.");
+        return OpenRead(file);
+    }
 
     internal void Send(Action<Stream> encrypt)
     {
@@ -223,5 +211,4 @@ internal sealed record AndroidSharedDiaryFolder(string Location, string Name)
         catch (Java.Lang.RuntimeException) { }
     }
 
-    private sealed record FolderDocument(string Id, string Name);
 }

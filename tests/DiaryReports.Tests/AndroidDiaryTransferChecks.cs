@@ -5,7 +5,7 @@ using Microsoft.Data.Sqlite;
 using NutritionDiary.Wpf;
 using MobileEntry = CalorieContext.Mobile.DiaryEntry;
 
-internal static class AndroidDiaryTransferChecks
+internal static partial class AndroidDiaryTransferChecks
 {
     internal static void Run()
     {
@@ -19,19 +19,31 @@ internal static class AndroidDiaryTransferChecks
             CheckEncryptedExchange(workspace.FullName);
             CheckEncryptedLegacyLink(workspace.FullName);
             CheckSharedFolderExchange(workspace.FullName);
+            CheckSharedDiaryInbox(workspace.FullName);
             CheckSharedFileReviews(workspace.FullName);
             CheckWaterExchange(workspace.FullName);
             CheckNoteExchange(workspace.FullName);
             CheckWeightExchange(workspace.FullName);
+            CheckActivityExchange(workspace.FullName);
+            CheckDailyTargetExchange(workspace.FullName);
+            CheckCustomFoodExchange(workspace.FullName);
+            CheckSavedMealExchange(workspace.FullName);
+            CheckMealDraftExchange(workspace.FullName);
         }
         finally { SqliteConnection.ClearAllPools(); workspace.Delete(recursive: true); }
         Console.WriteLine("Android and Windows diary transfer checks passed for edits, duplicate tracking, older links, and backup restoration.");
         Console.WriteLine("Encrypted diary transfer passed for both directions, passphrases, file authentication, legacy links, and replays.");
         Console.WriteLine("Shared diary exchange passed for file selection, conflicting edits, and repeat checks.");
+        Console.WriteLine("Shared diary inbox passed for pending counts, out-of-order files, independent reviews, and file replacement on both platforms.");
         Console.WriteLine("Shared file reviews passed for exact bytes, partial imports, replays, and backup restore.");
         Console.WriteLine("Water diary exchange passed for exact amounts, review choices, corrections to zero, older files, and backup restore.");
         Console.WriteLine("Diary note exchange passed for multiline text, edits, cleared notes, repeat reviews, older files, and backup restore.");
         Console.WriteLine("Weight check-in exchange passed for original units, corrected and cleared values, repeat reviews, and backup restore.");
+        Console.WriteLine("Activity exchange passed for stable session IDs, optional energy, edits and removals, migration, reports, and backup restore.");
+        Console.WriteLine("Daily target exchange passed for per-goal choices, explicit clears, stale reviews, replays, diary progress, and backup restore.");
+        Console.WriteLine("Custom food exchange passed for stable identities, serving and nutrient edits, old versions, and backup restore.");
+        Console.WriteLine("Saved meal exchange passed for ordered portions, stable identities, rename conflicts, replays, and backup restore.");
+        Console.WriteLine("Meal Planner exchange passed for dated drafts, exact portions, changing and clearing drafts, replays, and backup restore.");
     }
 
     private static void CheckTransfer(string directory)
@@ -537,7 +549,9 @@ internal static class AndroidDiaryTransferChecks
         File.WriteAllText(Path.Combine(folder, "CalorieContext-Windows.ccdiary"), "manual export");
         File.WriteAllText(Path.Combine(folder, Path.GetFileName(windowsFile).Replace("20261211", "20261311")), "invalid stamp");
         Send(original, DiaryTransferSource.Android, time.AddMinutes(5));
-        Equal(windowsFile, Latest(DiaryTransferSource.Windows), "Only the newest published file from the other platform is selected");
+        Equal(windowsFile, Latest(DiaryTransferSource.Windows), "The latest published Windows file is last in the inbox");
+        Equal(2, ReadInbox(folder, DiaryTransferSource.Windows, []).Pending.Count,
+            "Both published Windows files are available while staging files and unrelated names are ignored");
 
         using var changeFile = WindowsBackup.FromDiaryTransfer(ReadLatest(DiaryTransferSource.Windows));
         var change = phone.PreviewImport(changeFile).DiaryChanges.Single();
@@ -565,10 +579,111 @@ internal static class AndroidDiaryTransferChecks
             File.WriteAllBytes(path, Protect(file, source, passphrase));
             return path;
         }
-        string? Latest(DiaryTransferSource source) => SharedDiaryExchange.FindLatest(Directory.EnumerateFiles(folder),
-            path => Path.GetFileName(path), source);
+        string? Latest(DiaryTransferSource source) => ReadInbox(folder, source, []).Pending.LastOrDefault()?.Location;
         AndroidDiaryFile ReadLatest(DiaryTransferSource source) => Unlock(File.ReadAllBytes(Latest(source)!), source, passphrase);
     }
+
+    private static void CheckSharedDiaryInbox(string directory)
+    {
+        const string passphrase = "Shared inbox test phrase";
+        var day = new DateOnly(2026, 12, 13);
+        var sentAt = new DateTimeOffset(2026, 12, 13, 18, 25, 0, TimeSpan.FromHours(-5));
+        string folder = Directory.CreateDirectory(Path.Combine(directory, "shared-inbox")).FullName;
+        string windowsPath = Path.Combine(directory, "inbox-windows.sqlite");
+        var phone = new DiaryStore(Path.Combine(directory, "inbox-android.sqlite"));
+        using var windows = Open(windowsPath);
+        CreateWindowsTables(windows);
+        AndroidDiaryImport.CreateTable(windows);
+        var importer = new AndroidDiaryImport(windowsPath);
+
+        var fixture = new DiaryStore(Path.Combine(directory, "inbox-fixture.sqlite"));
+        fixture.Save(new MobileEntry(0, day, "Lunch", "Inbox soup", 100, 125, new(110, 6, 16, 4)));
+        var diaryPayload = fixture.ReadDiaryTransfer(day, day);
+        var targets = new DiaryTransferTargets(2050.25, 115, 220, null);
+        var targetPayload = new AndroidDiaryFile(day, day, []) { Targets = targets };
+
+        foreach (var source in new[] { DiaryTransferSource.Android, DiaryTransferSource.Windows })
+        {
+            // Write the newer file first so the inbox has to order the transfers itself.
+            string targetPath = Publish(source, sentAt.AddMinutes(2), Protect(targetPayload, source, passphrase));
+            byte[] diaryBytes = Protect(diaryPayload, source, passphrase);
+            string diaryPath = Publish(source, sentAt, diaryBytes);
+            Publish(source, sentAt.AddMinutes(3), diaryBytes);
+            Publish(source, sentAt.AddMinutes(4), diaryBytes[..^1]);
+
+            var inbox = Read();
+            Equal(new SharedDiaryCheckResult(SharedDiaryNotice.UpdateAvailable, 2), inbox.CheckResult,
+                "Two distinct pending files are counted even with an unreadable third file");
+            Equal(1, inbox.Unreadable, "A partial upload is reported without hiding the usable files");
+            Check(inbox.Pending.Select(item => item.Location).SequenceEqual([diaryPath, targetPath]),
+                "The diary and targets file are ordered by send time and exact copies appear once");
+            Equal(sentAt.ToUniversalTime(), inbox.Pending[0].SentAt, "The filename is parsed in UTC");
+
+            var diaryItem = inbox.Pending[0];
+            using (var input = File.OpenRead(diaryItem.Location))
+                Throws<InvalidDataException>(() => SharedDiaryExchange.ReadSelected(input, diaryItem).Unlock(source, "wrong inbox passphrase"),
+                    "A wrong passphrase leaves the update pending");
+            Equal(2, Read().Pending.Count, "Browsing and failed unlocking do not consume either transfer");
+
+            Apply(diaryItem);
+            Equal(targetPath, Read().Pending.Single().Location, "Applying the diary and its receipt leaves only targets pending");
+            Apply(diaryItem);
+            Apply(inbox.Pending[1]);
+            Equal(0, Read().Pending.Count, "Applying targets consumes their own receipt");
+            if (source == DiaryTransferSource.Android)
+            {
+                Equal(1L, (long)Scalar(windows, "SELECT count(*) FROM entries;"), "Reopening the diary does not duplicate its Windows entry");
+                Equal(targets, DiaryTargetStorage.Read(windows), "Windows applies the independently sent targets");
+            }
+            else
+            {
+                Equal(1, phone.ReadDay(day).Count, "Reopening the diary does not duplicate its Android entry");
+                Equal(new DiaryTargets(2050.25, 115, 220, null), phone.ReadTargets(), "Android applies the independently sent targets");
+            }
+
+            File.WriteAllBytes(diaryPath, Protect(diaryPayload, source, passphrase));
+            using (var input = File.OpenRead(diaryPath))
+                Throws<InvalidDataException>(() => SharedDiaryExchange.ReadSelected(input, diaryItem),
+                    "Opening a replaced file requires selecting the refreshed transfer");
+            Equal(diaryPath, Read().Pending.Single().Location, "A same-name replacement is detected by exact bytes");
+
+            SharedDiaryInbox Read() => ReadInbox(folder, source,
+                source == DiaryTransferSource.Android ? importer.ReadReviewedSharedFiles() : phone.ReadReviewedSharedFiles());
+
+            void Apply(SharedDiaryInboxItem item)
+            {
+                using var input = File.OpenRead(item.Location);
+                var file = SharedDiaryExchange.ReadSelected(input, item).Unlock(source, passphrase);
+                if (source == DiaryTransferSource.Android)
+                {
+                    var preview = importer.PreviewTransfer(file, item.Fingerprint);
+                    importer.Apply(file, Ids(file), sharedFileFingerprint: item.Fingerprint, targetChoices: Choose(preview.Targets));
+                }
+                else
+                {
+                    using var backup = WindowsBackup.FromDiaryTransfer(file);
+                    var preview = phone.PreviewImport(backup, item.Fingerprint);
+                    var sections = file.Targets is null ? WindowsImportSections.Diary : WindowsImportSections.DailyTargets;
+                    phone.Import(backup, useTargets: false, sections: sections, sharedFileFingerprint: item.Fingerprint,
+                        targetChoices: Choose(preview.TargetChanges));
+                }
+            }
+        }
+
+        string Publish(DiaryTransferSource source, DateTimeOffset time, byte[] contents)
+        {
+            string path = Path.Combine(folder, SharedDiaryExchange.CreateFileName(source, time));
+            File.WriteAllBytes(path, contents);
+            return path;
+        }
+
+        static IReadOnlyDictionary<DiaryTargetKind, TargetDiaryChoice> Choose(IEnumerable<TargetDiaryChange> changes) =>
+            changes.ToDictionary(change => change.Kind, change => new TargetDiaryChoice(change, UseIncoming: true));
+    }
+
+    private static SharedDiaryInbox ReadInbox(string folder, DiaryTransferSource source, IEnumerable<string> reviewed) =>
+        SharedDiaryExchange.ReadInbox(Directory.EnumerateFiles(folder).Select(path => new SharedDiaryCandidate(path, Path.GetFileName(path))),
+            File.OpenRead, source, reviewed.ToHashSet(StringComparer.Ordinal));
 
     private static void CheckSharedFileReviews(string directory)
     {
@@ -1036,6 +1151,276 @@ internal static class AndroidDiaryTransferChecks
 
         static IReadOnlyDictionary<DateOnly, WeightDiaryChoice> Choose(IEnumerable<WeightDiaryChange> changes, bool useIncoming) =>
             changes.ToDictionary(change => change.Day, change => new WeightDiaryChoice(change, useIncoming));
+    }
+
+    private static void CheckActivityExchange(string directory)
+    {
+        const string passphrase = "Activity diary test passphrase";
+        var day = new DateOnly(2026, 12, 12);
+        var after = day.AddDays(1);
+        string mobilePath = Path.Combine(directory, "activity-android.sqlite");
+        var phone = new DiaryStore(mobilePath);
+        phone.ReadCheckInDay(day);
+        using (var previous = Open(mobilePath))
+            Execute(previous, """
+                DROP TABLE activity_diary_transfer;
+                DROP TABLE activity_checkins;
+                CREATE TABLE activity_checkins(id INTEGER PRIMARY KEY AUTOINCREMENT,day TEXT NOT NULL,
+                    name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 80),minutes INTEGER NOT NULL CHECK(minutes BETWEEN 1 AND 1440));
+                CREATE INDEX activity_checkins_day ON activity_checkins(day);
+                INSERT INTO activity_checkins VALUES (13, '2026-12-11', 'Prior walk', 14), (90, '2026-12-11', 'Removed before upgrade', 12);
+                DELETE FROM activity_checkins WHERE id = 90;
+                PRAGMA user_version = 22;
+                """);
+        Equal(new ActivityCheckIn(13, day.AddDays(-1), "Prior walk", 14), phone.ReadCheckInDay(day.AddDays(-1)).Activities.Single(),
+            "The v22 migration keeps older activities and their local IDs");
+        phone.SaveActivity(new(0, day, "Walk", 20.5));
+        phone.SaveActivity(new(0, day, "Walk", 20.5));
+        Check(phone.ReadCheckInDay(day).Activities.All(activity => activity.Id > 90), "Migration keeps the activity ID sequence");
+
+        string windowsPath = Path.Combine(directory, "activity-windows.sqlite");
+        using var windows = Open(windowsPath);
+        CreateWindowsTables(windows);
+        Execute(windows, """
+            CREATE TABLE exercises(id INTEGER PRIMARY KEY,day TEXT NOT NULL,name TEXT NOT NULL,minutes REAL NOT NULL,calories REAL NOT NULL);
+            INSERT INTO exercises VALUES (1, '2026-12-12', 'Cycle', 36.75, 285.125), (2, '2026-12-13', 'Cool down', 0.75, 0);
+            """);
+        AndroidDiaryImport.CreateTable(windows);
+        Execute(windows, """
+            UPDATE exercises SET energy_method = 'met', estimate_met = 4.8, estimate_weight = 176.25 WHERE id = 1;
+            UPDATE exercises SET energy_method = 'device-active' WHERE id = 2;
+            """);
+        var importer = new AndroidDiaryImport(windowsPath);
+        var phoneFile = Locked(phone.ReadDiaryTransfer(day, after, includeDailyDetails: true), DiaryTransferSource.Android);
+        var outgoing = phoneFile.Unlock(DiaryTransferSource.Android, passphrase);
+        Check(outgoing.HasContents && outgoing.Entries.Length == 0 && outgoing.Activities.Length == 2,
+            "Two same-day sessions can make an activity-only encrypted file");
+        Equal(2, outgoing.Activities.Select(activity => activity.Id).Distinct().Count(), "Identical activities retain distinct transfer IDs");
+        Check(outgoing.Activities.All(activity => activity.Value == new DiaryActivity("Walk", 20.5)),
+            "The export preserves fractional minutes and missing energy");
+        Check(phone.ReadDiaryTransfer(day, after).Activities.Length == 0, "The legacy food export excludes activity data");
+        Check(outgoing.Activities.SequenceEqual(phone.ReadDiaryTransfer(day, after, includeDailyDetails: true).Activities),
+            "A repeat export keeps the same session IDs and only the chosen dates");
+        foreach (var invalid in new[] { new DiaryActivity("Walk", 0), new DiaryActivity("Walk", 20, new(double.NaN, "met")),
+                     new DiaryActivity("Walk", 20, new(0, ActivityDiaryTransfer.UnavailableEnergy)) })
+            Throws<InvalidDataException>(() => Protect(outgoing with { Activities = [outgoing.Activities[0] with { Value = invalid }] },
+                DiaryTransferSource.Android, passphrase), "Invalid duration or energy cannot travel in an activity record");
+        Throws<InvalidDataException>(() => Protect(outgoing with { Activities = [outgoing.Activities[0], outgoing.Activities[0]] },
+            DiaryTransferSource.Android, passphrase), "A file cannot contain two versions of the same session ID");
+
+        var preview = importer.PreviewTransfer(outgoing, phoneFile.Fingerprint).Activities;
+        importer.Apply(outgoing, Ids(outgoing), sharedFileFingerprint: phoneFile.Fingerprint);
+        Check(!importer.HasReviewedSharedFile(phoneFile.Fingerprint), "Skipping activity leaves the Windows review pending");
+        Equal(2, importer.Apply(outgoing, Ids(outgoing), sharedFileFingerprint: phoneFile.Fingerprint,
+            activityChoices: Choose(preview, true)).ActivitiesUpdated, "Windows applies the two chosen sessions");
+        Equal(0, importer.PreviewTransfer(outgoing).Activities.Length, "Matching session IDs make a repeat import a no-op");
+        Check(importer.HasReviewedSharedFile(phoneFile.Fingerprint), "The exact reviewed activity file is acknowledged");
+        Equal(2L, (long)Scalar(windows, "SELECT count(*) FROM exercises WHERE name = 'Walk' AND energy_method = 'unavailable';"),
+            "Windows stores duration-only exercises as missing energy");
+        var report = DiaryReport.Read(windows, new(day, after), "calories,carbs,fat,protein,fiber,satfat,cholesterol,sodium,sugar,calcium");
+        Check(report.Day(day) is { ExerciseMinutes: 77.75, ExerciseCalories: 285.125, ActiveCalories: 285.125 },
+            "Windows reports show duration from all sessions and energy from recorded calories");
+        Check(new Exercise(0, "Walk", 20.5, 0) { Method = ActivityDiaryTransfer.UnavailableEnergy }.LoggedCalories is null,
+            "The desktop exercise log displays unavailable calories as missing");
+
+        var returnFile = FromWindows();
+        using var received = WindowsBackup.FromDiaryTransfer(returnFile.Unlock(DiaryTransferSource.Windows, passphrase));
+        var changes = phone.PreviewImport(received, returnFile.Fingerprint).ActivityChanges;
+        Equal(2, changes.Count, "The return file offers only the two new Windows sessions");
+        Equal(2, phone.Import(received, useTargets: false, sections: WindowsImportSections.Activities,
+            sharedFileFingerprint: returnFile.Fingerprint, activityChoices: Choose(changes, true)).ActivitiesUpdated,
+            "Android applies both chosen Windows sessions");
+        var cycle = phone.ReadCheckInDay(day).Activities.Single(activity => activity.Name == "Cycle");
+        Equal(new DiaryActivityEnergy(285.125, "met", Weight: 176.25, Met: 4.8), cycle.Energy, "Android preserves the recorded calories and estimation basis");
+        Equal(0d, phone.ReadCheckInDay(after).Activities.Single().Energy!.Calories, "An explicitly recorded zero stays different from missing energy");
+        Equal(77.75, phone.ReadCheckInDay(day).ActivityMinutes, "Android Check-ins keep the exact minutes after the import");
+        Check(phone.ReadWeekCheckIns(after).ActivityDays.Any(item => item.Day == after && item.Minutes == 0.75),
+            "Android activity history includes fractional minutes");
+        Equal(0, phone.PreviewImport(received).ActivityChanges.Count, "Android recognizes an unchanged round trip");
+
+        Execute(windows, "UPDATE exercises SET minutes = 38.5, calories = 300 WHERE id = 1;");
+        var correction = FromWindows();
+        using var corrected = WindowsBackup.FromDiaryTransfer(correction.Unlock(DiaryTransferSource.Windows, passphrase));
+        var oldChoice = Choose(phone.PreviewImport(corrected).ActivityChanges, true);
+        phone.SaveActivity(cycle with { Minutes = 39.5 });
+        Throws<DiaryReviewRequiredException>(() => phone.Import(corrected, useTargets: false, sections: WindowsImportSections.Activities,
+            activityChoices: oldChoice), "A local Android edit requires a fresh review before a Windows correction can apply");
+        changes = phone.PreviewImport(corrected).ActivityChanges;
+        Equal(1, phone.Import(corrected, useTargets: false, sections: WindowsImportSections.Activities,
+            activityChoices: Choose(changes, false)).ActivitiesKept, "Android can keep its own edit");
+        phone.Import(corrected, useTargets: false, sections: WindowsImportSections.Activities, activityChoices: Choose(changes, true));
+        Equal(38.5, phone.ReadCheckInDay(day).Activities.Single(activity => activity.Name == "Cycle").Minutes,
+            "An accepted correction updates the existing Android session");
+
+        var duplicate = phone.ReadCheckInDay(day).Activities.First(activity => activity.Name == "Walk");
+        phone.DeleteActivity(duplicate);
+        var deletedFile = Locked(phone.ReadDiaryTransfer(day, after, includeDailyDetails: true), DiaryTransferSource.Android)
+            .Unlock(DiaryTransferSource.Android, passphrase);
+        var deletion = importer.PreviewTransfer(deletedFile).Activities;
+        Check(deletion.Single().Incoming.Value is null, "Android publishes an explicit removal for the transferred session");
+        importer.Apply(deletedFile, Ids(deletedFile), activityChoices: Choose(deletion, true));
+        Equal(1L, (long)Scalar(windows, "SELECT count(*) FROM exercises WHERE name = 'Walk';"),
+            "Removing a Walk keeps the other identical Walk in Windows");
+
+        Execute(windows, """
+            DELETE FROM exercises WHERE id = 2;
+            INSERT INTO exercises(id,day,name,minutes,calories,energy_method)
+            VALUES (2,'2026-12-13','Mobility',3.25,0,'unavailable');
+            """);
+        var revised = FromWindows();
+        var revisedFile = revised.Unlock(DiaryTransferSource.Windows, passphrase);
+        using var afterDelete = WindowsBackup.FromDiaryTransfer(revisedFile);
+        changes = phone.PreviewImport(afterDelete).ActivityChanges;
+        Equal(2, changes.Count, "A Windows removal and a new session stay separate when SQLite reuses a local row ID");
+        phone.Import(afterDelete, useTargets: false, sections: WindowsImportSections.Activities,
+            sharedFileFingerprint: revised.Fingerprint, activityChoices: Choose(changes, true));
+        Equal("Mobility", phone.ReadCheckInDay(after).Activities.Single().Name, "Android removes the reviewed older activity only");
+        Equal(0, phone.PreviewImport(afterDelete).ActivityChanges.Count, "A reviewed removal does not keep reappearing");
+
+        string windowsBackup = Path.Combine(directory, "activity-windows-backup.sqlite");
+        using (var snapshot = Open(windowsBackup)) windows.BackupDatabase(snapshot);
+        Check(new AndroidDiaryImport(windowsBackup).ReadForExport(day, after).Activities.SequenceEqual(revisedFile.Activities),
+            "A Windows backup keeps activity identifiers, recorded energy, and deletions");
+        using var archive = new MemoryStream();
+        phone.ExportBackup(archive, directory, DateTimeOffset.UtcNow);
+        archive.Position = 0;
+        using var backup = DiaryStore.PrepareAndroidBackup(archive, directory);
+        var restored = new DiaryStore(Path.Combine(directory, "activity-android-backup.sqlite"));
+        restored.RestoreAndroidBackup(backup, directory, null);
+        Check(restored.ReadDiaryTransfer(day, after, includeDailyDetails: true).Activities.SequenceEqual(revisedFile.Activities),
+            "An Android backup restores every activity and removal with its original session ID");
+        Check(restored.HasReviewedSharedFile(revised.Fingerprint), "Android restores the completed activity review receipt");
+
+        EncryptedDiaryFile.LockedDiary FromWindows() => Locked(importer.ReadForExport(day, after), DiaryTransferSource.Windows);
+
+        EncryptedDiaryFile.LockedDiary Locked(AndroidDiaryFile file, DiaryTransferSource source) => ReadLocked(Protect(file, source, passphrase));
+
+        static IReadOnlyDictionary<Guid, ActivityDiaryChoice> Choose(IEnumerable<ActivityDiaryChange> changes, bool useIncoming) =>
+            changes.ToDictionary(change => change.Incoming.Id, change => new ActivityDiaryChoice(change, useIncoming));
+    }
+
+    private static void CheckDailyTargetExchange(string directory)
+    {
+        const string passphrase = "Target diary test passphrase";
+        var day = new DateOnly(2026, 12, 13);
+        var phone = new DiaryStore(Path.Combine(directory, "targets-android.sqlite"));
+        var initialPhone = new DiaryTargets(2100, 89.75, 195.25, 75.5);
+        phone.SaveTargetEdits(default, initialPhone);
+        phone.Save(new MobileEntry(0, day, "Breakfast", "Test oats", 100, null, new Nutrition(180, 7, 28, 3)));
+
+        string path = Path.Combine(directory, "targets-windows.sqlite");
+        using var windows = Open(path);
+        CreateWindowsTables(windows);
+        AndroidDiaryImport.CreateTable(windows);
+        Execute(windows, """
+            INSERT INTO settings VALUES ('calorie_target',1987.625),('protein_target',95.125),('fat_target',61.625),
+                ('fiber_target',28),('water_target',7),('exercise_credit_percent',20);
+            """);
+        var importer = new AndroidDiaryImport(path);
+
+        var windowsOutgoing = importer.ReadForExport(day, day, includeTargets: true, includeDiary: false);
+        Check(windowsOutgoing.HasContents && !windowsOutgoing.HasDiaryContents, "A targets-only file does not require diary entries");
+        Equal(new DiaryTransferTargets(1987.625, 95.125, null, 61.625), windowsOutgoing.Targets,
+            "Windows exports exact goals, including a cleared goal");
+        Check(importer.ReadForExport(day, day).Targets is null && phone.ReadDiaryTransfer(day, day).Targets is null,
+            "The existing diary export path leaves targets out by default");
+        foreach (var amount in new[] { 0d, -25d, double.PositiveInfinity })
+            Throws<InvalidDataException>(() => Protect(windowsOutgoing with { Targets = windowsOutgoing.Targets! with { Fat = amount } },
+                DiaryTransferSource.Windows, passphrase), "Invalid values cannot travel as daily goals");
+        using (var json = new MemoryStream())
+        {
+            windowsOutgoing.Write(json);
+            var file = JsonNode.Parse(json.ToArray())!.AsObject();
+            var targets = file["Targets"]!.AsObject();
+            Check(targets.ContainsKey("Carbs") && targets["Carbs"] is null, "A cleared target is present rather than omitted in JSON");
+            targets.Remove("Carbs");
+            string malformed = Path.Combine(directory, "missing-target.json");
+            File.WriteAllText(malformed, file.ToJsonString());
+            Throws<InvalidDataException>(() => AndroidDiaryFile.Read(malformed), "A missing target field cannot be interpreted as a clear");
+        }
+
+        var windowsFile = Locked(windowsOutgoing, DiaryTransferSource.Windows);
+        using var incoming = WindowsBackup.FromDiaryTransfer(windowsFile.Unlock(DiaryTransferSource.Windows, passphrase));
+        var review = phone.PreviewImport(incoming, windowsFile.Fingerprint).TargetChanges;
+        Check(review.Contains(new(DiaryTargetKind.Carbs, 195.25, null)), "Android reviews the incoming clear beside the current goal");
+        phone.Import(incoming, useTargets: false, sharedFileFingerprint: windowsFile.Fingerprint);
+        Check(!phone.HasReviewedSharedFile(windowsFile.Fingerprint), "Skipping daily targets leaves the shared file pending");
+        var editedPhone = initialPhone with { Protein = 90.5 };
+        phone.SaveTargetEdits(initialPhone, editedPhone);
+        Throws<DiaryReviewRequiredException>(() => phone.Import(incoming, useTargets: false, sections: WindowsImportSections.DailyTargets,
+            targetChoices: Choose(review)), "An intervening Android goal edit invalidates the review");
+        review = phone.PreviewImport(incoming).TargetChanges;
+        var androidResult = phone.Import(incoming, useTargets: false, sections: WindowsImportSections.DailyTargets,
+            sharedFileFingerprint: windowsFile.Fingerprint, targetChoices: Choose(review, DiaryTargetKind.Protein, DiaryTargetKind.Fat));
+        Check(androidResult is { TargetsUpdated: 2, TargetsKept: 2 }, "Android applies the chosen goals and honors each keep choice");
+        var afterPhoneReview = new DiaryTargets(1987.625, 90.5, null, 75.5);
+        Equal(afterPhoneReview, phone.ReadTargets(), "Android profile goals reflect the selected changes");
+        var progress = phone.ReadDailyOverview(day, day).Food;
+        Check(progress.Calories is { Target: 1987.625, Remaining: 1807.625 } && progress.Carbs.Target is null && progress.Fat.Target == 75.5,
+            "Android diary progress uses the imported target and the explicit clear");
+        Check(phone.HasReviewedSharedFile(windowsFile.Fingerprint), "Keeping some goals still completes the exact shared review");
+
+        phone.SaveTargetEdits(afterPhoneReview, new(2044.125, 90.5, 208.375, null));
+        var settingsOnly = phone.ReadDiaryTransfer(day, day, includeDailyDetails: true, includeTargets: true, includeDiary: false);
+        Check(settingsOnly.HasContents && !settingsOnly.HasDiaryContents, "Android can send targets without sending its logged breakfast");
+        var mixed = phone.ReadDiaryTransfer(day, day, includeDailyDetails: true, includeTargets: true);
+        Equal(1, mixed.Entries.Length, "The combined Android export includes the selected diary dates");
+        Equal(settingsOnly.Targets, mixed.Targets, "Both modes use the current target settings");
+        var mixedFile = Locked(mixed, DiaryTransferSource.Android);
+        var received = mixedFile.Unlock(DiaryTransferSource.Android, passphrase);
+        var windowsReview = importer.PreviewTransfer(received, mixedFile.Fingerprint).Targets;
+        Execute(windows, "UPDATE settings SET value = 2020 WHERE key = 'calorie_target';");
+        Throws<AndroidDiaryReviewRequiredException>(() => importer.Apply(received, Ids(received), targetChoices: Choose(windowsReview)),
+            "An intervening Windows edit invalidates the target choices for the mixed import");
+        Equal(0L, (long)Scalar(windows, "SELECT count(*) FROM entries;"), "A stale target review cannot partially apply the diary entries");
+        windowsReview = importer.PreviewTransfer(received).Targets;
+        var result = importer.Apply(received, Ids(received), sharedFileFingerprint: mixedFile.Fingerprint,
+            targetChoices: Choose(windowsReview, DiaryTargetKind.Protein));
+        Check(result is { Added: 1, TargetsUpdated: 3, TargetsKept: 1 }, "Windows applies diary entries and selected goal edits together");
+        var expectedWindows = new DiaryTransferTargets(2044.125, 95.125, 208.375, null);
+        Equal(expectedWindows, DiaryTargetStorage.Read(windows), "Windows stores the new goals and removes the cleared fat goal");
+        Equal(3L, (long)Scalar(windows, "SELECT count(*) FROM settings WHERE key IN ('fiber_target','water_target','exercise_credit_percent');"),
+            "The four synced goals leave other settings available");
+        var report = DiaryReport.Read(windows, new(day, day), "calories,carbs,fat,protein,fiber,satfat,cholesterol,sodium,sugar,calcium");
+        Equal<double?>(2044.125, report.Target(DiaryTargetTransfer.CaloriesKey), "Windows diary reports read the updated calorie goal");
+        Equal<double?>(null, report.Target(DiaryTargetTransfer.FatKey), "A cleared goal disappears from Windows diary reports");
+        Check(importer.HasReviewedSharedFile(mixedFile.Fingerprint), "Windows remembers the completed mixed review");
+        var replay = importer.Apply(received, Ids(received), sharedFileFingerprint: mixedFile.Fingerprint);
+        Check(replay is { Added: 0, TargetsUpdated: 0 } && DiaryTargetStorage.Read(windows) == expectedWindows,
+            "Reopening the exact file preserves the food row and the previously kept goal");
+
+        var returned = Locked(importer.ReadForExport(day, day, includeTargets: true, includeDiary: false), DiaryTransferSource.Windows);
+        using var returnGoals = WindowsBackup.FromDiaryTransfer(returned.Unlock(DiaryTransferSource.Windows, passphrase));
+        var roundTrip = phone.PreviewImport(returnGoals, returned.Fingerprint).TargetChanges;
+        Equal(new TargetDiaryChange(DiaryTargetKind.Protein, 90.5, 95.125), roundTrip.Single(),
+            "The returning file only proposes the remaining different goal");
+        phone.Import(returnGoals, useTargets: false, sections: WindowsImportSections.DailyTargets,
+            sharedFileFingerprint: returned.Fingerprint, targetChoices: Choose(roundTrip));
+        Equal(0, phone.PreviewImport(returnGoals).TargetChanges.Count, "An unchanged target transfer needs no second review");
+
+        string windowsCopy = Path.Combine(directory, "targets-windows-backup.sqlite");
+        using (var copy = Open(windowsCopy)) windows.BackupDatabase(copy);
+        Equal(expectedWindows, new AndroidDiaryImport(windowsCopy).ReadForExport(day, day, includeTargets: true, includeDiary: false).Targets,
+            "The Windows diary snapshot retains goal changes, including a clear");
+        using var archive = new MemoryStream();
+        phone.ExportBackup(archive, directory, DateTimeOffset.UtcNow);
+        archive.Position = 0;
+        using var backup = DiaryStore.PrepareAndroidBackup(archive, directory);
+        var restored = new DiaryStore(Path.Combine(directory, "targets-android-backup.sqlite"));
+        restored.RestoreAndroidBackup(backup, directory, null);
+        Equal(expectedWindows, restored.ReadDiaryTransfer(day, day, includeTargets: true, includeDiary: false).Targets,
+            "An Android backup restores the synced daily targets");
+        Check(restored.HasReviewedSharedFile(returned.Fingerprint), "Restoring Android also restores the daily-target review receipt");
+
+        restored.SaveTargetEdits(restored.ReadTargets(), default);
+        var allCleared = restored.ReadDiaryTransfer(day, day, includeTargets: true, includeDiary: false);
+        Check(allCleared.HasContents && allCleared.Targets == new DiaryTransferTargets(null, null, null, null),
+            "A deliberate export can send all four goals as cleared");
+
+        EncryptedDiaryFile.LockedDiary Locked(AndroidDiaryFile file, DiaryTransferSource source) => ReadLocked(Protect(file, source, passphrase));
+
+        static IReadOnlyDictionary<DiaryTargetKind, TargetDiaryChoice> Choose(IEnumerable<TargetDiaryChange> changes, params DiaryTargetKind[] keep) =>
+            changes.ToDictionary(change => change.Kind, change => new TargetDiaryChoice(change, !keep.Contains(change.Kind)));
     }
 
     private static EncryptedDiaryFile.LockedDiary ReadLocked(byte[] contents)

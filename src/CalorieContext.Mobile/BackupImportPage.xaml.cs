@@ -20,6 +20,11 @@ public partial class BackupImportPage : ContentPage
     private IReadOnlyDictionary<DateOnly, WaterDiaryChoice>? waterChoices;
     private IReadOnlyDictionary<DateOnly, DiaryNoteChoice>? noteChoices;
     private IReadOnlyDictionary<DateOnly, WeightDiaryChoice>? weightChoices;
+    private IReadOnlyDictionary<Guid, ActivityDiaryChoice>? activityChoices;
+    private IReadOnlyDictionary<DiaryTargetKind, TargetDiaryChoice>? targetChoices;
+    private IReadOnlyDictionary<Guid, CustomFoodChoice>? customFoodChoices;
+    private IReadOnlyDictionary<Guid, SavedMealChoice>? savedMealChoices;
+    private IReadOnlyDictionary<DateOnly, MealDraftChoice>? mealDraftChoices;
     private bool busy;
     private bool reviewOpening;
 
@@ -202,6 +207,11 @@ public partial class BackupImportPage : ContentPage
         waterChoices = null;
         noteChoices = null;
         weightChoices = null;
+        activityChoices = null;
+        targetChoices = null;
+        customFoodChoices = null;
+        savedMealChoices = null;
+        mealDraftChoices = null;
         Review.IsVisible = false;
         ContinueButton.IsVisible = false;
         Heading.Text = encryptedDiary ? "Choose a diary file" : "Choose a backup";
@@ -233,11 +243,17 @@ public partial class BackupImportPage : ContentPage
         waterChoices = null;
         noteChoices = null;
         weightChoices = null;
+        activityChoices = null;
+        targetChoices = null;
+        customFoodChoices = null;
+        savedMealChoices = null;
+        mealDraftChoices = null;
         Heading.Text = encryptedDiary ? "Review encrypted diary" : "Review backup";
         Instructions.IsVisible = false;
         ChooseButton.Text = encryptedDiary ? "Choose another file" : "Choose another ZIP";
         Status.IsVisible = false;
         FileName.Text = fileName;
+        DiarySection.IsVisible = selected.FirstDay.HasValue || !selected.HasUndatedContents && selected.MealDrafts.Count == 0;
         DateRange.Text = (selected.FirstDay, selected.LastDay) switch
         {
             (DateOnly first, DateOnly last) when first == last => first.ToString("D"),
@@ -266,6 +282,31 @@ public partial class BackupImportPage : ContentPage
         UseWeights.IsToggled = summary.WeightChanges.Count > 0 &&
             (!preserveSelections || previousSections.HasFlag(WindowsImportSections.Weights));
         ShowWeightChoiceCount(summary.WeightChanges.Count);
+        ActivitiesSection.IsVisible = selected.Activities.Count > 0;
+        ActivitiesOption.IsVisible = ReviewActivities.IsVisible = summary.ActivityChanges.Count > 0;
+        UseActivities.IsToggled = summary.ActivityChanges.Count > 0 &&
+            (!preserveSelections || previousSections.HasFlag(WindowsImportSections.Activities));
+        ShowActivityChoiceCount(summary.ActivityChanges.Count);
+        DailyTargetsSection.IsVisible = selected.TransferTargets is not null;
+        DailyTargetsOption.IsVisible = ReviewDailyTargets.IsVisible = summary.TargetChanges.Count > 0;
+        UseDailyTargets.IsToggled = summary.TargetChanges.Count > 0 &&
+            (!preserveSelections || previousSections.HasFlag(WindowsImportSections.DailyTargets));
+        ShowTargetChoiceCount(summary.TargetChanges.Count);
+        CustomFoodsSection.IsVisible = selected.CustomFoods.Count > 0;
+        CustomFoodsOption.IsVisible = ReviewCustomFoods.IsVisible = summary.CustomFoodChanges.Count > 0;
+        UseCustomFoods.IsToggled = summary.CustomFoodChanges.Count > 0 &&
+            (!preserveSelections || previousSections.HasFlag(WindowsImportSections.CustomFoods));
+        ShowCustomFoodChoiceCount(summary.CustomFoodChanges.Count);
+        SavedMealsSection.IsVisible = selected.SavedMeals.Count > 0;
+        SavedMealsOption.IsVisible = ReviewSavedMeals.IsVisible = summary.SavedMealChanges.Count > 0;
+        UseSavedMeals.IsToggled = summary.SavedMealChanges.Count > 0 &&
+            (!preserveSelections || previousSections.HasFlag(WindowsImportSections.SavedMeals));
+        ShowSavedMealChoiceCount(summary.SavedMealChanges.Count);
+        MealDraftsSection.IsVisible = selected.MealDrafts.Count > 0;
+        MealDraftsOption.IsVisible = ReviewMealDrafts.IsVisible = summary.MealDraftChanges.Count > 0;
+        UseMealDrafts.IsToggled = summary.MealDraftChanges.Count > 0 &&
+            (!preserveSelections || previousSections.HasFlag(WindowsImportSections.MealDrafts));
+        ShowMealDraftChoiceCount(summary.MealDraftChanges.Count);
         HealthSections.IsVisible = summary.Labs.Total + summary.MedicationNotes.Total + summary.Documents.Total > 0;
         ShowOption(LabOption, UseLabs, LabCounts, summary.Labs);
         ShowOption(MedicationOption, UseMedication, MedicationCounts, summary.MedicationNotes);
@@ -382,6 +423,111 @@ public partial class BackupImportPage : ContentPage
         : weightChoices is null ? $"{count:N0} {(count == 1 ? "date" : "dates")} to review"
         : $"{weightChoices.Values.Count(choice => choice.UseIncoming):N0} use Windows · {weightChoices.Values.Count(choice => !choice.UseIncoming):N0} keep Android";
 
+    private async void ReviewActivitiesClicked(object? sender, EventArgs e)
+    {
+        if (busy || reviewOpening || preview is not { ActivityChanges.Count: > 0 } summary)
+            return;
+        reviewOpening = true;
+        try
+        {
+            await Navigation.PushAsync(new ActivityDiaryReviewPage(summary.ActivityChanges, activityChoices, selected =>
+            {
+                activityChoices = selected;
+                ShowActivityChoiceCount(summary.ActivityChanges.Count);
+                UpdateAction();
+            }));
+        }
+        finally { reviewOpening = false; }
+    }
+
+    private void ShowActivityChoiceCount(int count) => ActivityCounts.Text = count == 0 ? "The activities match your diary."
+        : activityChoices is null ? $"{count:N0} {(count == 1 ? "activity" : "activities")} to review"
+        : $"{activityChoices.Values.Count(choice => choice.UseIncoming):N0} use Windows · {activityChoices.Values.Count(choice => !choice.UseIncoming):N0} keep Android";
+
+    private async void ReviewDailyTargetsClicked(object? sender, EventArgs e)
+    {
+        if (busy || reviewOpening || preview is not { TargetChanges.Count: > 0 } summary)
+            return;
+        reviewOpening = true;
+        try
+        {
+            await Navigation.PushAsync(new TargetDiaryReviewPage(summary.TargetChanges, targetChoices, selected =>
+            {
+                targetChoices = selected;
+                ShowTargetChoiceCount(summary.TargetChanges.Count);
+                UpdateAction();
+            }));
+        }
+        finally { reviewOpening = false; }
+    }
+
+    private void ShowTargetChoiceCount(int count) => DailyTargetCounts.Text = count == 0 ? "The daily targets match your settings."
+        : targetChoices is null ? $"{count:N0} {(count == 1 ? "target" : "targets")} to review"
+        : $"{targetChoices.Values.Count(choice => choice.UseIncoming):N0} change · {targetChoices.Values.Count(choice => !choice.UseIncoming):N0} keep Android";
+
+    private async void ReviewCustomFoodsClicked(object? sender, EventArgs e)
+    {
+        if (busy || reviewOpening || preview is not { CustomFoodChanges.Count: > 0 } summary)
+            return;
+        reviewOpening = true;
+        try
+        {
+            await Navigation.PushAsync(new CustomFoodReviewPage(summary.CustomFoodChanges, customFoodChoices, selected =>
+            {
+                customFoodChoices = selected;
+                ShowCustomFoodChoiceCount(summary.CustomFoodChanges.Count);
+                UpdateAction();
+            }));
+        }
+        finally { reviewOpening = false; }
+    }
+
+    private void ShowCustomFoodChoiceCount(int count) => CustomFoodCounts.Text = count == 0 ? "These custom foods are up to date."
+        : customFoodChoices is null ? $"{count:N0} custom {(count == 1 ? "food" : "foods")} to review"
+        : $"{customFoodChoices.Count:N0} {(count == 1 ? "choice" : "choices")} ready";
+
+    private async void ReviewSavedMealsClicked(object? sender, EventArgs e)
+    {
+        if (busy || reviewOpening || preview is not { SavedMealChanges.Count: > 0 } summary)
+            return;
+        reviewOpening = true;
+        try
+        {
+            await Navigation.PushAsync(new SavedMealTransferReviewPage(summary.SavedMealChanges, savedMealChoices, selected =>
+            {
+                savedMealChoices = selected;
+                ShowSavedMealChoiceCount(summary.SavedMealChanges.Count);
+                UpdateAction();
+            }));
+        }
+        finally { reviewOpening = false; }
+    }
+
+    private void ShowSavedMealChoiceCount(int count) => SavedMealCounts.Text = count == 0 ? "These saved meals are up to date."
+        : savedMealChoices is null ? $"{count:N0} saved {(count == 1 ? "meal" : "meals")} to review"
+        : $"{savedMealChoices.Count:N0} {(count == 1 ? "choice" : "choices")} ready";
+
+    private async void ReviewMealDraftsClicked(object? sender, EventArgs e)
+    {
+        if (busy || reviewOpening || preview is not { MealDraftChanges.Count: > 0 } summary)
+            return;
+        reviewOpening = true;
+        try
+        {
+            await Navigation.PushAsync(new MealDraftReviewPage(summary.MealDraftChanges, mealDraftChoices, selected =>
+            {
+                mealDraftChoices = selected;
+                ShowMealDraftChoiceCount(summary.MealDraftChanges.Count);
+                UpdateAction();
+            }));
+        }
+        finally { reviewOpening = false; }
+    }
+
+    private void ShowMealDraftChoiceCount(int count) => MealDraftCounts.Text = count == 0 ? "These Meal Planner drafts are up to date."
+        : mealDraftChoices is null ? $"{count:N0} {(count == 1 ? "date" : "dates")} to review"
+        : $"{mealDraftChoices.Count:N0} {(count == 1 ? "choice" : "choices")} ready";
+
     private static void ShowOption(Grid option, Switch choice, Label counts, ImportCounts records)
     {
         option.IsVisible = records.Total > 0;
@@ -399,6 +545,11 @@ public partial class BackupImportPage : ContentPage
         (UseWater.IsToggled ? WindowsImportSections.Water : 0) |
         (UseNotes.IsToggled ? WindowsImportSections.Notes : 0) |
         (UseWeights.IsToggled ? WindowsImportSections.Weights : 0) |
+        (UseActivities.IsToggled ? WindowsImportSections.Activities : 0) |
+        (UseDailyTargets.IsToggled ? WindowsImportSections.DailyTargets : 0) |
+        (UseCustomFoods.IsToggled ? WindowsImportSections.CustomFoods : 0) |
+        (UseSavedMeals.IsToggled ? WindowsImportSections.SavedMeals : 0) |
+        (UseMealDrafts.IsToggled ? WindowsImportSections.MealDrafts : 0) |
         (UseLabs.IsToggled ? WindowsImportSections.Labs : 0) |
         (UseMedication.IsToggled ? WindowsImportSections.MedicationNotes : 0) |
         (UseDocuments.IsToggled ? WindowsImportSections.Documents : 0);
@@ -439,13 +590,23 @@ public partial class BackupImportPage : ContentPage
             WindowsImportSections.Water when !IncludeTargets => "Apply water choices",
             WindowsImportSections.Notes when !IncludeTargets => "Apply note choices",
             WindowsImportSections.Weights when !IncludeTargets => "Apply weight choices",
+            WindowsImportSections.Activities when !IncludeTargets => "Apply activity choices",
+            WindowsImportSections.DailyTargets when !IncludeTargets => "Apply target choices",
+            WindowsImportSections.CustomFoods when !IncludeTargets => "Apply food choices",
+            WindowsImportSections.SavedMeals when !IncludeTargets => "Apply meal choices",
+            WindowsImportSections.MealDrafts when !IncludeTargets => "Apply draft choices",
             not 0 => "Import selected",
             _ when IncludeTargets => "Import targets",
             _ when summary.NewEntries + summary.EntriesToLink + summary.DiaryChanges.Count + summary.WaterChanges.Count +
-                summary.NoteChanges.Count + summary.WeightChanges.Count > 0 ||
+                summary.NoteChanges.Count + summary.WeightChanges.Count + summary.ActivityChanges.Count + summary.TargetChanges.Count +
+                summary.CustomFoodChanges.Count + summary.SavedMealChanges.Count + summary.MealDraftChanges.Count > 0 ||
                 healthToAdd > 0 || TargetOption.IsVisible
                 => "Choose what to import",
-            _ when alreadyImported > 0 || backup?.Water.Count > 0 || backup?.Notes.Count > 0 || backup?.Weights.Count > 0
+            _ when backup?.MealDrafts.Count > 0 => "Meal drafts up to date",
+            _ when backup?.SavedMeals.Count > 0 => "Saved meals up to date",
+            _ when backup?.CustomFoods.Count > 0 => "Custom foods up to date",
+            _ when alreadyImported > 0 || backup?.Water.Count > 0 || backup?.Notes.Count > 0 || backup?.Weights.Count > 0 ||
+                backup?.Activities.Count > 0 || backup?.TransferTargets is not null
                 => encryptedDiary ? "Diary already imported" : "Backup already imported",
             _ => "Nothing to import"
         };
@@ -461,6 +622,16 @@ public partial class BackupImportPage : ContentPage
             return "Review diary differences first";
         if (sections.HasFlag(WindowsImportSections.Weights) && summary.WeightChanges.Count > 0 && weightChoices is null)
             return "Review weight check-ins first";
+        if (sections.HasFlag(WindowsImportSections.Activities) && summary.ActivityChanges.Count > 0 && activityChoices is null)
+            return "Review activities first";
+        if (sections.HasFlag(WindowsImportSections.DailyTargets) && summary.TargetChanges.Count > 0 && targetChoices is null)
+            return "Review daily targets first";
+        if (sections.HasFlag(WindowsImportSections.CustomFoods) && summary.CustomFoodChanges.Count > 0 && customFoodChoices is null)
+            return "Review custom foods first";
+        if (sections.HasFlag(WindowsImportSections.SavedMeals) && summary.SavedMealChanges.Count > 0 && savedMealChoices is null)
+            return "Review saved meals first";
+        if (sections.HasFlag(WindowsImportSections.MealDrafts) && summary.MealDraftChanges.Count > 0 && mealDraftChoices is null)
+            return "Review meal drafts first";
         return null;
     }
 
@@ -488,12 +659,18 @@ public partial class BackupImportPage : ContentPage
         var waterDecisions = waterChoices;
         var noteDecisions = noteChoices;
         var weightDecisions = weightChoices;
+        var activityDecisions = activityChoices;
+        var targetDecisions = targetChoices;
+        var customFoodDecisions = customFoodChoices;
+        var savedMealDecisions = savedMealChoices;
+        var mealDraftDecisions = mealDraftChoices;
         SetBusy(true);
         ShowStatus("Importing…");
         try
         {
             var imported = await Task.Run(() => diary.Import(selected, useTargets, sections, decisions, SharedFingerprint,
-                waterDecisions, noteDecisions, weightDecisions));
+                waterDecisions, noteDecisions, weightDecisions, activityDecisions, targetDecisions, customFoodDecisions, savedMealDecisions,
+                mealDraftDecisions));
             sharedDocument?.Folder.MarkImported();
             ClearBackup();
             if (IsTopPage)
@@ -507,7 +684,7 @@ public partial class BackupImportPage : ContentPage
                 if (IsTopPage)
                 {
                     ShowPreview(FileName.Text, selected, latest, preserveSelections: true);
-                    ShowStatus("The diary changed. Review the refreshed preview before importing.");
+                    ShowStatus("Local records changed. Review the refreshed preview before importing.");
                 }
             }
             catch (Exception error) when (error is SqliteException or InvalidDataException or IOException)
@@ -572,6 +749,26 @@ public partial class BackupImportPage : ContentPage
         ];
         WeightsSummary.Text = string.Join("\n", weightLines.Where(line => line.Length > 0));
         WeightsSummary.IsVisible = WeightsSummary.Text.Length > 0;
+        string[] activityLines =
+        [
+            imported.ActivitiesUpdated > 0 ? $"Updated {imported.ActivitiesUpdated:N0} {(imported.ActivitiesUpdated == 1 ? "activity" : "activities")}." : "",
+            imported.ActivitiesKept > 0 ? $"Kept {imported.ActivitiesKept:N0} Android {(imported.ActivitiesKept == 1 ? "activity choice" : "activity choices")}." : ""
+        ];
+        ActivitiesSummary.Text = string.Join("\n", activityLines.Where(line => line.Length > 0));
+        ActivitiesSummary.IsVisible = ActivitiesSummary.Text.Length > 0;
+        string[] targetLines =
+        [
+            imported.TargetsUpdated > 0 ? $"Updated {imported.TargetsUpdated:N0} daily {(imported.TargetsUpdated == 1 ? "target" : "targets")}." : "",
+            imported.TargetsKept > 0 ? $"Kept {imported.TargetsKept:N0} Android {(imported.TargetsKept == 1 ? "target" : "targets")}." : ""
+        ];
+        DailyTargetsSummary.Text = string.Join("\n", targetLines.Where(line => line.Length > 0));
+        DailyTargetsSummary.IsVisible = DailyTargetsSummary.Text.Length > 0;
+        CustomFoodsSummary.Text = imported.CustomFoods.Summary;
+        CustomFoodsSummary.IsVisible = CustomFoodsSummary.Text.Length > 0;
+        SavedMealsSummary.Text = imported.SavedMeals.Summary;
+        SavedMealsSummary.IsVisible = SavedMealsSummary.Text.Length > 0;
+        MealDraftsSummary.Text = imported.MealDrafts.Summary;
+        MealDraftsSummary.IsVisible = MealDraftsSummary.Text.Length > 0;
         string[] healthLines =
         [
             HealthLine(imported.Labs, "lab result", "lab results"),
@@ -582,7 +779,7 @@ public partial class BackupImportPage : ContentPage
         HealthSummary.IsVisible = HealthSummary.Text.Length > 0;
         TargetsSummary.IsVisible = imported.AppliedTargets;
         Result.IsVisible = true;
-        ContinueButton.Text = imported.LatestDiaryDay is DateOnly day
+        ContinueButton.Text = sharedDocument is not null ? "Back to shared folder" : imported.LatestDiaryDay is DateOnly day
             ? $"View {day:MMM d} diary"
             : "Back to diary";
         SemanticScreenReader.Default.Announce(Heading.Text);

@@ -10,7 +10,7 @@ internal static class DiaryEntryStorage
     internal const string Fields = "calories,carbs,fat,protein,fiber,satfat,cholesterol,sodium,sugar,calcium";
     internal const string Params = "$n0,$n1,$n2,$n3,$n4,$n5,$n6,$n7,$n8,$n9";
     internal const string HealthSnapshotFields = "added_sugars,oxalate,potassium,phosphorus,nutrient_sources,additional_nutrients";
-    private const string HealthSnapshotParams = "$added,$oxalate,$potassium,$phosphorus,$sources,$additional";
+    internal const string HealthSnapshotParams = "$added,$oxalate,$potassium,$phosphorus,$sources,$additional";
     internal const string EntryColumns = "day,meal,name,serving,quantity," + Fields + ",food_id,food_kind," + HealthSnapshotFields;
     internal const string EntryFields = "id," + EntryColumns;
 

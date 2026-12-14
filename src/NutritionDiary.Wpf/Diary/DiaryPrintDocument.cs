@@ -151,7 +151,7 @@ internal sealed class DiaryPrintDocument : DocumentPaginator
         if (options.Exercise)
         {
             var exercises = day?.Exercises ?? [];
-            double? logged = exercises.Count > 0 ? exercises.Sum(exercise => exercise.Calories) : null;
+            double? logged = exercises.Count > 0 ? Exercise.TotalLoggedCalories(exercises) : null;
             string summary = logged.HasValue
                 ? $"{DiaryNutrient.Format(exercises.Sum(exercise => exercise.Minutes))} min  ·  {DiaryNutrient.Format(logged)} Calories logged"
                 : "No exercise entries";
@@ -161,7 +161,7 @@ internal sealed class DiaryPrintDocument : DocumentPaginator
             if (!options.SummaryOnly)
                 foreach (var exercise in exercises)
                     lines.Add(new(LineKind.Detail, exercise.Name,
-                        $"{DiaryNutrient.Format(exercise.Minutes)} min  ·  {DiaryNutrient.Format(exercise.Calories)} Cal  ·  {exercise.SourceLabel}",
+                        $"{DiaryNutrient.Format(exercise.Minutes)} min  ·  {DiaryNutrient.Format(exercise.LoggedCalories)} Cal  ·  {exercise.SourceLabel}",
                         Group: "Exercise"));
         }
 

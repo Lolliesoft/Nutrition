@@ -102,8 +102,12 @@ public record Exercise(long Id,string Name,double Minutes,double Calories)
     public double? Weight {get;init;}
     public double? Rate {get;init;}
     public double? Met {get;init;}
-    public string SourceLabel => Method switch { "met"=>"MET estimate", "custom-active"=>"Custom estimate", "device-active"=>"Device active", "manual-active"=>"Manual active", _=>"Total / unknown" };
+    public string SourceLabel => CalorieContext.Core.ActivityDiaryTransfer.EnergySource(Method);
+    public double? LoggedCalories => Method == CalorieContext.Core.ActivityDiaryTransfer.UnavailableEnergy ? null : Calories;
     public double ActiveCredit => CalorieContext.Core.EnergyBalance.IsActive(Method)?Calories:0;
+
+    internal static double? TotalLoggedCalories(IReadOnlyCollection<Exercise> exercises) => exercises.Count == 0 ? 0
+        : exercises.Any(exercise => exercise.LoggedCalories.HasValue) ? exercises.Sum(exercise => exercise.LoggedCalories) : null;
 }
 public enum SymptomLevel { None, Mild, Moderate, Severe }
 

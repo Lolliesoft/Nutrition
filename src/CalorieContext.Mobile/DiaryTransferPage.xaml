@@ -10,7 +10,12 @@
             <Button x:Name="ImportButton" Text="Import encrypted diary" AutomationId="OpenEncryptedDiaryImport"
                     Style="{StaticResource SecondaryButton}" IsVisible="False" Clicked="ImportClicked" />
             <Label x:Name="Instructions" Text="Choose the dates to export. The file contains food entries with their logged portions and nutrition." />
-            <Border Padding="16" StrokeShape="RoundRectangle 16"
+            <VerticalStackLayout x:Name="ContentsField" Spacing="4" IsVisible="False">
+                <Label Text="Contents" Style="{StaticResource Caption}" />
+                <Picker x:Name="ContentsMode" AutomationId="DiaryExportContents" SemanticProperties.Description="Contents to send"
+                        SelectedIndexChanged="ContentsChanged" />
+            </VerticalStackLayout>
+            <Border x:Name="DateRangeCard" Padding="16" StrokeShape="RoundRectangle 16"
                     Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
                 <VerticalStackLayout x:Name="DateFields" Spacing="6">
                     <Label Text="From" Style="{StaticResource Caption}" />

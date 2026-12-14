@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.ActivityDiaryReviewPage" Title="Review activities">
+    <Grid RowDefinitions="*,Auto" Padding="20,14,20,16" RowSpacing="12">
+        <CollectionView x:Name="Sessions" SelectionMode="None" ItemsLayout="VerticalList" ItemSizingStrategy="MeasureAllItems">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:ActivityDiaryReviewRow">
+                    <Border Margin="0,0,0,8" Padding="14" StrokeShape="RoundRectangle 14"
+                            Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="{Binding Date}" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="Android" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding LocalActivity}" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                    <Label Text="Windows" Style="{StaticResource Caption}" />
+                                    <Label Text="{Binding IncomingActivity}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                            <Picker ItemsSource="{Binding Options}" SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
+                                    AutomationId="ActivityDiaryVersion" SemanticProperties.Description="{Binding ChoiceDescription}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <Button Grid.Row="1" Text="Confirm activity choices" AutomationId="ConfirmActivityDiaryChoices" Clicked="ConfirmClicked" />
+    </Grid>
+</ContentPage>

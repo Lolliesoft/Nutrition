@@ -35,11 +35,6 @@ internal partial class SharedDiaryFolderWindow : Window
     private async void CheckSavedFolder(object sender, RoutedEventArgs e)
     {
         Loaded -= CheckSavedFolder;
-        if (initialNotice == SharedDiaryNotice.UpdateAvailable)
-        {
-            await CheckAsync();
-            return;
-        }
         if (initialNotice == SharedDiaryNotice.ReconnectFolder)
         {
             ShowReconnectFolder();
@@ -48,9 +43,7 @@ internal partial class SharedDiaryFolderWindow : Window
                 await ChooseAsync();
             return;
         }
-        if (settings is not { } saved)
-            return;
-        await CheckFolderAvailability(saved.Path);
+        await CheckAsync();
     }
 
     private async void Choose_Click(object sender, RoutedEventArgs e) => await ChooseAsync();
@@ -67,6 +60,7 @@ internal partial class SharedDiaryFolderWindow : Window
             SaveState(new(folder), "Shared folder selected.", "The shared folder could not be remembered. Choose it again to retry.");
         else
             Status.Text = "Shared folder selected.";
+        await CheckAsync(Status.Text);
     }
 
     private async void Send_Click(object sender, RoutedEventArgs e)
@@ -82,22 +76,46 @@ internal partial class SharedDiaryFolderWindow : Window
 
     private async void Check_Click(object sender, RoutedEventArgs e) => await CheckAsync();
 
-    private async Task CheckAsync()
+    private async Task CheckAsync(string? precedingStatus = null)
     {
         if (busy || settings is not { } saved) return;
         SetBusy(true);
         Status.Text = "Checking the shared folder…";
-        (string Path, EncryptedDiaryFile.LockedDiary File, bool Reviewed)? latest;
         try
         {
-            latest = await Task.Run<(string, EncryptedDiaryFile.LockedDiary, bool)?>(() =>
+            var inbox = await Task.Run(() => ReadInbox(saved.Path, transfer));
+            if (!IsVisible) return;
+            Inbox.ItemsSource = inbox.Pending;
+            Inbox.Visibility = inbox.Pending.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            ChooseButton.Content = "_Choose folder…";
+            Status.Text = precedingStatus is null ? inbox.StatusText : $"{precedingStatus}\n{inbox.StatusText}";
+        }
+        catch (SqliteException)
+        {
+            if (IsVisible) Status.Text = "The diary could not be checked. Try again.";
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            if (IsVisible) ShowReconnectFolder();
+        }
+        finally { SetBusy(false); }
+    }
+
+    private async void Review_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || settings is not { } saved || sender is not System.Windows.Controls.Button { CommandParameter: SharedDiaryInboxItem item })
+            return;
+        SetBusy(true);
+        Status.Text = "Opening the selected diary file…";
+        EncryptedDiaryFile.LockedDiary? file;
+        try
+        {
+            file = await Task.Run(() =>
             {
-                string? path = FindAndroidDiary(saved.Path);
-                if (path is null)
+                if (transfer.HasReviewedSharedFile(item.Fingerprint))
                     return null;
-                using var stream = File.OpenRead(path);
-                var file = EncryptedDiaryFile.ReadLocked(stream);
-                return (path, file, transfer.HasReviewedSharedFile(file.Fingerprint));
+                using var stream = File.OpenRead(item.Location);
+                return SharedDiaryExchange.ReadSelected(stream, item);
             });
         }
         catch (InvalidDataException error)
@@ -105,43 +123,30 @@ internal partial class SharedDiaryFolderWindow : Window
             if (IsVisible) Status.Text = error.Message;
             return;
         }
-        catch (SqliteException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or SqliteException)
         {
-            if (IsVisible) Status.Text = "The diary could not be checked. Try again.";
-            return;
-        }
-        catch (FileNotFoundException)
-        {
-            if (IsVisible) Status.Text = "The diary file changed during the check. Check for updates again.";
-            return;
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            if (IsVisible) ShowReconnectFolder();
+            if (IsVisible) Status.Text = "The selected diary file could not be opened. Check for updates and try again.";
             return;
         }
         finally { SetBusy(false); }
         if (!IsVisible) return;
-        if (latest is not { } selected)
-        {
-            Status.Text = "There is no diary file from Android in this folder yet.";
-            return;
-        }
-        if (selected.Reviewed)
-        {
-            Status.Text = "You’re up to date. This diary file has already been reviewed.";
-            return;
-        }
 
-        Status.Text = "";
-        var import = new AndroidDiaryImportWindow(this, transfer, selected.Path, encrypted: true, sharedFile: selected.File);
-        if (import.ShowDialog() != true) return;
-        var result = import.Result;
-        if (result.LatestDiaryDay is DateOnly latestDay)
-            selectedDay = latestDay;
-        applyResult(result);
-        SaveState(saved with { LastImported = DateTimeOffset.UtcNow }, "Diary review applied.",
-            "Diary review applied. The time could not be saved.");
+        string? reviewStatus = null;
+        if (file is not null)
+        {
+            var import = new AndroidDiaryImportWindow(this, transfer, item.Location, encrypted: true, sharedFile: file);
+            if (import.ShowDialog() == true)
+            {
+                var result = import.Result;
+                if (result.LatestDiaryDay is DateOnly latestDay)
+                    selectedDay = latestDay;
+                applyResult(result);
+                SaveState(saved with { LastImported = DateTimeOffset.UtcNow }, "Diary review applied.",
+                    "Diary review applied. The time could not be saved.");
+                reviewStatus = Status.Text;
+            }
+        }
+        await CheckAsync(reviewStatus);
     }
 
     private async Task<bool> CheckFolderAvailability(string folder)
@@ -163,35 +168,28 @@ internal partial class SharedDiaryFolderWindow : Window
         finally { SetBusy(false); }
     }
 
-    internal static SharedDiaryNotice CheckForUpdate(string settingsFile, AndroidDiaryImport transfer, CancellationToken token)
+    internal static SharedDiaryCheckResult CheckForUpdates(string settingsFile, AndroidDiaryImport transfer, CancellationToken token)
     {
         if (LoadSettings(settingsFile) is not { } saved)
-            return SharedDiaryNotice.None;
+            return default;
 
         try
         {
-            string? path = FindAndroidDiary(saved.Path, token);
-            if (path is null)
-                return SharedDiaryNotice.None;
-            try
-            {
-                using var stream = File.OpenRead(path);
-                string fingerprint = EncryptedDiaryFile.ReadFingerprint(stream, token);
-                return transfer.HasReviewedSharedFile(fingerprint) ? SharedDiaryNotice.None : SharedDiaryNotice.UpdateAvailable;
-            }
-            catch (Exception error) when (error is IOException or InvalidDataException or SqliteException)
-            {
-                return SharedDiaryNotice.TryAgain;
-            }
+            return ReadInbox(saved.Path, transfer, token).CheckResult;
+        }
+        catch (SqliteException)
+        {
+            return new(SharedDiaryNotice.TryAgain);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            return SharedDiaryNotice.ReconnectFolder;
+            return new(SharedDiaryNotice.ReconnectFolder);
         }
     }
 
-    private static string? FindAndroidDiary(string folder, CancellationToken token = default) =>
-        SharedDiaryExchange.FindLatest(Directory.EnumerateFiles(folder), Path.GetFileName, DiaryTransferSource.Android, token);
+    private static SharedDiaryInbox ReadInbox(string folder, AndroidDiaryImport transfer, CancellationToken token = default) =>
+        SharedDiaryExchange.ReadInbox(Directory.EnumerateFiles(folder).Select(path => new SharedDiaryCandidate(path, Path.GetFileName(path))),
+            File.OpenRead, DiaryTransferSource.Android, transfer.ReadReviewedSharedFiles(token), token);
 
     private static FolderSettings? LoadSettings(string settingsFile)
     {
@@ -235,10 +233,13 @@ internal partial class SharedDiaryFolderWindow : Window
         busy = value;
         ChooseButton.IsEnabled = !value;
         SendButton.IsEnabled = CheckButton.IsEnabled = !value && settings is not null;
+        Inbox.IsEnabled = !value;
     }
 
     private void ShowReconnectFolder()
     {
+        Inbox.ItemsSource = null;
+        Inbox.Visibility = Visibility.Collapsed;
         ChooseButton.Content = "_" + SharedDiaryUpdateCheck.ReconnectLabel + "…";
         Status.Text = SharedDiaryUpdateCheck.FolderUnavailable;
     }

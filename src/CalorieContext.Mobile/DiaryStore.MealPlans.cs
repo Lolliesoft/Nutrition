@@ -1,3 +1,4 @@
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
@@ -43,6 +44,35 @@ internal sealed partial class DiaryStore
 
     internal IReadOnlySet<DateOnly> ReadDraftDays(DateOnly month) => ReadEntryDays(month, EntryDestination.Draft);
 
+    private static Dictionary<DateOnly, MealDraftSnapshot> ReadDraftTransfers(SqliteTransaction transaction, DateOnly from, DateOnly through) =>
+        MealDraftSyncStorage.ReadDrafts(transaction, EntryTable(EntryDestination.Draft), EntryColumns, from, through, row =>
+        {
+            var entry = ReadEntry(row);
+            return (entry.Day, DraftFood(entry));
+        });
+
+    private static void WriteTransferredDraft(SqliteTransaction transaction, MealDraftSnapshot draft)
+    {
+        var db = transaction.Connection!;
+        var previous = ReadDay(db, draft.Day, transaction, EntryDestination.Draft).GroupBy(DraftFood)
+            .ToDictionary(group => group.Key, group => new Queue<DiaryEntry>(group));
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"DELETE FROM {EntryTable(EntryDestination.Draft)} WHERE day=$day;";
+        command.Parameters.AddWithValue("$day", DayKey(draft.Day));
+        command.ExecuteNonQuery();
+
+        command.CommandText = InsertEntry(EntryDestination.Draft);
+        foreach (var item in draft.Foods)
+        {
+            var entry = previous.TryGetValue(item, out var matches) && matches.TryDequeue(out var local)
+                ? local : ToSavedMealEntry(item.Food, item.Meal);
+            WriteEntry(command, entry with { Id = 0, Day = draft.Day });
+        }
+    }
+
+    private static MealDraftFood DraftFood(DiaryEntry entry) => new(entry.Meal, SavedMealFood(entry));
+
     internal IReadOnlyList<DiaryEntry> ReadEntryContext(DateOnly day, EntryDestination destination, long? replacingId = null)
     {
         if (destination == EntryDestination.Draft)
@@ -71,6 +101,7 @@ internal sealed partial class DiaryStore
         int added = command.ExecuteNonQuery();
         command.CommandText = "DELETE FROM planned_entries WHERE day = $day;";
         command.ExecuteNonQuery();
+        MealDraftSyncStorage.RecordLoggedDraft(transaction, day);
         transaction.Commit();
         return added;
     }

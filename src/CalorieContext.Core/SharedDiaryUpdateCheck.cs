@@ -8,11 +8,14 @@ public enum SharedDiaryNotice
     TryAgain
 }
 
-public sealed class SharedDiaryUpdateCheck(Func<CancellationToken, SharedDiaryNotice> check, Action<SharedDiaryNotice> show)
+public readonly record struct SharedDiaryCheckResult(SharedDiaryNotice Notice, int PendingCount = 0);
+
+public sealed class SharedDiaryUpdateCheck(Func<CancellationToken, SharedDiaryCheckResult> check, Action<SharedDiaryCheckResult> show)
 {
-    public const string UpdateLabel = "Diary update available";
     public const string ReconnectLabel = "Reconnect folder";
     public const string FolderUnavailable = "The shared diary folder is unavailable. Choose the folder again to check for updates.";
+
+    public static string PendingLabel(int count) => count == 1 ? "1 diary update to review" : $"{count:N0} diary updates to review";
 
     private CancellationTokenSource? running;
     private bool checkAgain;
@@ -34,14 +37,14 @@ public sealed class SharedDiaryUpdateCheck(Func<CancellationToken, SharedDiaryNo
             var token = cancellation.Token;
             try
             {
-                var notice = await Task.Run(() => check(token), token);
-                if (notice == SharedDiaryNotice.TryAgain)
+                var result = await Task.Run(() => check(token), token);
+                if (result.Notice == SharedDiaryNotice.TryAgain)
                 {
                     await Task.Delay(TimeSpan.FromSeconds(2), token);
-                    notice = await Task.Run(() => check(token), token);
+                    result = await Task.Run(() => check(token), token);
                 }
                 if (!token.IsCancellationRequested)
-                    show(notice == SharedDiaryNotice.TryAgain ? SharedDiaryNotice.None : notice);
+                    show(result.Notice == SharedDiaryNotice.TryAgain ? default : result);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             finally { running = null; }

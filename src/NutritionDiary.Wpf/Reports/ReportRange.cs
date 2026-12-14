@@ -12,6 +12,9 @@ internal readonly record struct ReportRange(DateOnly Start, DateOnly End)
     public static ReportRange EndingOn(DateOnly end, int days) =>
         new(DateOnly.FromDayNumber(Math.Max(0, end.DayNumber - days + 1)), end);
 
+    public static ReportRange StartingOn(DateOnly start, int days) =>
+        new(start, start.AddDays(Math.Min(days - 1, DateOnly.MaxValue.DayNumber - start.DayNumber)));
+
     public static ReportRange EndingOnMonths(DateOnly end, int months)
     {
         int monthsSinceJanuary1 = (end.Year - 1) * 12 + end.Month - 1;

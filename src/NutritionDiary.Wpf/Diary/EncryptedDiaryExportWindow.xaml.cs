@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Security.Cryptography;
 using System.Windows;
+using System.Windows.Controls;
 using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
@@ -12,36 +13,76 @@ internal partial class EncryptedDiaryExportWindow : Window
 {
     private readonly AndroidDiaryImport transfer;
     private readonly string? sharedFolder;
+    private readonly DateOnly day;
+    private (DateTime? From, DateTime? Through)? diaryDates;
     private bool busy;
 
     internal EncryptedDiaryExportWindow(Window owner, AndroidDiaryImport transfer, DateOnly selectedDay, string? sharedFolder = null)
     {
         this.transfer = transfer;
         this.sharedFolder = sharedFolder;
+        day = selectedDay;
         InitializeComponent();
         Owner = owner;
         if (sharedFolder is not null)
         {
             Title = "CalorieContext — Send diary";
             Heading.Text = "Send diary";
-            Instructions.Text = "Choose dates to send food entries, water totals, diary notes, and weight check-ins to the shared folder.";
             SaveButton.Content = "_Send diary";
         }
         From.SelectedDate = ReportRange.EndingOn(selectedDay, 7).Start.ToDateTime(TimeOnly.MinValue);
         Through.SelectedDate = selectedDay.ToDateTime(TimeOnly.MinValue);
         Passphrase.MaxLength = ConfirmPassphrase.MaxLength = EncryptedDiaryFile.MaximumPassphraseLength;
         PassphraseHint.Text = EncryptedDiaryFile.PassphraseHint;
+        ContentsMode.ItemsSource = DiaryExportContent.Options;
+        ContentsMode.SelectedIndex = 0;
     }
 
     internal string? SavedContents { get; private set; }
 
+    private DiaryExportContent ContentToSend => ContentsMode.SelectedItem as DiaryExportContent ?? DiaryExportContent.Options[0];
+
+    private void Contents_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (DateFields is null || SaveButton is null) return;
+        var selection = ContentToSend;
+        DateFields.Visibility = selection.HasDateRange ? Visibility.Visible : Visibility.Collapsed;
+        if (selection.IncludeMealDrafts && diaryDates is null)
+        {
+            diaryDates = (From.SelectedDate, Through.SelectedDate);
+            var range = ReportRange.StartingOn(day, 7);
+            From.SelectedDate = range.Start.ToDateTime(TimeOnly.MinValue);
+            Through.SelectedDate = range.End.ToDateTime(TimeOnly.MinValue);
+        }
+        else if (!selection.IncludeMealDrafts && diaryDates is { } dates)
+        {
+            (From.SelectedDate, Through.SelectedDate) = dates;
+            diaryDates = null;
+        }
+        Instructions.Text = selection.IncludeMealDrafts ? "Choose the dates with the drafts you want to send." :
+            selection.IncludeSavedMeals ? "Saved meals carry each food’s recorded portion and nutrition." :
+            selection.IncludeCustomFoods ? "This sends the foods saved in Custom Foods." :
+            selection.IncludeDiary ? "The date range applies to diary records." : "Daily targets reflect your current settings.";
+        string contents = selection.IncludeMealDrafts ? "meal drafts" : selection.IncludeSavedMeals ? "saved meals" :
+            selection.IncludeCustomFoods ? "custom foods" : selection.IncludeDiary ? "diary" : "daily targets";
+        SaveButton.Content = sharedFolder is null ? $"_Save encrypted {contents}…" : $"_Send {contents}";
+        Status.Text = "";
+    }
+
     private async void Save_Click(object sender, RoutedEventArgs e)
     {
         if (busy) return;
-        if (From.SelectedDate is not DateTime first || Through.SelectedDate is not DateTime last || first > last)
+        var selection = ContentToSend;
+        DateOnly from = day, through = day;
+        if (selection.HasDateRange)
         {
-            Status.Text = "Choose an end date on or after the start date.";
-            return;
+            if (From.SelectedDate is not DateTime first || Through.SelectedDate is not DateTime last || first > last)
+            {
+                Status.Text = "Choose an end date on or after the start date.";
+                return;
+            }
+            from = DateOnly.FromDateTime(first);
+            through = DateOnly.FromDateTime(last);
         }
         string passphrase = Passphrase.Password;
         if (!EncryptedDiaryFile.CanProtect(passphrase))
@@ -76,7 +117,8 @@ internal partial class EncryptedDiaryExportWindow : Window
         {
             SavedContents = await Task.Run(() =>
             {
-                var diary = transfer.ReadForExport(DateOnly.FromDateTime(first), DateOnly.FromDateTime(last));
+                var diary = transfer.ReadForExport(from, through, selection.IncludeTargets, selection.IncludeDiary,
+                    selection.IncludeCustomFoods, selection.IncludeSavedMeals, selection.IncludeMealDrafts);
                 if (!diary.HasContents)
                     return null;
                 string destination = fileName ?? Path.Combine(sharedFolder!,
@@ -86,7 +128,9 @@ internal partial class EncryptedDiaryExportWindow : Window
                 return diary.DescribeContents();
             });
             if (SavedContents is null)
-                Status.Text = "There are no diary records to send in this date range.";
+                Status.Text = selection.IncludeMealDrafts ? "There are no Meal Planner drafts to send in this date range." :
+                    selection.IncludeSavedMeals ? "There are no saved meals to send." :
+                    selection.IncludeCustomFoods ? "There are no custom foods to send." : "There are no diary records to send in this date range.";
         }
         catch (InvalidDataException error)
         {

@@ -78,6 +78,7 @@ internal readonly record struct NutritionDetails(
     public string? CatalogCategory { get; init; }
     public string? CatalogDrink { get; init; }
     public string? Ingredients { get; init; }
+    public double? Oxalate { get; init; }
 
     internal static string? NormalizeIngredients(string? value) =>
         value?.Trim() is { Length: > 0 and <= IngredientTextLimit } text
@@ -93,7 +94,8 @@ internal readonly record struct NutritionDetails(
         RecipeId = RecipeId,
         CatalogCategory = CatalogCategory,
         CatalogDrink = CatalogDrink,
-        Ingredients = Ingredients
+        Ingredients = Ingredients,
+        Oxalate = Oxalate * factor
     };
 }
 

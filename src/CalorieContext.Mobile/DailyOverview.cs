@@ -31,7 +31,7 @@ internal sealed record DailyOverview(DiaryDaySummary Food, WaterDay Water, Diary
 internal sealed record HealthOverview(int FoodCount, HealthAdvisorSettings Advisor, IReadOnlyList<HealthHistoryDay> History,
     IReadOnlyList<(NutrientGoal Goal, LoggedNutrient Logged)> Nutrients);
 
-internal sealed record HealthHistoryDay(DateOnly Day, int FoodCount, WeightCheckIn? Weight, long ActivityMinutes)
+internal sealed record HealthHistoryDay(DateOnly Day, int FoodCount, WeightCheckIn? Weight, double ActivityMinutes)
 {
     internal bool HasRecords => FoodCount > 0 || Weight is not null || ActivityMinutes > 0;
 

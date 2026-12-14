@@ -53,19 +53,20 @@ public partial class MainWindow
         {
             string settings = SharedDiarySettingsFile;
             var importer = S.CreateAndroidDiaryImporter();
-            sharedDiaryCheck = new(token => SharedDiaryFolderWindow.CheckForUpdate(settings, importer, token), ShowSharedDiaryNotice);
+            sharedDiaryCheck = new(token => SharedDiaryFolderWindow.CheckForUpdates(settings, importer, token), ShowSharedDiaryNotice);
         }
         _ = sharedDiaryCheck.RefreshAsync();
     }
 
-    private void ShowSharedDiaryNotice(SharedDiaryNotice notice)
+    private void ShowSharedDiaryNotice(SharedDiaryCheckResult result)
     {
+        var notice = result.Notice;
         sharedDiaryNotice = notice;
         SharedDiaryNoticeButton.Visibility = notice == SharedDiaryNotice.None ? Visibility.Collapsed : Visibility.Visible;
         SharedDiaryNoticeButton.Content = notice == SharedDiaryNotice.UpdateAvailable
-            ? SharedDiaryUpdateCheck.UpdateLabel : SharedDiaryUpdateCheck.ReconnectLabel;
+            ? SharedDiaryUpdateCheck.PendingLabel(result.PendingCount) : SharedDiaryUpdateCheck.ReconnectLabel;
         SharedDiaryNoticeButton.ToolTip = notice == SharedDiaryNotice.UpdateAvailable
-            ? "Unlock and review the latest diary file" : SharedDiaryUpdateCheck.FolderUnavailable;
+            ? "Open the shared diary inbox" : SharedDiaryUpdateCheck.FolderUnavailable;
         System.Windows.Automation.AutomationProperties.SetHelpText(SharedDiaryNoticeButton, (string)SharedDiaryNoticeButton.ToolTip);
     }
 
@@ -79,7 +80,7 @@ public partial class MainWindow
             return;
         sharedDiaryFolderOpen = true;
         sharedDiaryCheck?.Cancel();
-        ShowSharedDiaryNotice(SharedDiaryNotice.None);
+        ShowSharedDiaryNotice(default);
         try
         {
             var selectedDay = DateOnly.FromDateTime(Day.SelectedDate ?? DateTime.Today);
@@ -125,6 +126,12 @@ public partial class MainWindow
             Day.SelectedDate = latest.ToDateTime(TimeOnly.MinValue);
             RefreshDay();
         }
+        else if (result.TargetsUpdated > 0)
+            RefreshTargets();
+        if (result.CustomFoods.LibraryChanged && Library == "food")
+            Search();
+        if (result.SavedMeals.LibraryChanged && libraryMode == SavedMealsLibrary)
+            RefreshSavedMeals();
         string summary = result.Added > 0 ? $"Imported {result.Added:N0} Android diary {(result.Added == 1 ? "entry" : "entries")}. " : "";
         if (result.Updated > 0)
             summary += $"Updated {result.Updated:N0} diary {(result.Updated == 1 ? "entry" : "entries")} from Android. ";
@@ -147,6 +154,20 @@ public partial class MainWindow
             summary += $"Updated weight check-ins for {result.WeightsUpdated:N0} {(result.WeightsUpdated == 1 ? "day" : "days")}. ";
         if (result.WeightsKept > 0)
             summary += $"Kept Windows weight check-ins for {result.WeightsKept:N0} {(result.WeightsKept == 1 ? "day" : "days")}. ";
+        if (result.ActivitiesUpdated > 0)
+            summary += $"Updated {result.ActivitiesUpdated:N0} {(result.ActivitiesUpdated == 1 ? "activity" : "activities")}. ";
+        if (result.ActivitiesKept > 0)
+            summary += $"Kept Windows for {result.ActivitiesKept:N0} {(result.ActivitiesKept == 1 ? "activity" : "activities")}. ";
+        if (result.TargetsUpdated > 0)
+            summary += $"Updated {result.TargetsUpdated:N0} daily {(result.TargetsUpdated == 1 ? "target" : "targets")}. ";
+        if (result.TargetsKept > 0)
+            summary += $"Kept {result.TargetsKept:N0} Windows {(result.TargetsKept == 1 ? "target" : "targets")}. ";
+        if (result.CustomFoods.Summary is { Length: > 0 } customFoods)
+            summary += customFoods.Replace('\n', ' ') + " ";
+        if (result.SavedMeals.Summary is { Length: > 0 } savedMeals)
+            summary += savedMeals.Replace('\n', ' ') + " ";
+        if (result.MealDrafts.Summary is { Length: > 0 } mealDrafts)
+            summary += mealDrafts.Replace('\n', ' ') + " ";
         Status.Text = summary.Length == 0 ? "The selected food entries are already in Windows." : summary.TrimEnd();
     }
 }

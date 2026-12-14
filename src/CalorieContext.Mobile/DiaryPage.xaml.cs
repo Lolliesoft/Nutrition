@@ -28,7 +28,7 @@ public partial class DiaryPage : ContentPage
         this.diary = diary;
         this.catalog = catalog;
         this.mainNavigation = mainNavigation;
-        sharedDiaryCheck = new(token => AndroidSharedDiaryFolder.CheckForUpdate(diary, token), ShowSharedDiaryNotice);
+        sharedDiaryCheck = new(token => AndroidSharedDiaryFolder.CheckForUpdates(diary, token), ShowSharedDiaryNotice);
         Progress.ProfileRequested += ProfileClicked;
         Progress.NutrientsRequested += NutrientsClicked;
         Progress.NutritionModeChanged += NutritionModeChanged;
@@ -55,14 +55,15 @@ public partial class DiaryPage : ContentPage
 
     internal void CancelSharedDiaryCheck() => sharedDiaryCheck.Cancel();
 
-    private void ShowSharedDiaryNotice(SharedDiaryNotice notice)
+    private void ShowSharedDiaryNotice(SharedDiaryCheckResult result)
     {
+        var notice = result.Notice;
         sharedDiaryNotice = notice;
         SharedDiaryNoticeButton.IsVisible = notice != SharedDiaryNotice.None;
         SharedDiaryNoticeButton.Text = notice == SharedDiaryNotice.UpdateAvailable
-            ? SharedDiaryUpdateCheck.UpdateLabel : SharedDiaryUpdateCheck.ReconnectLabel;
+            ? SharedDiaryUpdateCheck.PendingLabel(result.PendingCount) : SharedDiaryUpdateCheck.ReconnectLabel;
         SemanticProperties.SetHint(SharedDiaryNoticeButton, notice == SharedDiaryNotice.UpdateAvailable
-            ? "Unlock and review the latest diary file" : SharedDiaryUpdateCheck.FolderUnavailable);
+            ? "Open the shared diary inbox" : SharedDiaryUpdateCheck.FolderUnavailable);
     }
 
     private async void SharedDiaryNoticeClicked(object? sender, EventArgs e)
@@ -71,7 +72,7 @@ public partial class DiaryPage : ContentPage
             return;
         opening = true;
         var notice = sharedDiaryNotice;
-        ShowSharedDiaryNotice(SharedDiaryNotice.None);
+        ShowSharedDiaryNotice(default);
         try
         {
             var page = new SharedDiaryFolderPage(diary, day, mainNavigation.SelectDay, notice);

@@ -7,10 +7,10 @@ internal readonly record struct DailyTargetDefinition(string Key, string Label, 
 {
     public static IReadOnlyList<DailyTargetDefinition> Food { get; } =
     [
-        new("calorie_target", "Calories", "Calories", false),
-        new("carb_target", "Carbs", "g", false),
-        new("fat_target", "Fat", "g", false),
-        new("protein_target", "Protein", "g", false),
+        new(DiaryTargetTransfer.CaloriesKey, "Calories", "Calories", false),
+        new(DiaryTargetTransfer.CarbsKey, "Carbs", "g", false),
+        new(DiaryTargetTransfer.FatKey, "Fat", "g", false),
+        new(DiaryTargetTransfer.ProteinKey, "Protein", "g", false),
         new("fiber_target", "Fibre", "g", true)
     ];
 

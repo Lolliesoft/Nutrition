@@ -28,20 +28,8 @@ public partial class SharedDiaryFolderPage : ContentPage
     {
         base.OnAppearing();
         Refresh();
-        if (folder is not { } current || busy || initialNotice != SharedDiaryNotice.None)
-            return;
-        SetBusy(true);
-        try
-        {
-            await Task.Run(current.CheckFolder);
-            ShowStatus(null);
-        }
-        catch (Exception error) when (IsFolderError(error))
-        {
-            ChooseFolder.Text = SharedDiaryUpdateCheck.ReconnectLabel;
-            ShowStatus(FolderError(error));
-        }
-        finally { SetBusy(false); }
+        if (initialNotice == SharedDiaryNotice.None)
+            await CheckAsync();
     }
 
     protected override bool OnBackButtonPressed() => busy || base.OnBackButtonPressed();
@@ -75,15 +63,17 @@ public partial class SharedDiaryFolderPage : ContentPage
                 return;
             using var uri = selection.Uri;
             await Task.Run(() => AndroidSharedDiaryFolder.Connect(uri, selection.Flags));
+            Inbox.ItemsSource = null;
             Refresh();
             ChooseFolder.Text = "Choose folder";
-            ShowStatus("Shared folder selected.");
         }
         catch (Exception error) when (IsFolderError(error))
         {
             ShowStatus(FolderError(error));
+            return;
         }
         finally { SetBusy(false); }
+        await CheckAsync();
     }
 
     private async void SendClicked(object? sender, EventArgs e)
@@ -113,26 +103,10 @@ public partial class SharedDiaryFolderPage : ContentPage
         ShowStatus("Checking the shared folder…");
         try
         {
-            var (file, reviewed) = await Task.Run(() =>
-            {
-                var selected = current.FindWindowsDiary();
-                return (selected, selected is not null && diary.HasReviewedSharedFile(selected.Contents.Fingerprint));
-            });
-            if (file is null)
-            {
-                ShowStatus("There is no diary file from Windows in this folder yet.");
-                return;
-            }
-            if (reviewed)
-            {
-                ShowStatus("You’re up to date. This diary file has already been reviewed.");
-                return;
-            }
-            await Navigation.PushAsync(new BackupImportPage(diary, SelectImportedDay, sharedDocument: file));
-        }
-        catch (InvalidDataException error)
-        {
-            ShowStatus(error.Message);
+            var inbox = await Task.Run(() => current.ReadInbox(diary.ReadReviewedSharedFiles()));
+            Inbox.ItemsSource = inbox.Pending;
+            ChooseFolder.Text = "Choose folder";
+            ShowStatus(inbox.StatusText);
         }
         catch (SqliteException)
         {
@@ -140,9 +114,39 @@ public partial class SharedDiaryFolderPage : ContentPage
         }
         catch (Exception error) when (IsFolderError(error))
         {
+            Inbox.ItemsSource = null;
+            ChooseFolder.Text = SharedDiaryUpdateCheck.ReconnectLabel;
             ShowStatus(FolderError(error));
         }
         finally { SetBusy(false); }
+    }
+
+    private async void ReviewClicked(object? sender, EventArgs e)
+    {
+        if (busy || folder is not { } current || sender is not Button { CommandParameter: SharedDiaryInboxItem item })
+            return;
+        SetBusy(true);
+        ShowStatus("Opening the selected diary file…");
+        bool refresh = false;
+        try
+        {
+            var file = await Task.Run(() => diary.HasReviewedSharedFile(item.Fingerprint) ? null : current.OpenWindowsDiary(item));
+            if (file is null)
+                refresh = true;
+            else
+                await Navigation.PushAsync(new BackupImportPage(diary, SelectImportedDay, sharedDocument: file));
+        }
+        catch (InvalidDataException error)
+        {
+            ShowStatus(error.Message);
+        }
+        catch (Exception error) when (IsFolderError(error) || error is SqliteException)
+        {
+            ShowStatus("The selected diary file could not be opened. Check for updates and try again.");
+        }
+        finally { SetBusy(false); }
+        if (refresh)
+            await CheckAsync();
     }
 
     private void SelectImportedDay(DateOnly selected)

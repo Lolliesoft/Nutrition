@@ -26,7 +26,11 @@ internal sealed partial class DiaryStore(string databasePath)
     private const long WaterTransferSchemaVersion = 20;
     private const long NoteTransferSchemaVersion = 21;
     private const long WeightTransferSchemaVersion = 22;
-    private const long SchemaVersion = WeightTransferSchemaVersion;
+    private const long ActivityTransferSchemaVersion = 23;
+    private const long CustomFoodTransferSchemaVersion = 24;
+    private const long SavedMealTransferSchemaVersion = 25;
+    private const long MealDraftTransferSchemaVersion = 26;
+    private const long SchemaVersion = MealDraftTransferSchemaVersion;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
@@ -225,7 +229,7 @@ internal sealed partial class DiaryStore(string databasePath)
 
         using var db = Open();
         using var transaction = db.BeginTransaction();
-        edited.Save(db, transaction, beforeEdit: original);
+        edited.Save(transaction, beforeEdit: original);
         transaction.Commit();
     }
 
@@ -251,7 +255,7 @@ internal sealed partial class DiaryStore(string databasePath)
         using var db = Open();
         using var transaction = db.BeginTransaction();
         if (edited.Targets != original.Targets)
-            edited.Targets.Save(db, transaction, beforeEdit: original.Targets);
+            edited.Targets.Save(transaction, beforeEdit: original.Targets);
         SaveAdvisorEdits(db, transaction, original.Advisor, edited.Advisor);
         transaction.Commit();
     }
@@ -382,6 +386,9 @@ internal sealed partial class DiaryStore(string databasePath)
         using var transaction = db.BeginTransaction(deferred: sharedFileFingerprint is null);
         var imported = ReadImportHistory(db, transaction);
         var plan = PlanWindowsDiaryImport(db, transaction, backup.Entries, imported);
+        var customFoodPlan = PlanCustomFoods(transaction, backup.CustomFoods);
+        var savedMealPlan = PlanSavedMeals(transaction, backup.SavedMeals);
+        var mealDraftPlan = MealDraftSyncStorage.Plan(transaction, backup.MealDrafts, ReadDraftTransfers);
         var preview = new ImportPreview(plan.Count(item => item.Status == WindowsDiaryStatus.Add),
             plan.Count(item => item.Status == WindowsDiaryStatus.AlreadyPresent), DiaryTargets.Read(db, transaction))
         {
@@ -389,15 +396,24 @@ internal sealed partial class DiaryStore(string databasePath)
             WaterChanges = PlanWaterImport(db, transaction, backup.Water),
             NoteChanges = PlanNoteImport(db, transaction, backup.Notes),
             WeightChanges = PlanWeightImport(db, transaction, backup.Weights),
+            ActivityChanges = ActivityDiaryStorage.Plan(transaction, ActivityTable, backup.Activities),
+            TargetChanges = DiaryTargetStorage.Plan(transaction, backup.TransferTargets),
+            CustomFoodChanges = customFoodPlan.Changes,
+            SavedMealChanges = savedMealPlan.Changes,
+            MealDraftChanges = mealDraftPlan.Changes,
             EntriesToLink = plan.Count(item => item.Status == WindowsDiaryStatus.Link),
             Labs = Count(backup.Labs),
             MedicationNotes = Count(backup.MedicationNotes),
             Documents = Count(backup.Documents)
         };
         if (sharedFileFingerprint is not null && preview.WaterChanges.Count == 0 && preview.NoteChanges.Count == 0 &&
-            preview.WeightChanges.Count == 0 &&
+            preview.WeightChanges.Count == 0 && preview.ActivityChanges.Count == 0 && preview.TargetChanges.Count == 0 &&
+            customFoodPlan.Changes.Length == 0 && savedMealPlan.Changes.Length == 0 && mealDraftPlan.Changes.Length == 0 &&
             plan.All(item => item.Status == WindowsDiaryStatus.AlreadyPresent))
         {
+            CustomFoodSyncStorage.RememberMatches(transaction, customFoodPlan);
+            SavedMealSyncStorage.RememberMatches(transaction, savedMealPlan);
+            MealDraftSyncStorage.RememberMatches(transaction, mealDraftPlan);
             using var remember = CreateImportHistoryWriter(db, transaction);
             remember.Parameters["$fingerprint"].Value = SharedFileHistoryKey(sharedFileFingerprint);
             remember.ExecuteNonQuery();
@@ -423,7 +439,26 @@ internal sealed partial class DiaryStore(string databasePath)
         return imported;
     }
 
-    private static string SharedFileHistoryKey(string fingerprint) => "shared-diary:" + fingerprint;
+    private const string SharedFileHistoryPrefix = "shared-diary:";
+
+    private static string SharedFileHistoryKey(string fingerprint) => SharedFileHistoryPrefix + fingerprint;
+
+    internal IReadOnlySet<string> ReadReviewedSharedFiles(CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = "SELECT fingerprint FROM windows_imports WHERE fingerprint GLOB $pattern;";
+        command.Parameters.AddWithValue("$pattern", SharedFileHistoryPrefix + "*");
+        var reviewed = new HashSet<string>(StringComparer.Ordinal);
+        using var rows = command.ExecuteReader();
+        while (rows.Read())
+        {
+            token.ThrowIfCancellationRequested();
+            reviewed.Add(rows.GetString(0)[SharedFileHistoryPrefix.Length..]);
+        }
+        return reviewed;
+    }
 
     internal bool HasReviewedSharedFile(string fingerprint)
     {
@@ -450,7 +485,12 @@ internal sealed partial class DiaryStore(string databasePath)
         IReadOnlyDictionary<Guid, WindowsDiaryChoice>? choices = null, string? sharedFileFingerprint = null,
         IReadOnlyDictionary<DateOnly, WaterDiaryChoice>? waterChoices = null,
         IReadOnlyDictionary<DateOnly, DiaryNoteChoice>? noteChoices = null,
-        IReadOnlyDictionary<DateOnly, WeightDiaryChoice>? weightChoices = null)
+        IReadOnlyDictionary<DateOnly, WeightDiaryChoice>? weightChoices = null,
+        IReadOnlyDictionary<Guid, ActivityDiaryChoice>? activityChoices = null,
+        IReadOnlyDictionary<DiaryTargetKind, TargetDiaryChoice>? targetChoices = null,
+        IReadOnlyDictionary<Guid, CustomFoodChoice>? customFoodChoices = null,
+        IReadOnlyDictionary<Guid, SavedMealChoice>? savedMealChoices = null,
+        IReadOnlyDictionary<DateOnly, MealDraftChoice>? mealDraftChoices = null)
     {
         using var db = Open();
         using var transaction = db.BeginTransaction();
@@ -462,9 +502,24 @@ internal sealed partial class DiaryStore(string databasePath)
         bool importNotes = sections.HasFlag(WindowsImportSections.Notes);
         var weightPlan = PlanWeightImport(db, transaction, backup.Weights);
         bool importWeights = sections.HasFlag(WindowsImportSections.Weights);
+        var activityPlan = ActivityDiaryStorage.Plan(transaction, ActivityTable, backup.Activities);
+        bool importActivities = sections.HasFlag(WindowsImportSections.Activities);
+        var targetPlan = DiaryTargetStorage.Plan(transaction, backup.TransferTargets);
+        bool importDailyTargets = sections.HasFlag(WindowsImportSections.DailyTargets);
+        var customFoodPlan = PlanCustomFoods(transaction, backup.CustomFoods);
+        bool importCustomFoods = sections.HasFlag(WindowsImportSections.CustomFoods) && backup.CustomFoods.Count > 0;
+        var savedMealPlan = PlanSavedMeals(transaction, backup.SavedMeals);
+        bool importSavedMeals = sections.HasFlag(WindowsImportSections.SavedMeals) && backup.SavedMeals.Count > 0;
+        var mealDraftPlan = MealDraftSyncStorage.Plan(transaction, backup.MealDrafts, ReadDraftTransfers);
+        bool importMealDrafts = sections.HasFlag(WindowsImportSections.MealDrafts) && backup.MealDrafts.Count > 0;
         if (importWater && !WaterDiaryTransfer.ChoicesMatch(waterPlan, waterChoices) ||
             importNotes && !DiaryNoteTransfer.ChoicesMatch(notePlan, noteChoices) ||
-            importWeights && !WeightDiaryTransfer.ChoicesMatch(weightPlan, weightChoices))
+            importWeights && !WeightDiaryTransfer.ChoicesMatch(weightPlan, weightChoices) ||
+            importActivities && !ActivityDiaryTransfer.ChoicesMatch(activityPlan, activityChoices) ||
+            importDailyTargets && !DiaryTargetTransfer.ChoicesMatch(targetPlan, targetChoices) ||
+            importCustomFoods && !customFoodPlan.ChoicesMatch(customFoodChoices) ||
+            importSavedMeals && !savedMealPlan.ChoicesMatch(savedMealChoices) ||
+            importMealDrafts && !mealDraftPlan.ChoicesMatch(mealDraftChoices))
             throw new DiaryReviewRequiredException();
         using var insert = db.CreateCommand();
         insert.Transaction = transaction;
@@ -588,8 +643,29 @@ internal sealed partial class DiaryStore(string databasePath)
                 else weightsKept++;
             }
         }
+        var activities = importActivities && activityChoices is not null
+            ? ActivityDiaryStorage.Apply(transaction, ActivityTable, activityPlan, activityChoices) : default;
+        var targets = importDailyTargets && targetChoices is not null
+            ? DiaryTargetStorage.Apply(transaction, targetPlan, targetChoices) : default;
+        var customFoods = importCustomFoods && customFoodChoices is not null
+            ? CustomFoodSyncStorage.Apply(transaction, customFoodPlan, customFoodChoices,
+                change => WriteTransferredCustomFood(transaction, change)) : default;
+        if (!importCustomFoods && customFoodPlan.Changes.Length == 0)
+            CustomFoodSyncStorage.RememberMatches(transaction, customFoodPlan);
+        var savedMeals = importSavedMeals && savedMealChoices is not null
+            ? SavedMealSyncStorage.Apply(transaction, savedMealPlan, savedMealChoices,
+                change => WriteTransferredSavedMeal(transaction, change)) : default;
+        if (!importSavedMeals && savedMealPlan.Changes.Length == 0)
+            SavedMealSyncStorage.RememberMatches(transaction, savedMealPlan);
+        var mealDrafts = importMealDrafts && mealDraftChoices is not null
+            ? MealDraftSyncStorage.Apply(transaction, mealDraftPlan, mealDraftChoices, WriteTransferredDraft) : default;
+        if (mealDraftChoices is null)
+            MealDraftSyncStorage.RememberMatches(transaction, mealDraftPlan);
         if (sharedFileFingerprint is not null && (importDiary || plan.All(item => item.Status == WindowsDiaryStatus.AlreadyPresent)) &&
-            (importWater || waterPlan.Length == 0) && (importNotes || notePlan.Length == 0) && (importWeights || weightPlan.Length == 0))
+            (importWater || waterPlan.Length == 0) && (importNotes || notePlan.Length == 0) && (importWeights || weightPlan.Length == 0) &&
+            (importActivities || activityPlan.Length == 0) && (importDailyTargets || targetPlan.Length == 0) &&
+            (importCustomFoods || customFoodPlan.Changes.Length == 0) && (importSavedMeals || savedMealPlan.Changes.Length == 0) &&
+            (importMealDrafts || mealDraftPlan.Changes.Length == 0))
             Remember(SharedFileHistoryKey(sharedFileFingerprint));
 
         var labs = ImportRecords(WindowsImportSections.Labs, backup.Labs, lab =>
@@ -620,9 +696,9 @@ internal sealed partial class DiaryStore(string databasePath)
         }
         finally { documentSource?.Dispose(); }
 
-        bool appliedTargets = useTargets && backup.Targets.WouldChange(DiaryTargets.Read(db, transaction));
+        bool appliedTargets = useTargets && backup.TransferTargets is null && backup.Targets.WouldChange(DiaryTargets.Read(db, transaction));
         if (appliedTargets)
-            backup.Targets.Save(db, transaction);
+            backup.Targets.Save(transaction);
         transaction.Commit();
         return new ImportResult(added, alreadyPresent, appliedTargets, latestDay)
         {
@@ -639,6 +715,14 @@ internal sealed partial class DiaryStore(string databasePath)
             WeightsUpdated = weightsUpdated,
             WeightsKept = weightsKept,
             LatestWeightDay = latestWeightDay,
+            ActivitiesUpdated = activities.Updated,
+            ActivitiesKept = activities.Kept,
+            LatestActivityDay = activities.LatestDay,
+            TargetsUpdated = targets.Updated,
+            TargetsKept = targets.Kept,
+            CustomFoods = customFoods,
+            SavedMeals = savedMeals,
+            MealDrafts = mealDrafts,
             Labs = labs,
             MedicationNotes = notes,
             Documents = documents
@@ -829,6 +913,18 @@ internal sealed partial class DiaryStore(string databasePath)
             CreateNoteClearsTable(command);
         if (version < WeightTransferSchemaVersion)
             CreateWeightClearsTable(command);
+        if (version < ActivityTransferSchemaVersion)
+            UpgradeActivityDiary(command);
+        if (version < CustomFoodTransferSchemaVersion)
+        {
+            if (version >= FoodLibrarySchemaVersion)
+                UpgradeCustomFoodTable(command);
+            CustomFoodSyncStorage.EnsureSharedSchema(command);
+        }
+        if (version < SavedMealTransferSchemaVersion)
+            SavedMealSyncStorage.EnsureSchema(command);
+        if (version < MealDraftTransferSchemaVersion)
+            MealDraftSyncStorage.EnsureSchema(command);
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();

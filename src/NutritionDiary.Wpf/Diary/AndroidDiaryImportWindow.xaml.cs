@@ -22,6 +22,16 @@ internal partial class AndroidDiaryImportWindow : Window
     private IReadOnlyDictionary<DateOnly, DiaryNoteChoice>? noteChoices;
     private WeightDiaryChange[] weights = [];
     private IReadOnlyDictionary<DateOnly, WeightDiaryChoice>? weightChoices;
+    private ActivityDiaryChange[] activities = [];
+    private IReadOnlyDictionary<Guid, ActivityDiaryChoice>? activityChoices;
+    private TargetDiaryChange[] targets = [];
+    private IReadOnlyDictionary<DiaryTargetKind, TargetDiaryChoice>? targetChoices;
+    private CustomFoodChange[] customFoods = [];
+    private IReadOnlyDictionary<Guid, CustomFoodChoice>? customFoodChoices;
+    private SavedMealChange[] savedMeals = [];
+    private IReadOnlyDictionary<Guid, SavedMealChoice>? savedMealChoices;
+    private MealDraftChange[] mealDrafts = [];
+    private IReadOnlyDictionary<DateOnly, MealDraftChoice>? mealDraftChoices;
     private bool busy;
 
     internal AndroidDiaryImportResult Result { get; private set; }
@@ -105,6 +115,11 @@ internal partial class AndroidDiaryImportWindow : Window
         bool includeWater = !ReferenceEquals(file, snapshot) || UseWater.IsChecked == true;
         bool includeNotes = !ReferenceEquals(file, snapshot) || UseNotes.IsChecked == true;
         bool includeWeights = !ReferenceEquals(file, snapshot) || UseWeights.IsChecked == true;
+        bool includeActivities = !ReferenceEquals(file, snapshot) || UseActivities.IsChecked == true;
+        bool includeDailyTargets = !ReferenceEquals(file, snapshot) || UseDailyTargets.IsChecked == true;
+        bool includeCustomFoods = !ReferenceEquals(file, snapshot) || UseCustomFoods.IsChecked == true;
+        bool includeSavedMeals = !ReferenceEquals(file, snapshot) || UseSavedMeals.IsChecked == true;
+        bool includeMealDrafts = !ReferenceEquals(file, snapshot) || UseMealDrafts.IsChecked == true;
         file = snapshot;
         choices = null;
         water = preview.Water;
@@ -113,6 +128,18 @@ internal partial class AndroidDiaryImportWindow : Window
         noteChoices = null;
         weights = preview.Weights;
         weightChoices = null;
+        activities = preview.Activities;
+        activityChoices = null;
+        targets = preview.Targets;
+        targetChoices = null;
+        customFoods = preview.CustomFoods;
+        customFoodChoices = null;
+        savedMeals = preview.SavedMeals;
+        savedMealChoices = null;
+        mealDrafts = preview.MealDrafts;
+        mealDraftChoices = null;
+        DateRange.Visibility = snapshot.HasDiaryContents || snapshot.MealDrafts.Length > 0 || !snapshot.HasContents
+            ? Visibility.Visible : Visibility.Collapsed;
         DateRange.Text = new ReportRange(file.Start, file.End).Label;
         items = preview.Foods.Select(row => new ReviewItem(row)
         {
@@ -133,6 +160,21 @@ internal partial class AndroidDiaryImportWindow : Window
         WeightsSection.Visibility = snapshot.Weights.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         WeightsActions.Visibility = weights.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         UseWeights.IsChecked = weights.Length > 0 && includeWeights;
+        ActivitiesSection.Visibility = snapshot.Activities.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ActivitiesActions.Visibility = activities.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UseActivities.IsChecked = activities.Length > 0 && includeActivities;
+        DailyTargetsSection.Visibility = snapshot.Targets is not null ? Visibility.Visible : Visibility.Collapsed;
+        DailyTargetsActions.Visibility = targets.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UseDailyTargets.IsChecked = targets.Length > 0 && includeDailyTargets;
+        CustomFoodsSection.Visibility = snapshot.CustomFoods.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        CustomFoodsActions.Visibility = customFoods.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UseCustomFoods.IsChecked = customFoods.Length > 0 && includeCustomFoods;
+        SavedMealsSection.Visibility = snapshot.SavedMeals.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SavedMealsActions.Visibility = savedMeals.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UseSavedMeals.IsChecked = savedMeals.Length > 0 && includeSavedMeals;
+        MealDraftsSection.Visibility = snapshot.MealDrafts.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        MealDraftsActions.Visibility = mealDrafts.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UseMealDrafts.IsChecked = mealDrafts.Length > 0 && includeMealDrafts;
         SetBusy(false);
         ShowSelection();
 
@@ -188,6 +230,55 @@ internal partial class AndroidDiaryImportWindow : Window
         ShowSelection();
     }
 
+    private void ReviewActivities_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || activities.Length == 0)
+            return;
+        var dialog = new ActivityDiaryReviewWindow(this, activities, activityChoices);
+        if (dialog.ShowDialog() != true)
+            return;
+        activityChoices = dialog.Choices;
+        ShowSelection();
+    }
+
+    private void ReviewDailyTargets_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || targets.Length == 0)
+            return;
+        var dialog = new TargetDiaryReviewWindow(this, targets, targetChoices);
+        if (dialog.ShowDialog() != true)
+            return;
+        targetChoices = dialog.Choices;
+        ShowSelection();
+    }
+
+    private void ReviewCustomFoods_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || customFoods.Length == 0) return;
+        var dialog = new CustomFoodReviewWindow(this, customFoods, customFoodChoices);
+        if (dialog.ShowDialog() != true) return;
+        customFoodChoices = dialog.Choices;
+        ShowSelection();
+    }
+
+    private void ReviewSavedMeals_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || savedMeals.Length == 0) return;
+        var dialog = new SavedMealTransferReviewWindow(this, savedMeals, savedMealChoices);
+        if (dialog.ShowDialog() != true) return;
+        savedMealChoices = dialog.Choices;
+        ShowSelection();
+    }
+
+    private void ReviewMealDrafts_Click(object sender, RoutedEventArgs e)
+    {
+        if (busy || mealDrafts.Length == 0) return;
+        var dialog = new MealDraftReviewWindow(this, mealDrafts, mealDraftChoices);
+        if (dialog.ShowDialog() != true) return;
+        mealDraftChoices = dialog.Choices;
+        ShowSelection();
+    }
+
     private async void Import_Click(object sender, RoutedEventArgs e)
     {
         if (busy || file is not { } snapshot)
@@ -199,14 +290,23 @@ internal partial class AndroidDiaryImportWindow : Window
         var noteDecisions = noteChoices;
         bool includeNotes = IncludeNotes;
         var weightDecisions = IncludeWeights ? weightChoices : null;
+        var activityDecisions = IncludeActivities ? activityChoices : null;
+        var targetDecisions = IncludeDailyTargets ? targetChoices : null;
+        var customFoodDecisions = IncludeCustomFoods ? customFoodChoices : null;
+        var savedMealDecisions = IncludeSavedMeals ? savedMealChoices : null;
+        var mealDraftDecisions = IncludeMealDrafts ? mealDraftChoices : null;
         if (!CanApply(selection.Count))
             return;
 
-        SetBusy(true, includeWater || includeNotes || weightDecisions is not null ? "Applying diary choices…" : "Importing food entries…");
+        SetBusy(true, mealDraftDecisions is not null ? "Applying draft choices…" :
+            savedMealDecisions is not null ? "Applying saved meal choices…" : customFoodDecisions is not null ? "Applying custom food choices…" :
+            includeWater || includeNotes || weightDecisions is not null || activityDecisions is not null || targetDecisions is not null
+                ? "Applying diary choices…" : "Importing food entries…");
         try
         {
             Result = await Task.Run(() => importer.Apply(snapshot, selection, decisions, SharedFingerprint,
-                includeWater, waterDecisions, includeNotes, noteDecisions, weightDecisions));
+                includeWater, waterDecisions, includeNotes, noteDecisions, weightDecisions, activityDecisions, targetDecisions,
+                customFoodDecisions, savedMealDecisions, mealDraftDecisions));
             SetBusy(false);
             DialogResult = true;
         }
@@ -216,7 +316,7 @@ internal partial class AndroidDiaryImportWindow : Window
             {
                 var updated = await Task.Run(() => importer.PreviewTransfer(snapshot, SharedFingerprint));
                 ShowPreview(snapshot, updated);
-                Status.Text = "The Windows diary changed. Review the refreshed preview before applying your choices.";
+                Status.Text = "Local records changed. Review the refreshed preview before applying your choices.";
             }
             catch (Exception error) when (IsImportError(error))
             {
@@ -239,6 +339,11 @@ internal partial class AndroidDiaryImportWindow : Window
         WaterActions.IsEnabled = !value;
         NotesActions.IsEnabled = !value;
         WeightsActions.IsEnabled = !value;
+        ActivitiesActions.IsEnabled = !value;
+        DailyTargetsActions.IsEnabled = !value;
+        CustomFoodsActions.IsEnabled = !value;
+        SavedMealsActions.IsEnabled = !value;
+        MealDraftsActions.IsEnabled = !value;
         ImportButton.IsEnabled = CanApply(items.Count(item => item.CanInclude && item.Include));
         Progress.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
         if (message is not null)
@@ -248,11 +353,22 @@ internal partial class AndroidDiaryImportWindow : Window
     private bool IncludeWater => water.Length > 0 && UseWater.IsChecked == true;
     private bool IncludeNotes => notes.Length > 0 && UseNotes.IsChecked == true;
     private bool IncludeWeights => weights.Length > 0 && UseWeights.IsChecked == true;
+    private bool IncludeActivities => activities.Length > 0 && UseActivities.IsChecked == true;
+    private bool IncludeDailyTargets => targets.Length > 0 && UseDailyTargets.IsChecked == true;
+    private bool IncludeCustomFoods => customFoods.Length > 0 && UseCustomFoods.IsChecked == true;
+    private bool IncludeSavedMeals => savedMeals.Length > 0 && UseSavedMeals.IsChecked == true;
+    private bool IncludeMealDrafts => mealDrafts.Length > 0 && UseMealDrafts.IsChecked == true;
 
     private bool CanApply(int selected) => !busy && file is not null &&
-        (selected > 0 || choices is { Count: > 0 } || IncludeWater || IncludeNotes || IncludeWeights) &&
+        (selected > 0 || choices is { Count: > 0 } || IncludeWater || IncludeNotes || IncludeWeights || IncludeActivities || IncludeDailyTargets ||
+            IncludeCustomFoods || IncludeSavedMeals || IncludeMealDrafts) &&
         (!IncludeWater || waterChoices is not null) && (!IncludeNotes || noteChoices is not null) &&
         (!IncludeWeights || weightChoices is not null) &&
+        (!IncludeActivities || activityChoices is not null) &&
+        (!IncludeDailyTargets || targetChoices is not null) &&
+        (!IncludeCustomFoods || customFoodChoices is not null) &&
+        (!IncludeSavedMeals || savedMealChoices is not null) &&
+        (!IncludeMealDrafts || mealDraftChoices is not null) &&
         (choices is not null || items.All(item => item.Change is null));
 
     private void ShowSelection()
@@ -264,7 +380,8 @@ internal partial class AndroidDiaryImportWindow : Window
         int reviewed = items.Count(item => item.Disposition == AndroidDiaryDisposition.Reviewed);
         int changes = items.Count(item => item.Change is not null);
         int selectedLinks = items.Count(item => item.Disposition == AndroidDiaryDisposition.LinkExisting && item.Include);
-        Status.Text = items.Length == 0 ? "This file contains no food entries."
+        Status.Text = items.Length == 0 ? file is { Targets: null, CustomFoods.Length: 0, SavedMeals.Length: 0, MealDrafts.Length: 0 }
+            ? "This file contains no food entries." : ""
             : $"{selected:N0} selected • {existing:N0} already in Windows • {possible:N0} possible {(possible == 1 ? "match" : "matches")}" +
                 (linkable > 0 ? $" • {linkable:N0} can link" : "") + (reviewed > 0 ? $" • {reviewed:N0} already reviewed" : "") +
                 (changes > 0 ? choices is null ? $" • {changes:N0} to review" : $" • {changes:N0} choices ready" : "");
@@ -277,7 +394,31 @@ internal partial class AndroidDiaryImportWindow : Window
         WeightsStatus.Text = weights.Length == 0 ? "The weight check-ins match your diary."
             : weightChoices is null ? $"{weights.Length:N0} weight {(weights.Length == 1 ? "check-in" : "check-ins")} to review"
             : $"{weightChoices.Values.Count(choice => choice.UseIncoming):N0} use Android · {weightChoices.Values.Count(choice => !choice.UseIncoming):N0} keep Windows";
-        ImportButton.Content = IncludeWeights ? selected == 0 && changes == 0 && !IncludeWater && !IncludeNotes
+        ActivitiesStatus.Text = activities.Length == 0 ? "The activities match your diary."
+            : activityChoices is null ? $"{activities.Length:N0} {(activities.Length == 1 ? "activity" : "activities")} to review"
+            : $"{activityChoices.Values.Count(choice => choice.UseIncoming):N0} use Android · {activityChoices.Values.Count(choice => !choice.UseIncoming):N0} keep Windows";
+        DailyTargetsStatus.Text = targets.Length == 0 ? "The daily targets match your settings."
+            : targetChoices is null ? $"{targets.Length:N0} daily {(targets.Length == 1 ? "target" : "targets")} to review"
+            : $"{targetChoices.Values.Count(choice => choice.UseIncoming):N0} change · {targetChoices.Values.Count(choice => !choice.UseIncoming):N0} keep Windows";
+        CustomFoodsStatus.Text = customFoods.Length == 0 ? "These custom foods are up to date."
+            : customFoodChoices is null ? $"{customFoods.Length:N0} custom {(customFoods.Length == 1 ? "food" : "foods")} to review"
+            : $"{customFoodChoices.Count:N0} {(customFoodChoices.Count == 1 ? "choice" : "choices")} ready";
+        SavedMealsStatus.Text = savedMeals.Length == 0 ? "These saved meals are up to date."
+            : savedMealChoices is null ? $"{savedMeals.Length:N0} saved {(savedMeals.Length == 1 ? "meal" : "meals")} to review"
+            : $"{savedMealChoices.Count:N0} {(savedMealChoices.Count == 1 ? "choice" : "choices")} ready";
+        MealDraftsStatus.Text = mealDrafts.Length == 0 ? "These Meal Planner drafts are up to date."
+            : mealDraftChoices is null ? $"{mealDrafts.Length:N0} {(mealDrafts.Length == 1 ? "date" : "dates")} to review"
+            : $"{mealDraftChoices.Count:N0} {(mealDraftChoices.Count == 1 ? "choice" : "choices")} ready";
+        bool onlyLibrary = selected == 0 && changes == 0 && !IncludeWater && !IncludeNotes && !IncludeWeights && !IncludeActivities && !IncludeDailyTargets;
+        ImportButton.Content = IncludeMealDrafts ? onlyLibrary && !IncludeCustomFoods && !IncludeSavedMeals ? "_Apply draft choices" : "_Apply selected"
+            : IncludeSavedMeals ? onlyLibrary && !IncludeCustomFoods ? "_Apply meal choices" : "_Apply selected"
+            : IncludeCustomFoods ? onlyLibrary
+            ? "_Apply food choices" : "_Apply selected"
+            : IncludeDailyTargets ? selected == 0 && changes == 0 && !IncludeWater && !IncludeNotes && !IncludeWeights && !IncludeActivities
+            ? "_Apply target choices" : "_Apply selected"
+            : IncludeActivities ? selected == 0 && changes == 0 && !IncludeWater && !IncludeNotes && !IncludeWeights
+            ? "_Apply activity choices" : "_Apply selected"
+            : IncludeWeights ? selected == 0 && changes == 0 && !IncludeWater && !IncludeNotes
             ? "_Apply weight choices" : "_Apply selected"
             : IncludeNotes ? selected == 0 && changes == 0 && !IncludeWater ? "_Apply note choices" : "_Apply selected"
             : IncludeWater ? selected == 0 && changes == 0 ? "_Apply water choices" : "_Apply selected"

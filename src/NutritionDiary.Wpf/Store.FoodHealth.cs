@@ -29,15 +29,12 @@ public sealed partial class Store
         EnsureColumn("food_triggers", "name", "TEXT");
         EnsureColumn("food_health_labels", "potassium", "REAL");
         EnsureColumn("food_health_labels", "phosphorus", "REAL");
-        foreach (var table in new[] { "entries", "saved_meal_items", MealPlanTable })
-        {
-            EnsureColumn(table, "added_sugars", "REAL");
-            EnsureColumn(table, "oxalate", "REAL");
-            EnsureColumn(table, "potassium", "REAL");
-            EnsureColumn(table, "phosphorus", "REAL");
-            EnsureColumn(table, "nutrient_sources", "TEXT");
-            EnsureColumn(table, "additional_nutrients", "TEXT");
-        }
+        EnsureColumn("entries", "added_sugars", "REAL");
+        EnsureColumn("entries", "oxalate", "REAL");
+        EnsureColumn("entries", "potassium", "REAL");
+        EnsureColumn("entries", "phosphorus", "REAL");
+        EnsureColumn("entries", "nutrient_sources", "TEXT");
+        EnsureColumn("entries", "additional_nutrients", "TEXT");
         transaction.Commit();
 
         void EnsureColumn(string table, string column, string type)
@@ -62,7 +59,12 @@ public sealed partial class Store
         { Potassium = Amount(row, 2), Phosphorus = Amount(row, 3) } : null;
     }
 
-    internal FoodHealthFacts HealthFacts(Food food) => FoodHealthFacts.For(food, UserFoodLabel(food), CatalogFoodLabel(food));
+    internal FoodHealthFacts HealthFacts(Food food)
+    {
+        if (food.Kind == "Custom" && ReadCustomFood(food.Id) is { } current && current.Name == food.Name && current.Unit == food.Unit)
+            food = current;
+        return FoodHealthFacts.For(food, UserFoodLabel(food), CatalogFoodLabel(food));
+    }
 
     private FoodLabel? CatalogFoodLabel(Food food)
     {
@@ -205,9 +207,14 @@ public sealed partial class Store
             return food?.Kind == kind ? food : null;
         }
 
-        using var command = Cmd(local, $"SELECT id,name,'Custom',unit,1,{Fields} FROM custom_foods WHERE id=$id", ("$id", id));
+        return ReadCustomFood(id);
+    }
+
+    private Food? ReadCustomFood(long id)
+    {
+        using var command = Cmd(local, $"SELECT {WindowsCustomFoodStorage.FoodColumns} FROM custom_foods WHERE id=$id", ("$id", id));
         using var r = command.ExecuteReader();
-        return r.Read() ? new Food(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetDouble(4), ReadNutrition(r, 5)) : null;
+        return r.Read() ? WindowsCustomFoodStorage.ReadFood(r) : null;
     }
 
     internal void RemoveProblemFood(long id, string kind) => Execute(local,

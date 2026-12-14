@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="CalorieContext.Mobile.CheckInEditorPage">
-    <Grid RowDefinitions="*,Auto" Padding="20,14,20,12" RowSpacing="10">
+             x:Class="CalorieContext.Mobile.CheckInEditorPage" SafeAreaEdges="Container">
+    <Grid SafeAreaEdges="SoftInput" RowDefinitions="*,Auto" Padding="20,14,20,12" RowSpacing="10">
         <ScrollView>
             <VerticalStackLayout Spacing="14">
                 <Label x:Name="DateCaption" AutomationId="CheckInEditorDate" Style="{StaticResource Caption}" />
@@ -26,9 +26,10 @@
                     </VerticalStackLayout>
                     <VerticalStackLayout Spacing="4">
                         <Label Text="Duration (minutes)" Style="{StaticResource Caption}" />
-                        <Entry x:Name="ActivityMinutes" AutomationId="ActivityMinutesInput" Keyboard="Numeric" MaxLength="4"
+                        <Entry x:Name="ActivityMinutes" AutomationId="ActivityMinutesInput" Keyboard="Numeric" MaxLength="14"
                                MinimumHeightRequest="48" SemanticProperties.Description="Duration in minutes" />
                     </VerticalStackLayout>
+                    <Label x:Name="ActivityEnergy" Style="{StaticResource Caption}" IsVisible="False" />
                 </VerticalStackLayout>
                 <Label x:Name="FormError" AutomationId="CheckInError" Style="{StaticResource Caption}" IsVisible="False" />
             </VerticalStackLayout>

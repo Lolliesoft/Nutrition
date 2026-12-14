@@ -45,23 +45,15 @@ internal readonly record struct FoodFavorite(FavoriteSource Source, string Key)
 internal sealed partial class DiaryStore
 {
     private const string CustomFoodTable = "custom_foods";
-    private const string CustomFoodColumns = "id, name, serving, calories, protein, carbs, fat, nutrition_details";
+    private const string CustomFoodValueColumns = "id, name, serving, calories, protein, carbs, fat, nutrition_details";
+    private const string CustomFoodColumns = CustomFoodValueColumns + ", " + CustomFoodSyncStorage.MetadataColumns;
     private const string FavoriteFoodTable = "favorite_foods";
     private const string FavoriteFoodColumns = "source, food_key";
 
     private static void CreateFoodLibrary(SqliteCommand command)
     {
+        CreateCustomFoodTable(command);
         command.CommandText = $"""
-            CREATE TABLE {CustomFoodTable} (
-                id TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 32),
-                name TEXT NOT NULL CHECK (length(trim(name)) > 0),
-                serving TEXT NOT NULL CHECK (length(trim(serving)) > 0),
-                calories REAL NOT NULL CHECK (calories >= 0),
-                protein REAL,
-                carbs REAL,
-                fat REAL,
-                nutrition_details TEXT
-            );
             CREATE TABLE {FavoriteFoodTable} (
                 source INTEGER NOT NULL CHECK (source BETWEEN 0 AND 3),
                 food_key TEXT NOT NULL CHECK (length(food_key) > 0),
@@ -71,11 +63,43 @@ internal sealed partial class DiaryStore
         command.ExecuteNonQuery();
     }
 
+    private static void CreateCustomFoodTable(SqliteCommand command)
+    {
+        command.CommandText = $"""
+            CREATE TABLE {CustomFoodTable} (
+                id TEXT NOT NULL PRIMARY KEY CHECK (length(id) = 32),
+                name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+                serving TEXT NOT NULL CHECK (length(trim(serving)) > 0),
+                calories REAL CHECK (calories >= 0),
+                protein REAL,
+                carbs REAL,
+                fat REAL,
+                nutrition_details TEXT,
+                transfer_id TEXT,
+                transfer_revision TEXT,
+                transfer_snapshot TEXT
+            );
+            """;
+        command.ExecuteNonQuery();
+    }
+
+    private static void UpgradeCustomFoodTable(SqliteCommand command)
+    {
+        command.CommandText = $"ALTER TABLE {CustomFoodTable} RENAME TO prior_custom_foods;";
+        command.ExecuteNonQuery();
+        CreateCustomFoodTable(command);
+        command.CommandText = $"""
+            INSERT INTO {CustomFoodTable} ({CustomFoodValueColumns}) SELECT {CustomFoodValueColumns} FROM prior_custom_foods;
+            DROP TABLE prior_custom_foods;
+            """;
+        command.ExecuteNonQuery();
+    }
+
     internal IReadOnlyList<CustomFood> ReadCustomFoods()
     {
         using var db = Open();
         using var command = db.CreateCommand();
-        command.CommandText = $"SELECT {CustomFoodColumns} FROM {CustomFoodTable} ORDER BY name COLLATE NOCASE, id;";
+        command.CommandText = $"SELECT {CustomFoodValueColumns} FROM {CustomFoodTable} ORDER BY name COLLATE NOCASE, id;";
         using var rows = command.ExecuteReader();
         var items = new List<CustomFood>();
         while (rows.Read())
@@ -83,29 +107,61 @@ internal sealed partial class DiaryStore
         return items;
     }
 
+    private static LocalCustomFood[] ReadCustomFoodTransfers(SqliteTransaction transaction)
+    {
+        using var command = transaction.Connection!.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"SELECT {CustomFoodColumns} FROM {CustomFoodTable} ORDER BY name COLLATE NOCASE, id;";
+        using var rows = command.ExecuteReader();
+        var foods = new List<LocalCustomFood>();
+        while (rows.Read())
+        {
+            var snapshot = new CustomFoodSnapshot(rows.GetString(1), rows.GetString(2), TransferNutrition(ReadNutrition(rows, 3, 7)));
+            foods.Add(new(rows.GetString(0), snapshot, CustomFoodSyncStorage.ReadIdentity(rows, 8)));
+        }
+        return foods.ToArray();
+    }
+
+    private static CustomFoodImportPlan PlanCustomFoods(SqliteTransaction transaction, IReadOnlyList<CustomFoodTransfer> incoming) =>
+        incoming.Count == 0 ? CustomFoodImportPlan.Empty : CustomFoodSyncStorage.Plan(transaction, ReadCustomFoodTransfers(transaction), incoming);
+
     internal void SaveCustomFood(CustomFood food, bool editing, DiaryEntry? entry = null,
         EntryDestination destination = EntryDestination.Diary)
     {
         using var db = Open();
         using var transaction = db.BeginTransaction();
-        using var command = db.CreateCommand();
+        WriteCustomFood(transaction, food with { Name = food.Name.Trim(), Serving = food.Serving.Trim() }, editing);
+        if (entry is not null)
+            Save(db, transaction, entry, destination);
+        transaction.Commit();
+    }
+
+    private static string WriteTransferredCustomFood(SqliteTransaction transaction, CustomFoodChange change)
+    {
+        var incoming = change.Incoming.Food;
+        var food = new CustomFood(change.LocalKey ?? Guid.NewGuid().ToString("N"), incoming.Name, incoming.Serving,
+            WindowsBackup.ToNutrition(incoming.Nutrition));
+        WriteCustomFood(transaction, food, editing: change.Kind == CustomFoodChangeKind.Update);
+        return food.Id;
+    }
+
+    private static void WriteCustomFood(SqliteTransaction transaction, CustomFood food, bool editing)
+    {
+        using var command = transaction.Connection!.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = editing ? $"""
             UPDATE {CustomFoodTable} SET name = $name, serving = $serving, calories = $calories,
                 protein = $protein, carbs = $carbs, fat = $fat, nutrition_details = $details WHERE id = $id;
             """ : $"""
-            INSERT INTO {CustomFoodTable} ({CustomFoodColumns})
+            INSERT INTO {CustomFoodTable} ({CustomFoodValueColumns})
             VALUES ($id, $name, $serving, $calories, $protein, $carbs, $fat, $details);
             """;
         command.Parameters.AddWithValue("$id", food.Id);
-        command.Parameters.AddWithValue("$name", food.Name.Trim());
-        command.Parameters.AddWithValue("$serving", food.Serving.Trim());
+        command.Parameters.AddWithValue("$name", food.Name);
+        command.Parameters.AddWithValue("$serving", food.Serving);
         BindNutrition(command, food.PerServing);
         if (command.ExecuteNonQuery() != 1)
             throw new InvalidDataException("This custom food no longer exists.");
-        if (entry is not null)
-            Save(db, transaction, entry, destination);
-        transaction.Commit();
     }
 
     internal void DeleteCustomFood(CustomFood food)

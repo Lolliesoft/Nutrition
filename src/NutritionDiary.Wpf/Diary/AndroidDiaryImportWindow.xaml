@@ -3,14 +3,15 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:NutritionDiary.Wpf"
         x:ClassModifier="internal" Title="CalorieContext — Import Android diary" Style="{StaticResource AppWindow}"
-        Width="870" Height="470" MinWidth="570" MinHeight="375" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+        Width="870" Height="530" MinWidth="570" MinHeight="410" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <StackPanel Margin="0,0,0,12">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="268" Margin="0,0,0,12" AutomationProperties.Name="Diary import summary">
+          <StackPanel>
             <TextBlock x:Name="Heading" Text="Import Android diary" FontSize="24" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1" />
             <TextBlock x:Name="DateRange" Margin="0,4,0,5" />
             <local:LiveStatusText x:Name="Status" TextWrapping="Wrap" />
@@ -44,7 +45,48 @@
                     <Button x:Name="ReviewWeightsButton" Content="Review weight _check-ins…" Click="ReviewWeights_Click" />
                 </WrapPanel>
             </StackPanel>
-        </StackPanel>
+            <StackPanel x:Name="ActivitiesSection" Visibility="Collapsed" Margin="0,8,0,0">
+                <TextBlock x:Name="ActivitiesStatus" TextWrapping="Wrap" />
+                <WrapPanel x:Name="ActivitiesActions">
+                    <CheckBox x:Name="UseActivities" Content="Include activities" VerticalAlignment="Center"
+                              Margin="0,0,8,0" Checked="InclusionChanged" Unchecked="InclusionChanged" />
+                    <Button x:Name="ReviewActivitiesButton" Content="Review _activities…" Click="ReviewActivities_Click" />
+                </WrapPanel>
+            </StackPanel>
+            <StackPanel x:Name="DailyTargetsSection" Visibility="Collapsed" Margin="0,8,0,0">
+                <TextBlock x:Name="DailyTargetsStatus" TextWrapping="Wrap" />
+                <WrapPanel x:Name="DailyTargetsActions">
+                    <CheckBox x:Name="UseDailyTargets" Content="Include daily targets" VerticalAlignment="Center"
+                              Margin="0,0,8,0" Checked="InclusionChanged" Unchecked="InclusionChanged" />
+                    <Button x:Name="ReviewDailyTargetsButton" Content="Review daily _targets…" Click="ReviewDailyTargets_Click" />
+                </WrapPanel>
+            </StackPanel>
+            <StackPanel x:Name="CustomFoodsSection" Visibility="Collapsed" Margin="0,8,0,0">
+                <TextBlock x:Name="CustomFoodsStatus" TextWrapping="Wrap" />
+                <WrapPanel x:Name="CustomFoodsActions">
+                    <CheckBox x:Name="UseCustomFoods" Content="Include custom foods" VerticalAlignment="Center"
+                              Margin="0,0,8,0" Checked="InclusionChanged" Unchecked="InclusionChanged" />
+                    <Button x:Name="ReviewCustomFoodsButton" Content="Review custom _foods…" Click="ReviewCustomFoods_Click" />
+                </WrapPanel>
+            </StackPanel>
+            <StackPanel x:Name="SavedMealsSection" Visibility="Collapsed" Margin="0,8,0,0">
+                <TextBlock x:Name="SavedMealsStatus" TextWrapping="Wrap" />
+                <WrapPanel x:Name="SavedMealsActions">
+                    <CheckBox x:Name="UseSavedMeals" Content="Include saved meals" VerticalAlignment="Center"
+                              Margin="0,0,8,0" Checked="InclusionChanged" Unchecked="InclusionChanged" />
+                    <Button x:Name="ReviewSavedMealsButton" Content="Review saved _meals…" Click="ReviewSavedMeals_Click" />
+                </WrapPanel>
+            </StackPanel>
+            <StackPanel x:Name="MealDraftsSection" Visibility="Collapsed" Margin="0,8,0,0">
+                <TextBlock x:Name="MealDraftsStatus" TextWrapping="Wrap" />
+                <WrapPanel x:Name="MealDraftsActions">
+                    <CheckBox x:Name="UseMealDrafts" Content="Include meal drafts" VerticalAlignment="Center"
+                              Margin="0,0,8,0" Checked="InclusionChanged" Unchecked="InclusionChanged" />
+                    <Button x:Name="ReviewMealDraftsButton" Content="Review meal _drafts…" Click="ReviewMealDrafts_Click" />
+                </WrapPanel>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
         <StackPanel x:Name="UnlockPanel" Grid.Row="1" Visibility="Collapsed" MaxWidth="440" HorizontalAlignment="Left">
             <TextBlock Text="Enter the passphrase you used on Android." TextWrapping="Wrap" Margin="0,0,0,10" />
             <TextBlock x:Name="PassphraseLabel" Text="Passphrase" Margin="0,0,0,4" />

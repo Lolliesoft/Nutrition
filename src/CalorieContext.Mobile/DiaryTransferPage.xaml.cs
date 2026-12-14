@@ -12,6 +12,7 @@ public partial class DiaryTransferPage : ContentPage
     private readonly Action<DateOnly>? selectDay;
     private readonly DateOnly day;
     private readonly AndroidSharedDiaryFolder? sharedFolder;
+    private (DateTime? From, DateTime? Through)? diaryDates;
     private bool busy;
     private bool opening;
 
@@ -28,37 +29,79 @@ public partial class DiaryTransferPage : ContentPage
             Title = sharedFolder is null ? "Encrypted diary transfer" : "Send diary";
             PassphraseFields.IsVisible = true;
             ImportButton.IsVisible = SharedFolderButton.IsVisible = sharedFolder is null;
-            SaveButton.Text = sharedFolder is null ? "Save encrypted diary" : "Send diary";
-            Instructions.Text = sharedFolder is null
-                ? "Choose dates to export food entries, water totals, diary notes, and weight check-ins."
-                : $"Choose dates to send food entries, water totals, diary notes, and weight check-ins to {sharedFolder.Name}.";
+            ContentsField.IsVisible = true;
+            ContentsMode.ItemsSource = DiaryExportContent.Options.ToArray();
+            ContentsMode.SelectedIndex = 0;
             ExportPassphrase.MaxLength = ConfirmPassphrase.MaxLength = EncryptedDiaryFile.MaximumPassphraseLength;
             PassphraseHint.Text = EncryptedDiaryFile.PassphraseHint;
         }
         From.Date = ReportRange.EndingOn(selectedDay, 7).Start.ToDateTime(TimeOnly.MinValue);
         Through.Date = selectedDay.ToDateTime(TimeOnly.MinValue);
-        UpdateDates();
+        ContentsChanged(null, EventArgs.Empty);
     }
 
     private bool Encrypted => selectDay is not null || sharedFolder is not null;
+    private DiaryExportContent ContentToSend => ContentsMode.SelectedItem as DiaryExportContent ?? DiaryExportContent.Options[0];
     private bool IsTopPage => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);
     protected override bool OnBackButtonPressed() => busy || base.OnBackButtonPressed();
 
     private void DateChanged(object? sender, DateChangedEventArgs e) => UpdateDates();
 
+    private void ContentsChanged(object? sender, EventArgs e)
+    {
+        if (DateRangeCard is null || ContentsMode is null || SaveButton is null)
+            return;
+        var selection = ContentToSend;
+        DateRangeCard.IsVisible = selection.HasDateRange;
+        if (selection.IncludeMealDrafts && diaryDates is null)
+        {
+            diaryDates = (From.Date, Through.Date);
+            var range = ReportRange.StartingOn(day, 7);
+            From.Date = range.Start.ToDateTime(TimeOnly.MinValue);
+            Through.Date = range.End.ToDateTime(TimeOnly.MinValue);
+        }
+        else if (!selection.IncludeMealDrafts && diaryDates is { } dates)
+        {
+            (From.Date, Through.Date) = dates;
+            diaryDates = null;
+        }
+        if (Encrypted)
+        {
+            Instructions.Text = selection.IncludeMealDrafts ? "Choose the dates with the drafts you want to send." :
+                sharedFolder is not null ? $"Send to {sharedFolder.Name}." :
+                selection.IncludeSavedMeals ? "Saved meals carry each food’s recorded portion and nutrition." :
+                selection.IncludeCustomFoods ? "This sends the foods saved in Custom Foods." :
+                selection.IncludeDiary ? "The date range applies to diary records." : "Daily targets reflect your current settings.";
+            string contents = selection.IncludeMealDrafts ? "meal drafts" : selection.IncludeSavedMeals ? "saved meals" : selection.IncludeCustomFoods ? "custom foods" :
+                selection.IncludeDiary ? "diary" : "daily targets";
+            SaveButton.Text = sharedFolder is null ? $"Save encrypted {contents}" : $"Send {contents}";
+        }
+        UpdateDates();
+    }
+
     private void UpdateDates()
     {
         if (SaveButton is null || From is null || Through is null || busy)
             return;
-        bool valid = From.Date is DateTime start && Through.Date is DateTime end && start <= end;
+        bool valid = !ContentToSend.HasDateRange || From.Date is DateTime start && Through.Date is DateTime end && start <= end;
         SaveButton.IsEnabled = valid;
         ShowStatus(valid ? null : "Choose an end date on or after the start date.");
     }
 
     private async void SaveClicked(object? sender, EventArgs e)
     {
-        if (busy || opening || From.Date is not DateTime start || Through.Date is not DateTime end || start > end)
+        if (busy || opening)
             return;
+
+        var selection = ContentToSend;
+        DateOnly start = day, end = day;
+        if (selection.HasDateRange)
+        {
+            if (From.Date is not DateTime first || Through.Date is not DateTime last || first > last)
+                return;
+            start = DateOnly.FromDateTime(first);
+            end = DateOnly.FromDateTime(last);
+        }
 
         string? passphrase = null;
         if (Encrypted)
@@ -79,19 +122,26 @@ public partial class DiaryTransferPage : ContentPage
 
         busy = true;
         DateFields.IsEnabled = PassphraseFields.IsEnabled = SaveButton.IsEnabled = ImportButton.IsEnabled = false;
+        ContentsMode.IsEnabled = false;
         SharedFolderButton.IsEnabled = false;
         NavigationPage.SetHasBackButton(this, false);
         Progress.IsVisible = Progress.IsRunning = true;
         ShowStatus("Preparing diary file…");
         try
         {
-            var file = await Task.Run(() => diary.ReadDiaryTransfer(DateOnly.FromDateTime(start), DateOnly.FromDateTime(end),
-                includeDailyDetails: passphrase is not null));
+            var file = await Task.Run(() => diary.ReadDiaryTransfer(start, end, includeDailyDetails: passphrase is not null,
+                includeTargets: passphrase is not null && selection.IncludeTargets, includeDiary: selection.IncludeDiary,
+                includeCustomFoods: passphrase is not null && selection.IncludeCustomFoods,
+                includeSavedMeals: passphrase is not null && selection.IncludeSavedMeals,
+                includeMealDrafts: passphrase is not null && selection.IncludeMealDrafts));
             if (!IsTopPage)
                 return;
             if (!file.HasContents)
             {
-                ShowStatus(Encrypted ? "There are no diary records to send in this date range."
+                ShowStatus(selection.IncludeMealDrafts ? "There are no Meal Planner drafts to send in this date range." :
+                    selection.IncludeSavedMeals ? "There are no saved meals to send." :
+                    selection.IncludeCustomFoods ? "There are no custom foods to send." :
+                    Encrypted ? "There are no diary records to send in this date range."
                     : "There are no food entries in this date range.");
                 return;
             }
@@ -133,6 +183,7 @@ public partial class DiaryTransferPage : ContentPage
         {
             busy = false;
             DateFields.IsEnabled = PassphraseFields.IsEnabled = SaveButton.IsEnabled = ImportButton.IsEnabled = true;
+            ContentsMode.IsEnabled = true;
             SharedFolderButton.IsEnabled = true;
             NavigationPage.SetHasBackButton(this, true);
             Progress.IsRunning = Progress.IsVisible = false;

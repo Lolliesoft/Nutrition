@@ -19,6 +19,27 @@
             <Button x:Name="CheckButton" Content="Check for _updates" Click="Check_Click" />
         </WrapPanel>
         <local:LiveStatusText x:Name="Status" TextWrapping="Wrap" Margin="0,8,0,10" />
+        <ListBox x:Name="Inbox" AutomationProperties.AutomationId="SharedDiaryInbox" AutomationProperties.Name="Pending diary updates"
+                 Visibility="Collapsed" MaxHeight="224" Margin="0,0,0,12" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 HorizontalContentAlignment="Stretch" VirtualizingPanel.VirtualizationMode="Recycling">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Grid Margin="4,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                            <TextBlock Text="{Binding Sender}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding LocalSentTime}" Foreground="{DynamicResource MutedText}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Review…" VerticalAlignment="Center" Click="Review_Click"
+                                AutomationProperties.AutomationId="ReviewSharedDiaryUpdate"
+                                AutomationProperties.Name="{Binding ReviewDescription}" CommandParameter="{Binding}" />
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
         <Border Style="{StaticResource Panel}" Padding="12">
             <Grid>
                 <Grid.RowDefinitions>
