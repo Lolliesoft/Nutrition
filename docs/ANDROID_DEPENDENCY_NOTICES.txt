@@ -32,3 +32,23 @@ https://github.com/dotnet/android-libraries
 
 ZXing.Net and the AndroidX libraries above use the Apache License, Version 2.0.
 See apache-2.0.txt for the license text.
+
+Google ML Kit Text Recognition
+https://developers.google.com/ml-kit/vision/text-recognition/v2/android
+https://developers.google.com/ml-kit/terms
+Nutrition label recognition uses the bundled Latin-script model. ML Kit processes
+photos and recognition results on the device. Google may collect SDK performance
+and usage metrics when a connection is available. See ML Kit Terms & Privacy above.
+The .NET bindings are copyright (c) .NET Foundation Contributors and use the
+MIT License printed above.
+
+USDA FoodData Central
+USDA Agricultural Research Service, FoodData Central. SR Legacy, the Food and Nutrient Database for Dietary Studies 2021–2023, and Foundation Foods (October 2026).
+https://fdc.nal.usda.gov/download-datasets/
+Online USDA Branded results are provided by the USDA Global Branded Food Products Database through FoodData Central.
+https://fdc.nal.usda.gov/api-guide/
+
+Canadian Nutrient File, Health Canada, 2026.
+https://open.canada.ca/data/en/dataset/1b6139bd-ed7e-4043-bc28-ff00e10f3109
+Contains information licensed under the Open Government Licence – Canada.
+https://open.canada.ca/en/open-government-licence-canada/

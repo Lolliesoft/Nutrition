@@ -32,6 +32,7 @@ public partial class DiaryPage : ContentPage
         Progress.ProfileRequested += ProfileClicked;
         Progress.NutrientsRequested += NutrientsClicked;
         Progress.NutritionModeChanged += NutritionModeChanged;
+        Progress.SummaryRequested += SummaryRequested;
         FastingTimer.RunningRequested += FastingRunningRequested;
         ShowDate(mainNavigation.Day, DailyNavigation.Today);
     }
@@ -99,7 +100,7 @@ public partial class DiaryPage : ContentPage
         try
         {
             summary = await Task.Run(() => diary.ReadDailyOverview(selected, today));
-            if (summary.Food.Calories.Logged.EntryCount == 0)
+            if (summary.Food.Calories.Logged.EntryCount == 0 && summary.Projection is null)
                 status = "No foods logged for this day.";
         }
         catch (InvalidDataException error)
@@ -122,15 +123,24 @@ public partial class DiaryPage : ContentPage
     {
         DiaryStatus.Text = status;
         DiaryStatus.IsVisible = status is not null;
-        Progress.Show(summary?.Food);
+        Progress.ShowDashboard(summary);
         if (summary is not null && expandedDay != day)
         {
             expandedDay = day;
             expandedMeals.Clear();
-            var firstMeal = summary.Food.Meals.FirstOrDefault(meal => meal.HasEntries);
+            var firstMeal = summary.Food.Meals.FirstOrDefault(meal => meal.Draft.Count > 0)
+                ?? summary.Food.Meals.FirstOrDefault(meal => meal.HasEntries);
             if (firstMeal is not null)
                 expandedMeals.Add(firstMeal.Name);
             medicationsExpanded = firstMeal is null && summary.Medications.Count > 0;
+        }
+        else if (summary is not null && Meals.ItemsSource is DiaryMealGroup[] previous)
+        {
+            // Reveal a newly planned meal on return, without reopening a meal the user collapsed.
+            var added = summary.Food.Meals.FirstOrDefault(meal => meal.Draft.Count > 0 &&
+                !previous.Any(old => old.Name == meal.Name && old.HasPlan));
+            if (added is not null)
+                expandedMeals.Add(added.Name);
         }
         Meals.ItemsSource = summary?.Food.Meals.Select(meal =>
             new DiaryMealGroup(meal, expandedMeals.Contains(meal.Name), showNutrients)).ToArray();
@@ -154,7 +164,7 @@ public partial class DiaryPage : ContentPage
             WaterMeter.Progress = Math.Clamp((double)waterWithGoal.Millilitres / waterWithGoal.Goal.Value, 0, 1);
         SemanticProperties.SetDescription(WaterButton, summary is null ? "Log water" : $"Log water, {WaterTotal.Text}");
         displayedStreak = summary?.Streak;
-        StreakChip.IsVisible = displayedStreak.HasValue;
+        StreakChip.IsVisible = displayedStreak.HasValue && !TodayButton.IsVisible;
         if (displayedStreak is { } streak)
         {
             StreakSummary.Text = $"{streak.Current:N0}-day streak";
@@ -166,11 +176,117 @@ public partial class DiaryPage : ContentPage
     private void ShowDate(DateOnly selected, DateOnly today)
     {
         day = selected;
-        DateButton.Text = day.ToString("ddd, MMM d, yyyy", CultureInfo.CurrentCulture) + "  ▾";
+        DateButton.Text = (selected == today ? "Today · " + day.ToString("ddd, MMM d", CultureInfo.CurrentCulture)
+            : day.ToString("ddd, MMM d, yyyy", CultureInfo.CurrentCulture)) + "  ▾";
         SemanticProperties.SetDescription(DateButton, $"Choose diary date, {day:D}");
         bool isToday = selected == today;
-        TodayButton.Text = isToday ? "Today" : "Go to today";
-        TodayButton.IsEnabled = !isToday;
+        TodayButton.IsVisible = !isToday;
+        StreakChip.IsVisible = isToday && displayedStreak.HasValue;
+    }
+
+    private void QuickToolsResized(object? sender, EventArgs e)
+    {
+        double width = QuickTools.Width;
+        CheckTool.IsVisible = width >= 337;
+        CopyTool.IsVisible = FastTool.IsVisible = width >= 379;
+        MoreTools.IsVisible = !CopyTool.IsVisible;
+    }
+
+    private async void MoreToolsClicked(object? sender, EventArgs e)
+    {
+        if (opening) return;
+        string[] hidden = CheckTool.IsVisible ? ["Intermittent fasting", "Copy day"] : ["Check-in", "Intermittent fasting", "Copy day"];
+        var choice = await DisplayActionSheetAsync("Diary shortcuts", "Cancel", null, hidden);
+        if (choice == "Check-in") CheckInClicked(sender, e);
+        if (choice == "Intermittent fasting") FastingClicked(sender, e);
+        if (choice == "Copy day") CopyDayClicked(sender, e);
+    }
+
+    private async void DashboardRecipesClicked(object? sender, EventArgs e) =>
+        await OpenDiaryPageAsync(() => new RecipeLibraryPage(diary, catalog, day, null, EntryDestination.Diary));
+
+    private async void DashboardPlanClicked(object? sender, EventArgs e) =>
+        await OpenDiaryPageAsync(() => new MealPlanWeekPage(diary, catalog, day, mainNavigation.SelectDay));
+
+    private async void MovePlannedClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: DiaryMealGroup { HasPlan: true } group })
+            await OpenDiaryPageAsync(() => new MoveMealDraftPage(diary, group.Draft, mainNavigation.SelectDay));
+    }
+
+    private async void EditPlannedClicked(object? sender, EventArgs e)
+    {
+        if (opening || day != displayedDay || sender is not Button { CommandParameter: DiaryMealGroup { HasPlan: true } group })
+            return;
+        opening = true;
+        try
+        {
+            var entry = group.Draft[0];
+            if (group.Draft.Count > 1)
+            {
+                var choices = group.Draft.Select((item, i) => $"{i + 1}. {item.Name} · {item.PortionDescription}").ToArray();
+                int index = Array.IndexOf(choices, await DisplayActionSheetAsync("Edit planned food", "Cancel", null, choices));
+                if (index < 0) return;
+                entry = group.Draft[index];
+            }
+            if (day != entry.Day) return;
+            if (entry.LeftoverId is not string id)
+                await Navigation.PushAsync(new EntryPage(diary, day, original: entry, destination: EntryDestination.Draft));
+            else if (await Task.Run(() => diary.ReadLeftover(id)) is { } batch && Navigation.NavigationStack.LastOrDefault() == this)
+                await Navigation.PushAsync(new LeftoverPage(diary, batch, day, entry.Meal, destination: EntryDestination.Draft,
+                    editing: entry, selectDay: mainNavigation.SelectDay));
+            else
+                await RefreshSelectedDayAsync();
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            await DisplayAlertAsync("Meal plan", "Reopen the day to review this portion.", "OK");
+        }
+        finally { opening = false; }
+    }
+
+    private async void LogPlannedClicked(object? sender, EventArgs e) => await FinishMealAsync(sender, log: true);
+    private async void SkipPlannedClicked(object? sender, EventArgs e) => await FinishMealAsync(sender, log: false);
+
+    private async Task FinishMealAsync(object? sender, bool log)
+    {
+        if (opening || displayedDay != day || sender is not Button { CommandParameter: DiaryMealGroup { HasPlan: true } group })
+            return;
+        var selected = day;
+        opening = true;
+        try
+        {
+            string action = log ? "Log" : "Skip";
+            string note = log ? "Add only these foods to your diary." : "Remove only these foods from the plan. Logged foods stay unchanged.";
+            if (group.Draft.Any(f => f.HasLeftover))
+                note += log ? " This uses the reserved portions and ends undo for those cooks." : " Reserved portions will be released.";
+            if (log)
+                note += await Task.Run(() => diary.ReadReviewedPlan(selected, group.Name).Review.BeforeLogging);
+            if (day != selected || Navigation.NavigationStack.LastOrDefault() != this)
+                return;
+            var foods = string.Join("\n", group.Draft.Select(f => f.Name + (f.HasPortion ? " · " + f.PortionDescription : "")));
+            if (!await DisplayAlertAsync($"{action} {group.Name}?", $"{selected:D}\n{foods}\n\n{note}", action, "Cancel")
+                || day != selected || Navigation.NavigationStack.LastOrDefault() != this)
+                return;
+            await Task.Run(() => diary.FinishPlannedMeal(selected, group.Name, group.Draft, log));
+            if (Navigation.NavigationStack.LastOrDefault() == this)
+                await RefreshSelectedDayAsync();
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException or InvalidOperationException)
+        {
+            await RefreshSelectedDayAsync();
+            await DisplayAlertAsync("Review meal", "No new changes were saved. Review the plan and try again.", "OK");
+        }
+        finally { opening = false; }
+    }
+
+    private async void SummaryRequested(object? sender, EventArgs e)
+    {
+        if (opening || displayedDay != day)
+            return;
+        var choice = await DisplayActionSheetAsync("Dashboard summary", "Cancel", null, "Macros", "Nutrients", "Customize nutrients");
+        if (Navigation.NavigationStack.LastOrDefault() == this)
+            Progress.SelectSummary(choice);
     }
 
     private void NutritionModeChanged(object? sender, bool nutrients)
@@ -392,8 +508,8 @@ public partial class DiaryPage : ContentPage
         try
         {
             var choice = await DisplayActionSheetAsync("Settings", "Close", null, "Themes", "Import Android backup",
-                "Export Android backup", "Restore Windows backup", "Export diary to Windows", "Encrypted diary transfer", "Saved Meals", "Meal planner", "Copy day",
-                "Intermittent fasting", "Diary streak", "Turn on notifications", "Activities");
+                "Export Android backup", "Restore Windows backup", "Export diary to Windows", "Encrypted diary transfer", "Saved Meals", "Meal planner", "Pantry", "Copy day",
+                "Intermittent fasting", "Diary streak", "Turn on notifications", "Activities", "USDA search");
             if (choice == "Diary streak")
             {
                 await ShowStreakAsync(showSummary: false);
@@ -423,10 +539,12 @@ public partial class DiaryPage : ContentPage
                 "Encrypted diary transfer" => new DiaryTransferPage(diary, day, mainNavigation.SelectDay),
                 "Export Android backup" => new BackupExportPage(diary),
                 "Import Android backup" => new BackupRestorePage(diary, mainNavigation.SelectDay),
-                "Meal planner" => new MealPlanPage(diary, catalog, day, mainNavigation.SelectDay),
+                "Meal planner" => new MealPlanWeekPage(diary, catalog, day, mainNavigation.SelectDay),
+                "Pantry" => new PantryPage(diary, catalog, day),
                 "Copy day" => new CopyDayPage(diary, day),
                 "Saved Meals" => new SavedMealsPage(diary, day),
                 "Intermittent fasting" => new FastingPage(diary),
+                "USDA search" => new UsdaApiKeyPage(),
                 _ => null
             };
             if (page is not null)

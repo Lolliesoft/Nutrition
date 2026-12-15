@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.PantryRecipesPage" Title="Pantry recipes"
+             HideSoftInputOnTapped="True">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="New recipe" AutomationId="NewPantryRecipe" Clicked="NewRecipeClicked" />
+    </ContentPage.ToolbarItems>
+    <ContentPage.Resources>
+        <Style x:Key="Filter" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Padding" Value="3,2" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid RowDefinitions="Auto,Auto,*" Padding="16,10,16,12" RowSpacing="9">
+        <VerticalStackLayout x:Name="Options" Spacing="8" IsVisible="False">
+            <Border StrokeShape="RoundRectangle 14" Padding="5,0"
+                    BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}">
+                <SearchBar x:Name="Query" Placeholder="Find a recipe or ingredient" BackgroundColor="Transparent"
+                           AutomationId="SearchPantryRecipes" TextChanged="SearchChanged" />
+            </Border>
+            <Border StrokeThickness="0" BackgroundColor="{DynamicResource AccentSurface}"
+                    StrokeShape="RoundRectangle 14" Padding="3">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+                    <Button x:Name="Single" Text="1 serving" AutomationId="MatchOneServing"
+                            Style="{StaticResource Filter}" Clicked="PortionClicked" />
+                    <Button x:Name="Batch" Text="Full batch" AutomationId="MatchFullBatch" Grid.Column="1"
+                            Style="{StaticResource Filter}" Clicked="PortionClicked" />
+                </Grid>
+            </Border>
+            <Grid x:Name="PlanOptions" ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="False">
+                <VerticalStackLayout Spacing="1" VerticalOptions="Center">
+                    <Label x:Name="PlanDate" Style="{StaticResource Caption}" />
+                    <Label x:Name="PlanBalance" AutomationId="PantryPlanBalance" FontSize="14" FontAttributes="Bold" />
+                </VerticalStackLayout>
+                <Button x:Name="Fits" Text="Fits calories" Grid.Column="1" Style="{StaticResource Filter}" Padding="10,2"
+                        AutomationId="MatchPlanCalories" Clicked="FitsClicked" />
+            </Grid>
+            <Grid ColumnDefinitions="0.82*,1.06*,1.12*" ColumnSpacing="4">
+                <Button x:Name="All" Text="All" AutomationId="AllMatches"
+                        Style="{StaticResource Filter}" Clicked="FilterClicked" />
+                <Button x:Name="Ready" Text="Ready" Grid.Column="1" AutomationId="ReadyMatches"
+                        Style="{StaticResource Filter}" Clicked="FilterClicked" />
+                <Button x:Name="Almost" Text="1 short" Grid.Column="2" AutomationId="AlmostMatches"
+                        Style="{StaticResource Filter}" Clicked="FilterClicked" />
+            </Grid>
+        </VerticalStackLayout>
+        <Label x:Name="Status" Grid.Row="1" Text="Checking your pantry…" AutomationId="PantryMatchesStatus"
+               Margin="3,0" Style="{StaticResource Caption}" />
+        <CollectionView x:Name="Results" Grid.Row="2" SelectionMode="Single"
+                        AutomationId="PantryRecipeResults" SelectionChanged="Selected">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:PantryRecipeMatch">
+                    <Border Margin="0,0,0,9" Padding="14,12" StrokeShape="RoundRectangle 16"
+                            BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}">
+                        <VerticalStackLayout Spacing="7">
+                            <Grid ColumnDefinitions="*,Auto,14" ColumnSpacing="8">
+                                <Label Text="{Binding Recipe.Name}" FontAttributes="Bold" FontSize="18" VerticalOptions="Center"
+                                       AutomationId="PantryRecipeName" />
+                                <Border Grid.Column="1" BackgroundColor="{DynamicResource AccentSurface}" VerticalOptions="Center"
+                                        Padding="9,5" StrokeThickness="0" StrokeShape="RoundRectangle 10">
+                                    <Label Text="{Binding Status}" TextColor="{DynamicResource Accent}" FontAttributes="Bold"
+                                           FontSize="14" AutomationId="PantryRecipeStatus">
+                                        <Label.Triggers>
+                                            <DataTrigger TargetType="Label" Binding="{Binding Ready}" Value="True">
+                                                <Setter Property="TextColor" Value="{DynamicResource WaterAccent}" />
+                                            </DataTrigger>
+                                        </Label.Triggers>
+                                    </Label>
+                                </Border>
+                                <Label Text="›" Grid.Column="2" FontSize="23" TextColor="{DynamicResource Accent}"
+                                       VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <Label Text="{Binding Count}" Style="{StaticResource Caption}" />
+                                <Label Grid.Column="1" Text="{Binding Portions}" Style="{StaticResource Caption}" />
+                            </Grid>
+                            <ProgressBar Progress="{Binding Coverage}" HeightRequest="6" ProgressColor="{DynamicResource WaterAccent}"
+                                         BackgroundColor="{DynamicResource ProgressTrack}" />
+                            <Label Text="{Binding Hint}" FontSize="14" MaxLines="2" LineBreakMode="TailTruncation"
+                                   AutomationId="PantryRecipeHint" />
+                            <Label Text="{Binding PortionNutrition}" IsVisible="{Binding HasPreview}" FontSize="14"
+                                   TextColor="{DynamicResource Accent}" FontAttributes="Bold" AutomationId="PantryRecipeNutrition" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

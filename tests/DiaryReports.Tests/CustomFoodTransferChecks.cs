@@ -14,6 +14,9 @@ internal static partial class AndroidDiaryTransferChecks
         var food = new CustomFood(Guid.NewGuid().ToString("N"), "Homemade soup", "100 g", new(140, 7, 22, 3)
         {
             Details = new NutritionDetails(null, null, null, 125, 4, null, null, null, null, null, 210, null, 18)
+            {
+                ServingMeasurements = new(100, 2)
+            }
         });
         phone.SaveCustomFood(food, editing: false, entry: food.ForDiary(day, "Dinner", 1));
         phone.SetFoodFavorite(FoodFavorite.ForCustom(food.Id), true);
@@ -52,6 +55,16 @@ internal static partial class AndroidDiaryTransferChecks
         Equal(0L, (long)Scalar(windows, "SELECT count(*) FROM entries;"), "The library import does not log a Windows meal");
 
         long localId = (long)Scalar(windows, "SELECT id FROM custom_foods WHERE name='Homemade soup';");
+        Execute(windows, "UPDATE custom_foods SET sodium=200 WHERE name='Homemade soup';");
+        using (var sameServing = WindowsBackup.FromDiaryTransfer(WindowsExport()))
+        {
+            var choices = Choices(phone.PreviewImport(sameServing).CustomFoodChanges);
+            Equal(1, phone.Import(sameServing, useTargets: false, sections: WindowsImportSections.CustomFoods,
+                customFoodChoices: choices).CustomFoods.Updated, "Android accepts the revised nutrients for the same serving");
+            Equal(food.PerServing.Details.ServingMeasurements,
+                phone.ReadCustomFoods().Single().PerServing.Details.ServingMeasurements,
+                "Updating nutrients for the same serving keeps Android's reviewed measurements");
+        }
         Execute(windows, """
             UPDATE custom_foods SET unit='75 g', sodium=265.5 WHERE name='Homemade soup';
             INSERT INTO custom_foods(name,unit,calories,sodium) VALUES('Unknown calories', '1 bowl', NULL, 30);
@@ -65,7 +78,7 @@ internal static partial class AndroidDiaryTransferChecks
         using var fromWindows = WindowsBackup.FromDiaryTransfer(windowsFile.Unlock(DiaryTransferSource.Windows, passphrase));
         var preview = phone.PreviewImport(fromWindows, windowsFile.Fingerprint).CustomFoodChanges;
         Check(preview.Single(change => change.Incoming.Id == first.Id) is
-            { Kind: CustomFoodChangeKind.Update, Local.Serving: "100 g", Local.Nutrition.Sodium: 125 },
+            { Kind: CustomFoodChangeKind.Update, Local.Serving: "100 g", Local.Nutrition.Sodium: 200 },
             "Android compares the current and incoming serving and sodium under the same identity");
         var result = phone.Import(fromWindows, useTargets: false, sections: WindowsImportSections.CustomFoods,
             sharedFileFingerprint: windowsFile.Fingerprint, customFoodChoices: Choices(preview));
@@ -73,6 +86,9 @@ internal static partial class AndroidDiaryTransferChecks
         var updated = phone.ReadCustomFoods().Single(item => item.Id == food.Id);
         Check(updated.Serving == "75 g" && updated.PerServing.Details.Sodium == 265.5 && phone.ReadFoodFavorites().Contains(FoodFavorite.ForCustom(food.Id)),
             "The updated Android food keeps its identity, favorite, and exact sodium amount");
+        Check(updated.PerServing.Details.ServingMeasurements is null &&
+            phone.ReadDay(day).Single().Nutrition.Details.ServingMeasurements == food.PerServing.Details.ServingMeasurements,
+            "A new serving drops the old conversion in the library and keeps it on the logged portion");
         var logged = updated.ForDiary(day, "Lunch", 2);
         Check(logged is { Serving: "75 g", Quantity: 2, Nutrition.Details.Sodium: 531 } &&
             phone.ReadDay(day).Single().Nutrition.Details.Sodium == 125,

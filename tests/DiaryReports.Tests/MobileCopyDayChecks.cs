@@ -22,7 +22,7 @@ internal static class MobileCopyDayChecks
             diary.Save(alreadyLogged);
             diary.Save(source);
             diary.Save(label.ForDiary(previous, "Afternoon snack", 1.5));
-            diary.Save(recipe.ForDiary(previous, "Dinner", recipe.BatchNutrition, 2, RecipePortionUnit.Servings));
+            diary.Save(recipe.ForDiary(previous, "Dinner", recipe.BatchNutrition, 2, PortionUnit.Servings));
             diary.Save(source with { Name = "Draft source food" }, EntryDestination.Draft);
             diary.SaveWater(new WaterEntry(0, previous, 300, 480));
             diary.SaveWater(new WaterEntry(0, day, 250, 500));

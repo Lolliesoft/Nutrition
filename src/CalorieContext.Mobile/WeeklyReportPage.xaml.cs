@@ -16,6 +16,10 @@ public partial class WeeklyReportPage : ContentPage
         FoodSummary.Text = report.FoodSummary;
         CoverageNote.Text = WeeklyReport.CoverageDescription;
         BindableLayout.SetItemsSource(NutritionRows, report.Nutrients);
+        TargetSummary.Text = report.TargetSummary;
+        TargetSummary.IsVisible = report.TargetSummary is not null;
+        ComparisonNote.Text = report.ComparisonSummary;
+        BindableLayout.SetItemsSource(ChangeRows, report.Changes);
         WaterSummary.Text = report.WaterSummary;
         BindableLayout.SetItemsSource(WaterRows, report.Water);
         WeightSummary.Text = report.WeightSummary;

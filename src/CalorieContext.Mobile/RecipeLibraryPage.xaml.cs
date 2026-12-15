@@ -70,6 +70,15 @@ public partial class RecipeLibraryPage : ContentPage
     private async void NewRecipeClicked(object? sender, EventArgs e) =>
         await OpenAsync(() => new RecipeEditorPage(diary, catalog));
 
+    private async void LeftoversClicked(object? sender, EventArgs e) =>
+        await OpenAsync(() => new LeftoversPage(diary, day, meal, destination));
+
+    private async void IdeasClicked(object? sender, EventArgs e) =>
+        await OpenAsync(() => new KitchenPage(diary, catalog, day, dates: false));
+
+    private async void PantryClicked(object? sender, EventArgs e) =>
+        await OpenAsync(() => new PantryRecipesPage(diary, catalog, day, meal, destination));
+
     private async Task OpenAsync(Func<ContentPage> page)
     {
         if (opening)

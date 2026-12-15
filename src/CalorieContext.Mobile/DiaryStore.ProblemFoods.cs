@@ -31,7 +31,7 @@ internal sealed record ProblemFood(string Key, string Name)
         string value = key[(separator + 1)..];
         return key[..separator] switch
         {
-            "Usda" => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int id) && id > 0,
+            "Usda" or "UsdaBranded" => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int id) && id > 0,
             "Custom" or "Recipe" => Guid.TryParseExact(value, "N", out _),
             "MyLabels" or "OpenFoodFacts" => GlobalTradeItemNumber.Normalize(value) == value,
             "Manual" => value.Length is > 0 and <= MaxNameLength && !string.IsNullOrWhiteSpace(value),

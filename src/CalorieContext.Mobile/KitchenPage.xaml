@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.KitchenPage" Title="Pantry &amp; meals" SafeAreaEdges="All">
+    <Grid RowDefinitions="Auto,*" RowSpacing="10" Padding="14,8,14,10">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+            <Button Text="Use soon" x:Name="Dates" AutomationId="KitchenDates" Clicked="ModeClicked" />
+            <Button Grid.Column="1" Text="Meal ideas" x:Name="Ideas" AutomationId="KitchenIdeas" Clicked="ModeClicked"/>
+        </Grid>
+        <CollectionView Grid.Row="1" x:Name="Rows" SelectionMode="Single" SelectionChanged="OpenSelected">
+            <CollectionView.Header>
+                <VerticalStackLayout Spacing="8" Margin="0,0,0,10">
+                    <Border Padding="13" StrokeShape="RoundRectangle 15" StrokeThickness="0" BackgroundColor="{DynamicResource AccentSurface}">
+                        <VerticalStackLayout Spacing="4">
+                            <Label x:Name="Heading" FontAttributes="Bold" FontSize="18" TextColor="{DynamicResource Accent}"/>
+                            <Label x:Name="ContextLabel" FontSize="14" AutomationId="KitchenContext"/>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Button x:Name="Reminder" Style="{StaticResource SecondaryButton}" AutomationId="PantryReminders"
+                            Clicked="ReminderClicked" FontSize="14"/>
+                    <Grid x:Name="Filters" ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="2">
+                        <CheckBox x:Name="Ready" AutomationId="IdeasReady" CheckedChanged="FilterChanged"/>
+                        <Label Grid.Column="1" Text="Ready now" VerticalOptions="Center" FontSize="14"/>
+                        <CheckBox Grid.Column="2" x:Name="Fits" AutomationId="IdeasFit" CheckedChanged="FilterChanged"/>
+                        <Label Grid.Column="3" Text="Fits calories" VerticalOptions="Center" FontSize="14"/>
+                    </Grid>
+                    <Label x:Name="Status" Style="{StaticResource Caption}" AutomationId="KitchenStatus"/>
+                </VerticalStackLayout>
+            </CollectionView.Header>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:KitchenRow">
+                    <Border StrokeShape="RoundRectangle 16" Padding="13,11" Stroke="{DynamicResource CardStroke}"
+                            BackgroundColor="{DynamicResource CardSurface}" Margin="0,0,0,8">
+                        <Grid ColumnDefinitions="*,20" ColumnSpacing="5">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="{Binding Badge}" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold"/>
+                                <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="17"/>
+                                <Label Text="{Binding Detail}" FontSize="14"/>
+                                <Label Text="{Binding Note}" IsVisible="{Binding HasNote}" Style="{StaticResource Caption}" FontSize="13"/>
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1" Text="›" VerticalOptions="Center" FontSize="23" TextColor="{DynamicResource Accent}"/>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

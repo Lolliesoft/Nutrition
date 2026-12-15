@@ -16,12 +16,18 @@ internal sealed partial class DiaryStore
         var marked = ReadProblemFoods(command).Select(item => item.Key).ToHashSet(StringComparer.Ordinal);
         var markedEntries = marked.Count == 0 ? entries : entries.Select(entry =>
             ProblemFood.KeyFor(entry) is string key && marked.Contains(key) ? entry with { IsProblemFood = true } : entry).ToArray();
-        var food = DiaryDaySummary.Create(markedEntries, DiaryTargets.Read(db, transaction), ReadDiaryNutrients(db, transaction));
+        var targets = DiaryTargets.Read(db, transaction);
+        var extras = ReadDiaryNutrients(db, transaction);
+        var drafts = ReadDay(db, day, transaction, EntryDestination.Draft);
+        var food = DiaryDaySummary.Create(markedEntries, targets, extras, drafts);
         var streak = ReadStreakVisibility(db, transaction)
             ? ReadStreak(db, transaction, today) : (DiaryStreak?)null;
         var fasting = day == today ? ReadFastingPlan(db, transaction) : null;
         return new DailyOverview(food, ReadWaterDay(db, transaction, day), streak, fasting,
-            ReadDiaryNote(db, transaction, day), ReadMedicationLogs(db, transaction, day));
+            ReadDiaryNote(db, transaction, day), ReadMedicationLogs(db, transaction, day))
+        {
+            Projection = drafts.Count == 0 ? null : DiaryDaySummary.Create([..entries, ..drafts], targets, extras)
+        };
     }
 
     internal HealthOverview ReadHealthOverview(DateOnly day)

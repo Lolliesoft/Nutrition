@@ -201,7 +201,13 @@ internal sealed partial class DiaryStore
                 Details = windows.Nutrition.Details with
                 {
                     ProductSource = details.ProductSource, CustomFoodId = details.CustomFoodId, RecipeId = details.RecipeId,
-                    CatalogCategory = details.CatalogCategory, CatalogDrink = details.CatalogDrink, Ingredients = details.Ingredients
+                    CatalogSource = details.CatalogSource, CatalogCategory = details.CatalogCategory,
+                    CatalogDrink = details.CatalogDrink, Ingredients = details.Ingredients,
+                    VitaminC = samePortion ? details.VitaminC : null,
+                    VitaminB12 = samePortion ? details.VitaminB12 : null,
+                    TotalFolate = samePortion ? details.TotalFolate : null,
+                    Copper = samePortion ? details.Copper : null,
+                    Manganese = samePortion ? details.Manganese : null
                 }
             }
         };

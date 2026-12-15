@@ -52,6 +52,7 @@ internal static class MobileRecipeChecks
                 && oldRestored.ReadRecipes().Count == 0 && oldRestored.ReadDay(Day).Single().Name == priorFood.Name,
                 "Version nine backups restore onto the recipe schema.");
             Console.WriteLine("Android recipes passed for yield, logged portions, missing nutrients, atomic edits, migration, and backup restore.");
+            CheckMeasuredIngredients(folder.FullName);
         }
         finally
         {
@@ -64,13 +65,18 @@ internal static class MobileRecipeChecks
     {
         var oats = new RecipeIngredient("Oats", 100, null, 173904, new Nutrition(380, 12, 60, 7)
         {
-            Details = default(NutritionDetails) with { Sodium = 2, AddedSugars = 0, Fiber = 10, Zinc = 3 }
+            Details = default(NutritionDetails) with
+            {
+                Sodium = 2, AddedSugars = 0, Fiber = 10, Zinc = 3,
+                VitaminC = 0, VitaminB12 = 0, TotalFolate = 10, Copper = 0.25, Manganese = 1
+            }
         });
         var berries = new RecipeIngredient("Mixed berries", 2, "50 g cup", null, new Nutrition(120, 2, 30, 0)
         {
             Details = default(NutritionDetails) with
             {
                 Sodium = 0, AddedSugars = 0, Fiber = 5,
+                VitaminC = 20, VitaminB12 = 0, TotalFolate = 6, Manganese = 0.5,
                 ProductSource = new ProductProvenance(ProductSource.MyLabels, "036000291452")
             }
         });
@@ -83,10 +89,13 @@ internal static class MobileRecipeChecks
         Require(batch.Calories == 500 && batch.Carbs == 90 && batch.Details.Fiber == 15
             && batch.Details.Zinc is null && batch.Details.AddedSugars == 0,
             "All reported values sum, missing amounts remain unknown, and reported zero is preserved.");
+        Require(batch.Details is { VitaminC: 20, VitaminB12: 0, TotalFolate: 16, Copper: null, Manganese: 1.5 },
+            "The new micronutrients participate in recipe totals with the same coverage rules.");
 
-        var weighed = saved.ForDiary(Day, "Lunch", batch, 150, RecipePortionUnit.Grams);
-        var halfServing = saved.ForDiary(Day, "Snacks", batch, 0.5, RecipePortionUnit.Servings);
-        Require(weighed.Grams == 150 && weighed.Nutrition.Calories == 187.5 && weighed.Nutrition.Details.Fiber == 5.625
+        var weighed = saved.ForDiary(Day, "Lunch", batch, 150, PortionUnit.Grams);
+        var halfServing = saved.ForDiary(Day, "Snacks", batch, 0.5, PortionUnit.Servings);
+        Require(weighed.Grams == 150 && weighed.Nutrition.Calories == 187.5 &&
+            weighed.Nutrition.Details is { Fiber: 5.625, VitaminC: 7.5, VitaminB12: 0, TotalFolate: 6, Copper: null, Manganese: 0.5625 }
             && halfServing.Quantity == 0.5 && halfServing.Nutrition.Calories == 62.5 && halfServing.Nutrition.Details.Zinc is null,
             "Gram and fractional-serving logs scale a batch and its nutrients.");
         diary.Save(weighed);
@@ -95,7 +104,7 @@ internal static class MobileRecipeChecks
         Require(priorLogs.All(entry => entry.SourceName == "Recipe" && entry.Nutrition.Details.RecipeId == saved.Id)
             && priorLogs[1].PortionDescription == Recipe.DescribeServings(.5), "Diary snapshots keep the recipe identity and unit.");
 
-        var edited = recipe with { Name = "Oat bake", CookedGrams = null, Servings = 2, Ingredients = [oats.Resize(50), berries] };
+        var edited = recipe with { Name = "Oat bake", CookedGrams = null, Servings = 2, Ingredients = [oats.ForPortion(50, PortionUnit.Grams)!, berries] };
         RunSql(path, """
             CREATE TRIGGER fail_recipe_item BEFORE INSERT ON recipe_ingredients
             WHEN NEW.position = 1 BEGIN SELECT RAISE(ABORT, 'Recipe test failure'); END;
@@ -116,6 +125,110 @@ internal static class MobileRecipeChecks
             "A recipe can use serving-based yield alone and recomputes totals after an ingredient change.");
         Require(priorLogs.SequenceEqual(diary.ReadDay(Day).Skip(1)), "Recipe edits preserve earlier diary entries.");
         return revised;
+    }
+
+    private static void CheckMeasuredIngredients(string directory)
+    {
+        var diary = new DiaryStore(Path.Combine(directory, "measured-recipes.sqlite"));
+        var oats = new RecipeIngredient("Quick oats", 1, "1/2 cup", null, new Nutrition(150, 5, 27, 3)
+        {
+            Details = default(NutritionDetails) with
+            {
+                ServingMeasurements = new(40, null), Fiber = 4, VitaminB12 = 0
+            }
+        });
+        var beanLabel = new SavedProduct("00036000291452", "Canned beans", "1/2 cup", new Nutrition(120, 7, 20, 1)
+        {
+            Details = default(NutritionDetails) with
+            {
+                ServingMeasurements = new(null, 2.5), Fiber = 6, VitaminB12 = 0, Sodium = 55
+            }
+        });
+        Require(diary.SaveProduct(beanLabel, editing: false), "The packaged ingredient has a saved barcode label.");
+        var beans = diary.ReadBarcodeProducts("036000291452").Single().ForRecipe();
+        Require(beans.Nutrition.Details.ProductSource == beanLabel.Provenance && beans.Serving == beanLabel.Serving,
+            "Selecting a barcode as an ingredient carries its saved serving and provenance.");
+
+        var byWeight = oats.ForPortion(60, PortionUnit.Grams)!;
+        var wholePackage = beans.ForPortion(beans.Measurements.PackageCount!.Value, PortionUnit.Servings)!;
+        Require(byWeight is { Unit: PortionUnit.Grams, Amount: 60, Serving: "1/2 cup", Portion: "60 g", Nutrition.Calories: 225 }
+            && byWeight.ForPortion(1.5, PortionUnit.Servings)?.Nutrition == byWeight.Nutrition,
+            "A 60 g ingredient and 1.5 servings carry the same nutrients with their original label basis.");
+        Require(wholePackage is { Unit: PortionUnit.Servings, Amount: 2.5, Nutrition.Calories: 300 }
+            && beans.ForPortion(80, PortionUnit.Grams) is null && oats.ForPortion(0, PortionUnit.Grams) is null
+            && oats.ForPortion(double.PositiveInfinity, PortionUnit.Servings) is null,
+            "A fractional package can be used without a weight, and conversions reject unsupported or invalid portions.");
+
+        var recipe = new Recipe(Guid.NewGuid().ToString("N"), "Measured oats and beans", 2, null, [byWeight, wholePackage]);
+        diary.SaveRecipe(recipe, editing: false);
+        var batch = recipe.BatchNutrition;
+        Require(batch is { Calories: 525, Details: { Fiber: 21, VitaminB12: 0, Sodium: null } }
+            && recipe.ForPortion(batch, 1, PortionUnit.Servings).Calories == 262.5,
+            "The measured ingredients update the batch and per-serving nutrition.");
+
+        using var archive = new MemoryStream();
+        diary.ExportBackup(archive, directory, DateTimeOffset.UtcNow);
+        archive.Position = 0;
+        using var backup = DiaryStore.PrepareAndroidBackup(archive, directory);
+        var restored = new DiaryStore(Path.Combine(directory, "measured-recipes-restored.sqlite"));
+        restored.RestoreAndroidBackup(backup, directory, saveRecovery: null);
+        var saved = restored.ReadRecipes().Single();
+        Require(saved.Ingredients.SequenceEqual(recipe.Ingredients) && saved.BatchNutrition == batch,
+            "Android backup and restore preserve the ingredient units, serving references, and nutrition snapshots.");
+
+        var resized = saved.Ingredients[0].ForPortion(1, PortionUnit.Servings)!;
+        Require(resized is { Nutrition.Calories: 150, Unit: PortionUnit.Servings } && resized.Measurements.Weight == 40,
+            "A restored gram ingredient can still be edited in servings.");
+        restored.SaveRecipe(saved with { Ingredients = [resized, saved.Ingredients[1]] }, editing: true);
+        Require(restored.ReadRecipes().Single().Ingredients[0] == resized,
+            "Changing a saved gram ingredient to servings replaces the stored unit and preserves its serving basis.");
+        Console.WriteLine("Measured recipe ingredients passed for gram conversions, whole packages, preview totals, and Android backup restore.");
+        CheckScaledRecipe(directory, oats.ForPortion(200, PortionUnit.Grams)!, wholePackage);
+    }
+
+    private static void CheckScaledRecipe(string directory, RecipeIngredient weighed, RecipeIngredient packaged)
+    {
+        var source = new Recipe(Guid.NewGuid().ToString("N"), "Meal prep batch", 4, 520, [weighed, packaged]);
+        var scaled = source.ScaleToServings(6)!;
+        Require(scaled is { Servings: 6, CookedGrams: 780, GramsPerServing: 130 }
+            && scaled.Ingredients[0] is { Amount: 300, Unit: PortionUnit.Grams, Nutrition.Calories: 1125 }
+            && scaled.Ingredients[1] is { Amount: 3.75, Unit: PortionUnit.Servings, Nutrition.Calories: 450 },
+            "A four-to-six serving scale adjusts the batch weight and amounts in each ingredient's recorded unit.");
+        Require(scaled.Ingredients[0].Measurements == weighed.Measurements && scaled.Ingredients[0].Serving == weighed.Serving
+            && scaled.Ingredients[1].Nutrition.Details.ProductSource == packaged.Nutrition.Details.ProductSource
+            && scaled.Ingredients[1].Measurements == packaged.Measurements,
+            "Scaled ingredients retain their serving basis, package size, and barcode.");
+        Require(scaled.BatchNutrition is { Calories: 1575, Details: { Fiber: 52.5, VitaminB12: 0, Sodium: null } }
+            && scaled.ForPortion(scaled.BatchNutrition, 1, PortionUnit.Servings).Calories == 262.5,
+            "The scaled batch keeps known zeros and missing values and has the same per-serving nutrition.");
+        var partial = (source with { CookedGrams = null }).ScaleToServings(1.5)!;
+        Require(partial.CookedGrams is null && partial.Ingredients[0].Amount == 75 && partial.Ingredients[1].Amount == 0.9375,
+            "Fractional serving targets retain precise quantities and an unavailable cooked weight.");
+        var extreme = weighed with { Nutrition = weighed.Nutrition with { Details = weighed.Nutrition.Details with { Fiber = double.MaxValue } } };
+        Require(source.ScaleToServings(0) is null && source.ScaleToServings(double.NaN) is null
+            && source.ScaleToServings(double.MaxValue) is null
+            && (source with { Ingredients = [extreme] }).ScaleToServings(8) is null,
+            "An invalid yield or overflowing nutrition is rejected before editing or saving a recipe.");
+
+        var diary = new DiaryStore(Path.Combine(directory, "scaled-recipes.sqlite"));
+        diary.SaveRecipe(source, editing: false);
+        var copy = scaled with { Id = Guid.NewGuid().ToString("N"), Name = "Meal prep batch (scaled)" };
+        diary.SaveRecipe(copy, editing: false);
+        using var archive = new MemoryStream();
+        diary.ExportBackup(archive, directory, DateTimeOffset.UtcNow);
+        archive.Position = 0;
+        using var backup = DiaryStore.PrepareAndroidBackup(archive, directory);
+        var restored = new DiaryStore(Path.Combine(directory, "scaled-recipes-restored.sqlite"));
+        restored.RestoreAndroidBackup(backup, directory, saveRecovery: null);
+        var recipes = restored.ReadRecipes();
+        var restoredSource = recipes.Single(item => item.Id == source.Id);
+        var restoredCopy = recipes.Single(item => item.Id == copy.Id);
+        Require(recipes.Count == 2 && restoredSource is { Servings: 4, CookedGrams: 520 }
+            && restoredSource.Ingredients.SequenceEqual(source.Ingredients)
+            && restoredCopy is { Servings: 6, CookedGrams: 780 }
+            && restoredCopy.Ingredients.SequenceEqual(copy.Ingredients) && restoredCopy.BatchNutrition == copy.BatchNutrition,
+            "Android backup and restore preserve the scaled copy and the separate original.");
+        Console.WriteLine("Android recipe scaling passed for mixed portions, fractional yields, batch nutrition, and backup restore.");
     }
 
     private static void RunSql(string path, string statement)

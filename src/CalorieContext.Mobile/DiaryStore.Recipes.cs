@@ -66,8 +66,18 @@ internal sealed partial class DiaryStore
                 recipes.Add(new(id, rows.GetString(1), rows.GetDouble(2), Amount(rows, 3), ingredients));
             }
             if (!rows.IsDBNull(4))
-                ingredients!.Add(new(rows.GetString(4), rows.GetDouble(5), rows.IsDBNull(6) ? null : rows.GetString(6),
-                    rows.IsDBNull(7) ? null : rows.GetInt32(7), ReadNutrition(rows, 8, 12)));
+            {
+                string? serving = rows.IsDBNull(6) ? null : rows.GetString(6);
+                var nutrition = ReadNutrition(rows, 8, 12);
+                ingredients!.Add(new(rows.GetString(4), rows.GetDouble(5), serving ?? nutrition.Details.RecipeIngredientServing,
+                    rows.IsDBNull(7) ? null : rows.GetInt32(7), nutrition with
+                    {
+                        Details = nutrition.Details with { RecipeIngredientServing = null }
+                    })
+                {
+                    Unit = serving is null ? PortionUnit.Grams : PortionUnit.Servings
+                });
+            }
         }
         if (recipes.Any(recipe => !recipe.IsValid))
             throw new InvalidDataException("A saved recipe contains unreadable data.");
@@ -112,9 +122,12 @@ internal sealed partial class DiaryStore
             ingredient.Parameters.AddWithValue("$position", position);
             ingredient.Parameters.AddWithValue("$name", item.Name);
             ingredient.Parameters.AddWithValue("$amount", item.Amount);
-            ingredient.Parameters.AddWithValue("$serving", (object?)item.Serving ?? DBNull.Value);
+            ingredient.Parameters.AddWithValue("$serving", item.UsesGrams ? DBNull.Value : (object?)item.Serving ?? DBNull.Value);
             ingredient.Parameters.AddWithValue("$food", (object?)item.FoodId ?? DBNull.Value);
-            BindNutrition(ingredient, item.Nutrition);
+            // A null serving column has always marked a gram amount. Keep the label basis in the snapshot.
+            BindNutrition(ingredient, item.UsesGrams && item.Serving is string reference
+                ? item.Nutrition with { Details = item.Nutrition.Details with { RecipeIngredientServing = reference } }
+                : item.Nutrition);
             ingredient.ExecuteNonQuery();
         }
         transaction.Commit();

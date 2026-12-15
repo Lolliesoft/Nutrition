@@ -26,7 +26,10 @@ internal static class MobileOpenFoodFactsChecks
                     "energy-kj":{"value":418.4,"unit":"kJ"}, "proteins":{"value":3000,"unit":"mg"},
                     "fat":{"value":0,"unit":"g"}, "sodium":{"value":0.12,"unit":"g"},
                     "zinc":{"value":2000,"unit":"µg"}, "magnesium":{"value":50,"unit":"mg"},
-                    "selenium":{"value":4.5,"unit":"µg"}, "sugars":{"value":1,"unit":"g","modifier":"<"}
+                    "selenium":{"value":4.5,"unit":"µg"}, "sugars":{"value":1,"unit":"g","modifier":"<"},
+                    "vitamin-c":{"value":0.02,"unit":"g"}, "vitamin-b12":{"value":0,"unit":"µg"},
+                    "folates":{"value":80,"unit":"µg"}, "vitamin-b9":{"value":140,"unit":"µg"},
+                    "copper":{"value":0.5,"unit":"mg"}, "manganese":{"value":1.25,"unit":"mg"}
                   }}
                 ]}
               }
@@ -49,6 +52,7 @@ internal static class MobileOpenFoodFactsChecks
                 HasCanadianManufacturing: true,
                 Nutrition: { Calories: > 99.99 and < 100.01, Protein: 3, Carbs: null, Fat: 0,
                     Details: { Sodium: 120, Zinc: 2, Magnesium: 50, Selenium: 4.5, TotalSugars: null,
+                        VitaminC: 20, VitaminB12: 0, TotalFolate: 80, Copper: 0.5, Manganese: 1.25,
                         Ingredients: "Wheat flour. Contains milk." } }
             }, "The matched product keeps its English ingredients, uses one declared serving, and preserves missing and zero amounts.");
 

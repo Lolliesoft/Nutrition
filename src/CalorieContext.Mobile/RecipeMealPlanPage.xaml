@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.RecipeMealPlanPage" Title="Plan meals">
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView x:Name="MealScroll">
+            <VerticalStackLayout Padding="20,14,20,16" Spacing="12">
+                <VerticalStackLayout Spacing="4">
+                    <Label x:Name="RecipeName" FontSize="23" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                    <Label x:Name="Assignment" AutomationId="RecipePlanAssignment" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="PortionRows" Spacing="10" />
+                <Button x:Name="AddMealButton" Text="+ Add meal" AutomationId="AddRecipePlanMeal"
+                        Style="{StaticResource SecondaryButton}" Clicked="AddMealClicked" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="1" Spacing="6" Padding="20,8,20,12"
+                             BackgroundColor="{DynamicResource CardSurface}">
+            <Label x:Name="Status" AutomationId="RecipePlanStatus" Style="{StaticResource Caption}" IsVisible="False" />
+            <Button x:Name="SaveButton" Text="Save to Meal Planner" AutomationId="SaveRecipePlan" Clicked="SaveClicked" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

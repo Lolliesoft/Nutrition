@@ -21,7 +21,7 @@ public sealed class HealthReminderReceiver : BroadcastReceiver
 
         async Task FinishAsync()
         {
-            try { await Task.WhenAll(HealthReminders.RefreshAsync(), FastingReminders.RefreshAsync()).ConfigureAwait(false); }
+            try { await Task.WhenAll(HealthReminders.RefreshAsync(), FastingReminders.RefreshAsync(), PantryReminders.RefreshAsync()).ConfigureAwait(false); }
             finally { pending?.Finish(); }
         }
     }

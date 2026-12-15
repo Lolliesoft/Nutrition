@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.NutritionDetailsEditor">
+    <VerticalStackLayout Spacing="10">
+        <Grid>
+            <Button x:Name="ToggleButton" Text="More nutrients" AutomationId="ToggleMoreNutrients"
+                    SemanticProperties.Description="Expand more nutrients" Clicked="ToggleClicked"
+                    Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"
+                    Padding="28,0" />
+            <local:GlyphView x:Name="Chevron" Symbol="ChevronDown" Tint="{DynamicResource Accent}"
+                             WidthRequest="20" HeightRequest="20" Margin="0,0,12,0"
+                             HorizontalOptions="End" VerticalOptions="Center" />
+        </Grid>
+        <VerticalStackLayout x:Name="Fields" Spacing="10" IsVisible="False">
+            <Label Text="Amounts are per serving. Leave unavailable amounts blank." Style="{StaticResource Caption}" />
+            <Grid x:Name="MainFields" ColumnDefinitions="*,*" ColumnSpacing="14" RowSpacing="8" />
+            <Label Text="Vitamins and minerals" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+            <Grid x:Name="VitaminFields" ColumnDefinitions="*,*" ColumnSpacing="14" RowSpacing="8" />
+        </VerticalStackLayout>
+    </VerticalStackLayout>
+</ContentView>

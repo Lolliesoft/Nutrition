@@ -26,7 +26,10 @@ internal readonly record struct DiaryStreak(int Current, int Longest)
 }
 
 internal sealed record DailyOverview(DiaryDaySummary Food, WaterDay Water, DiaryStreak? Streak, FastingPlan? Fasting,
-    string? Note, IReadOnlyList<MedicationLog> Medications);
+    string? Note, IReadOnlyList<MedicationLog> Medications)
+{
+    internal DiaryDaySummary? Projection { get; init; }
+}
 
 internal sealed record HealthOverview(int FoodCount, HealthAdvisorSettings Advisor, IReadOnlyList<HealthHistoryDay> History,
     IReadOnlyList<(NutrientGoal Goal, LoggedNutrient Logged)> Nutrients);

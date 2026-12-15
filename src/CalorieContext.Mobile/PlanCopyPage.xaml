@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.PlanCopyPage" Title="Review copy">
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView x:Name="PreviewScroll">
+            <VerticalStackLayout Padding="16,14" Spacing="10">
+                <Label x:Name="Heading" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                <Button x:Name="Destination" AutomationId="CopyDestination" Clicked="DateClicked" LineBreakMode="WordWrap"
+                        Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" />
+                <Border StrokeShape="RoundRectangle 16" Stroke="{DynamicResource CardStroke}"
+                        BackgroundColor="{DynamicResource CardSurface}" Padding="8,4,12,10">
+                    <VerticalStackLayout>
+                        <Grid ColumnDefinitions="46,*">
+                            <CheckBox x:Name="UpdateList" Color="{DynamicResource Accent}" AutomationId="UpdatePlanShopping"
+                                      SemanticProperties.Description="Update shopping list" CheckedChanged="ShoppingChanged" />
+                            <Label Grid.Column="1" Text="Update shopping list" VerticalOptions="Center" FontAttributes="Bold">
+                                <Label.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="ShoppingTapped" />
+                                </Label.GestureRecognizers>
+                            </Label>
+                        </Grid>
+                        <Label x:Name="ListSummary" Style="{StaticResource Caption}" Margin="10,0,0,0"
+                               AutomationId="CopyListSummary" />
+                        <Button x:Name="ChangesButton" AutomationId="ReviewListChanges" IsVisible="False" FontSize="14"
+                                Style="{StaticResource SecondaryButton}" Clicked="ChangesClicked" />
+                        <Label x:Name="ListChanges" Margin="10,0,0,0" FontSize="14" IsVisible="False" />
+                    </VerticalStackLayout>
+                </Border>
+                <Label Text="Projected daily totals" FontAttributes="Bold" FontSize="18" SemanticProperties.HeadingLevel="Level2" />
+                <Label Text="Includes logged foods, existing drafts and new portions. Exact matches in the same meal are skipped."
+                       Style="{StaticResource Caption}" />
+                <VerticalStackLayout x:Name="Days" Spacing="12">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="local:PlanCopyDay">
+                            <Border StrokeShape="RoundRectangle 16" Stroke="{DynamicResource CardStroke}"
+                                    BackgroundColor="{DynamicResource CardSurface}">
+                                <VerticalStackLayout>
+                                    <Label Text="{Binding Date}" FontSize="16" FontAttributes="Bold" Padding="12,10"
+                                           TextColor="{DynamicResource Accent}" BackgroundColor="{DynamicResource AccentSurface}" />
+                                    <Label Text="{Binding Foods}" Padding="12,10" FontSize="15" AutomationId="CopyDayFoods" />
+                                    <BoxView HeightRequest="1" Color="{DynamicResource CardStroke}" Margin="12,0" />
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Totals}" Spacing="5" Padding="12">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="local:PlanImpact">
+                                                <Grid ColumnDefinitions="0.78*,1.08*,1.42*" ColumnSpacing="4">
+                                                    <Label Text="{Binding Name}" Style="{StaticResource Caption}" />
+                                                    <Label Grid.Column="1" Text="{Binding Amount}" FontSize="14"
+                                                           HorizontalTextAlignment="End" AutomationId="CopyDayTotal" />
+                                                    <Label Grid.Column="2" Text="{Binding Balance}" FontSize="14"
+                                                           TextColor="{DynamicResource Accent}" FontAttributes="Bold"
+                                                           HorizontalTextAlignment="End" AutomationId="CopyDayBalance" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="1" BackgroundColor="{DynamicResource CardSurface}" Spacing="8" Padding="16,10,16,12">
+            <Label x:Name="Summary" Style="{StaticResource Caption}" AutomationId="CopyPlanSummary" />
+            <Button x:Name="Apply" AutomationId="ApplyPlanCopy" Clicked="ApplyClicked" Text="Add to drafts" IsEnabled="False" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

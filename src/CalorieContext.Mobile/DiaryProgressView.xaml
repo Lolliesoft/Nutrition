@@ -16,16 +16,30 @@
             <Setter Property="CornerRadius" Value="2.5" />
         </Style>
     </ContentView.Resources>
-    <Border Padding="16,14" StrokeShape="RoundRectangle 20"
+    <Border Padding="12,10" StrokeShape="RoundRectangle 20"
             Stroke="{DynamicResource CardStroke}"
             BackgroundColor="{DynamicResource CardSurface}">
-        <VerticalStackLayout Spacing="14">
+        <VerticalStackLayout Spacing="7">
+            <Grid x:Name="DayModes" ColumnDefinitions="*,*,44" ColumnSpacing="5" IsVisible="False">
+                <Button x:Name="ConsumedButton" Text="Consumed" AutomationId="DashboardConsumed" FontSize="13" MinimumWidthRequest="0"
+                        MinimumHeightRequest="44" Padding="2,0" Clicked="ConsumedClicked" />
+                <Button Grid.Column="1" x:Name="ProjectedButton" Text="Projected" AutomationId="DashboardProjected" FontSize="13"
+                        MinimumWidthRequest="0" MinimumHeightRequest="44" Padding="2,0" Clicked="ProjectedClicked" />
+                <Grid Grid.Column="2">
+                    <Button AutomationId="DashboardNutrientOptions" Style="{StaticResource SecondaryButton}" Padding="0"
+                            MinimumWidthRequest="0" MinimumHeightRequest="44" BackgroundColor="{DynamicResource AccentSurface}"
+                            SemanticProperties.Description="Macros and nutrients" Clicked="ChooseSummaryClicked" />
+                    <local:GlyphView Symbol="Customize" Tint="{DynamicResource Accent}" WidthRequest="20" HeightRequest="20"
+                                     HorizontalOptions="Center" VerticalOptions="Center"/>
+                </Grid>
+            </Grid>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                 <VerticalStackLayout VerticalOptions="Center" Spacing="3">
                     <Label x:Name="CaloriesCaption" Text="Calories logged" Style="{StaticResource Caption}" />
                     <Label x:Name="CaloriesTotal" Text="—" FontSize="30" FontAttributes="Bold" AutomationId="CaloriesTotal" />
                     <Label x:Name="CaloriesTarget" Style="{StaticResource Caption}" IsVisible="False" />
                     <Label x:Name="CaloriesCoverage" Style="{StaticResource MetricNote}" AutomationId="CaloriesCoverage" IsVisible="False" />
+                    <Label x:Name="PlanNote" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource Accent}" IsVisible="False" />
                 </VerticalStackLayout>
                 <Grid x:Name="CalorieRing" Grid.Column="1" WidthRequest="104" HeightRequest="104" IsVisible="False">
                     <GraphicsView x:Name="RingCanvas" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />

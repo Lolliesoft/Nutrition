@@ -6,14 +6,12 @@ public partial class ProductReviewPage : ContentPage
 {
     private readonly DiaryStore diary;
     private readonly SavedProduct product;
-    private readonly Action onChanged;
     private bool busy;
 
-    internal ProductReviewPage(DiaryStore diary, SavedProduct product, bool needsSave, Action onChanged)
+    internal ProductReviewPage(DiaryStore diary, SavedProduct product, bool needsSave)
     {
         this.diary = diary;
         this.product = product;
-        this.onChanged = onChanged;
         InitializeComponent();
         Title = needsSave ? "Review product" : "Saved product";
         ProductName.Text = product.Name;
@@ -38,7 +36,7 @@ public partial class ProductReviewPage : ContentPage
     private async void RemoveClicked(object? sender, EventArgs e)
     {
         if (!busy && await DisplayAlertAsync("Remove from Foods?", product.Name, "Remove", "Cancel"))
-            await UpdateAsync(() => diary.DeleteProduct(product.Barcode, ProductSource.OpenFoodFacts));
+            await UpdateAsync(() => diary.DeleteProduct(product.Key, ProductSource.OpenFoodFacts));
     }
 
     private async Task UpdateAsync(Action update)
@@ -51,10 +49,7 @@ public partial class ProductReviewPage : ContentPage
         {
             await Task.Run(update);
             if (ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
-            {
                 await Navigation.PopAsync();
-                onChanged();
-            }
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
@@ -67,7 +62,7 @@ public partial class ProductReviewPage : ContentPage
         }
     }
 
-    private async void SourceClicked(object? sender, EventArgs e) => await OpenLinkAsync(OpenFoodFactsClient.SourceUri(product.Barcode));
+    private async void SourceClicked(object? sender, EventArgs e) => await OpenLinkAsync(OpenFoodFactsClient.SourceUri(product.Key));
 
     private async void LicenseClicked(object? sender, EventArgs e) =>
         await OpenLinkAsync(new Uri("https://opendatacommons.org/licenses/odbl/1-0/"));

@@ -30,11 +30,20 @@ internal sealed partial class DiaryStore(string databasePath)
     private const long CustomFoodTransferSchemaVersion = 24;
     private const long SavedMealTransferSchemaVersion = 25;
     private const long MealDraftTransferSchemaVersion = 26;
-    private const long SchemaVersion = MealDraftTransferSchemaVersion;
+    private const long BrandedProductSchemaVersion = 27;
+    private const long ShoppingListSchemaVersion = 28;
+    private const long ShoppingEditsSchemaVersion = 29;
+    private const long PantrySchemaVersion = 30;
+    private const long PlanTemplateSchemaVersion = 31;
+    private const long PantryCookSchemaVersion = 32;
+    private const long LeftoverSchemaVersion = 33;
+    private const long LeftoverPlanSchemaVersion = 34;
+    private const long SchemaVersion = LeftoverPlanSchemaVersion;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
     private const string EntryColumns = "id, day, meal, " + FoodColumns;
+    private const string DraftColumns = EntryColumns + ", leftover_id";
     private readonly string connectionString = new SqliteConnectionStringBuilder
     {
         DataSource = databasePath,
@@ -88,7 +97,9 @@ internal sealed partial class DiaryStore(string databasePath)
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: true);
         end = DiaryWeek.ClampEnd(end);
-        var entries = ReadDiaryRange(db, transaction, DiaryWeek.FirstDay(end), end);
+        var first = DiaryWeek.FirstDay(end);
+        var entries = ReadDiaryRange(db, transaction,
+            first.DayNumber >= DiaryWeek.DaysInWeek ? first.AddDays(-DiaryWeek.DaysInWeek) : first, end);
         var week = BuildWeek(db, transaction, end, entries);
         return WeeklyReport.Create(week, entries, ReadDiaryNutrients(db, transaction), ReadBodySettings(db, transaction));
     }
@@ -108,16 +119,16 @@ internal sealed partial class DiaryStore(string databasePath)
     }
 
     private static IReadOnlyList<DiaryEntry> ReadDiaryRange(SqliteConnection db, SqliteTransaction transaction,
-        DateOnly first, DateOnly last)
+        DateOnly first, DateOnly last, EntryDestination destination = EntryDestination.Diary)
     {
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = $"""
-            SELECT {EntryColumns}
-            FROM entries WHERE day BETWEEN $first AND $last ORDER BY day, id;
+            SELECT {(destination == EntryDestination.Draft ? DraftColumns : EntryColumns)}
+            FROM {EntryTable(destination)} WHERE day BETWEEN $first AND $last ORDER BY day, id;
             """;
         BindDateRange(command, first, last);
-        return ReadEntries(command);
+        return ReadEntries(command, destination);
     }
 
     internal IReadOnlySet<DateOnly> ReadLoggedDays(DateOnly month) => ReadEntryDays(month, EntryDestination.Diary);
@@ -154,11 +165,11 @@ internal sealed partial class DiaryStore(string databasePath)
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = $"""
-            SELECT {EntryColumns}
+            SELECT {(destination == EntryDestination.Draft ? DraftColumns : EntryColumns)}
             FROM {EntryTable(destination)} WHERE day = $day ORDER BY id;
             """;
         command.Parameters.AddWithValue("$day", DayKey(day));
-        return ReadEntries(command);
+        return ReadEntries(command, destination);
     }
 
     internal IReadOnlyList<DiaryEntry> ReadRecentFoods()
@@ -169,7 +180,9 @@ internal sealed partial class DiaryStore(string databasePath)
         command.CommandText = $"""
             WITH uses AS (
                 SELECT id, day, ROW_NUMBER() OVER (
-                    PARTITION BY food_id, (CASE WHEN food_id IS NULL THEN TRIM(name) END) COLLATE recent_food_name
+                    PARTITION BY food_id,
+                        (CASE WHEN food_id IS NULL THEN TRIM(name) END) COLLATE recent_food_name,
+                        CASE WHEN json_valid(nutrition_details) THEN json_extract(nutrition_details, '$.ProductSource.FdcId') END
                     ORDER BY day DESC, id DESC
                 ) AS occurrence
                 FROM entries
@@ -185,12 +198,16 @@ internal sealed partial class DiaryStore(string databasePath)
         return ReadEntries(command);
     }
 
-    private static IReadOnlyList<DiaryEntry> ReadEntries(SqliteCommand command)
+    private static IReadOnlyList<DiaryEntry> ReadEntries(SqliteCommand command, EntryDestination destination = EntryDestination.Diary)
     {
         using var reader = command.ExecuteReader();
         var entries = new List<DiaryEntry>();
         while (reader.Read())
-            entries.Add(ReadEntry(reader));
+        {
+            var entry = ReadEntry(reader);
+            entries.Add(destination == EntryDestination.Draft && !reader.IsDBNull(13)
+                ? entry with { LeftoverId = reader.GetString(13) } : entry);
+        }
         return entries;
     }
 
@@ -204,6 +221,8 @@ internal sealed partial class DiaryStore(string databasePath)
 
     internal void Save(DiaryEntry entry, EntryDestination destination = EntryDestination.Diary)
     {
+        if (entry.HasLeftover)
+            throw new InvalidOperationException("Edit this portion through Leftovers in the meal planner.");
         using var db = Open();
         Save(db, null, entry, destination);
     }
@@ -755,6 +774,17 @@ internal sealed partial class DiaryStore(string databasePath)
         command.Parameters.Clear();
         if (entry.Id != 0)
             command.Parameters.AddWithValue("$id", entry.Id);
+        BindDatedFood(command, entry);
+        if (windowsOrigin is not null || transferId.HasValue)
+        {
+            command.Parameters.AddWithValue("$origin", (object?)windowsOrigin ?? DBNull.Value);
+            command.Parameters.AddWithValue("$transfer", (object?)transferId?.ToString("N") ?? DBNull.Value);
+        }
+        command.ExecuteNonQuery();
+    }
+
+    private static void BindDatedFood(SqliteCommand command, DiaryEntry entry)
+    {
         command.Parameters.AddWithValue("$day", DayKey(entry.Day));
         command.Parameters.AddWithValue("$meal", entry.Meal);
         command.Parameters.AddWithValue("$name", entry.Name);
@@ -762,13 +792,7 @@ internal sealed partial class DiaryStore(string databasePath)
         command.Parameters.AddWithValue("$food", (object?)entry.FoodId ?? DBNull.Value);
         command.Parameters.AddWithValue("$serving", (object?)entry.Serving ?? DBNull.Value);
         command.Parameters.AddWithValue("$quantity", (object?)entry.Quantity ?? DBNull.Value);
-        if (windowsOrigin is not null || transferId.HasValue)
-        {
-            command.Parameters.AddWithValue("$origin", (object?)windowsOrigin ?? DBNull.Value);
-            command.Parameters.AddWithValue("$transfer", (object?)transferId?.ToString("N") ?? DBNull.Value);
-        }
         BindNutrition(command, entry.Nutrition);
-        command.ExecuteNonQuery();
     }
 
     private static void BindNutrition(SqliteCommand command, Nutrition nutrition)
@@ -925,6 +949,26 @@ internal sealed partial class DiaryStore(string databasePath)
             SavedMealSyncStorage.EnsureSchema(command);
         if (version < MealDraftTransferSchemaVersion)
             MealDraftSyncStorage.EnsureSchema(command);
+        if (version < BrandedProductSchemaVersion)
+        {
+            CreateBrandedProductTable(command);
+            if (version >= FoodLibrarySchemaVersion)
+                UpgradeFavoriteFoodSources(command);
+        }
+        if (version < ShoppingListSchemaVersion)
+            CreateShoppingListTable(command);
+        else if (version < ShoppingEditsSchemaVersion)
+            UpgradeShoppingListTable(command);
+        if (version < PantrySchemaVersion)
+            CreatePantryTable(command);
+        if (version < PlanTemplateSchemaVersion)
+            CreatePlanTemplateTables(command);
+        if (version < PantryCookSchemaVersion)
+            CreatePantryCookTable(command);
+        if (version < LeftoverSchemaVersion)
+            CreateLeftoverTable(command);
+        if (version < LeftoverPlanSchemaVersion)
+            UpgradeLeftoverPlans(command);
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();

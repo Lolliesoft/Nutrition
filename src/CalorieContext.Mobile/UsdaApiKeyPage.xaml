@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.UsdaApiKeyPage"
+             Title="USDA search">
+    <ScrollView>
+        <VerticalStackLayout Padding="20,16" Spacing="14">
+            <Label Text="FoodData Central API key" FontSize="24" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+            <Label Text="Save a USDA API key on this device to search branded foods online." Style="{StaticResource Caption}" />
+            <Button Text="Get a USDA API key" Clicked="SignupClicked" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" />
+            <VerticalStackLayout Spacing="4">
+                <Label Text="API key" Style="{StaticResource Caption}" />
+                <Entry x:Name="KeyInput" AutomationId="UsdaApiKey" Placeholder="Paste your API key" IsPassword="True"
+                       IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" ReturnType="Done" Completed="SaveClicked"
+                       SemanticProperties.Description="FoodData Central API key" />
+            </VerticalStackLayout>
+            <Button x:Name="SaveKey" Text="Save key" AutomationId="SaveUsdaKey" Clicked="SaveClicked" />
+            <Button x:Name="RemoveKey" Text="Remove key" Clicked="RemoveClicked" IsVisible="False" Style="{StaticResource SecondaryButton}" />
+            <Label x:Name="KeyStatus" AutomationId="UsdaKeyStatus" Style="{StaticResource Caption}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

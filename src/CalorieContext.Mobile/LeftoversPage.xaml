@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.LeftoversPage" Title="Leftovers" HideSoftInputOnTapped="True">
+    <Grid Padding="16,10,16,12" RowDefinitions="Auto,*,Auto" RowSpacing="10">
+        <VerticalStackLayout Spacing="8">
+            <Border StrokeThickness="0" StrokeShape="RoundRectangle 16" BackgroundColor="{DynamicResource AccentSurface}" Padding="14,12">
+                <VerticalStackLayout Spacing="4">
+                    <Label x:Name="Heading" Text="Prepared meals" FontAttributes="Bold" FontSize="19"
+                           TextColor="{DynamicResource Accent}" SemanticProperties.HeadingLevel="Level1" />
+                    <Label x:Name="Summary" Text="Loading batches…" AutomationId="LeftoverSummary" FontSize="15" />
+                </VerticalStackLayout>
+            </Border>
+            <Border StrokeShape="RoundRectangle 14" Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                <SearchBar x:Name="Search" Placeholder="Find a batch" BackgroundColor="Transparent"
+                           TextChanged="SearchChanged" AutomationId="SearchLeftovers" />
+            </Border>
+        </VerticalStackLayout>
+        <CollectionView Grid.Row="1" x:Name="Items" SelectionMode="Single" SelectionChanged="ItemSelected"
+                        AutomationId="LeftoverList">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:LeftoverRow">
+                    <Border BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}"
+                            Padding="14,12" StrokeShape="RoundRectangle 16" Margin="0,0,0,10">
+                        <VerticalStackLayout Spacing="5">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="{Binding Name}" AutomationId="LeftoverName" FontSize="18" FontAttributes="Bold" />
+                                <Label Text="›" Grid.Column="1" FontSize="20" TextColor="{DynamicResource Accent}" />
+                            </Grid>
+                            <Label Text="{Binding Quantity}" FontAttributes="Bold" TextColor="{DynamicResource Accent}"
+                                   AutomationId="LeftoverRemaining" />
+                            <Label Text="{Binding Planned}" IsVisible="{Binding HasPlans}" AutomationId="LeftoverReserved"
+                                   FontSize="14" FontAttributes="Bold" />
+                            <Label Text="{Binding Storage}" Style="{StaticResource Caption}" IsVisible="{Binding HasStorage}" />
+                            <Label Text="{Binding DateLabel}" IsVisible="{Binding HasDate}" TextColor="{DynamicResource Accent}"
+                                   FontSize="14" FontAttributes="Bold" />
+                            <Label Text="{Binding Energy}" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <Label Grid.Row="1" x:Name="Empty" Padding="12" IsVisible="False" Style="{StaticResource Caption}"
+               HorizontalTextAlignment="Center" VerticalOptions="Center" />
+        <Button Grid.Row="2" x:Name="Add" Text="+ Add batch" AutomationId="AddLeftoverBatch" Clicked="AddClicked" />
+    </Grid>
+</ContentPage>

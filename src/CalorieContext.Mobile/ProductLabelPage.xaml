@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.ProductLabelPage"
              Title="Package label">
     <ContentPage.Resources>
@@ -19,11 +20,13 @@
                     <Entry x:Name="NameInput" AutomationId="ProductNameInput" SemanticProperties.Description="Product name"
                            MaxLength="120" MinimumHeightRequest="48" />
                 </VerticalStackLayout>
+                <local:NutritionLabelScanView x:Name="LabelScan" />
                 <VerticalStackLayout Spacing="4">
                     <Label Text="Serving size on the label" Style="{StaticResource Caption}" />
                     <Entry x:Name="ServingInput" AutomationId="ProductServingInput" SemanticProperties.Description="Serving size on the label"
                            Placeholder="e.g. 1 bar (40 g)" MaxLength="80" MinimumHeightRequest="48" />
                 </VerticalStackLayout>
+                <local:ServingMeasurementsEditor x:Name="ServingMeasurementsFields" />
                 <VerticalStackLayout Spacing="4" Margin="0,4,0,0">
                     <Label Text="Nutrition per serving" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                     <Label Text="Enter calories and any other amounts listed on the label." Style="{StaticResource Caption}" />
@@ -60,34 +63,7 @@
                                SemanticProperties.Description="Saturated fat per serving in grams, optional" />
                     </VerticalStackLayout>
                 </Grid>
-                <Label Text="Minerals from the package (optional)" FontSize="16" FontAttributes="Bold" />
-                <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="9" RowSpacing="8">
-                    <VerticalStackLayout Spacing="2">
-                        <Label Text="Potassium (mg)" Style="{StaticResource Caption}" />
-                        <Entry x:Name="Potassium" Style="{StaticResource AmountField}" AutomationId="ProductPotassiumInput"
-                               SemanticProperties.Description="Potassium per serving in milligrams, optional" />
-                    </VerticalStackLayout>
-                    <VerticalStackLayout Grid.Column="1" Spacing="2">
-                        <Label Text="Phosphorus (mg)" Style="{StaticResource Caption}" />
-                        <Entry x:Name="Phosphorus" Style="{StaticResource AmountField}" AutomationId="ProductPhosphorusInput"
-                               SemanticProperties.Description="Phosphorus per serving in milligrams, optional" />
-                    </VerticalStackLayout>
-                    <VerticalStackLayout Grid.Column="2" Spacing="2">
-                        <Label Text="Magnesium (mg)" Style="{StaticResource Caption}" />
-                        <Entry x:Name="Magnesium" Style="{StaticResource AmountField}" AutomationId="ProductMagnesiumInput"
-                               SemanticProperties.Description="Magnesium per serving in milligrams, optional" />
-                    </VerticalStackLayout>
-                    <VerticalStackLayout Grid.Row="1" Spacing="2">
-                        <Label Text="Zinc (mg)" Style="{StaticResource Caption}" />
-                        <Entry x:Name="Zinc" Style="{StaticResource AmountField}" AutomationId="ProductZincInput"
-                               SemanticProperties.Description="Zinc per serving in milligrams, optional" />
-                    </VerticalStackLayout>
-                    <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="2">
-                        <Label Text="Selenium (mcg)" Style="{StaticResource Caption}" />
-                        <Entry x:Name="Selenium" Style="{StaticResource AmountField}" AutomationId="ProductSeleniumInput"
-                               SemanticProperties.Description="Selenium per serving in micrograms, optional" />
-                    </VerticalStackLayout>
-                </Grid>
+                <local:NutritionDetailsEditor x:Name="ExtraNutrition" />
                 <VerticalStackLayout Spacing="4" Margin="0,4,0,0">
                     <Label Text="Package ingredients (optional)" FontSize="16" FontAttributes="Bold" />
                     <Label Text="Copy the English ingredient list and any Contains or May contain statements from this package."

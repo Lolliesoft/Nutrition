@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.ReusePlanPage" Title="Reuse plan">
+    <ContentPage.Resources>
+        <Style x:Key="ChoiceButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="MinimumWidthRequest" Value="0" />
+            <Setter Property="Padding" Value="4,2" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+        <Grid ColumnDefinitions="*,*,1.45*" ColumnSpacing="4" Margin="16,10,16,0">
+            <Button x:Name="Week" Text="Week" AutomationId="ReuseWeekMode" Style="{StaticResource ChoiceButton}" Clicked="ModeClicked" />
+            <Button x:Name="Day" Text="Day" Grid.Column="1" AutomationId="ReuseDayMode" Style="{StaticResource ChoiceButton}" Clicked="ModeClicked" />
+            <Button x:Name="Templates" Text="Templates" Grid.Column="2" AutomationId="ReuseTemplates" Style="{StaticResource ChoiceButton}" Clicked="ModeClicked" />
+        </Grid>
+        <ScrollView x:Name="ChoicesScroll" Grid.Row="1">
+            <VerticalStackLayout Padding="16,4,16,14" Spacing="10">
+                <VerticalStackLayout x:Name="SourceCard" Spacing="7">
+                    <Label x:Name="SourceCaption" FontSize="18" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                    <Button x:Name="SourceDate" AutomationId="ReuseSourceDate" Style="{StaticResource ChoiceButton}" LineBreakMode="WordWrap"
+                            BackgroundColor="{DynamicResource AccentSurface}" Clicked="DateClicked" />
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                        <Button x:Name="Drafts" Text="Drafts" AutomationId="ReuseDrafts" Style="{StaticResource ChoiceButton}" Clicked="OriginClicked" />
+                        <Button x:Name="Logged" Text="Logged" AutomationId="ReuseLogged" Grid.Column="1" Style="{StaticResource ChoiceButton}" Clicked="OriginClicked" />
+                        <Button x:Name="Both" Text="Both" AutomationId="ReuseBoth" Grid.Column="2" Style="{StaticResource ChoiceButton}" Clicked="OriginClicked" />
+                    </Grid>
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="TemplateCard" Spacing="6" IsVisible="False">
+                    <Label Text="Saved templates" FontSize="18" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                    <Picker x:Name="TemplatePicker" Title="Choose a template" AutomationId="PlanTemplatePicker"
+                            SelectedIndexChanged="TemplateChanged" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <Label x:Name="TemplateInfo" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                        <Button Grid.Column="1" x:Name="DeleteTemplate" AutomationId="DeletePlanTemplate" Text="Delete"
+                                Style="{StaticResource ChoiceButton}" Padding="8,0" Clicked="DeleteClicked" />
+                    </Grid>
+                </VerticalStackLayout>
+                <Label x:Name="Status" Style="{StaticResource Caption}" AutomationId="ReuseStatus" />
+                <Grid x:Name="SelectionBar" ColumnDefinitions="*,Auto" IsVisible="False">
+                    <Label Text="Choose meals" FontAttributes="Bold" FontSize="18" VerticalOptions="Center"
+                           SemanticProperties.HeadingLevel="Level2" />
+                    <Button x:Name="ToggleAll" Grid.Column="1" Style="{StaticResource ChoiceButton}" Padding="8,0"
+                            AutomationId="ToggleAllMeals" Clicked="ToggleAllClicked" />
+                </Grid>
+                <VerticalStackLayout x:Name="Groups" Spacing="12">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="local:PlanChoiceDay">
+                            <Border Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 15"
+                                    BackgroundColor="{DynamicResource CardSurface}">
+                                <VerticalStackLayout>
+                                    <Grid Padding="12,0,8,0" ColumnDefinitions="*,Auto" BackgroundColor="{DynamicResource AccentSurface}">
+                                        <Label Text="{Binding Date}" VerticalOptions="Center" FontAttributes="Bold" FontSize="15" />
+                                        <Button Grid.Column="1" Style="{StaticResource ChoiceButton}" Text="{Binding ToggleText}"
+                                                AutomationId="TogglePlanDay" CommandParameter="{Binding .}" Clicked="ToggleDayClicked" />
+                                    </Grid>
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Meals}" Spacing="4" Padding="4,4,12,8">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="local:PlanMealChoice">
+                                                <Grid ColumnDefinitions="46,*" ColumnSpacing="2" Padding="0,3">
+                                                    <CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" Color="{DynamicResource Accent}"
+                                                              AutomationId="SelectPlanMeal" SemanticProperties.Description="{Binding Description}" />
+                                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                        <VerticalStackLayout.GestureRecognizers>
+                                                            <TapGestureRecognizer Tapped="MealTapped" CommandParameter="{Binding .}" />
+                                                        </VerticalStackLayout.GestureRecognizers>
+                                                        <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="15" />
+                                                        <Label Text="{Binding Foods}" Style="{StaticResource Caption}" />
+                                                    </VerticalStackLayout>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="2" Padding="16,8,16,12" Spacing="7" BackgroundColor="{DynamicResource CardSurface}">
+            <Label x:Name="SelectedSummary" Style="{StaticResource Caption}" AutomationId="SelectedPlanFoods" />
+            <Grid x:Name="Actions" ColumnDefinitions="*,*" ColumnSpacing="7">
+                <Button x:Name="SaveTemplate" Text="Save template" AutomationId="SavePlanTemplate" Clicked="SaveClicked"
+                        Style="{StaticResource ChoiceButton}" BackgroundColor="{DynamicResource AccentSurface}" />
+                <Button x:Name="Review" Grid.Column="1" Text="Review copy" Clicked="ReviewClicked"
+                        AutomationId="ReviewPlanCopy" FontSize="15" Padding="5,2" />
+            </Grid>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

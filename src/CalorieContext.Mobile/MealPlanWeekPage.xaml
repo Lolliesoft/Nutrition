@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.MealPlanWeekPage"
+             Title="Meal planner">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Shopping list" AutomationId="OpenShoppingList" Order="Primary" Clicked="ShoppingListClicked" />
+    </ContentPage.ToolbarItems>
+    <ContentPage.Resources>
+        <Style x:Key="WeekArrow" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontSize" Value="26" />
+        </Style>
+        <Style x:Key="WeekMetric" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Padding" Value="2,0" />
+            <Setter Property="MinimumWidthRequest" Value="0" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid Padding="16,10,16,12" RowDefinitions="Auto,*" RowSpacing="8">
+        <VerticalStackLayout Spacing="4">
+            <Grid ColumnDefinitions="48,*,48" ColumnSpacing="4">
+                <Button x:Name="PreviousWeek" Text="‹" Style="{StaticResource WeekArrow}" AutomationId="PreviousPlanWeek"
+                        SemanticProperties.Description="Previous week" Clicked="PreviousWeekClicked" />
+                <Button x:Name="RangeButton" Grid.Column="1" AutomationId="PlanWeekRange" FontSize="15" Padding="4,0" LineBreakMode="WordWrap"
+                        Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"
+                        Clicked="CalendarClicked" />
+                <Button x:Name="NextWeek" Grid.Column="2" Text="›" Style="{StaticResource WeekArrow}" AutomationId="NextPlanWeek"
+                        SemanticProperties.Description="Next week" Clicked="NextWeekClicked" />
+            </Grid>
+            <Grid ColumnDefinitions="1.25*,1.15*,1*,0.78*" ColumnSpacing="3" x:Name="Metrics">
+                <Button x:Name="Calories" Text="Calories" AutomationId="WeekCalories" Style="{StaticResource WeekMetric}"
+                        Clicked="MetricClicked" />
+                <Button x:Name="Protein" Grid.Column="1" Text="Protein" AutomationId="WeekProtein" Style="{StaticResource WeekMetric}"
+                        Clicked="MetricClicked" />
+                <Button x:Name="Carbs" Grid.Column="2" Text="Carbs" AutomationId="WeekCarbs" Style="{StaticResource WeekMetric}"
+                        Clicked="MetricClicked" />
+                <Button x:Name="Fat" Grid.Column="3" Text="Fat" AutomationId="WeekFat" Style="{StaticResource WeekMetric}"
+                        Clicked="MetricClicked" />
+            </Grid>
+            <Label x:Name="Status" Style="{StaticResource Caption}" IsVisible="False" />
+        </VerticalStackLayout>
+        <CollectionView x:Name="WeekDays" Grid.Row="1" SelectionMode="Single" SelectionChanged="DaySelected">
+            <CollectionView.Header>
+                <Border x:Name="Overview" Margin="0,0,0,9" Padding="12,10" StrokeThickness="0" StrokeShape="RoundRectangle 16"
+                        BackgroundColor="{DynamicResource AccentSurface}" IsVisible="False">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Projected daily average" Style="{StaticResource Caption}" />
+                        <Label x:Name="Average" AutomationId="PlanWeekAverage" FontAttributes="Bold" FontSize="22" />
+                        <Label x:Name="Target" AutomationId="PlanWeekTarget" FontSize="15" FontAttributes="Bold" />
+                        <Label x:Name="Coverage" AutomationId="PlanWeekCoverage" Style="{StaticResource Caption}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,3,0,0">
+                            <Button x:Name="Targets" AutomationId="PlanWeekTargets" Clicked="TargetsClicked"
+                                    Style="{StaticResource SecondaryButton}" FontSize="14" Padding="4,0"
+                                    BackgroundColor="{DynamicResource CardSurface}" />
+                            <Button Grid.Column="1" Text="Reuse plan" AutomationId="ReuseWeek" Clicked="ReuseClicked"
+                                    FontSize="14" Padding="4,0" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+            </CollectionView.Header>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:MealPlanWeekRow">
+                    <Border Margin="0,0,0,6" Padding="12,9" StrokeShape="RoundRectangle 12"
+                            Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                        <Grid ColumnDefinitions="*,14" ColumnSpacing="8">
+                            <VerticalStackLayout Spacing="5">
+                                <Grid ColumnDefinitions="*,1.1*" ColumnSpacing="4">
+                                    <Label Text="{Binding Date}" FontAttributes="Bold" AutomationId="PlanWeekDay" />
+                                    <Label Grid.Column="1" Text="{Binding Amount}" FontAttributes="Bold" FontSize="15"
+                                           HorizontalTextAlignment="End" AutomationId="PlanWeekEnergy" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="{Binding HasBalance}">
+                                    <ProgressBar Progress="{Binding Fraction}" HeightRequest="6" VerticalOptions="Center"
+                                                 BackgroundColor="{DynamicResource ProgressTrack}" ProgressColor="{DynamicResource WaterAccent}" />
+                                    <Label Grid.Column="1" Text="{Binding Balance}" TextColor="{DynamicResource Accent}"
+                                           FontSize="14" FontAttributes="Bold" AutomationId="PlanWeekBalance" />
+                                </Grid>
+                                <Label Text="{Binding Meals}" Style="{StaticResource Caption}"
+                                       MaxLines="2" LineBreakMode="TailTruncation" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1" Text="›" TextColor="{DynamicResource Accent}" FontSize="21"
+                                   VerticalOptions="Center" HorizontalTextAlignment="Center" AutomationProperties.IsInAccessibleTree="False" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

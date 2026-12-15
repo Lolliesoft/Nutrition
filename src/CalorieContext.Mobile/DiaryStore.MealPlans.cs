@@ -7,6 +7,31 @@ internal sealed record MealPlan(IReadOnlyList<DiaryEntry> Draft, IReadOnlyList<D
 {
     internal IReadOnlyList<DiaryEntry> ProjectedEntries(long? replacingDraftId = null) =>
         Logged.Concat(Draft.Where(entry => entry.Id != replacingDraftId)).ToArray();
+
+    internal DiaryDaySummary Project() => DiaryDaySummary.Create(ProjectedEntries(), Targets);
+}
+
+internal readonly record struct MealPlanWeek(DateOnly First, DateOnly Last)
+{
+    internal string DateRange => $"{First.ToString(First.Year == Last.Year ? "MMM d" : "MMM d, yyyy")} – {Last:MMM d, yyyy}";
+
+    internal static MealPlanWeek Containing(DateOnly day) =>
+        Containing(day, System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek);
+
+    internal static MealPlanWeek Containing(DateOnly day, DayOfWeek firstDayOfWeek)
+    {
+        int offset = ((int)day.DayOfWeek - (int)firstDayOfWeek + 7) % 7;
+        int first = day.DayNumber - offset;
+        return new(DateOnly.FromDayNumber(Math.Max(DateOnly.MinValue.DayNumber, first)),
+            DateOnly.FromDayNumber(Math.Min(DateOnly.MaxValue.DayNumber, first + 6)));
+    }
+}
+
+internal sealed record MealPlanWeekDay(DateOnly Day, MealPlan Plan)
+{
+    internal IReadOnlyList<DiaryEntry> Draft => Plan.Draft;
+    internal DiaryDaySummary Projection { get; } = Plan.Project();
+    internal LoggedNutrient ProjectedCalories => Projection.Calories.Logged;
 }
 
 internal sealed partial class DiaryStore
@@ -38,11 +63,59 @@ internal sealed partial class DiaryStore
     {
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: true);
-        return new MealPlan(ReadDay(db, day, transaction, EntryDestination.Draft), ReadDay(db, day, transaction),
-            DiaryTargets.Read(db, transaction));
+        return ReadMealPlan(db, transaction, day);
+    }
+
+    private static MealPlan ReadMealPlan(SqliteConnection db, SqliteTransaction transaction, DateOnly day) =>
+        new(ReadDay(db, day, transaction, EntryDestination.Draft), ReadDay(db, day, transaction), DiaryTargets.Read(db, transaction));
+
+    internal IReadOnlyList<MealPlanWeekDay> ReadMealPlanWeek(MealPlanWeek week)
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction(deferred: true);
+        var drafts = ReadDiaryRange(db, transaction, week.First, week.Last, EntryDestination.Draft).ToLookup(entry => entry.Day);
+        var logged = ReadDiaryRange(db, transaction, week.First, week.Last).ToLookup(entry => entry.Day);
+        var targets = DiaryTargets.Read(db, transaction);
+        var days = new List<MealPlanWeekDay>();
+        for (int number = week.First.DayNumber; number <= week.Last.DayNumber; number++)
+        {
+            var date = DateOnly.FromDayNumber(number);
+            days.Add(new(date, new MealPlan(drafts[date].ToArray(), logged[date].ToArray(), targets)));
+        }
+        return days;
     }
 
     internal IReadOnlySet<DateOnly> ReadDraftDays(DateOnly month) => ReadEntryDays(month, EntryDestination.Draft);
+
+    internal void AppendMealDrafts(IReadOnlyList<DiaryEntry> portions)
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = InsertEntry(EntryDestination.Draft);
+        foreach (var portion in portions)
+            WriteEntry(command, portion with { Id = 0 });
+        transaction.Commit();
+    }
+
+    internal bool TryMoveMealDraft(DiaryEntry reviewed, DateOnly day, string meal)
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        if (string.IsNullOrWhiteSpace(meal) || !DraftMatches(command, reviewed))
+            return false;
+
+        command.CommandText = "UPDATE planned_entries SET day = $day, meal = $meal WHERE id = $id AND day = $source;";
+        command.Parameters.AddWithValue("$day", DayKey(day));
+        command.Parameters.AddWithValue("$meal", meal);
+        if (command.ExecuteNonQuery() != 1)
+            return false;
+        transaction.Commit();
+        return true;
+    }
 
     private static Dictionary<DateOnly, MealDraftSnapshot> ReadDraftTransfers(SqliteTransaction transaction, DateOnly from, DateOnly through) =>
         MealDraftSyncStorage.ReadDrafts(transaction, EntryTable(EntryDestination.Draft), EntryColumns, from, through, row =>
@@ -62,12 +135,12 @@ internal sealed partial class DiaryStore
         command.Parameters.AddWithValue("$day", DayKey(draft.Day));
         command.ExecuteNonQuery();
 
-        command.CommandText = InsertEntry(EntryDestination.Draft);
         foreach (var item in draft.Foods)
         {
             var entry = previous.TryGetValue(item, out var matches) && matches.TryDequeue(out var local)
                 ? local : ToSavedMealEntry(item.Food, item.Meal);
-            WriteEntry(command, entry with { Id = 0, Day = draft.Day });
+            // Keep an exact local match linked, without inventing reservations for incoming foods.
+            InsertDraft(command, entry with { Id = 0, Day = draft.Day });
         }
     }
 
@@ -81,11 +154,46 @@ internal sealed partial class DiaryStore
         return replacingId.HasValue ? entries.Where(entry => entry.Id != replacingId).ToArray() : entries;
     }
 
-    internal int AddPlanToDiary(DateOnly day, IReadOnlyList<DiaryEntry> reviewedDraft)
+    internal bool TryMovePlannedMeal(IReadOnlyList<DiaryEntry> reviewed, DateOnly day, string meal)
+    {
+        if (reviewed.Count == 0 || string.IsNullOrWhiteSpace(meal))
+            return false;
+        var source = reviewed[0];
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        var draft = ReadDay(db, source.Day, transaction, EntryDestination.Draft);
+        if (!draft.Where(f => f.Meal == source.Meal).SequenceEqual(reviewed))
+            return false;
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "UPDATE planned_entries SET day=$day, meal=$meal WHERE day=$source AND meal=$original;";
+        command.Parameters.AddWithValue("$day", DayKey(day));
+        command.Parameters.AddWithValue("$meal", meal);
+        command.Parameters.AddWithValue("$source", DayKey(source.Day));
+        command.Parameters.AddWithValue("$original", source.Meal);
+        if (command.ExecuteNonQuery() != reviewed.Count)
+            return false;
+        if (source.Day != day && draft.Count == reviewed.Count)
+            MealDraftSyncStorage.RecordLoggedDraft(transaction, source.Day);
+        transaction.Commit();
+        return true;
+    }
+
+    internal int AddPlanToDiary(DateOnly day, IReadOnlyList<DiaryEntry> reviewedDraft) =>
+        FinishPlan(day, reviewedDraft, null, log: true);
+
+    internal int FinishPlannedMeal(DateOnly day, string meal, IReadOnlyList<DiaryEntry> reviewed, bool log)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(meal);
+        return FinishPlan(day, reviewed, meal, log);
+    }
+
+    private int FinishPlan(DateOnly day, IReadOnlyList<DiaryEntry> reviewedDraft, string? meal, bool log)
     {
         using var db = Open();
         using var transaction = db.BeginTransaction();
-        var draft = ReadDay(db, day, transaction, EntryDestination.Draft);
+        var all = ReadDay(db, day, transaction, EntryDestination.Draft);
+        var draft = meal is null ? all : all.Where(food => food.Meal == meal).ToArray();
         if (draft.Count == 0)
             return 0;
         if (!draft.SequenceEqual(reviewedDraft))
@@ -93,16 +201,30 @@ internal sealed partial class DiaryStore
 
         using var command = db.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = $"""
-            INSERT INTO entries (day, meal, {FoodColumns})
-            SELECT day, meal, {FoodColumns} FROM planned_entries WHERE day = $day ORDER BY id;
-            """;
+        var deductions = log ? PlanDeductions(command, draft) : [];
+        command.Parameters.Clear();
+        string where = meal is null ? "day = $day" : "day = $day AND meal = $meal";
         command.Parameters.AddWithValue("$day", DayKey(day));
-        int added = command.ExecuteNonQuery();
-        command.CommandText = "DELETE FROM planned_entries WHERE day = $day;";
-        command.ExecuteNonQuery();
-        MealDraftSyncStorage.RecordLoggedDraft(transaction, day);
+        if (meal is not null)
+            command.Parameters.AddWithValue("$meal", meal);
+        if (log)
+        {
+            command.CommandText = $"""
+                INSERT INTO entries (day, meal, {FoodColumns})
+                SELECT day, meal, {FoodColumns} FROM planned_entries WHERE {where} ORDER BY id;
+                """;
+            if (command.ExecuteNonQuery() != draft.Count)
+                throw new InvalidOperationException("Some foods could not be logged. Review this draft.");
+        }
+        command.CommandText = $"DELETE FROM planned_entries WHERE {where};";
+        if (command.ExecuteNonQuery() != draft.Count)
+            throw new InvalidOperationException("The draft changed. Review it and try again.");
+        foreach (var (id, remaining) in deductions)
+            if (!ConsumeLeftovers(command, id, remaining))
+                throw new InvalidOperationException("A leftover batch changed. Review the plan again.");
+        if (all.Count == draft.Count)
+            MealDraftSyncStorage.RecordLoggedDraft(transaction, day);
         transaction.Commit();
-        return added;
+        return draft.Count;
     }
 }

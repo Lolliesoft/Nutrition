@@ -21,7 +21,8 @@ internal sealed record PackageLabelReview(string? Ingredients, string? Source, I
         };
         if (label.Ingredients is null && catalogFood && details.CatalogDrink is "coffee" or "tea")
             evidence = evidence with { Ingredients = details.CatalogDrink, FromCatalogIdentity = true };
-        var product = new FoodSafetyEvidence(name, label.Source ?? (catalogFood ? DiaryEntry.UsdaSource : "Food record"),
+        var product = new FoodSafetyEvidence(name, label.Source ?? (catalogFood
+            ? (details.CatalogSource ?? CatalogSource.UsdaSrLegacy).Label() : "Food record"),
             catalogFood ? details.CatalogCategory : null, null, null, evidence)
         {
             AddedSugars = EnergyBalance.Known(details.AddedSugars),

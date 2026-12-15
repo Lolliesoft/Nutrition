@@ -15,14 +15,15 @@ internal sealed record DiaryDaySummary(IReadOnlyList<DiaryMeal> Meals, DiaryProg
     DiaryProgress Carbs, DiaryProgress Fat, IReadOnlyList<DiaryNutrientTotal> ExtraNutrients)
 {
     internal static DiaryDaySummary Create(IReadOnlyList<DiaryEntry> entries, DiaryTargets targets,
-        IReadOnlyList<DiaryNutrient>? extras = null)
+        IReadOnlyList<DiaryNutrient>? extras = null, IReadOnlyList<DiaryEntry>? drafts = null)
     {
         extras ??= [];
         var byMeal = entries.ToLookup(entry => entry.Meal, StringComparer.Ordinal);
-        var names = DiaryEntry.Meals.Where(meal => meal is "Breakfast" or "Lunch" or "Dinner" or "Snacks" || byMeal.Contains(meal))
-            .Concat(byMeal.Select(group => group.Key).Except(DiaryEntry.Meals, StringComparer.Ordinal));
+        var plans = (drafts ?? []).ToLookup(entry => entry.Meal, StringComparer.Ordinal);
+        var names = DiaryEntry.Meals.Where(meal => meal is "Breakfast" or "Lunch" or "Dinner" or "Snacks" || byMeal.Contains(meal) || plans.Contains(meal))
+            .Concat(byMeal.Concat(plans).Select(group => group.Key).Except(DiaryEntry.Meals, StringComparer.Ordinal));
         return new DiaryDaySummary(
-            names.Select(name => new DiaryMeal(name, byMeal[name], extras)).ToArray(),
+            names.Select(name => new DiaryMeal(name, byMeal[name], extras) { Draft = plans[name].ToArray() }).ToArray(),
             new(LoggedNutrient.ForDay(entries, static nutrition => nutrition.Calories), targets.Calories),
             new(LoggedNutrient.ForDay(entries, static nutrition => nutrition.Protein), targets.Protein),
             new(LoggedNutrient.ForDay(entries, static nutrition => nutrition.Carbs), targets.Carbs),
@@ -48,6 +49,12 @@ internal sealed class DiaryMeal : List<DiaryEntry>
     }
 
     public string Name { get; }
+    internal IReadOnlyList<DiaryEntry> Draft { get; init; } = [];
+    internal static string PlanEnergy(IReadOnlyList<DiaryEntry> foods)
+    {
+        var calories = LoggedNutrient.ForDay(foods, static n => n.Calories);
+        return calories.Subtotal is double total ? Nutrition.FormatCalories(total) + (calories.IsComplete ? "" : " known") : "—";
+    }
     public string AddDescription => $"Add food to {Name}";
     public string SaveDescription => $"Save {Name} as a meal";
     public string? Energy { get; }

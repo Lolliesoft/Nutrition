@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.PantryItemPage" Title="Add to pantry"
+             SafeAreaEdges="All" HideSoftInputOnTapped="True">
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="20,12,20,16" Spacing="14">
+                <Label x:Name="SourceNote" IsVisible="False" Style="{StaticResource Caption}" />
+                <VerticalStackLayout>
+                    <Label Text="Item" FontAttributes="Bold" />
+                    <Entry x:Name="ItemName" AutomationId="PantryItemName" Placeholder="e.g. Rolled oats"
+                           MaxLength="160" SemanticProperties.Description="Item name" ReturnType="Next" />
+                </VerticalStackLayout>
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16">
+                    <Label Text="On hand" FontAttributes="Bold" />
+                    <Label Grid.Column="1" Text="Unit" FontAttributes="Bold" />
+                    <Entry x:Name="Amount" Grid.Row="1" Keyboard="Numeric" MaxLength="20" ReturnType="Next"
+                           AutomationId="PantryItemAmount" SemanticProperties.Description="Quantity on hand" />
+                    <Entry x:Name="Unit" Grid.Row="1" Grid.Column="1" Placeholder="each, g, L, bag" MaxLength="48"
+                           AutomationId="PantryItemUnit" SemanticProperties.Description="Unit" />
+                </Grid>
+                <VerticalStackLayout>
+                    <Label Text="Stored in" FontAttributes="Bold" />
+                    <Picker x:Name="Place" Title="Location" AutomationId="PantryLocation" />
+                </VerticalStackLayout>
+                <VerticalStackLayout>
+                    <Label Text="Low stock at" FontAttributes="Bold" />
+                    <Entry x:Name="Minimum" AutomationId="PantryLowAt" SemanticProperties.Description="Low stock level"
+                           Placeholder="Optional" Keyboard="Numeric" MaxLength="20" />
+                    <Label x:Name="MinimumHint" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                    <Label Text="Best before" FontAttributes="Bold" VerticalOptions="Center" />
+                    <Switch x:Name="HasDate" Grid.Column="1" MinimumHeightRequest="48" AutomationId="PantryHasDate"
+                            SemanticProperties.Description="Track best-before date" Toggled="DateToggled" />
+                    <DatePicker x:Name="BestBefore" Grid.Row="1" Grid.ColumnSpan="2" Format="ddd, MMM d, yyyy"
+                                IsVisible="False" SemanticProperties.Description="Best-before date" AutomationId="PantryBestBefore" />
+                </Grid>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="6" Padding="16,8,16,12"
+              BackgroundColor="{DynamicResource CardSurface}">
+            <Button x:Name="RemoveButton" Text="Remove" Style="{StaticResource SecondaryButton}" IsVisible="False"
+                    AutomationId="DeletePantryItem" Clicked="RemoveClicked" />
+            <Button x:Name="SaveButton" Grid.Column="1" Text="Add to pantry" AutomationId="SavePantryItem" Clicked="SaveClicked" />
+        </Grid>
+    </Grid>
+</ContentPage>

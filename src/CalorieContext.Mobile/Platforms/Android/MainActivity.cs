@@ -2,6 +2,7 @@ using Android.App;
 using Android.Content;
 using Android.Graphics;
 using Android.OS;
+using Android.Provider;
 using Android.Views;
 using Android.Widget;
 using AndroidX.Activity.Result;
@@ -18,12 +19,16 @@ public sealed class MainActivity : MauiAppCompatActivity
     private static WeakReference<MainActivity>? previousRecentTask;
     private ActivityResultLauncher documentPicker = null!;
     private TaskCompletionSource<(AndroidUri Uri, ActivityFlags Flags)?>? pendingDocument;
+    private ActivityResultLauncher labelCamera = null!;
+    private TaskCompletionSource<bool>? pendingLabelPhoto;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
         documentPicker = RegisterForActivityResult(new ActivityResultContracts.StartActivityForResult(),
             new DocumentPickerCallback(uri => pendingDocument?.TrySetResult(uri)));
+        labelCamera = RegisterForActivityResult(new ActivityResultContracts.StartActivityForResult(),
+            new LabelPhotoCallback(captured => pendingLabelPhoto?.TrySetResult(captured)));
 
         if (Microsoft.Maui.Controls.Application.Current is App app)
         {
@@ -80,6 +85,13 @@ public sealed class MainActivity : MauiAppCompatActivity
             reminder.RemoveExtra(HealthReminders.OpenSchedule);
             await app.OpenHealthScheduleAsync();
         }
+        if (Intent is { } dates && dates.GetBooleanExtra(PantryReminders.OpenDates, false)
+            && Microsoft.Maui.Controls.Application.Current is App current)
+        {
+            dates.RemoveExtra(PantryReminders.OpenDates);
+            await current.OpenPantryDatesAsync();
+        }
+        _ = PantryReminders.RefreshAsync();
         _ = HealthReminders.RefreshAsync();
         _ = FastingReminders.RefreshAsync();
         if (Intent is not { } launch || !launch.GetBooleanExtra(RefreshingTask, false)
@@ -117,6 +129,32 @@ public sealed class MainActivity : MauiAppCompatActivity
         ["application/zip", "application/x-zip-compressed", "application/octet-stream"]);
 
     internal Task<AndroidUri?> PickCalendarAsync() => PickDocumentAsync();
+
+    internal async Task<bool> CaptureNutritionLabelPhotoAsync(string path)
+    {
+        if (pendingLabelPhoto is not null)
+            return false;
+
+        using var file = new Java.IO.File(path);
+        using var uri = AndroidX.Core.Content.FileProvider.GetUriForFile(this, $"{PackageName}.fileProvider", file)
+            ?? throw new IOException("Could not open the temporary label photo in Android.");
+        using var clip = ClipData.NewRawUri("Nutrition Facts photo", uri);
+        using var intent = new Intent(MediaStore.ActionImageCapture);
+        intent.PutExtra(MediaStore.ExtraOutput, uri);
+        intent.ClipData = clip;
+        intent.AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantWriteUriPermission);
+        pendingLabelPhoto = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            labelCamera.Launch(intent);
+            return await pendingLabelPhoto.Task;
+        }
+        finally
+        {
+            pendingLabelPhoto = null;
+            RevokeUriPermission(uri, ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantWriteUriPermission);
+        }
+    }
 
     internal async Task<(AndroidUri Uri, ActivityFlags Flags)?> PickDiaryFolderAsync()
     {
@@ -178,7 +216,14 @@ public sealed class MainActivity : MauiAppCompatActivity
     protected override void OnDestroy()
     {
         pendingDocument?.TrySetResult(null);
+        pendingLabelPhoto?.TrySetResult(false);
         base.OnDestroy();
+    }
+
+    private sealed class LabelPhotoCallback(Action<bool> complete) : Java.Lang.Object, IActivityResultCallback
+    {
+        public void OnActivityResult(Java.Lang.Object? value) =>
+            complete(value is ActivityResult result && result.ResultCode == (int)Result.Ok);
     }
 
     private sealed class DocumentPickerCallback(Action<(AndroidUri Uri, ActivityFlags Flags)?> complete) : Java.Lang.Object, IActivityResultCallback

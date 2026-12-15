@@ -13,12 +13,12 @@
                 </VerticalStackLayout>
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                     <VerticalStackLayout Spacing="4">
-                        <Label Text="Servings in batch" Style="{StaticResource Caption}" />
+                        <Label x:Name="ServingsLabel" Text="Servings in batch" Style="{StaticResource Caption}" />
                         <Entry x:Name="Servings" AutomationId="RecipeServings" Keyboard="Numeric" MaxLength="10"
                                SemanticProperties.Description="Servings in batch" />
                     </VerticalStackLayout>
                     <VerticalStackLayout Grid.Column="1" Spacing="4">
-                        <Label Text="Cooked weight (g, optional)" Style="{StaticResource Caption}" />
+                        <Label x:Name="WeightLabel" Text="Cooked weight (g, optional)" Style="{StaticResource Caption}" />
                         <Entry x:Name="Weight" AutomationId="RecipeCookedGrams" Keyboard="Numeric" MaxLength="10"
                                SemanticProperties.Description="Cooked batch weight in grams, optional" />
                     </VerticalStackLayout>
@@ -26,7 +26,7 @@
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <Label Text="Ingredients" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"
                            SemanticProperties.HeadingLevel="Level2" />
-                    <Button Grid.Column="1" Text="+ Add ingredient" AutomationId="AddRecipeIngredient"
+                    <Button x:Name="AddIngredientButton" Grid.Column="1" Text="+ Add ingredient" AutomationId="AddRecipeIngredient"
                             Style="{StaticResource SecondaryButton}" Clicked="AddIngredientClicked" />
                 </Grid>
                 <VerticalStackLayout x:Name="IngredientRows" Spacing="8">
@@ -37,10 +37,14 @@
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                                     <VerticalStackLayout Spacing="2" VerticalOptions="Center">
                                         <Label Text="{Binding Name}" FontAttributes="Bold" />
-                                        <Label Text="{Binding Portion}" Style="{StaticResource Caption}" />
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <Label Text="{Binding Portion}" Style="{StaticResource Caption}" />
+                                            <Label Grid.Column="1" Text="{Binding Energy}" Style="{StaticResource Caption}" />
+                                        </Grid>
                                     </VerticalStackLayout>
                                     <Button Grid.Column="1" Text="Edit" AutomationId="EditRecipeIngredient"
                                             Style="{StaticResource SecondaryButton}" Padding="8,0"
+                                            IsVisible="{Binding CanEditIngredients, Source={RelativeSource AncestorType={x:Type local:RecipeEditorPage}}, x:DataType=local:RecipeEditorPage}"
                                             SemanticProperties.Description="{Binding Name, StringFormat='Edit {0}'}"
                                             CommandParameter="{Binding .}" Clicked="IngredientClicked" />
                                 </Grid>

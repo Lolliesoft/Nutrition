@@ -7,6 +7,8 @@ public partial class RecipeIngredientPage : ContentPage
     private readonly RecipeIngredient original;
     private readonly Action<RecipeIngredient?> select;
     private readonly Page? pickerPage;
+    private PortionUnit unit;
+    private double? generatedAmount;
     private bool closing;
 
     internal RecipeIngredientPage(RecipeIngredient original, Action<RecipeIngredient?> select, bool editing = false, Page? pickerPage = null)
@@ -18,12 +20,12 @@ public partial class RecipeIngredientPage : ContentPage
         FoodName.Text = original.Name;
         LabelServing.Text = original.Serving;
         LabelServing.IsVisible = original.Serving is not null;
-        AmountLabel.Text = original.UsesGrams ? "Amount (g)" : "Servings";
-        SemanticProperties.SetDescription(Amount, original.UsesGrams ? "Amount in grams" : "Number of servings");
-        string amount = original.Amount.ToString(CultureInfo.CurrentCulture);
-        Amount.MaxLength = Math.Max(Amount.MaxLength, amount.Length);
-        Amount.TextChanged += AmountChanged;
-        Amount.Text = amount;
+        PortionOptions.Configure(original.Measurements.Weight.HasValue, original.Measurements.PackageCount.HasValue,
+            "RecipeIngredient", "RecipeIngredientWholePackage");
+        PortionOptions.UnitSelected += UnitSelected;
+        PortionOptions.WholePackageSelected += WholePackageSelected;
+        SelectPortion(original.Unit, original.Amount);
+        Amount.TextChanged += (_, _) => ShowPortion();
         RemoveButton.IsVisible = editing;
         if (editing)
         {
@@ -32,36 +34,68 @@ public partial class RecipeIngredientPage : ContentPage
         }
     }
 
-    private void AmountChanged(object? sender, TextChangedEventArgs e)
+    private void UnitSelected(PortionUnit selected)
     {
-        bool valid = TryReadAmount(out double quantity);
-        SaveButton.IsEnabled = valid;
-        Facts.ShowPortion(valid ? original.Describe(quantity) : null, valid ? original.Resize(quantity).Nutrition : null);
+        if (selected == unit)
+            return;
+        var converted = ReadAmount() is double amount ? original.Measurements.Convert(amount, unit, selected) : null;
+        SelectPortion(selected, converted);
     }
 
-    private bool TryReadAmount(out double quantity)
+    private void WholePackageSelected(object? sender, EventArgs e)
     {
-        bool valid = Nutrition.TryParseOptionalAmount(Amount.Text, original.Amount, out var parsed);
-        quantity = parsed.GetValueOrDefault();
-        return valid && quantity > 0;
+        if (original.Measurements.PackageCount is double count)
+            SelectPortion(PortionUnit.Servings, count);
+    }
+
+    private void SelectPortion(PortionUnit selected, double? amount)
+    {
+        unit = selected;
+        PortionOptions.ShowUnit(unit);
+        bool grams = unit == PortionUnit.Grams;
+        AmountLabel.Text = grams ? "Amount (g)" : "Servings";
+        SemanticProperties.SetDescription(Amount, grams ? "Amount in grams" : "Number of servings");
+        generatedAmount = amount;
+        string? text = amount?.ToString(CultureInfo.CurrentCulture);
+        Amount.MaxLength = Math.Max(Amount.MaxLength, text?.Length ?? 0);
+        Amount.Text = text;
+        ShowPortion();
+    }
+
+    private double? ReadAmount() =>
+        ServingMeasurements.TryReadAmount(Amount.Text, generatedAmount, out var amount) ? amount : null;
+
+    private RecipeIngredient? ReadPortion() => ReadAmount() is double amount ? original.ForPortion(amount, unit) : null;
+
+    private void ShowPortion()
+    {
+        var portion = ReadPortion();
+        SaveButton.IsEnabled = portion is not null;
+        Facts.ShowPortion(portion?.Portion, portion?.Nutrition);
     }
 
     private async void SaveClicked(object? sender, EventArgs e)
     {
-        if (TryReadAmount(out double quantity))
-            await ReturnAsync(original.Resize(quantity));
+        if (ReadPortion() is { } portion)
+            await ReturnAsync(portion);
     }
 
     private async void RemoveClicked(object? sender, EventArgs e) => await ReturnAsync(null);
 
     private async Task ReturnAsync(RecipeIngredient? ingredient)
     {
-        if (closing)
+        var stack = Navigation.NavigationStack.ToArray();
+        if (closing || !ReferenceEquals(stack.LastOrDefault(), this))
             return;
+        int pickerIndex = Array.IndexOf(stack, pickerPage);
+        if (pickerPage is not null && pickerIndex < 1)
+            return;
+
         closing = true;
         select(ingredient);
-        if (pickerPage is not null)
-            Navigation.RemovePage(pickerPage);
+        if (pickerIndex > 0)
+            for (int index = stack.Length - 2; index >= pickerIndex; index--)
+                Navigation.RemovePage(stack[index]);
         await Navigation.PopAsync();
     }
 }

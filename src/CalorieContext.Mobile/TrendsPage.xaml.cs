@@ -196,6 +196,8 @@ public partial class TrendsPage : ContentPage
             : "No complete calorie totals to average.";
         TargetNote.Text = week.CalorieTarget is double target ? $"Dashed line · current target {Nutrition.FormatCalories(target)}" : null;
         TargetNote.IsVisible = TargetNote.Text is not null;
+        TargetBreakdown.Text = week.CalorieTargetSummary;
+        TargetBreakdown.IsVisible = TargetBreakdown.Text is not null;
 
         var notes = new List<string>(2);
         if (chartDays.Any(day => day.Coverage == TrendCoverage.Partial))

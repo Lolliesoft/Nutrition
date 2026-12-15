@@ -8,6 +8,7 @@
             <VerticalStackLayout Padding="20,14,20,16" Spacing="12">
                 <Label x:Name="FoodName" FontSize="23" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
                 <Label x:Name="LabelServing" Style="{StaticResource Caption}" IsVisible="False" />
+                <local:PortionOptionsView x:Name="PortionOptions" />
                 <VerticalStackLayout Spacing="3">
                     <Label x:Name="AmountLabel" Text="Amount (g)" Style="{StaticResource Caption}" />
                     <Entry x:Name="Amount" AutomationId="RecipeIngredientAmount" Keyboard="Numeric" MaxLength="10" />

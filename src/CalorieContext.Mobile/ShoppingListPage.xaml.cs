@@ -1,0 +1,243 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.Maui.ApplicationModel.DataTransfer;
+
+namespace CalorieContext.Mobile;
+
+internal sealed record ShoppingRow(ShoppingItem Item, bool Stocked, ShoppingQuantity? OnHand)
+{
+    public bool CanStock => Item.IsDone && !Stocked;
+    public string StockDescription => $"Stock {Item.Name} in pantry";
+    public string Detail => Item.IsDone && Stocked ? $"{Item.Detail} · Stocked"
+        : OnHand is null ? Item.Detail : $"{Item.Detail} · On hand {OnHand.Display}";
+}
+
+internal sealed class ShoppingRows(ShoppingGroup group, MealPlanWeek week, PantryInventory pantry)
+    : List<ShoppingRow>(group.Select(item => new ShoppingRow(item, pantry.Stocked(week, item), pantry.OnHand(item))))
+{
+    public string Title => group.Title;
+}
+
+public partial class ShoppingListPage : ContentPage
+{
+    private readonly DiaryStore diary;
+    private readonly FoodCatalog catalog;
+    private readonly DateOnly day;
+    private readonly MealPlanWeek week;
+    private readonly List<ShoppingItem> items = [];
+    private PantryInventory pantry = new([]);
+    private ShoppingState filter;
+    private bool busy;
+    private bool noDrafts;
+
+    internal void SelectState(ShoppingState state) => filter = state;
+
+    internal ShoppingListPage(DiaryStore diary, FoodCatalog catalog, DateOnly day)
+    {
+        this.diary = diary;
+        this.catalog = catalog;
+        this.day = day;
+        week = MealPlanWeek.Containing(day);
+        InitializeComponent();
+        Range.Text = week.DateRange;
+        ToolbarItems.Remove(ShareAction);
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        if (!busy)
+            await LoadAsync();
+    }
+
+    private async Task LoadAsync(bool refresh = false)
+    {
+        busy = true;
+        try
+        {
+            var (list, inventory) = await Task.Run(() =>
+                (diary.ReadShoppingList(week, refresh), new PantryInventory(diary.ReadPantry())));
+            pantry = inventory;
+            items.Clear();
+            items.AddRange(list.Items);
+            noDrafts = list.PlannedItemCount == 0;
+            UpdateButton.IsVisible = list.PlanChanged;
+            AddButton.IsEnabled = true;
+            if (items.Count == 0 || refresh)
+                filter = ShoppingState.ToBuy;
+            ShowItems();
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            Status.IsVisible = true;
+            Status.Text = "Couldn’t load the shopping list. Reopen it from the meal planner to retry.";
+        }
+        finally { busy = false; }
+    }
+
+    private void ShowItems()
+    {
+        bool any = items.Count > 0;
+        if (any && !ToolbarItems.Contains(ShareAction))
+            ToolbarItems.Add(ShareAction);
+        if (!any)
+            ToolbarItems.Remove(ShareAction);
+        Summary.IsVisible = Filters.IsVisible = any;
+        int purchased = items.Count(item => item.IsChecked);
+        int have = items.Count(item => item.State == ShoppingState.Have);
+        int needed = items.Count - have;
+        Tally.Text = needed == 0 ? "Nothing to buy" : $"{purchased:N0} of {needed:N0} purchased";
+        AtHome.Text = $"{have:N0} at home";
+        Progress.Progress = needed == 0 ? 1 : (double)purchased / needed;
+        SelectFilter(ToBuy, filter == ShoppingState.ToBuy);
+        SelectFilter(Purchased, filter == ShoppingState.Purchased);
+        SelectFilter(Have, filter == ShoppingState.Have);
+        var groups = ShoppingList.Groups(items, filter);
+        Groceries.ItemsSource = groups.Select(group => new ShoppingRows(group, week, pantry)).ToArray();
+        var messages = new List<string>();
+        if (UpdateButton.IsVisible)
+            messages.Add(noDrafts ? "No groceries needed from drafts. Your list is still saved." : "Your meal plan has changed.");
+        if (!any)
+            messages.Add("Add an item here or plan a food or recipe for this week.");
+        else if (groups.Length == 0)
+            messages.Add(filter switch
+            {
+                ShoppingState.ToBuy => "All set for this week. Nothing left to buy.",
+                ShoppingState.Have => "Choose Edit on an item to mark it as already at home.",
+                _ => "Tap a row in To buy to mark it as purchased."
+            });
+        else if (filter == ShoppingState.Have)
+            messages.Add("Tap an item to move it back to To buy.");
+        Status.Text = string.Join(" ", messages);
+        Status.IsVisible = messages.Count > 0;
+    }
+
+    private static void SelectFilter(Button button, bool selected)
+    {
+        button.SetDynamicResource(BackgroundColorProperty, selected ? "Accent" : "AccentSurface");
+        button.SetDynamicResource(Button.TextColorProperty, selected ? "AccentText" : "Accent");
+        SemanticProperties.SetDescription(button, selected ? $"{button.Text}, selected" : button.Text);
+    }
+
+    private void FilterClicked(object? sender, EventArgs e)
+    {
+        if (busy)
+            return;
+        filter = sender == ToBuy ? ShoppingState.ToBuy : sender == Have ? ShoppingState.Have : ShoppingState.Purchased;
+        ShowItems();
+    }
+
+    private async void ToggleClicked(object? sender, EventArgs e)
+    {
+        if (busy || sender is not Button { CommandParameter: ShoppingItem item })
+            return;
+        int index = items.IndexOf(item);
+        if (index < 0)
+            return;
+        busy = true;
+        try
+        {
+            if (await Task.Run(() => diary.TryToggleShoppingItem(week, index, item)))
+            {
+                items[index] = item.Toggled;
+                ShowItems();
+            }
+            else
+                await LoadAsync();
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            await DisplayAlertAsync("Couldn’t save item", "Tap the item again to retry.", "OK");
+        }
+        finally { busy = false; }
+    }
+
+    private async void AddClicked(object? sender, EventArgs e) => await OpenEditorAsync(null);
+
+    private async void PantryClicked(object? sender, EventArgs e)
+    {
+        if (busy)
+            return;
+        busy = true;
+        try
+        {
+            if (Navigation.NavigationStack.Reverse().Skip(1).FirstOrDefault() is PantryPage)
+                await Navigation.PopAsync();
+            else
+                await Navigation.PushAsync(new PantryPage(diary, catalog, day));
+        }
+        finally { busy = false; }
+    }
+
+    private async void StockClicked(object? sender, EventArgs e)
+    {
+        if (busy || sender is not Button { CommandParameter: ShoppingItem item } || !item.IsDone)
+            return;
+        busy = true;
+        try { await Navigation.PushAsync(new PantryItemPage(diary, week, source: item)); }
+        finally { busy = false; }
+    }
+
+    private async void EditClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: ShoppingItem item })
+            await OpenEditorAsync(item);
+    }
+
+    private async Task OpenEditorAsync(ShoppingItem? item)
+    {
+        if (busy || !ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
+            return;
+        busy = true;
+        try
+        {
+            await Navigation.PushAsync(new ShoppingItemPage(diary, week, item is null ? -1 : items.IndexOf(item),
+                item, state => filter = state));
+        }
+        finally { busy = false; }
+    }
+
+    private async void UpdateClicked(object? sender, EventArgs e)
+    {
+        if (busy)
+            return;
+        busy = true;
+        try
+        {
+            if (await DisplayAlertAsync("Update from plan?",
+                "Use the remaining drafts and current recipes. Extra items and edited quantities stay on your list. Other items removed from the plan will disappear. Larger planned amounts reopen purchases.",
+                "Update", "Cancel"))
+                await LoadAsync(refresh: true);
+        }
+        finally { busy = false; }
+    }
+
+    private async void ShareClicked(object? sender, EventArgs e)
+    {
+        if (busy || items.Count == 0)
+            return;
+        busy = true;
+        try
+        {
+            bool full = false;
+            if (items.Any(item => item.IsDone))
+            {
+                const string remaining = "To buy only", everything = "Full list with statuses";
+                string? choice = await DisplayActionSheetAsync("Share shopping list", "Cancel", null,
+                    items.Any(item => !item.IsDone) ? [remaining, everything] : [everything]);
+                if (choice is not (remaining or everything))
+                    return;
+                full = choice == everything;
+            }
+            await Share.Default.RequestAsync(new ShareTextRequest
+            {
+                Title = "Share shopping list",
+                Text = ShoppingList.ShareText(week, items, full)
+            });
+        }
+        catch (Exception error) when (error is FeatureNotSupportedException or InvalidOperationException or ArgumentException)
+        {
+            await DisplayAlertAsync("Couldn’t share list", "Choose an app that accepts plain text and try again.", "OK");
+        }
+        finally { busy = false; }
+    }
+}

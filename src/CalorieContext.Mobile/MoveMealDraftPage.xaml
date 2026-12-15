@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.MoveMealDraftPage" Title="Move draft food">
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="20,16" Spacing="14">
+                <VerticalStackLayout Spacing="4">
+                    <Label x:Name="FoodName" FontSize="22" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                    <Label x:Name="CurrentPortion" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+                <Border Padding="14" StrokeShape="RoundRectangle 12" Stroke="{DynamicResource CardStroke}"
+                        BackgroundColor="{DynamicResource CardSurface}">
+                    <VerticalStackLayout Spacing="10">
+                        <VerticalStackLayout Spacing="3">
+                            <Label Text="New date" Style="{StaticResource Caption}" />
+                            <Button x:Name="DateButton" Style="{StaticResource SecondaryButton}" Padding="8,0"
+                                    HorizontalOptions="Start" BackgroundColor="{DynamicResource AccentSurface}"
+                                    AutomationId="MoveDraftDate" Clicked="CalendarClicked" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Spacing="3">
+                            <Label Text="Meal" Style="{StaticResource Caption}" />
+                            <Picker x:Name="MealPicker" AutomationId="MoveDraftMeal" MinimumHeightRequest="48"
+                                    SemanticProperties.Description="Destination meal" SelectedIndexChanged="MealChanged" />
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="1" Spacing="6" Padding="20,8,20,12" BackgroundColor="{DynamicResource CardSurface}">
+            <Label x:Name="Status" Style="{StaticResource Caption}" IsVisible="False" />
+            <Button x:Name="MoveButton" Text="Move draft" AutomationId="SaveDraftMove" Clicked="MoveClicked" IsEnabled="False" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

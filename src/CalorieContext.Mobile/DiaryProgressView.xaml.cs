@@ -4,6 +4,8 @@ public partial class DiaryProgressView : ContentView
 {
     private readonly ProgressRing ring = new();
     private bool showNutrients;
+    private bool showProjection;
+    private DailyOverview? overview;
     internal event EventHandler? ProfileRequested;
     internal event EventHandler? NutrientsRequested;
     internal event EventHandler<bool>? NutritionModeChanged;
@@ -12,6 +14,43 @@ public partial class DiaryProgressView : ContentView
     {
         InitializeComponent();
         RingCanvas.Drawable = ring;
+    }
+
+    internal void ShowDashboard(DailyOverview? summary)
+    {
+        overview = summary;
+        DayModes.IsVisible = true;
+        CalorieRing.WidthRequest = CalorieRing.HeightRequest = 86;
+        RefreshMode();
+    }
+
+    private void ConsumedClicked(object? sender, EventArgs e) { showProjection = false; RefreshMode(); }
+    private void ProjectedClicked(object? sender, EventArgs e) { showProjection = true; RefreshMode(); }
+
+    private void RefreshMode()
+    {
+        SetSelected(ConsumedButton, !showProjection);
+        SetSelected(ProjectedButton, showProjection);
+        Show(showProjection ? overview?.Projection ?? overview?.Food : overview?.Food, showProjection);
+        CaloriesRemaining.FontSize = 17;
+        CaloriesTotal.FontSize = CaloriesTotal.Text.Length > 10 ? 21 : 27;
+        var planned = overview?.Food.Meals.SelectMany(m => m.Draft).ToArray();
+        PlanNote.IsVisible = planned is { Length: > 0 } || showProjection;
+        PlanNote.Text = planned is { Length: > 0 }
+            ? $"{(showProjection ? "Includes" : "+")} {DiaryMeal.PlanEnergy(planned)} planned"
+            : "No remaining plans";
+    }
+
+    internal event EventHandler? SummaryRequested;
+
+    private void ChooseSummaryClicked(object? sender, EventArgs e) => SummaryRequested?.Invoke(this, e);
+
+    internal void SelectSummary(string? choice)
+    {
+        if (choice == "Customize nutrients" || (choice == "Nutrients" && overview?.Food.ExtraNutrients.Count == 0))
+            CustomizeNutrientsClicked(this, EventArgs.Empty);
+        else if (choice is "Macros" or "Nutrients")
+            SetNutritionMode(choice == "Nutrients");
     }
 
     internal void Show(DiaryDaySummary? day, bool projected = false)
@@ -25,15 +64,23 @@ public partial class DiaryProgressView : ContentView
             (false, true) => "Known calories",
             _ => "Calories logged"
         };
-        CaloriesTotal.Text = Nutrition.FormatCalories(calories?.Logged.Subtotal);
+        CaloriesTotal.Text = projected && calories?.Logged.Subtotal is double total
+            ? PlanMetric.Calories.Format(total) : Nutrition.FormatCalories(calories?.Logged.Subtotal);
+        if (projected)
+        {
+            CaloriesTotal.FontSize = CaloriesTotal.Text.Length > 10 ? 23 : 26;
+            CaloriesRemaining.FontSize = 18;
+            Macros.ColumnSpacing = 8;
+        }
         SetNote(CaloriesTarget, TargetNote(calories?.Target, "kcal"));
         SetNote(CaloriesCoverage, CoverageNote(calories));
-        var balance = calories?.Remaining;
+        var balance = calories is { } progress && projected ? PlanMetric.Balance(progress) : calories?.Remaining;
         CalorieRing.IsVisible = calories.HasValue;
         SetTargetButton.IsVisible = !projected && calories is { HasTarget: false } && ProfileRequested is not null;
         RingLabels.IsVisible = !SetTargetButton.IsVisible;
         CaloriesRemaining.IsVisible = balance.HasValue;
-        CaloriesRemaining.Text = balance is double remaining ? $"{Math.Abs(remaining):0.#}" : null;
+        CaloriesRemaining.Text = balance is double remaining
+            ? Math.Abs(remaining).ToString(projected ? "0.##" : "0.#") : null;
         RemainingCaption.Text = balance switch
         {
             < 0 => "kcal over",
@@ -45,10 +92,10 @@ public partial class DiaryProgressView : ContentView
         ring.OverTarget = balance < 0;
         RingCanvas.Invalidate();
 
-        ShowMacro(ProteinTotal, ProteinNote, ProteinBar, ProteinFill, day?.Protein);
-        ShowMacro(CarbsTotal, CarbsNote, CarbsBar, CarbsFill, day?.Carbs);
-        ShowMacro(FatTotal, FatNote, FatBar, FatFill, day?.Fat);
-        NutritionTabs.IsVisible = day is not null && NutrientsRequested is not null;
+        ShowMacro(ProteinTotal, ProteinNote, ProteinBar, ProteinFill, day?.Protein, projected ? PlanMetric.Protein : null);
+        ShowMacro(CarbsTotal, CarbsNote, CarbsBar, CarbsFill, day?.Carbs, projected ? PlanMetric.Carbs : null);
+        ShowMacro(FatTotal, FatNote, FatBar, FatFill, day?.Fat, projected ? PlanMetric.Fat : null);
+        NutritionTabs.IsVisible = !DayModes.IsVisible && day is not null && NutrientsRequested is not null;
         AdditionalTotals.Totals = day?.ExtraNutrients;
         EmptyNutrients.IsVisible = day?.ExtraNutrients.Count == 0;
         UpdateNutritionMode();
@@ -75,7 +122,7 @@ public partial class DiaryProgressView : ContentView
 
     private void UpdateNutritionMode()
     {
-        if (!NutritionTabs.IsVisible)
+        if (!NutritionTabs.IsVisible && !DayModes.IsVisible)
         {
             Macros.IsVisible = true;
             NutrientOptions.IsVisible = false;
@@ -95,15 +142,17 @@ public partial class DiaryProgressView : ContentView
         SemanticProperties.SetDescription(button, selected ? $"{button.Text}, selected" : button.Text);
     }
 
-    private static void ShowMacro(Label value, Label note, Grid bar, BoxView fill, DiaryProgress? metric)
+    private static void ShowMacro(Label value, Label note, Grid bar, BoxView fill, DiaryProgress? metric, PlanMetric? planned)
     {
-        value.Text = Nutrition.FormatGrams(metric?.Logged.Subtotal);
+        value.Text = planned is not null && metric?.Logged.Subtotal is double amount
+            ? planned.Format(amount) : Nutrition.FormatGrams(metric?.Logged.Subtotal);
         double fraction = Math.Clamp(metric?.Fraction ?? 0, 0, 1);
         bar.IsVisible = metric.HasValue;
         fill.IsVisible = fraction > 0;
         bar.ColumnDefinitions[0].Width = new GridLength(fraction, GridUnitType.Star);
         bar.ColumnDefinitions[1].Width = new GridLength(1 - fraction, GridUnitType.Star);
-        var notes = new[] { CoverageNote(metric), TargetNote(metric?.Target, "g") };
+        var notes = new[] { CoverageNote(metric), TargetNote(metric?.Target, "g"),
+            metric is { } progress ? planned?.BalanceText(progress) : null };
         SetNote(note, string.Join('\n', notes.OfType<string>()));
     }
 

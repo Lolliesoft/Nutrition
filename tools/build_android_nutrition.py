@@ -25,6 +25,11 @@ NUTRIENTS = (
     (1090, "magnesium_mg", "MG"),
     (1095, "zinc_mg", "MG"),
     (1103, "selenium_mcg", "UG"),
+    (1162, "vitamin_c_mg", "MG"),
+    (1178, "vitamin_b12_mcg", "UG"),
+    (1177, "total_folate_mcg", "UG"),
+    (1098, "copper_mg", "MG"),
+    (1101, "manganese_mg", "MG"),
 )
 MEAT_CATEGORIES = {"0500", "0700", "1000", "1300"}
 PROCESSED_MEAT_NAMES = re.compile(

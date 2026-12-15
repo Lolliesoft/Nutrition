@@ -6,6 +6,134 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.74–v0.7.79
+
+The v0.7.79 Android test APK includes all six updates. Install it over the previous signed test build to keep your diary. You can export an Android backup from Settings first.
+
+### v0.7.74 · Dashboard meal planning
+
+**Recipes** and **Meal plan** stay just above the five navigation buttons while you scroll the Dashboard. Choose a date and switch between **Consumed** for logged food and **Projected** for logged food plus remaining plans. The sliders select macros, nutrients or nutrient settings.
+
+Expand a planned meal to review its portions. **Edit** opens one item. **Move** changes the destination for the whole planned meal. **Skip** releases its reservations. **Log** adds that meal once and deducts the reserved portions. Other meals and foods already logged stay in place. The day planner still offers **Add plan to diary** for the remaining draft.
+
+Android backups preserve remaining drafts, prepared batches and reservations. A shared draft carries the remaining foods and nutrition to Windows. Inventory stays on Android. Only logged food counts toward streaks and weekly averages.
+
+### v0.7.75 · Pantry dates
+
+Open **Pantry → Use soon & reminders** to see pantry stock and leftovers with a best-before date in the next seven days or earlier. Tap a batch to review it. Past dates are labelled separately. Nothing is automatically discarded.
+
+Date reminders are off by default. Turn them on here and allow notifications to get one local reminder around 9 AM when a date falls today or in the next three days. Android may delay delivery. The preference applies to this device and stays out of diary backup and sync.
+
+### v0.7.76 · Meal ideas
+
+Open **Recipes → Meal ideas from your pantry** or choose **Meal ideas** in a day plan. Ready options come first, ordered by best-before date. Ideas include unreserved leftover portions and saved recipes with ingredients on hand or one shortage. **Ready now** hides shortages. **Fits calories** uses projected intake and requires a target and complete calorie values.
+
+Suggestions use the later of today and the selected day to check dates. Each suggestion considers the available stock independently. Review the portion before adding it to a plan. Browsing ideas does not deduct ingredients.
+
+### v0.7.77 · Health Advisor for plans
+
+Open a day with planned food and tap **Health Advisor**. Daily totals combine logged and planned food. Carbs are checked within each meal. The review uses your saved settings and flags foods you marked as problems. Incomplete totals show how many foods supplied a value. Check the package when details are missing.
+
+### v0.7.78 · Weekly comparisons
+
+**Progress → Weekly report** compares the selected seven days with the preceding seven. Each nutrient uses only logged days with a value for every entry. A measured zero counts. The **Days** column shows previous and current coverage, and a dash replaces a change when either period has no usable average. **Save PDF** includes the comparison. Water and weight remain optional.
+
+### v0.7.79 · Small screens and responsiveness
+
+The shortcut row adapts to the available width. On narrower phones **•••** holds the actions that do not fit. Newly planned meals expand on return to the Dashboard. Collapsed meals wait to build their planned food rows until you open them.
+
+## Android v0.7.73 planning with leftovers
+
+Open **Settings → Meal planner**, choose a day and tap **Leftovers**. Select a batch, enter servings or grams if a cooked weight is available, and check the date and meal. Tap **Add to plan → Reserve**. You can also start from **Pantry → Leftovers** or **Foods → Recipes → Leftovers** and choose **Plan ahead** on a batch.
+
+Reserved portions count toward projected nutrition. They stay in the batch and off the shopping list. The batch shows the total left, the amount available and the meals that have a reservation. Direct logging and removal can use only the unreserved amount.
+
+For example, reserving half of 1.5 servings for lunch leaves 1 serving available. Before logging, the batch still contains all 1.5 servings. Tap **Add plan to diary** to log that day's foods and use the reserved half serving. The batch now contains 1 serving. No raw ingredients are deducted again.
+
+In the day plan, **Edit** changes a reserved portion or releases it with **Release portion**. **Move** keeps its reservation on the new date or meal. To undo a cook, first release any reservations for that batch. Using a portion ends undo for that cook.
+
+Android backups preserve reservations. Older backups keep their existing drafts and batches with no reservations. Copies and templates carry the food and nutrition as ordinary draft foods. A copied food can appear on a new shopping list. Windows transfers carry nutrition, while batch reservations stay on Android.
+
+## Android v0.7.72 leftovers and prepared meals
+
+In **Cook**, turn on **Save leftovers**. Leave **Servings to save** blank to keep everything you cooked, or enter a smaller amount such as 1.5. Choose where you stored the batch and optionally enter a best-before date. Review the ingredients and confirm. The app saves the portions and deducts only the checked stock. It does not log any food yet.
+
+For food you have already prepared, go to **Settings → Pantry → Leftovers → + Add batch** and choose a saved recipe. All ingredients start unchecked so you can save the batch without using stock twice. The app records today as the cooking date. Each batch keeps the name, serving weight and nutrition from that recipe even if you later edit or delete it.
+
+Open **Leftovers** from **Pantry** or **Foods → Recipes**. Batches with a best-before date appear first, earliest first. Search by name or storage location. Tap a batch to change its storage or date, or enter a portion in servings or, when cooked weight is known, grams. Confirm the diary date and meal, then tap **Log portion**. **Remove portion** accounts for food shared or discarded without adding an entry. **All left** selects the rest of the batch.
+
+For example, save 2.5 servings of a recipe that weighs 200 g per serving. Logging 100 g for lunch leaves 2 servings. Finishing the batch removes it from the list. Logging uses the saved nutrition and leaves pantry ingredients, plans and shopping lists alone. Editing or deleting a diary entry later does not change the remaining amount.
+
+**Undo cook** restores the ingredients and removes that cook's untouched leftovers. Using or removing a portion ends undo for that cook. Saving a separate batch without a stock deduction preserves the previous cook's undo. Android backups include the remaining batches and any available undo. Older backups start with an empty Leftovers list. Prepared batches stay on Android and logged portions follow the regular diary transfer.
+
+## Android v0.7.71 cooking with pantry stock
+
+Open **Settings → Pantry → Find recipes**, select a recipe and tap **Cook**. You can also tap **Cook** on a saved recipe's details or a recipe in **Meal planner → Day plan**. The preview uses the current saved recipe. For a portion in grams it uses the recipe's cooked weight to calculate servings. You can enter a different amount, including fractional servings, or choose **Full batch**.
+
+Review the selected ingredients and the before and after amounts for each pantry batch. The app combines repeated ingredients, uses saved serving weights and converts compatible units such as g and kg or mL and L. Batches with the earliest eligible best-before dates come first, followed by undated stock. Past dates and incompatible units are excluded.
+
+Fully stocked ingredients start selected. If an ingredient is short, you can opt in to use just the available amount. Items with uncertain amounts, units or dates stay out of the deduction. For example, when a recipe needs 70 g of oats and you have 52.5 g, you can choose to use the 52.5 g, leave it untouched or reduce the serving count.
+
+Tap **Update pantry → Use stock** to confirm. Only the selected batches change. Empty batches remain visible as out of stock. Cooking keeps your diary, plans and shopping list intact. Planning, copying and logging meals never deduct pantry stock automatically.
+
+Use **Undo cook** on the result screen or **Pantry → Last cook → Undo cook** to restore the previous amounts. This works for the most recent cook until you cook again or change an affected batch. Android backups include the stock and available undo. All of this works offline.
+
+## Android v0.7.70 reusable meal plans
+
+Open **Settings → Meal planner → Reuse plan** to copy a week, or open a date in the planner and tap **Copy day**. Choose **Drafts**, **Logged** or **Both**, then select the days and meals to include. A weekly copy keeps each meal on its original weekday. A one-day copy can go to any date.
+
+**Save template** keeps a named, offline copy of the selected meals and portions. Open **Templates** to use it again, even after the original drafts have been logged. Deleting a template leaves your drafts and diary intact. Android backup and restore include templates. Older Android backups start with an empty template library.
+
+**Review copy** lets you choose the destination and see each affected day's projected calories, protein, carbs and fat, including existing drafts and logged foods. Partial totals are marked. Exact matches in the same meal on that date count once each. For example, if you copy two identical servings and one is already there, only one will be added.
+
+**Update shopping list** is optional and starts off. With it on, **Show shopping changes** previews added items, changed quantities and removals for the whole destination week. Manual items stay on the list. **Add to drafts** asks for confirmation before saving. It leaves logged foods and pantry stock unchanged. Use **Add plan to diary** on a day when you are ready to log those foods.
+
+## Android v0.7.69 meal planner targets
+
+Open **Settings → Meal planner** and select **Calories**, **Protein**, **Carbs** or **Fat**. The weekly view compares each day's logged foods and drafts with the daily targets from Profile. **Edit targets** or **Set targets** changes those same targets across the app.
+
+The projected daily average uses only dates with food and complete values for the selected nutrient. A known zero counts. For example, when one food lacks a protein value but all foods have calories, that day counts toward the calorie average and is excluded from the protein average. Tap a date to review the projected totals and edit the draft.
+
+In **Day plan → Find pantry recipes**, choose **1 serving** or **Full batch**. Turn on **Fits calories** to show portions within the calories left for that date. You can combine this with **Ready**, **1 short** or search. The filter requires a calorie target and complete calorie data for that date. Recipes with unknown calories stay available with the filter off.
+
+Open a recipe and adjust **Servings to make** to preview how it would change calories, protein, carbs and fat. **Review draft** lets you select the meal and confirm the portion. Saving adds a draft. Only **Add plan to diary** logs it. Checking a recipe never consumes pantry stock.
+
+Calculations work offline and use the existing Android backup data. No new targets or separate planning settings are required.
+
+## Android v0.7.68 pantry recipes
+
+Open **Settings → Pantry → Find recipes**, or choose **From pantry** in Recipes. Search your saved recipes by name or ingredient. Choose **1 serving** or **Full batch** to update the results. **Ready** means the pantry has enough of every ingredient for that quantity. **1 short** shows recipes missing a single ingredient or part of it.
+
+Tap a recipe to compare the amount needed with stock on hand. You can enter a different serving count, including fractions. **Open recipe** carries that amount into recipe details and **Plan meals** opens the meal planner with that portion. Reviewing a recipe leaves your diary, plans and stock unchanged.
+
+The comparison uses matching names, compatible units and saved serving weights. It combines repeated ingredients and adds stock from multiple locations. **Use soon** highlights ready recipes with an ingredient dated today or in the next seven days. Batches past their best-before date are excluded. **Check** flags uncertain amounts, dates or units for review.
+
+**Add missing** previews the shortfall for the selected week after deducting matching quantities already in **To buy**. For example, if a recipe needs 100 g of oats, you have 40 g and 25 g is already on the list, you can add the remaining 35 g. Choose **Add to list** to confirm. Items marked Purchased or Have count as pantry stock once you stock them. The app skips uncertain items and keeps existing groceries intact.
+
+This feature works offline. Matches are recalculated from recipes and pantry entries. Android backups already include both, along with any shopping items you add.
+
+## Android v0.7.67 pantry
+
+Open **Settings → Pantry** or tap **Pantry** on a shopping list. Your inventory stays on the device and carries across weeks. **+ Add item** records the quantity, unit and storage location (Cupboard, Fridge, Freezer or Other). Leave the unit blank to count individual items. You can keep separate batches of the same food with different dates or locations.
+
+On **Purchased** or **Have**, tap **Stock** to review the shopping quantity and add a batch. Each row can be stocked once while its batch exists. **Use** subtracts what you used and **+ Stock** tops up a batch. **Edit** lets you correct or remove it. Logging food, checking off groceries and refreshing a meal plan leave stock unchanged.
+
+**Low** shows empty batches and those at or below your optional low-stock level. **Dates** shows in-stock items with a best-before date in the next seven days, today or earlier. Search by name in any view.
+
+Use **+ List** to enter a refill quantity for the week shown. The shopping list shows the total on hand for matching names and units, including conversions between grams and kilograms or millilitres and litres. For example, 500 mL of milk in the fridge shows as 0.5 L against milk on a list measured in litres. You decide how much to buy.
+
+Android backup and restore include pantry items and their shopping links. Upgrading from v0.7.66 or restoring an older Android backup starts with an empty pantry and keeps the saved shopping lists.
+
+## Android v0.7.66 shopping lists
+
+Open **Settings → Meal planner**, choose a week, then tap **Shopping list**. The first visit saves a list from that week's draft foods and current recipes. For example, planning three servings of a four-serving recipe that uses 400 g of rice adds 300 g of rice. The app combines matching foods with compatible units or a saved serving weight. Rows marked **Review** have missing portions or recipes.
+
+Choose **+ Add item** to add groceries, even in a week with no drafts. Leave the unit blank for individual items. Each list groups items into Produce, Meat, Dairy, Bakery, Pantry and Other. **Edit** lets you change the suggested category, set a shopping quantity or mark an item **Already have**. For example, you can buy a 1 kg bag of rice and keep 300 g in the plan. **Use planned amount** resets that choice.
+
+Tap a row in **To buy** to move it to **Purchased**. Tap a row in **Purchased** or **Have** to return it to **To buy**. The progress bar counts purchases and excludes items already at home. **Share** opens Android’s share menu with a plain-text list. If you have completed items, you can choose to include their statuses or share only the remaining groceries.
+
+Logging a day leaves the saved list intact. **Update from plan** uses the remaining drafts and current recipes. It keeps extra items and shopping edits. If a planned amount increases, a purchased item returns to **To buy** unless you set your own quantity. An edited quantity stays as a manual item if the food leaves the plan. Lists work offline and Android backup and restore include all these changes.
+
 ## CalorieContext v0.7.22 for Android
 
 The development builds include a local food diary, manual entries, and an offline catalog of 7,793 USDA SR Legacy foods. Catalog amounts are recorded per 100 g and scaled to the logged portion. [USDA FoodData Central datasets](https://fdc.nal.usda.gov/download-datasets/)

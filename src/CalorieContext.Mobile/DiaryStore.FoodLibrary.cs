@@ -6,36 +6,39 @@ namespace CalorieContext.Mobile;
 
 internal sealed record CustomFood(string Id, string Name, string Serving, Nutrition PerServing)
 {
-    internal DiaryEntry ForDiary(DateOnly day, string meal, double servings)
-    {
-        var portion = PerServing.Scale(servings);
-        return new DiaryEntry(0, day, meal, Name, null, null, portion with
-        {
-            Details = portion.Details with { CustomFoodId = Id }
-        })
-        {
-            Serving = Serving,
-            Quantity = servings
-        };
-    }
+    private Nutrition IdentifiedServing => PerServing with { Details = PerServing.Details with { CustomFoodId = Id } };
+
+    internal RecipeIngredient ForRecipe() => new(Name, 1, Serving, null, IdentifiedServing);
+
+    internal DiaryEntry ForDiary(DateOnly day, string meal, double amount, PortionUnit unit = PortionUnit.Servings) =>
+        DiaryEntry.FromLibraryServing(day, meal, Name, Serving, IdentifiedServing, amount, unit);
 }
 
-internal enum FavoriteSource { Usda, Custom, MyLabels, OpenFoodFacts }
+internal enum FavoriteSource { Usda, Custom, MyLabels, OpenFoodFacts, UsdaBranded }
 
 internal readonly record struct FoodFavorite(FavoriteSource Source, string Key)
 {
     internal static FoodFavorite ForCatalog(int id) => new(FavoriteSource.Usda, id.ToString(CultureInfo.InvariantCulture));
     internal static FoodFavorite ForCustom(string id) => new(FavoriteSource.Custom, id);
-    internal static FoodFavorite ForProduct(ProductSource source, string barcode) =>
-        new(source == ProductSource.OpenFoodFacts ? FavoriteSource.OpenFoodFacts : FavoriteSource.MyLabels, barcode);
-
-    internal static FoodFavorite? ForEntry(DiaryEntry? entry)
+    internal static FoodFavorite ForProduct(ProductSource source, string key) => new(source switch
     {
-        if (entry?.FoodId is int id)
+        ProductSource.OpenFoodFacts => FavoriteSource.OpenFoodFacts,
+        ProductSource.UsdaBranded => FavoriteSource.UsdaBranded,
+        _ => FavoriteSource.MyLabels
+    }, key);
+
+    internal static FoodFavorite? ForEntry(DiaryEntry? entry) =>
+        entry is null ? null : ForFood(entry.FoodId, entry.Nutrition.Details);
+
+    internal static FoodFavorite? ForFood(int? foodId, NutritionDetails details)
+    {
+        if (foodId is int id)
             return ForCatalog(id);
-        if (entry?.Nutrition.Details.CustomFoodId is string customId)
+        if (details.CustomFoodId is string customId)
             return ForCustom(customId);
-        if (entry?.Nutrition.Details.ProductSource is { } product &&
+        if (details.ProductSource is { Source: ProductSource.UsdaBranded, FdcId: int fdcId and > 0 })
+            return ForProduct(ProductSource.UsdaBranded, fdcId.ToString(CultureInfo.InvariantCulture));
+        if (details.ProductSource is { Source: not ProductSource.UsdaBranded } product &&
             GlobalTradeItemNumber.Normalize(product.Barcode) is string barcode)
             return ForProduct(product.Source, barcode);
         return null;
@@ -53,12 +56,30 @@ internal sealed partial class DiaryStore
     private static void CreateFoodLibrary(SqliteCommand command)
     {
         CreateCustomFoodTable(command);
+        CreateFavoriteFoodTable(command);
+    }
+
+    private static void CreateFavoriteFoodTable(SqliteCommand command)
+    {
         command.CommandText = $"""
             CREATE TABLE {FavoriteFoodTable} (
-                source INTEGER NOT NULL CHECK (source BETWEEN 0 AND 3),
+                source INTEGER NOT NULL CHECK (source BETWEEN 0 AND {(int)FavoriteSource.UsdaBranded}),
                 food_key TEXT NOT NULL CHECK (length(food_key) > 0),
                 PRIMARY KEY (source, food_key)
             );
+            """;
+        command.ExecuteNonQuery();
+    }
+
+    private static void UpgradeFavoriteFoodSources(SqliteCommand command)
+    {
+        const string oldTable = FavoriteFoodTable + "_v26";
+        command.CommandText = $"ALTER TABLE {FavoriteFoodTable} RENAME TO {oldTable};";
+        command.ExecuteNonQuery();
+        CreateFavoriteFoodTable(command);
+        command.CommandText = $"""
+            INSERT INTO {FavoriteFoodTable} ({FavoriteFoodColumns}) SELECT {FavoriteFoodColumns} FROM {oldTable};
+            DROP TABLE {oldTable};
             """;
         command.ExecuteNonQuery();
     }
@@ -139,8 +160,19 @@ internal sealed partial class DiaryStore
     private static string WriteTransferredCustomFood(SqliteTransaction transaction, CustomFoodChange change)
     {
         var incoming = change.Incoming.Food;
-        var food = new CustomFood(change.LocalKey ?? Guid.NewGuid().ToString("N"), incoming.Name, incoming.Serving,
-            WindowsBackup.ToNutrition(incoming.Nutrition));
+        var nutrition = WindowsBackup.ToNutrition(incoming.Nutrition);
+        if (change is { Kind: CustomFoodChangeKind.Update, LocalKey: string key, Local.Serving: string localServing }
+            && string.Equals(localServing, incoming.Serving, StringComparison.Ordinal))
+        {
+            using var command = transaction.Connection!.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = $"SELECT nutrition_details FROM {CustomFoodTable} WHERE id = $id;";
+            command.Parameters.AddWithValue("$id", key);
+            using var row = command.ExecuteReader();
+            if (row.Read())
+                nutrition = nutrition with { Details = nutrition.Details with { ServingMeasurements = ReadDetails(row, 0).ServingMeasurements } };
+        }
+        var food = new CustomFood(change.LocalKey ?? Guid.NewGuid().ToString("N"), incoming.Name, incoming.Serving, nutrition);
         WriteCustomFood(transaction, food, editing: change.Kind == CustomFoodChangeKind.Update);
         return food.Id;
     }
@@ -222,6 +254,7 @@ internal sealed partial class DiaryStore
             FavoriteSource.Custom => (CustomFoodTable, "id"),
             FavoriteSource.MyLabels => (MyProductTable, "barcode"),
             FavoriteSource.OpenFoodFacts => (OffProductTable, "barcode"),
+            FavoriteSource.UsdaBranded => (BrandedProductTable, "fdc_id"),
             _ => throw new InvalidDataException("This food source is unavailable.")
         };
         using var command = db.CreateCommand();

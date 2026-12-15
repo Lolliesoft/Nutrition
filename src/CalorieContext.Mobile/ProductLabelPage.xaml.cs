@@ -8,18 +8,27 @@ public partial class ProductLabelPage : ContentPage
     private readonly DiaryStore diary;
     private readonly SavedProduct? original;
     private readonly string barcode;
-    private readonly Action<SavedProduct?> onSaved;
+    private readonly Func<SavedProduct, Task>? afterSave;
     private bool busy;
 
-    internal ProductLabelPage(DiaryStore diary, string barcode, SavedProduct? original, Action<SavedProduct?> onSaved)
+    internal ProductLabelPage(DiaryStore diary, string barcode, SavedProduct? original, Func<SavedProduct, Task>? afterSave = null)
     {
         this.diary = diary;
         this.original = original;
         this.barcode = barcode;
-        this.onSaved = onSaved;
+        this.afterSave = afterSave;
         InitializeComponent();
 
         Barcode.Text = $"GTIN {barcode}";
+        if (afterSave is not null)
+            SaveButton.Text = "Save and choose amount";
+        ExtraNutrition.Load(original?.Nutrition ?? default, "Product",
+            nameof(NutritionDetails.Sodium), nameof(NutritionDetails.SaturatedFat));
+        ServingMeasurementsFields.Load(original?.Nutrition.Details.ServingMeasurements, "Product");
+        LabelScan.Connect(this, ServingInput, ServingMeasurementsFields, ExtraNutrition, () => busy,
+            (nameof(Nutrition.Calories), Calories), (nameof(Nutrition.Protein), Protein),
+            (nameof(Nutrition.Carbs), Carbs), (nameof(Nutrition.Fat), Fat),
+            (nameof(NutritionDetails.Sodium), Sodium), (nameof(NutritionDetails.SaturatedFat), SaturatedFat));
         if (original is null)
             return;
 
@@ -34,11 +43,6 @@ public partial class ProductLabelPage : ContentPage
         SetAmount(Fat, original.Nutrition.Fat);
         SetAmount(Sodium, original.Nutrition.Details.Sodium);
         SetAmount(SaturatedFat, original.Nutrition.Details.SaturatedFat);
-        SetAmount(Potassium, original.Nutrition.Details.Potassium);
-        SetAmount(Phosphorus, original.Nutrition.Details.Phosphorus);
-        SetAmount(Magnesium, original.Nutrition.Details.Magnesium);
-        SetAmount(Zinc, original.Nutrition.Details.Zinc);
-        SetAmount(Selenium, original.Nutrition.Details.Selenium);
         IngredientsInput.Text = original.Nutrition.Details.Ingredients;
     }
 
@@ -46,7 +50,7 @@ public partial class ProductLabelPage : ContentPage
 
     private async void SaveClicked(object? sender, EventArgs e)
     {
-        if (busy)
+        if (busy || LabelScan.IsReading)
             return;
         var name = NameInput.Text?.Trim();
         var serving = ServingInput.Text?.Trim();
@@ -60,6 +64,11 @@ public partial class ProductLabelPage : ContentPage
             ShowStatus("Package ingredients and statements must fit in 4,000 characters.");
             return;
         }
+        if (!ServingMeasurementsFields.TryRead(out var measurements, out var servingError))
+        {
+            ShowStatus(servingError!);
+            return;
+        }
 
         var current = original?.Nutrition ?? default;
         if (!TryAmount(Calories, current.Calories, out var calories) || calories is null)
@@ -69,23 +78,26 @@ public partial class ProductLabelPage : ContentPage
         }
         if (!TryAmount(Protein, current.Protein, out var protein) || !TryAmount(Carbs, current.Carbs, out var carbs)
             || !TryAmount(Fat, current.Fat, out var fat) || !TryAmount(Sodium, current.Details.Sodium, out var sodium)
-            || !TryAmount(SaturatedFat, current.Details.SaturatedFat, out var saturatedFat)
-            || !TryAmount(Potassium, current.Details.Potassium, out var potassium)
-            || !TryAmount(Phosphorus, current.Details.Phosphorus, out var phosphorus)
-            || !TryAmount(Magnesium, current.Details.Magnesium, out var magnesium)
-            || !TryAmount(Zinc, current.Details.Zinc, out var zinc)
-            || !TryAmount(Selenium, current.Details.Selenium, out var selenium))
+            || !TryAmount(SaturatedFat, current.Details.SaturatedFat, out var saturatedFat))
         {
             ShowStatus("Enter zero or more for each nutrient, or leave optional amounts blank.");
+            return;
+        }
+        var details = ExtraNutrition.ReadDetails(out var nutrientError);
+        if (nutrientError is not null)
+        {
+            ExtraNutrition.Expand();
+            ShowStatus(nutrientError);
             return;
         }
 
         var updated = new SavedProduct(barcode, name, serving, new Nutrition(calories, protein, carbs, fat)
         {
-            Details = current.Details with
+            Details = details with
             {
-                Sodium = sodium, SaturatedFat = saturatedFat, Potassium = potassium, Phosphorus = phosphorus,
-                Magnesium = magnesium, Zinc = zinc, Selenium = selenium,
+                Sodium = sodium,
+                SaturatedFat = saturatedFat,
+                ServingMeasurements = measurements,
                 Ingredients = NutritionDetails.NormalizeIngredients(IngredientsInput.Text)
             }
         });
@@ -99,7 +111,11 @@ public partial class ProductLabelPage : ContentPage
                 ShowStatus("This barcode’s saved label changed. Open the barcode again to reload it.");
                 return;
             }
-            await CloseAsync(updated);
+            if (!IsTopPage)
+                return;
+            await CloseAsync();
+            if (afterSave is not null)
+                await afterSave(updated);
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
@@ -114,7 +130,7 @@ public partial class ProductLabelPage : ContentPage
 
     private async void RemoveClicked(object? sender, EventArgs e)
     {
-        if (busy || original is null)
+        if (busy || LabelScan.IsReading || original is null)
             return;
         busy = true;
         try
@@ -122,7 +138,7 @@ public partial class ProductLabelPage : ContentPage
             if (!await DisplayAlertAsync("Remove saved product?", original.Name, "Remove", "Cancel"))
                 return;
             await Task.Run(() => diary.DeleteProduct(barcode));
-            await CloseAsync(null);
+            await CloseAsync();
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
@@ -134,13 +150,10 @@ public partial class ProductLabelPage : ContentPage
         }
     }
 
-    private async Task CloseAsync(SavedProduct? product)
+    private async Task CloseAsync()
     {
         if (IsTopPage)
-        {
             await Navigation.PopAsync();
-            onSaved(product);
-        }
     }
 
     private static bool TryAmount(Entry input, double? original, out double? value) =>

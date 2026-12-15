@@ -4,7 +4,7 @@ public partial class App : Application
 {
     private const string AppearanceModeKey = "appearance_mode";
     private readonly DiaryStore diary;
-    private readonly FoodCatalog catalog = new();
+    private readonly FoodCatalog catalog = new(FileSystem.OpenAppPackageFileAsync);
 
     internal BrandPalette Palette { get; private set; }
 
@@ -27,6 +27,16 @@ public partial class App : Application
     {
         var directory = context.NoBackupFilesDir?.AbsolutePath ?? FileSystem.AppDataDirectory;
         return new DiaryStore(Path.Combine(directory, "diary.sqlite"));
+    }
+
+    internal async Task OpenPantryDatesAsync()
+    {
+        if (Windows.FirstOrDefault()?.Page is not NavigationPage navigation || navigation.Navigation.ModalStack.Count > 0)
+            return;
+        if (navigation.CurrentPage is KitchenPage kitchen)
+            await kitchen.ShowDatesAsync();
+        else
+            await navigation.PushAsync(new KitchenPage(diary, catalog, DailyNavigation.Today, dates: true));
     }
 
     internal async Task OpenHealthScheduleAsync()

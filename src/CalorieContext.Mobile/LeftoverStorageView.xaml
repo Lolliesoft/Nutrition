@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.LeftoverStorageView">
+    <VerticalStackLayout Spacing="2">
+        <Label Text="Storage" FontAttributes="Bold" />
+        <Picker x:Name="Place" Title="Storage location" AutomationId="LeftoverLocation" />
+        <Grid ColumnDefinitions="*,Auto">
+            <Label Text="Best before" VerticalOptions="Center" />
+            <Switch x:Name="HasDate" Grid.Column="1" MinimumHeightRequest="48" AutomationId="LeftoverHasDate"
+                    SemanticProperties.Description="Track best-before date" Toggled="DateToggled" />
+        </Grid>
+        <DatePicker x:Name="BestBefore" Format="ddd, MMM d, yyyy" IsVisible="False"
+                    SemanticProperties.Description="Best-before date" AutomationId="LeftoverBestBefore" />
+    </VerticalStackLayout>
+</ContentView>

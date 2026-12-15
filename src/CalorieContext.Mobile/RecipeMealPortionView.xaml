@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.RecipeMealPortionView">
+    <Border Padding="12" StrokeShape="RoundRectangle 12" Stroke="{DynamicResource CardStroke}"
+            BackgroundColor="{DynamicResource CardSurface}">
+        <VerticalStackLayout Spacing="8">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="Date" Style="{StaticResource Caption}" />
+                    <Button x:Name="DateButton" Style="{StaticResource SecondaryButton}" Padding="6,0"
+                            MinimumHeightRequest="44" FontSize="14" Clicked="DateClicked" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="1" Spacing="3">
+                    <Label Text="Meal" Style="{StaticResource Caption}" />
+                    <Picker x:Name="MealPicker" MinimumHeightRequest="44" SelectedIndexChanged="MealChanged"
+                            SemanticProperties.Description="Planned meal" />
+                </VerticalStackLayout>
+            </Grid>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="Servings" Style="{StaticResource Caption}" />
+                    <Entry x:Name="Amount" Keyboard="Numeric" ReturnType="Done" MaxLength="10"
+                           MinimumHeightRequest="44" TextChanged="AmountChanged"
+                           SemanticProperties.Description="Servings for this meal" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+                    <Label x:Name="Energy" FontAttributes="Bold" />
+                    <Label x:Name="Macros" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Grid>
+            <Button x:Name="RemoveButton" Text="Remove meal" Style="{StaticResource SecondaryButton}"
+                    FontSize="13" Padding="8,0" HorizontalOptions="End" Clicked="RemoveClicked" />
+        </VerticalStackLayout>
+    </Border>
+</ContentView>

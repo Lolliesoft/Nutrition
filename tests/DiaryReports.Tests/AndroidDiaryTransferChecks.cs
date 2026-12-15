@@ -71,7 +71,7 @@ internal static partial class AndroidDiaryTransferChecks
         var recipe = new Recipe(Guid.NewGuid().ToString("N"), "Berry oat bake", 2, null,
             [new("Oats", 70, null, null, new(300, 10, 52, 5))]);
         diary.SaveRecipe(recipe, editing: false);
-        diary.Save(recipe.ForDiary(end, "Dinner", recipe.BatchNutrition, 0.5, RecipePortionUnit.Servings));
+        diary.Save(recipe.ForDiary(end, "Dinner", recipe.BatchNutrition, 0.5, PortionUnit.Servings));
         diary.Save(banana with { Day = start.AddDays(-1), Name = "Outside the date range" });
         diary.Save(banana with { Name = "Planned food" }, EntryDestination.Draft);
 
@@ -178,7 +178,7 @@ internal static partial class AndroidDiaryTransferChecks
         var recipe = new Recipe(Guid.NewGuid().ToString("N"), "Berry bake", 4, null,
             [new("Oats", 125, null, null, new(400, 12, 60, 10))]);
         android.SaveRecipe(recipe, editing: false);
-        android.Save(recipe.ForDiary(day, "Lunch", recipe.BatchNutrition, 1, RecipePortionUnit.Servings));
+        android.Save(recipe.ForDiary(day, "Lunch", recipe.BatchNutrition, 1, PortionUnit.Servings));
         var original = android.ReadDiaryTransfer(day, day);
         using var windows = Open(path);
         CreateWindowsTables(windows);

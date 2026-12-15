@@ -9,7 +9,9 @@ internal sealed record AndroidBackupSummary(DateTimeOffset CreatedAt, DateOnly? 
     DiaryTargets Targets, bool HasAdvisorSettings, long WaterEntries, DateOnly? LastWaterDay, int? WaterGoal,
     long OpenFoodFactsLabels = 0, long Recipes = 0, long DiaryNotes = 0, long SavedMedications = 0,
     long MedicationLogs = 0, DateOnly? LastJournalDay = null, long HealthEvents = 0, long LabResults = 0,
-    long ProblemFoods = 0, long MedicationChanges = 0, long HealthDocuments = 0, bool HasBodyMeasurements = false)
+    long ProblemFoods = 0, long MedicationChanges = 0, long HealthDocuments = 0, bool HasBodyMeasurements = false,
+    long BrandedProducts = 0, long ShoppingLists = 0, long PantryItems = 0, long PlanTemplates = 0,
+    bool HasPantryCook = false, long Leftovers = 0, long PlannedLeftovers = 0)
 {
     internal DateOnly? LatestDiaryDay => new[] { LastDay, LastWaterDay, LastJournalDay }.Max();
 }
@@ -49,7 +51,13 @@ internal sealed partial class DiaryStore
         ("saved_meal_items", "meal_id, position, " + FoodColumns),
         (LibraryTransferRevisions.SavedMealReviews, LibraryTransferRevisions.ReviewColumns),
         (MyProductTable, ProductColumns),
-        ("planned_entries", EntryColumns),
+        (LeftoverTable, LeftoverColumns),
+        ("planned_entries", DraftColumns),
+        (PlanTemplateTable, PlanTemplateColumns),
+        (PlanTemplateItems, PlanTemplateFoodColumns),
+        (ShoppingTable, ShoppingColumns),
+        (PantryTable, PantryColumns),
+        (PantryCookTable, PantryCookColumns),
         (MealDraftSyncStorage.VersionsTable, MealDraftSyncStorage.VersionColumns),
         (MealDraftSyncStorage.ReviewsTable, MealDraftSyncStorage.ReviewColumns),
         ("weight_checkins", "day, amount, unit"),
@@ -59,6 +67,7 @@ internal sealed partial class DiaryStore
         (WaterTable, WaterColumns),
         (WaterTransferTable, WaterTransferColumns),
         (OffProductTable, ProductColumns),
+        (BrandedProductTable, BrandedProductColumns),
         (CustomFoodTable, CustomFoodColumns),
         (CustomFoodSyncStorage.ReviewsTable, CustomFoodSyncStorage.ReviewColumns),
         (FavoriteFoodTable, FavoriteFoodColumns),
@@ -79,6 +88,11 @@ internal sealed partial class DiaryStore
 
     private static IEnumerable<(string Name, string Columns)> BackupSourceTables(long version) =>
         BackupTables.Where(table => (table.Name != WaterTable || version >= WaterSchemaVersion)
+            && (table.Name != ShoppingTable || version >= ShoppingListSchemaVersion)
+            && (table.Name != PantryTable || version >= PantrySchemaVersion)
+            && (table.Name != PantryCookTable || version >= PantryCookSchemaVersion)
+            && (table.Name != LeftoverTable || version >= LeftoverSchemaVersion)
+            && (table.Name is not (PlanTemplateTable or PlanTemplateItems) || version >= PlanTemplateSchemaVersion)
             && (table.Name != WaterTransferTable || version >= WaterTransferSchemaVersion)
             && (table.Name != NoteClearsTable || version >= NoteTransferSchemaVersion)
             && (table.Name != WeightClearsTable || version >= WeightTransferSchemaVersion)
@@ -87,6 +101,7 @@ internal sealed partial class DiaryStore
             && (table.Name != LibraryTransferRevisions.SavedMealReviews || version >= SavedMealTransferSchemaVersion)
             && (table.Name is not (MealDraftSyncStorage.VersionsTable or MealDraftSyncStorage.ReviewsTable) || version >= MealDraftTransferSchemaVersion)
             && (table.Name != OffProductTable || version >= ProductSourceSchemaVersion)
+            && (table.Name != BrandedProductTable || version >= BrandedProductSchemaVersion)
             && (table.Name is not (CustomFoodTable or FavoriteFoodTable or FastingTable or AdvisorCareTable)
                 || version >= FoodLibrarySchemaVersion)
             && (table.Name is not (RecipeTable or IngredientTable) || version >= RecipeSchemaVersion)
@@ -98,9 +113,11 @@ internal sealed partial class DiaryStore
         .Select(table => table.Name switch
         {
             "entries" when version < DiaryTransferSchemaVersion => ("entries", EntryColumns),
+            "planned_entries" when version < LeftoverPlanSchemaVersion => ("planned_entries", EntryColumns),
             "saved_meals" when version < SavedMealTransferSchemaVersion => ("saved_meals", SavedMealSyncStorage.BaseColumns),
             ActivityTable when version < ActivityTransferSchemaVersion => (ActivityTable, HistoricActivityColumns),
             CustomFoodTable when version < CustomFoodTransferSchemaVersion => (CustomFoodTable, CustomFoodValueColumns),
+            ShoppingTable when version < ShoppingEditsSchemaVersion => (ShoppingTable, LegacyShoppingColumns),
             FastingTable when version < DatedFastSchemaVersion => (FastingTable, LegacyFastingColumns),
             LabResultsTable when version < WindowsHealthImportSchemaVersion => (LabResultsTable, LegacyLabResultColumns),
             _ => table
@@ -186,7 +203,7 @@ internal sealed partial class DiaryStore
             ActivityDiaryStorage.ValidateBackup(command, ActivityTable);
         if (version >= FoodLibrarySchemaVersion)
         {
-            ValidateFoodLibrary(command, version >= CustomFoodTransferSchemaVersion);
+            ValidateFoodLibrary(command, version);
             bool dated = version >= DatedFastSchemaVersion;
             command.CommandText = $"SELECT {(dated ? FastingColumns : LegacyFastingColumns)} FROM main.{FastingTable};";
             using (var fasting = command.ExecuteReader())
@@ -202,7 +219,18 @@ internal sealed partial class DiaryStore
         var bodyProfile = ReadBodySettings(source);
         var water = version >= WaterSchemaVersion ? ReadBackupWater(command, version >= WaterTransferSchemaVersion) : default;
         long openFoodFactsLabels = version >= ProductSourceSchemaVersion ? ReadBackupFoodFacts(command) : 0;
+        long brandedProducts = version >= BrandedProductSchemaVersion ? ReadBackupBrandedProducts(command) : 0;
         long recipes = version >= RecipeSchemaVersion ? ReadRecipes(command).Count : 0;
+        long shoppingLists = version >= ShoppingListSchemaVersion
+            ? ReadBackupShoppingLists(command, version >= ShoppingEditsSchemaVersion) : 0;
+        var pantry = version >= PantrySchemaVersion ? ReadPantry(command) : [];
+        var leftovers = version >= LeftoverSchemaVersion
+            ? ReadLeftovers(command, includePlans: version >= LeftoverPlanSchemaVersion) : [];
+        var lastCook = version >= PantryCookSchemaVersion
+            ? ReadLastCook(command, version >= LeftoverSchemaVersion, version >= LeftoverPlanSchemaVersion) : null;
+        if (lastCook is not null && !lastCook.MatchesStock(pantry))
+            throw new InvalidDataException("The last cook does not match the pantry in this backup.");
+        int planTemplates = version >= PlanTemplateSchemaVersion ? ReadPlanTemplates(command).Length : 0;
         var journal = version >= JournalSchemaVersion ? ReadBackupJournal(command, version >= NoteTransferSchemaVersion) : default;
         int healthEvents = version >= HealthScheduleSchemaVersion ? ReadHealthEvents(command).Count : 0;
         int labResults = version >= HealthRecordsSchemaVersion
@@ -229,7 +257,9 @@ internal sealed partial class DiaryStore
             summary.GetInt64(0), summary.GetInt64(3), summary.GetInt64(4), summary.GetInt64(5),
             summary.GetInt64(6), summary.GetInt64(7), targets, summary.GetBoolean(8), water.Count, water.LastDay, waterGoal,
             openFoodFactsLabels, recipes, journal.Notes, journal.Saved, journal.Logs, journal.LastDay,
-            healthEvents, labResults, problemFoods, medicationChanges, healthDocuments, bodyProfile != new BodyProfile()));
+            healthEvents, labResults, problemFoods, medicationChanges, healthDocuments, bodyProfile != new BodyProfile(), brandedProducts,
+            shoppingLists, pantry.Count, planTemplates, lastCook is { UndoBlocked: false }, leftovers.Count,
+            leftovers.Sum(batch => batch.PlanCount)));
     }
 
     private static (long Notes, long Saved, long Logs, DateOnly? LastDay) ReadBackupJournal(SqliteCommand command, bool hasNoteClears)
@@ -301,8 +331,25 @@ internal sealed partial class DiaryStore
         return count;
     }
 
-    private static void ValidateFoodLibrary(SqliteCommand command, bool hasTransferIdentity)
+    private static long ReadBackupBrandedProducts(SqliteCommand command)
     {
+        command.CommandText = $"SELECT CAST(fdc_id AS TEXT), {ProductValueColumns}, 2 FROM main.{BrandedProductTable};";
+        using var rows = command.ExecuteReader();
+        long count = 0;
+        while (rows.Read())
+        {
+            if (rows.GetValue(1) is not string || rows.GetValue(2) is not string || rows.GetValue(7) is not string
+                || Enumerable.Range(3, 4).Any(column => rows.GetValue(column) is not (DBNull or long or double))
+                || !ValidBrandedProduct(ReadProduct(rows)))
+                throw new InvalidDataException("The backup contains an unreadable USDA Branded product.");
+            count++;
+        }
+        return count;
+    }
+
+    private static void ValidateFoodLibrary(SqliteCommand command, long version)
+    {
+        bool hasTransferIdentity = version >= CustomFoodTransferSchemaVersion;
         command.CommandText = $"SELECT {(hasTransferIdentity ? CustomFoodColumns : CustomFoodValueColumns)} FROM main.{CustomFoodTable};";
         using (var foods = command.ExecuteReader())
         {
@@ -327,6 +374,8 @@ internal sealed partial class DiaryStore
             bool valid = source switch
             {
                 FavoriteSource.Usda => int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out int id) && id > 0,
+                FavoriteSource.UsdaBranded when version >= BrandedProductSchemaVersion =>
+                    int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out int brandedId) && brandedId > 0,
                 FavoriteSource.Custom => Guid.TryParseExact(key, "N", out _),
                 FavoriteSource.MyLabels or FavoriteSource.OpenFoodFacts => GlobalTradeItemNumber.Normalize(key) == key,
                 _ => false

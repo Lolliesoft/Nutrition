@@ -61,6 +61,7 @@
                                           AutomationProperties.IsInAccessibleTree="False" />
                         </Grid>
                         <Label x:Name="TargetNote" AutomationId="TrendCalorieTarget" Style="{StaticResource Caption}" IsVisible="False" />
+                        <Label x:Name="TargetBreakdown" AutomationId="WeekTargetDays" Style="{StaticResource Caption}" IsVisible="False" />
                         <Label x:Name="CalorieCoverage" AutomationId="TrendCalorieCoverage" Style="{StaticResource Caption}" IsVisible="False" />
                         <Label Text="Tap a day to open its diary." Style="{StaticResource Caption}" />
                     </VerticalStackLayout>

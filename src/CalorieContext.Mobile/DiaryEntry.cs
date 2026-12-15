@@ -75,10 +75,18 @@ internal readonly record struct NutritionDetails(
     public ProductProvenance? ProductSource { get; init; }
     public string? CustomFoodId { get; init; }
     public string? RecipeId { get; init; }
+    public CatalogSource? CatalogSource { get; init; }
     public string? CatalogCategory { get; init; }
     public string? CatalogDrink { get; init; }
     public string? Ingredients { get; init; }
     public double? Oxalate { get; init; }
+    public double? VitaminC { get; init; }
+    public double? VitaminB12 { get; init; }
+    public double? TotalFolate { get; init; }
+    public double? Copper { get; init; }
+    public double? Manganese { get; init; }
+    public ServingMeasurements? ServingMeasurements { get; init; }
+    public string? RecipeIngredientServing { get; init; }
 
     internal static string? NormalizeIngredients(string? value) =>
         value?.Trim() is { Length: > 0 and <= IngredientTextLimit } text
@@ -92,10 +100,17 @@ internal readonly record struct NutritionDetails(
         ProductSource = ProductSource,
         CustomFoodId = CustomFoodId,
         RecipeId = RecipeId,
+        CatalogSource = CatalogSource,
         CatalogCategory = CatalogCategory,
         CatalogDrink = CatalogDrink,
         Ingredients = Ingredients,
-        Oxalate = Oxalate * factor
+        Oxalate = Oxalate * factor,
+        VitaminC = VitaminC * factor,
+        VitaminB12 = VitaminB12 * factor,
+        TotalFolate = TotalFolate * factor,
+        Copper = Copper * factor,
+        Manganese = Manganese * factor,
+        ServingMeasurements = ServingMeasurements
     };
 }
 
@@ -112,10 +127,27 @@ internal sealed record DiaryEntry(long Id, DateOnly Day, string Meal, string Nam
 
     internal string? Serving { get; init; }
     internal double? Quantity { get; init; }
+    // Only draft rows may reserve a prepared batch. This link never travels with diary nutrition.
+    internal string? LeftoverId { get; init; }
+    public bool HasLeftover => LeftoverId is not null;
 
     public string? PortionDescription => Grams is double grams ? $"{grams:0.##} g"
-        : Nutrition.Details.RecipeId is not null && Quantity is double servings
+        : (HasLeftover || Nutrition.Details.RecipeId is not null) && Quantity is double servings
             ? Recipe.DescribeServings(servings) : DescribeServing(Serving, Quantity);
+
+    internal static DiaryEntry FromLibraryServing(DateOnly day, string meal, string name, string serving, Nutrition perServing,
+        double amount, PortionUnit unit)
+    {
+        var measurements = perServing.Details.ServingMeasurements.GetValueOrDefault();
+        var servings = measurements.Convert(amount, unit, PortionUnit.Servings)
+            ?? throw new ArgumentOutOfRangeException(nameof(amount), "Enter a positive portion in a supported unit.");
+        bool byWeight = unit == PortionUnit.Grams;
+        return new DiaryEntry(0, day, meal, name, byWeight ? amount : null, null, perServing.Scale(servings))
+        {
+            Serving = serving,
+            Quantity = byWeight ? null : amount
+        };
+    }
 
     internal static string? DescribeServing(string? serving, double? quantity) => (serving, quantity) switch
     {
@@ -125,9 +157,11 @@ internal sealed record DiaryEntry(long Id, DateOnly Day, string Meal, string Nam
     };
 
     public bool HasPortion => Grams.HasValue || (Serving is not null && Quantity.HasValue);
+    public bool HasRecipe => Nutrition.Details.RecipeId is not null;
     public string Description => PortionDescription is string portion ? $"{Meal} · {portion}" : Meal;
     public string Energy => Nutrition.FormatCalories(Nutrition.Calories);
-    internal string? SourceName => Nutrition.Details.ProductSource?.Label ?? (FoodId.HasValue ? UsdaSource
+    internal string? SourceName => Nutrition.Details.ProductSource?.Label ?? (FoodId.HasValue
+        ? (Nutrition.Details.CatalogSource ?? CatalogSource.UsdaSrLegacy).Label()
         : Nutrition.Details.CustomFoodId is not null ? "Custom Foods"
         : Nutrition.Details.RecipeId is not null ? "Recipe" : null);
     public bool IsProblemFood { get; init; }

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.FoodComparisonPage" Title="Compare foods">
+    <ContentPage.Resources>
+        <Style x:Key="ComparisonCard" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
+            <Setter Property="StrokeThickness" Value="0" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 14" />
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+        <Style x:Key="ComparisonServingButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="MinimumHeightRequest" Value="44" />
+            <Setter Property="Padding" Value="2,0" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid RowDefinitions="*,Auto" RowSpacing="8" Padding="16,10,16,12">
+        <ScrollView>
+            <VerticalStackLayout Spacing="12">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Border Style="{StaticResource ComparisonCard}">
+                        <VerticalStackLayout Spacing="4">
+                            <Label x:Name="LeftName" AutomationId="CompareLeftName" FontAttributes="Bold"
+                                   SemanticProperties.HeadingLevel="Level2" />
+                            <Label x:Name="LeftSource" AutomationId="CompareLeftSource" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Grid.Column="1" Style="{StaticResource ComparisonCard}">
+                        <VerticalStackLayout Spacing="4">
+                            <Label x:Name="RightName" AutomationId="CompareRightName" FontAttributes="Bold"
+                                   SemanticProperties.HeadingLevel="Level2" />
+                            <Label x:Name="RightSource" AutomationId="CompareRightSource" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </Grid>
+
+                <VerticalStackLayout Spacing="3">
+                    <Label Text="Portion to log" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <VerticalStackLayout Spacing="1">
+                            <Label x:Name="LeftServing" AutomationId="CompareLeftServing" HorizontalTextAlignment="Center" />
+                            <Button x:Name="LeftServingButton" Text="Choose serving" AutomationId="ChooseLeftServing"
+                                    Style="{StaticResource ComparisonServingButton}" Clicked="ServingClicked" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="1">
+                            <Label x:Name="RightServing" AutomationId="CompareRightServing" HorizontalTextAlignment="Center" />
+                            <Button x:Name="RightServingButton" Text="Choose serving" AutomationId="ChooseRightServing"
+                                    Style="{StaticResource ComparisonServingButton}" Clicked="ServingClicked" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Nutrition per 100 g" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <VerticalStackLayout x:Name="MacroRows" />
+                    <VerticalStackLayout x:Name="TrackedSection" Spacing="4" IsVisible="False">
+                        <Label Text="Tracked nutrients" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level3" />
+                        <VerticalStackLayout x:Name="TrackedRows" />
+                    </VerticalStackLayout>
+                    <Button x:Name="MoreNutrientsButton" Text="Show more nutrients" AutomationId="CompareMoreNutrients"
+                            Style="{StaticResource SecondaryButton}" Clicked="MoreNutrientsClicked" IsEnabled="False" />
+                    <VerticalStackLayout x:Name="OtherRows" IsVisible="False" />
+                    <Label Text="A dash marks an unavailable amount." Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button x:Name="LeftLogButton" Text="Log left food" AutomationId="LogComparedLeftFood" Clicked="LogClicked" />
+            <Button x:Name="RightLogButton" Grid.Column="1" Text="Log right food" AutomationId="LogComparedRightFood" Clicked="LogClicked" />
+        </Grid>
+    </Grid>
+</ContentPage>

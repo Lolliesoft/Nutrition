@@ -3,31 +3,50 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.MealPlanPage"
-             Title="Meal planner">
+             Title="Day plan">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Copy day" AutomationId="ReuseDay" Clicked="CopyDayClicked" />
+    </ContentPage.ToolbarItems>
     <ContentPage.Resources>
         <Style x:Key="PlannerAction" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="Padding" Value="8,0" />
             <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
         </Style>
     </ContentPage.Resources>
-    <Grid RowDefinitions="Auto,*,Auto" Padding="20,10,20,12" RowSpacing="10">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="16,10,16,12" RowSpacing="10">
         <VerticalStackLayout Spacing="8">
             <Button x:Name="DateButton" AutomationId="PlanDate" Clicked="CalendarClicked"
                     Style="{StaticResource PlannerAction}" HorizontalOptions="Start" Padding="12,0" />
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Grid ColumnDefinitions="0.95*,1.17*,1*" ColumnSpacing="5">
                 <Button x:Name="AddFoodButton" Text="Add food" AutomationId="AddPlanFood" Clicked="AddFoodClicked"
-                        Style="{StaticResource PlannerAction}" />
+                        Style="{StaticResource PlannerAction}" FontSize="14" Padding="2,0" />
                 <Button x:Name="SavedMealsButton" Grid.Column="1" Text="Saved meals" AutomationId="AddPlanSavedMeal"
-                        Clicked="SavedMealsClicked" Style="{StaticResource PlannerAction}" />
+                        Clicked="SavedMealsClicked" Style="{StaticResource PlannerAction}" FontSize="14" Padding="2,0" />
+                <Button x:Name="LeftoversButton" Grid.Column="2" Text="Leftovers" AutomationId="AddPlanLeftovers"
+                        Clicked="LeftoversClicked" Style="{StaticResource PlannerAction}" FontSize="14" Padding="2,0" />
             </Grid>
         </VerticalStackLayout>
         <CollectionView x:Name="DraftFoods" Grid.Row="1" SelectionMode="None">
             <CollectionView.Header>
                 <VerticalStackLayout Spacing="8" Margin="0,2,0,8">
                     <VerticalStackLayout x:Name="ProjectionCard" Spacing="8" IsVisible="False">
-                        <Label Text="Projected totals" FontAttributes="Bold" FontSize="20" SemanticProperties.HeadingLevel="Level1" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <Label Text="Projected totals" FontAttributes="Bold" FontSize="20" VerticalOptions="Center"
+                                   SemanticProperties.HeadingLevel="Level1" />
+                            <Button Grid.Column="1" Text="Targets" Clicked="TargetsClicked" AutomationId="PlanDayTargets"
+                                    Style="{StaticResource SecondaryButton}" FontSize="15" Padding="6,0"
+                                    SemanticProperties.Description="Edit daily targets" />
+                        </Grid>
                         <Label x:Name="ProjectionContext" AutomationId="PlanProjectionContext" Style="{StaticResource Caption}" />
                         <local:DiaryProgressView x:Name="Progress" />
+                        <Button x:Name="AdvisorButton" AutomationId="PlanAdvisor" Style="{StaticResource PlannerAction}"
+                                Clicked="AdvisorClicked" FontSize="14" IsVisible="False" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                            <Button Text="Find pantry recipes" AutomationId="FindPlanRecipes" Style="{StaticResource PlannerAction}"
+                                    Clicked="RecipesClicked" FontSize="13" Padding="3,0"/>
+                            <Button Grid.Column="1" Text="Meal ideas" AutomationId="PlanIdeas" Style="{StaticResource PlannerAction}"
+                                    Clicked="IdeasClicked" FontSize="13" Padding="3,0"/>
+                        </Grid>
                     </VerticalStackLayout>
                     <Label x:Name="DraftHeading" Text="Draft foods" FontAttributes="Bold" FontSize="20" Margin="0,6,0,0"
                            SemanticProperties.HeadingLevel="Level2" IsVisible="False" />
@@ -39,15 +58,25 @@
                     <Border Margin="0,0,0,6" Padding="12,4,6,4" StrokeShape="RoundRectangle 14"
                             Stroke="{DynamicResource CardStroke}"
                             BackgroundColor="{DynamicResource CardSurface}">
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="6">
                             <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                <Label Text="Leftovers reserved" IsVisible="{Binding HasLeftover}" FontSize="14"
+                                       AutomationId="DraftLeftovers" TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
                                 <Label Text="{Binding Name}" FontAttributes="Bold" />
                                 <Label Text="{Binding Description}" Style="{StaticResource Caption}" />
                             </VerticalStackLayout>
                             <Label Grid.Column="1" Text="{Binding Energy}" Style="{StaticResource Caption}" VerticalOptions="Center" />
-                            <Button Grid.Column="2" Text="Edit" CommandParameter="{Binding .}" Clicked="EditDraftClicked"
-                                    AutomationId="EditDraftFood" SemanticProperties.Description="{Binding Name, StringFormat='Edit {0}'}"
-                                    Style="{StaticResource SecondaryButton}" FontSize="14" Padding="6,0" />
+                            <HorizontalStackLayout Grid.Row="1" Grid.ColumnSpan="2" HorizontalOptions="End" Spacing="6">
+                                <Button Text="Cook" CommandParameter="{Binding .}" Clicked="CookDraftClicked" IsVisible="{Binding HasRecipe}"
+                                        AutomationId="CookDraftRecipe" SemanticProperties.Description="{Binding Name, StringFormat='Cook {0}'}"
+                                        Style="{StaticResource SecondaryButton}" FontSize="14" Padding="8,0" />
+                                <Button Text="Edit" CommandParameter="{Binding .}" Clicked="EditDraftClicked"
+                                        AutomationId="EditDraftFood" SemanticProperties.Description="{Binding Name, StringFormat='Edit {0}'}"
+                                        Style="{StaticResource SecondaryButton}" FontSize="14" Padding="8,0" />
+                                <Button Text="Move" CommandParameter="{Binding .}" Clicked="MoveDraftClicked"
+                                        AutomationId="MoveDraftFood" SemanticProperties.Description="{Binding Name, StringFormat='Move {0}'}"
+                                        Style="{StaticResource SecondaryButton}" FontSize="14" Padding="8,0" />
+                            </HorizontalStackLayout>
                         </Grid>
                     </Border>
                 </DataTemplate>

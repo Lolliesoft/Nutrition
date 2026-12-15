@@ -50,6 +50,16 @@ internal sealed class DiaryWeek
     internal IReadOnlyList<TrendDay> Days { get; }
     internal int LoggedDays { get; }
     internal double? CalorieTarget { get; }
+    internal string? CalorieTargetSummary
+    {
+        get
+        {
+            if (CalorieTarget is not double target || Calories.Days == 0)
+                return null;
+            int above = Days.Count(d => d.HasEntries && d.Calories.IsComplete && d.Calories.Subtotal > target);
+            return $"{Calories.Days - above} at or below · {above} above {Nutrition.FormatCalories(target)} on days with complete calorie data.";
+        }
+    }
     internal TrendAverage Calories { get; }
     internal TrendAverage Protein { get; }
     internal TrendAverage Carbs { get; }

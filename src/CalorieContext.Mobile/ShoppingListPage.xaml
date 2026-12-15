@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.ShoppingListPage"
+             Title="Shopping list">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem x:Name="ShareAction" Text="Share" AutomationId="ShareShoppingList" Clicked="ShareClicked" />
+    </ContentPage.ToolbarItems>
+    <ContentPage.Resources>
+        <Style x:Key="ListFilter" TargetType="Button" BasedOn="{StaticResource ActionButton}">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Padding" Value="2,4" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid Padding="16,12" RowDefinitions="Auto,*,Auto" RowSpacing="10">
+        <VerticalStackLayout Spacing="10">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <Label x:Name="Range" FontAttributes="Bold" FontSize="18" VerticalOptions="Center" AutomationId="ShoppingWeek" />
+                <Button Grid.Column="1" Text="Pantry" Style="{StaticResource SecondaryButton}" Padding="10,0" FontSize="15"
+                        AutomationId="OpenPantry" Clicked="PantryClicked" />
+            </Grid>
+            <Border x:Name="Summary" IsVisible="False" StrokeThickness="0" StrokeShape="RoundRectangle 16"
+                    BackgroundColor="{DynamicResource AccentSurface}" Padding="14,12">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <Label x:Name="Tally" AutomationId="ShoppingTally" TextColor="{DynamicResource Accent}"
+                               FontAttributes="Bold" />
+                        <Label x:Name="AtHome" Grid.Column="1" AutomationId="ShoppingAtHome" Style="{StaticResource Caption}"
+                               VerticalOptions="Center" HorizontalTextAlignment="End" />
+                    </Grid>
+                    <ProgressBar x:Name="Progress" ProgressColor="{DynamicResource Accent}"
+                                 BackgroundColor="{DynamicResource CardStroke}" HeightRequest="6" />
+                </VerticalStackLayout>
+            </Border>
+            <Grid x:Name="Filters" ColumnDefinitions="*,1.25*,*" ColumnSpacing="5" IsVisible="False">
+                <Button x:Name="ToBuy" Text="To buy" Style="{StaticResource ListFilter}" AutomationId="ShoppingToBuy"
+                        Clicked="FilterClicked" />
+                <Button x:Name="Purchased" Grid.Column="1" Text="Purchased" Style="{StaticResource ListFilter}"
+                        AutomationId="ShoppingPurchased" Clicked="FilterClicked" />
+                <Button x:Name="Have" Grid.Column="2" Text="Have" Style="{StaticResource ListFilter}"
+                        AutomationId="ShoppingHave" Clicked="FilterClicked" />
+            </Grid>
+            <Label x:Name="Status" Text="Loading shopping list…" Style="{StaticResource Caption}" AutomationId="ShoppingStatus" />
+        </VerticalStackLayout>
+        <CollectionView x:Name="Groceries" Grid.Row="1" SelectionMode="None" IsGrouped="True"
+                        ItemsUpdatingScrollMode="KeepScrollOffset">
+            <CollectionView.GroupHeaderTemplate>
+                <DataTemplate x:DataType="local:ShoppingRows">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Padding="3,6,4,8">
+                        <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="17" TextColor="{DynamicResource Accent}"
+                               SemanticProperties.HeadingLevel="Level2" AutomationId="ShoppingCategory" />
+                        <BoxView Grid.Column="1" Color="{DynamicResource CardStroke}" VerticalOptions="Center" HeightRequest="1" />
+                        <Label Grid.Column="2" Text="{Binding Count}" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.GroupHeaderTemplate>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:ShoppingRow">
+                    <Border Margin="0,0,0,7" Padding="2,5,4,5" StrokeShape="RoundRectangle 14"
+                            Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="2">
+                            <Button Style="{StaticResource SecondaryButton}" AutomationId="ToggleShoppingItem"
+                                    SemanticProperties.Description="{Binding Item.ToggleDescription}"
+                                    CommandParameter="{Binding Item}" Clicked="ToggleClicked" />
+                            <Grid ColumnDefinitions="46,*" InputTransparent="True" Padding="0,3">
+                                <CheckBox IsChecked="{Binding Item.IsDone, Mode=OneWay}" Color="{DynamicResource Accent}"
+                                          VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="{Binding Item.Name}" FontAttributes="Bold" AutomationId="ShoppingName">
+                                        <Label.Triggers>
+                                            <DataTrigger TargetType="Label" Binding="{Binding Item.IsChecked}" Value="True">
+                                                <Setter Property="TextDecorations" Value="Strikethrough" />
+                                            </DataTrigger>
+                                        </Label.Triggers>
+                                    </Label>
+                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" AutomationId="ShoppingAmount">
+                                        <Label.Triggers>
+                                            <DataTrigger TargetType="Label" Binding="{Binding Item.NeedsReview}" Value="True">
+                                                <Setter Property="TextColor" Value="{DynamicResource Accent}" />
+                                                <Setter Property="FontAttributes" Value="Bold" />
+                                            </DataTrigger>
+                                        </Label.Triggers>
+                                    </Label>
+                                </VerticalStackLayout>
+                            </Grid>
+                            <Button Grid.Column="1" Text="Stock" Style="{StaticResource SecondaryButton}" FontSize="14"
+                                    IsVisible="{Binding CanStock}" BackgroundColor="{DynamicResource AccentSurface}"
+                                    Padding="10,0" AutomationId="StockShoppingItem" SemanticProperties.Description="{Binding StockDescription}"
+                                    CommandParameter="{Binding Item}" Clicked="StockClicked" />
+                            <Button Grid.Column="2" Text="Edit" Style="{StaticResource SecondaryButton}" FontSize="14"
+                                    Padding="10,0" AutomationId="EditShoppingItem" SemanticProperties.Description="{Binding Item.EditDescription}"
+                                    CommandParameter="{Binding Item}" Clicked="EditClicked" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="6">
+            <Button x:Name="UpdateButton" IsVisible="False" Text="Update from plan" Style="{StaticResource SecondaryButton}"
+                    FontSize="14" Padding="8,0" Clicked="UpdateClicked" AutomationId="UpdateShoppingList" />
+            <Button x:Name="AddButton" Grid.Column="1" Text="+ Add item" IsEnabled="False" AutomationId="AddShoppingItem"
+                    Clicked="AddClicked" />
+        </Grid>
+    </Grid>
+</ContentPage>

@@ -40,6 +40,9 @@ internal static class WeeklyReportPdf
             StartPage();
             DrawTable("Daily averages", WeeklyReport.CoverageDescription, ["Nutrient", "Average", "Complete days"],
                 NutritionColumns, report.Nutrients.Select(row => new[] { row.Name, row.Value, row.Coverage }).ToArray());
+            DrawTable("Week over week", string.Join("\n", new[] { report.TargetSummary, report.ComparisonSummary }.OfType<string>()),
+                ["Daily average", "Previous", "Change", "Days"], [184, 130, 132, 82],
+                report.Changes.Select(row => new[] { row.Name, row.PreviousValue, row.Change, row.Coverage }).ToArray());
             if (includeWater)
                 DrawTable("Water", report.WaterSummary, ["Date", "Water logged"], CheckInColumns,
                     report.Water.Select(row => new[] { row.Date, row.Value }).ToArray());

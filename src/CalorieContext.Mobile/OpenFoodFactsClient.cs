@@ -141,6 +141,13 @@ internal sealed class OpenFoodFactsClient(HttpClient client, string appVersion)
                 Grams("saturated-fat"), Grams("trans-fat"), Mg("cholesterol"), Mg("sodium"),
                 Grams("fiber"), Grams("sugars"), Grams("added-sugars"), Mcg("vitamin-d"),
                 Mg("calcium"), Mg("iron"), Mg("potassium"), Mg("phosphorus"), Mg("magnesium"), Mg("zinc"), Mcg("selenium"))
+            {
+                VitaminC = Mg("vitamin-c"),
+                VitaminB12 = Mcg("vitamin-b12"),
+                TotalFolate = Mcg("folates"),
+                Copper = Mg("copper"),
+                Manganese = Mg("manganese")
+            }
         };
 
         double? Grams(string name) => Mass(name, 1);

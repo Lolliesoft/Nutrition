@@ -24,8 +24,9 @@
         <VerticalStackLayout>
             <Label x:Name="LoggingContext" AutomationId="AddFoodContext" Style="{StaticResource Caption}" IsVisible="False" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                <SearchBar x:Name="SearchBox" AutomationId="FoodSearch" Placeholder="Search foods" TextChanged="QueryChanged" />
-                <Grid x:Name="BarcodeShortcut" Grid.Column="1" WidthRequest="48" HeightRequest="48" VerticalOptions="Center">
+                <SearchBar x:Name="SearchBox" AutomationId="FoodSearch" Placeholder="Search foods" TextChanged="QueryChanged"
+                           SearchButtonPressed="OnlineSearchClicked" />
+                <Grid Grid.Column="1" WidthRequest="48" HeightRequest="48" VerticalOptions="Center">
                     <Button AutomationId="OpenBarcode" Clicked="BarcodeClicked" Style="{StaticResource FoodScope}"
                             Padding="0" MinimumWidthRequest="0" SemanticProperties.Description="Barcode lookup" />
                     <local:GlyphView Symbol="Barcode" Tint="{DynamicResource Accent}" WidthRequest="26" HeightRequest="26"
@@ -43,7 +44,27 @@
             <Button x:Name="CustomButton" Grid.Column="3" Text="Custom" AutomationId="CustomFoods"
                     Style="{StaticResource FoodScope}" Clicked="CustomClicked" />
         </Grid>
-        <Label Grid.Row="2" x:Name="SearchStatus" Text="Loading foods…" Style="{StaticResource Caption}" />
+        <VerticalStackLayout Grid.Row="2" Spacing="4">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <Picker x:Name="FoodSourcePicker" AutomationId="FoodSourceFilter" IsVisible="False" MinimumHeightRequest="44"
+                        SelectedIndexChanged="SourceFilterChanged" SemanticProperties.Description="Food source" />
+                <Button x:Name="CompareModeButton" Grid.Column="1" Text="Compare" AutomationId="CompareFoodsMode"
+                        IsVisible="False" Style="{StaticResource FoodScope}" Padding="10,0" Clicked="CompareModeClicked"
+                        SemanticProperties.Description="Select foods to compare" />
+            </Grid>
+            <Grid x:Name="CompareControls" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="False">
+                <Label x:Name="CompareSelection" AutomationId="CompareFoodSelection" Style="{StaticResource Caption}"
+                       VerticalOptions="Center" />
+                <Button x:Name="ReviewComparisonButton" Grid.Column="1" Text="View comparison" AutomationId="ReviewFoodComparison"
+                        FontSize="14" Padding="10,0" Clicked="ReviewComparisonClicked" />
+            </Grid>
+            <Grid x:Name="UsdaSearchControls" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="False">
+                <Button x:Name="UsdaSearchButton" Text="Search USDA" AutomationId="SearchUsdaBranded" Clicked="OnlineSearchClicked" />
+                <Button Grid.Column="1" Text="API key" AutomationId="OpenUsdaApiKey" Clicked="UsdaSettingsClicked"
+                        SemanticProperties.Description="USDA API key settings" Style="{StaticResource SecondaryButton}" />
+            </Grid>
+            <Label x:Name="SearchStatus" Text="Loading foods…" AutomationId="FoodSearchStatus" Style="{StaticResource Caption}" />
+        </VerticalStackLayout>
         <CollectionView Grid.Row="3" x:Name="Results" SelectionMode="None" ItemsUpdatingScrollMode="KeepScrollOffset">
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="local:FoodSearchResult">
@@ -64,11 +85,17 @@
                                 <Label Grid.Column="1" Text="{Binding Energy}" Style="{StaticResource Caption}"
                                        VerticalOptions="Center" HorizontalTextAlignment="End" MaximumWidthRequest="100" />
                             </Grid>
-                            <Button Grid.Column="1" AutomationId="ToggleResultFavorite" Text="{Binding FavoriteStar}"
-                                    IsVisible="{Binding CanFavorite}" CommandParameter="{Binding .}" Clicked="FavoriteClicked"
-                                    SemanticProperties.Description="{Binding FavoriteDescription}" Style="{StaticResource SecondaryButton}"
-                                    WidthRequest="48" MinimumHeightRequest="48" MinimumWidthRequest="0" Padding="0"
-                                    FontSize="23" VerticalOptions="Center" />
+                            <Grid Grid.Column="1" VerticalOptions="Center">
+                                <Button AutomationId="ToggleResultFavorite" Text="{Binding FavoriteStar}"
+                                        IsVisible="{Binding CanFavorite}" CommandParameter="{Binding .}" Clicked="FavoriteClicked"
+                                        SemanticProperties.Description="{Binding FavoriteDescription}" Style="{StaticResource SecondaryButton}"
+                                        WidthRequest="48" MinimumHeightRequest="48" MinimumWidthRequest="0" Padding="0"
+                                        FontSize="23" />
+                                <Button AutomationId="ToggleComparisonFood" Text="{Binding ComparisonMark}"
+                                        IsVisible="{Binding IsComparisonChoice}" CommandParameter="{Binding .}" Clicked="CompareFoodClicked"
+                                        SemanticProperties.Description="{Binding ComparisonDescription}" Style="{StaticResource FoodScope}"
+                                        WidthRequest="44" MinimumHeightRequest="44" MinimumWidthRequest="0" Padding="0" FontSize="21" />
+                            </Grid>
                         </Grid>
                     </Border>
                 </DataTemplate>

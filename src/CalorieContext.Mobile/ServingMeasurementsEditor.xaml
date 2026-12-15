@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.ServingMeasurementsEditor">
+    <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+        <VerticalStackLayout Spacing="4">
+            <Label Text="Grams per serving" Style="{StaticResource Caption}" />
+            <Entry x:Name="ServingWeight" Keyboard="Numeric" MinimumHeightRequest="48" MaxLength="14"
+                   Placeholder="Optional" SemanticProperties.Description="Grams per serving, optional" />
+        </VerticalStackLayout>
+        <VerticalStackLayout Grid.Column="1" Spacing="4">
+            <Label Text="Servings per package" Style="{StaticResource Caption}" />
+            <Entry x:Name="PackageCount" Keyboard="Numeric" MinimumHeightRequest="48" MaxLength="14"
+                   Placeholder="Optional" SemanticProperties.Description="Servings per package, optional" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentView>

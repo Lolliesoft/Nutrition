@@ -9,31 +9,57 @@ public partial class RecipeEditorPage : ContentPage
     private readonly DiaryStore diary;
     private readonly FoodCatalog catalog;
     private readonly Recipe? original;
+    private readonly Recipe? scaleSource;
     private readonly Page? detailsPage;
     private readonly ObservableCollection<RecipeIngredient> ingredients;
+    private Recipe? scaledRecipe;
     private Nutrition batch;
     private bool showBatch;
     private bool working;
 
-    internal RecipeEditorPage(DiaryStore diary, FoodCatalog catalog, Recipe? original = null, Page? detailsPage = null)
+    public bool CanEditIngredients => scaleSource is null;
+
+    internal RecipeEditorPage(DiaryStore diary, FoodCatalog catalog, Recipe? original = null, Page? detailsPage = null,
+        bool scaling = false)
     {
         this.diary = diary;
         this.catalog = catalog;
-        this.original = original;
+        this.original = scaling ? null : original;
+        scaleSource = scaling ? original ?? throw new ArgumentNullException(nameof(original)) : null;
         this.detailsPage = detailsPage;
-        ingredients = new(original?.Ingredients ?? []);
+        ingredients = new(this.original?.Ingredients ?? []);
         batch = Recipe.Total(ingredients);
         InitializeComponent();
         BindableLayout.SetItemsSource(IngredientRows, ingredients);
         if (original is not null)
         {
-            Title = "Edit recipe";
+            Title = scaling ? "Scale recipe" : "Edit recipe";
             RecipeName.Text = original.Name;
-            Servings.Text = original.Servings.ToString(CultureInfo.CurrentCulture);
+            string servings = original.Servings.ToString(CultureInfo.CurrentCulture);
+            Servings.MaxLength = Math.Max(Servings.MaxLength, servings.Length);
+            Servings.Text = servings;
             Weight.Text = original.CookedGrams?.ToString(CultureInfo.CurrentCulture);
-            DeleteButton.IsVisible = true;
+            DeleteButton.IsVisible = !scaling;
         }
         Servings.TextChanged += YieldChanged;
+        if (scaleSource is not null)
+        {
+            const string suffix = " (scaled)";
+            if (scaleSource.Name.Length <= Recipe.MaxNameLength - suffix.Length)
+                RecipeName.Text = scaleSource.Name + suffix;
+            ServingsLabel.Text = "Servings in new batch";
+            SemanticProperties.SetDescription(Servings, ServingsLabel.Text);
+            WeightLabel.Text = "Cooked weight (g)";
+            Weight.IsReadOnly = true;
+            Weight.Placeholder = "—";
+            SemanticProperties.SetDescription(Weight, "Scaled cooked batch weight in grams");
+            AddIngredientButton.IsVisible = false;
+            SaveButton.Text = "Save as new recipe";
+            showBatch = true;
+            UpdateScaledRecipe(scaleSource);
+            return;
+        }
+
         Weight.TextChanged += YieldChanged;
         ingredients.CollectionChanged += (_, _) =>
         {
@@ -46,7 +72,7 @@ public partial class RecipeEditorPage : ContentPage
 
     private async void AddIngredientClicked(object? sender, EventArgs e)
     {
-        if (working)
+        if (working || !CanEditIngredients)
             return;
         working = true;
         try
@@ -58,7 +84,7 @@ public partial class RecipeEditorPage : ContentPage
 
     private async void IngredientClicked(object? sender, EventArgs e)
     {
-        if (working || sender is not Button { CommandParameter: RecipeIngredient item })
+        if (working || !CanEditIngredients || sender is not Button { CommandParameter: RecipeIngredient item })
             return;
         int index = 0;
         while (index < ingredients.Count && !ReferenceEquals(ingredients[index], item))
@@ -81,7 +107,26 @@ public partial class RecipeEditorPage : ContentPage
 
     private void YieldChanged(object? sender, TextChangedEventArgs e)
     {
+        if (scaleSource is not null)
+        {
+            UpdateScaledRecipe(scaleSource);
+            return;
+        }
         ShowError(null);
+        ShowPreview();
+    }
+
+    private void UpdateScaledRecipe(Recipe source)
+    {
+        bool validServings = TryReadServings(out double count);
+        scaledRecipe = validServings ? source.ScaleToServings(count) : null;
+        BindableLayout.SetItemsSource(IngredientRows, scaledRecipe?.Ingredients);
+        batch = scaledRecipe?.BatchNutrition ?? default;
+        Weight.Text = scaledRecipe?.CookedGrams is double grams ? NutritionFact.FormatNumber(grams) : null;
+        SaveButton.IsEnabled = !working && scaledRecipe is not null;
+        string error = validServings ? "That serving count is too large or too small for this recipe."
+            : "Enter a number of servings greater than zero.";
+        ShowError(scaledRecipe is null ? error : null);
         ShowPreview();
     }
 
@@ -93,7 +138,7 @@ public partial class RecipeEditorPage : ContentPage
 
     private void ShowPreview()
     {
-        Preview.IsVisible = ingredients.Count > 0;
+        Preview.IsVisible = CanEditIngredients ? ingredients.Count > 0 : scaledRecipe is not null;
         if (!Preview.IsVisible)
             return;
         StyleOption(PerServing, !showBatch);
@@ -107,7 +152,10 @@ public partial class RecipeEditorPage : ContentPage
             return;
         Nutrition nutrition = showBatch ? batch : batch.Scale(1 / count);
         string portion = showBatch ? "Whole batch" : "1 serving";
-        if (TryReadWeight(out double? weight) && weight is double grams)
+        double? weight = scaledRecipe?.CookedGrams;
+        if (CanEditIngredients && TryReadWeight(out double? enteredWeight))
+            weight = enteredWeight;
+        if (weight is double grams)
             portion += $" ({NutritionFact.FormatNumber(showBatch ? grams : grams / count)} g)";
         Facts.ShowPortion(portion, nutrition);
 
@@ -121,7 +169,7 @@ public partial class RecipeEditorPage : ContentPage
 
     private bool TryReadServings(out double count)
     {
-        bool valid = Nutrition.TryParseOptionalAmount(Servings.Text, original?.Servings, out var value) && value is > 0;
+        bool valid = Nutrition.TryParseOptionalAmount(Servings.Text, (original ?? scaleSource)?.Servings, out var value) && value is > 0;
         count = value.GetValueOrDefault();
         return valid;
     }
@@ -137,6 +185,15 @@ public partial class RecipeEditorPage : ContentPage
         if (string.IsNullOrWhiteSpace(name))
         {
             ShowError("Enter a recipe name.");
+            return;
+        }
+        if (scaleSource is not null)
+        {
+            if (scaledRecipe is { } scaled)
+            {
+                var copy = scaled with { Id = Guid.NewGuid().ToString("N"), Name = name };
+                await WriteAsync(() => diary.SaveRecipe(copy, editing: false), "The new recipe could not be saved. Try again.");
+            }
             return;
         }
         if (!TryReadServings(out double count))
@@ -190,7 +247,8 @@ public partial class RecipeEditorPage : ContentPage
         finally
         {
             working = false;
-            SaveButton.IsEnabled = DeleteButton.IsEnabled = true;
+            SaveButton.IsEnabled = CanEditIngredients || scaledRecipe is not null;
+            DeleteButton.IsEnabled = true;
         }
     }
 

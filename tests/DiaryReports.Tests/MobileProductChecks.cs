@@ -65,8 +65,8 @@ internal static class MobileProductChecks
         Require(diary.SaveProduct(product, editing: false), "A new label can be saved against a valid UPC.");
         var other = new DiaryStore(path);
         var stored = other.ReadSavedProduct(ean);
-        Require(stored == product with { Barcode = gtin }, "A saved label is found by equivalent UPC, EAN, and canonical GTIN values.");
-        Require(!other.SaveProduct(product with { Barcode = ean, Name = "Duplicate" }, editing: false)
+        Require(stored == product with { Key = gtin }, "A saved label is found by equivalent UPC, EAN, and canonical GTIN values.");
+        Require(!other.SaveProduct(product with { Key = ean, Name = "Duplicate" }, editing: false)
             && diary.ReadSavedProduct(upc) == stored && diary.ReadDay(day).Count == 1,
             "Saving a label neither adds diary entries nor overwrites a label found by an equivalent code.");
 

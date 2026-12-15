@@ -25,7 +25,12 @@ internal sealed record DiaryNutrient(int Id, string Name, string Unit, Func<Nutr
         new(12, "Magnesium", "mg", food => food.Details.Magnesium),
         new(13, "Zinc", "mg", food => food.Details.Zinc),
         new(14, "Selenium", "mcg", food => food.Details.Selenium),
-        new(15, "Vitamin D", "mcg", food => food.Details.VitaminD)
+        new(15, "Vitamin D", "mcg", food => food.Details.VitaminD),
+        new(16, "Vitamin C", "mg", food => food.Details.VitaminC),
+        new(17, "Vitamin B12", "mcg", food => food.Details.VitaminB12),
+        new(18, "Total folate", "mcg", food => food.Details.TotalFolate),
+        new(19, "Copper", "mg", food => food.Details.Copper),
+        new(20, "Manganese", "mg", food => food.Details.Manganese)
     ];
 }
 

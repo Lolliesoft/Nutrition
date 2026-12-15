@@ -22,17 +22,29 @@
                     <Label x:Name="FoodName" FontSize="25" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
                     <Label x:Name="CatalogSource" AutomationId="EntryFoodSource" Style="{StaticResource Caption}"
                            IsVisible="False" />
+                    <Label x:Name="ProductBrand" AutomationId="EntryProductBrand" Style="{StaticResource Caption}" IsVisible="False" />
+                    <Label x:Name="PublishedServing" Style="{StaticResource Caption}" IsVisible="False" />
+                    <Label x:Name="ServingBasis" Style="{StaticResource Caption}" IsVisible="False" />
                     <Button x:Name="ProviderSource" AutomationId="OpenProductSource" Text="Open Food Facts source" Clicked="SourceClicked"
                             HorizontalOptions="Start" Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0"
                             IsVisible="False" />
                     <FlexLayout Wrap="Wrap" AlignItems="Center">
+                        <Button x:Name="BrandedLibraryButton" AutomationId="SaveUsdaToFoods" Text="Save to Foods" Clicked="BrandedLibraryClicked"
+                                Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0,0,14,0" IsVisible="False" />
                         <Button x:Name="FavoriteButton" AutomationId="ToggleFoodFavorite" Clicked="FavoriteClicked"
                                 Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0,0,14,0" IsVisible="False" />
                         <Button x:Name="ProblemFoodButton" AutomationId="ToggleProblemFood" Clicked="ProblemFoodClicked"
                                 Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0,0,14,0" IsVisible="False" />
                         <Button x:Name="EditCustomButton" Text="Edit custom food" AutomationId="EditCustomFood" Clicked="EditCustomClicked"
                                 Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0" IsVisible="False" />
-                        <Button x:Name="EditRecipeButton" Text="Edit recipe" AutomationId="EditRecipe" Clicked="EditRecipeClicked"
+                        <Button x:Name="EditRecipeButton" Text="Edit recipe" AutomationId="EditRecipe" Clicked="RecipeEditorClicked"
+                                Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0,0,14,0" IsVisible="False" />
+                        <Button x:Name="ScaleRecipeButton" Text="Scale recipe" AutomationId="ScaleRecipe" Clicked="RecipeEditorClicked"
+                                Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0,0,14,0" IsVisible="False" />
+                        <Button x:Name="CookRecipeButton" Text="Cook" AutomationId="CookRecipe" Clicked="CookRecipeClicked"
+                                Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0,0,14,0"
+                                SemanticProperties.Description="Cook with pantry" IsVisible="False" />
+                        <Button x:Name="PlanRecipeButton" Text="Plan meals" AutomationId="PlanRecipeMeals" Clicked="PlanRecipeClicked"
                                 Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0" IsVisible="False" />
                     </FlexLayout>
                 </VerticalStackLayout>
@@ -41,11 +53,13 @@
                         <Label Text="Food name" Style="{StaticResource Caption}" />
                         <Entry x:Name="NameInput" AutomationId="ManualName" MaxLength="150" SemanticProperties.Description="Food name" />
                     </VerticalStackLayout>
+                    <local:NutritionLabelScanView x:Name="LabelScan" IsVisible="False" />
                     <VerticalStackLayout Spacing="4">
                         <Label x:Name="ServingLabel" Text="Serving size (optional)" Style="{StaticResource Caption}" />
                         <Entry x:Name="ServingInput" AutomationId="ManualServing" Placeholder="e.g., 1 slice or 85 g"
                                MaxLength="100" SemanticProperties.Description="Serving size" />
                     </VerticalStackLayout>
+                    <local:ServingMeasurementsEditor x:Name="ServingMeasurementsFields" IsVisible="False" />
                     <VerticalStackLayout Spacing="4">
                         <Label x:Name="CaloriesLabel" Text="Calories for this portion (kcal)" Style="{StaticResource Caption}" />
                         <Entry x:Name="CaloriesInput" AutomationId="ManualCalories" Keyboard="Numeric" MaxLength="10"
@@ -66,6 +80,7 @@
                         <Entry x:Name="FatInput" AutomationId="ManualFat" Keyboard="Numeric" MaxLength="10"
                                SemanticProperties.Description="Fat in grams, optional" />
                     </VerticalStackLayout>
+                    <local:NutritionDetailsEditor x:Name="ExtraNutrition" IsVisible="False" />
                     <Grid x:Name="SaveToLibraryRow" ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="False">
                         <Label Text="Save to Custom Foods" VerticalOptions="Center" />
                         <Switch x:Name="SaveToLibrary" Grid.Column="1" AutomationId="SaveToCustomFoods"
@@ -100,12 +115,7 @@
         <Border Grid.Row="1" StrokeThickness="0" StrokeShape="RoundRectangle 18,18,0,0"
                 BackgroundColor="{AppThemeBinding Light=White, Dark=#251D27}" Padding="20,12,20,12">
             <VerticalStackLayout Spacing="8">
-                <Grid x:Name="RecipeUnits" ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="False">
-                    <Button x:Name="UseRecipeServings" Text="Servings" AutomationId="RecipeLogServings"
-                            Style="{StaticResource PortionShortcut}" Clicked="RecipeUnitClicked" />
-                    <Button x:Name="UseRecipeGrams" Grid.Column="1" Text="Grams" AutomationId="RecipeLogGrams"
-                            Style="{StaticResource PortionShortcut}" Clicked="RecipeUnitClicked" />
-                </Grid>
+                <local:PortionOptionsView x:Name="PortionOptions" />
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                     <VerticalStackLayout x:Name="CatalogFields" IsVisible="False" Spacing="2">
                         <Label x:Name="PortionLabel" Text="Portion (g)" Style="{StaticResource Caption}" />
@@ -123,6 +133,8 @@
                     <Button Grid.Column="1" Text="100 g" CommandParameter="100" Style="{StaticResource PortionShortcut}" Clicked="ShortcutClicked" />
                     <Button Grid.Column="2" Text="150 g" CommandParameter="150" Style="{StaticResource PortionShortcut}" Clicked="ShortcutClicked" />
                 </Grid>
+                <Button x:Name="CatalogPortionButton" AutomationId="CatalogPortions" Text="Choose a serving size"
+                        IsVisible="False" Style="{StaticResource PortionShortcut}" Clicked="CatalogPortionClicked" />
                 <Label x:Name="FormError" AutomationId="EntryError" Style="{StaticResource Caption}" IsVisible="False" />
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
                     <Button x:Name="DeleteButton" Text="Delete entry" AutomationId="DeleteEntry" Style="{StaticResource SecondaryButton}"

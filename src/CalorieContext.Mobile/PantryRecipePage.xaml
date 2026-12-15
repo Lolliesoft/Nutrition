@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.PantryRecipePage" Title="Ingredients"
+             HideSoftInputOnTapped="True">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Plan meals" AutomationId="PlanPantryRecipe" Clicked="PlanClicked" />
+    </ContentPage.ToolbarItems>
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="16,12,16,16" Spacing="12">
+                <VerticalStackLayout Spacing="3">
+                    <Label x:Name="RecipeName" FontSize="23" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                    <Label x:Name="YieldLabel" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+                <Border StrokeShape="RoundRectangle 16" StrokeThickness="0"
+                        BackgroundColor="{DynamicResource AccentSurface}" Padding="12">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Servings to make" FontAttributes="Bold" />
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                            <Entry x:Name="Amount" AutomationId="PantryRecipeServings" Keyboard="Numeric"
+                                   MaxLength="20" SemanticProperties.Description="Servings to make" ReturnType="Done" />
+                            <Button Grid.Column="1" Text="1 serving" AutomationId="CheckOneServing"
+                                    Style="{StaticResource SecondaryButton}" Padding="9,0" FontSize="14"
+                                    BackgroundColor="{DynamicResource CardSurface}" Clicked="SingleClicked" />
+                            <Button Grid.Column="2" Text="Full batch" AutomationId="CheckFullBatch"
+                                    Style="{StaticResource SecondaryButton}" Padding="9,0" FontSize="14"
+                                    BackgroundColor="{DynamicResource CardSurface}" Clicked="BatchClicked" />
+                        </Grid>
+                        <Label x:Name="Energy" Style="{StaticResource Caption}" AutomationId="PantryRecipeEnergy" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border x:Name="PlanCard" Padding="12" StrokeShape="RoundRectangle 16" IsVisible="False"
+                        BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}">
+                    <VerticalStackLayout Spacing="9">
+                        <Label x:Name="PlanHeading" FontSize="16" FontAttributes="Bold" AutomationId="RecipePlanHeading"
+                               SemanticProperties.HeadingLevel="Level2" />
+                        <VerticalStackLayout x:Name="Impact" Spacing="6">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="local:PlanImpact">
+                                    <Grid ColumnDefinitions="0.78*,1.08*,1.42*" ColumnSpacing="4">
+                                        <Label Text="{Binding Name}" Style="{StaticResource Caption}" />
+                                        <Label Grid.Column="1" Text="{Binding Amount}" FontSize="14" HorizontalTextAlignment="End"
+                                               AutomationId="RecipePlanTotal" />
+                                        <Label Grid.Column="2" Text="{Binding Balance}" FontSize="14" FontAttributes="Bold"
+                                               TextColor="{DynamicResource Accent}" HorizontalTextAlignment="End"
+                                               AutomationId="RecipePlanRemaining" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Label x:Name="Summary" FontSize="18" FontAttributes="Bold" AutomationId="PantryRecipeSummary"
+                           SemanticProperties.HeadingLevel="Level2" VerticalOptions="Center" />
+                    <Button Grid.Column="1" x:Name="Cook" Text="Cook" AutomationId="CookPantryRecipe" IsEnabled="False"
+                            FontSize="15" Padding="16,2" Clicked="CookClicked" SemanticProperties.Description="Cook with pantry" />
+                </Grid>
+                <VerticalStackLayout x:Name="Ingredients" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="local:IngredientCheck">
+                            <Border Padding="13,10" StrokeShape="RoundRectangle 14" BackgroundColor="{DynamicResource CardSurface}"
+                                    Stroke="{DynamicResource CardStroke}">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="16" AutomationId="CheckedIngredient" />
+                                    <Label Text="{Binding Amounts}" Style="{StaticResource Caption}" AutomationId="IngredientAmounts" />
+                                    <Label Text="{Binding Detail}" FontSize="15" FontAttributes="Bold" TextColor="{DynamicResource Accent}"
+                                           AutomationId="IngredientStatus">
+                                        <Label.Triggers>
+                                            <DataTrigger TargetType="Label" Binding="{Binding Ready}" Value="True">
+                                                <Setter Property="TextColor" Value="{DynamicResource WaterAccent}" />
+                                            </DataTrigger>
+                                        </Label.Triggers>
+                                    </Label>
+                                    <Label Text="{Binding DateNote}" IsVisible="{Binding HasDate}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+                <Label Text="Uses matching names and compatible units. Stock past its best-before date is excluded. Checking a recipe leaves quantities unchanged."
+                       Style="{StaticResource Caption}" Margin="3,0" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="1" BackgroundColor="{DynamicResource CardSurface}" Padding="16,8,16,12" Spacing="7">
+            <Label x:Name="Message" AutomationId="RecipeShoppingStatus" Style="{StaticResource Caption}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="7">
+                <Button x:Name="Shop" Text="Add missing" FontSize="15" Style="{StaticResource SecondaryButton}"
+                        BackgroundColor="{DynamicResource AccentSurface}" Padding="6,4" AutomationId="AddMissingIngredients"
+                        Clicked="ShopClicked" />
+                <Button x:Name="OpenRecipe" Grid.Column="1" Text="Open recipe" FontSize="15" Padding="6,4"
+                        AutomationId="OpenMatchedRecipe" Clicked="RecipeClicked" />
+            </Grid>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>
