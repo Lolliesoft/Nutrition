@@ -21,11 +21,18 @@ internal sealed class RecipeLinkClient(HttpClient http)
 
     internal static RecipeLinkClient Default => new(Shared.Value);
 
-    internal static bool IsAllowed(Uri uri) =>
-        uri.IsAbsoluteUri && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort &&
-        uri.UserInfo.Length == 0 && uri.HostNameType == UriHostNameType.Dns &&
-        uri.AbsoluteUri.Length <= 4096 && uri.IdnHost.TrimEnd('.').Contains('.') &&
-        !uri.IdnHost.TrimEnd('.').EndsWith(".local", StringComparison.OrdinalIgnoreCase);
+    internal static bool IsAllowed(Uri uri)
+    {
+        if (!uri.IsAbsoluteUri || uri.Scheme != Uri.UriSchemeHttps || !uri.IsDefaultPort ||
+            uri.UserInfo.Length > 0 || uri.HostNameType != UriHostNameType.Dns || uri.AbsoluteUri.Length > 4096)
+            return false;
+        try
+        {
+            string host = uri.IdnHost.TrimEnd('.');
+            return host.Contains('.') && !host.EndsWith(".local", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (UriFormatException) { return false; }
+    }
 
     internal static bool IsPublic(IPAddress address)
     {

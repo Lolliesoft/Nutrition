@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.CookingPage" Title="Cook mode">
+    <Grid RowDefinitions="*,Auto" Padding="18,12" RowSpacing="10">
+        <ScrollView x:Name="StepsScroll">
+            <VerticalStackLayout Spacing="12">
+                <Label x:Name="RecipeName" FontSize="24" FontAttributes="Bold" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Label Text="Keep screen on while cooking" VerticalOptions="Center" />
+                    <Switch Grid.Column="1" x:Name="KeepAwake" Toggled="WakeChanged" AutomationId="KeepAwake"
+                            SemanticProperties.Description="Keep screen on while cooking" OnColor="{DynamicResource Accent}" />
+                </Grid>
+                <Border BackgroundColor="{DynamicResource AccentSurface}" StrokeThickness="0"
+                        StrokeShape="RoundRectangle 18" Padding="18">
+                    <VerticalStackLayout Spacing="12">
+                        <Label x:Name="StepCount" FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
+                        <ProgressBar x:Name="StepProgress" ProgressColor="{DynamicResource Accent}" />
+                        <Label x:Name="StepText" FontSize="22" LineHeight="1.18" />
+                    </VerticalStackLayout>
+                </Border>
+                <Label x:Name="IngredientCount" FontSize="18" FontAttributes="Bold" />
+                <Label x:Name="YieldSummary" Style="{StaticResource Caption}" />
+                <Border BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}"
+                        StrokeShape="RoundRectangle 16" Padding="10,6">
+                    <VerticalStackLayout x:Name="Checklist" />
+                </Border>
+                <Label Text="Checks last until you leave cook mode. Use pantry and log meals separately in recipe details."
+                       Style="{StaticResource Caption}" />
+                <Label x:Name="NotesHeading" Text="My notes" FontSize="18" FontAttributes="Bold" />
+                <Label x:Name="Notes" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button x:Name="Previous" Text="Previous" Clicked="StepClicked" Style="{StaticResource SecondaryButton}"
+                    BackgroundColor="{DynamicResource AccentSurface}" AutomationId="PreviousStep" />
+            <Button Grid.Column="1" x:Name="Next" Text="Next step" Clicked="StepClicked" AutomationId="NextStep" />
+        </Grid>
+    </Grid>
+</ContentPage>

@@ -2,35 +2,100 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:CalorieContext.Mobile"
-             x:Class="CalorieContext.Mobile.RecipeLibraryPage" Title="Recipes">
+             x:Class="CalorieContext.Mobile.RecipeLibraryPage" Title="Recipes" HideSoftInputOnTapped="True">
     <ContentPage.ToolbarItems>
         <ToolbarItem Text="From pantry" AutomationId="RecipesFromPantry" Clicked="PantryClicked" />
     </ContentPage.ToolbarItems>
-    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10" Padding="20,12,20,12">
+
+    <ContentPage.Resources>
+        <Style x:Key="LibraryTab" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Padding" Value="2,2" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="LineBreakMode" Value="WordWrap" />
+            <Setter Property="MinimumHeightRequest" Value="44" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8" Padding="14,10">
         <VerticalStackLayout Spacing="6">
             <Label x:Name="LogDate" AutomationId="RecipeLibraryDate" Style="{StaticResource Caption}" />
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Button Text="Import recipe" AutomationId="ImportRecipe" Clicked="ImportClicked" Style="{StaticResource SecondaryButton}"
-                        BackgroundColor="{DynamicResource AccentSurface}" Padding="6,0" LineBreakMode="WordWrap" />
-                <Button Grid.Column="1" Text="Pantry ideas" Style="{StaticResource SecondaryButton}" AutomationId="RecipeIdeas"
-                        Clicked="IdeasClicked" Padding="6,0" LineBreakMode="WordWrap" />
+            <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="6">
+                <Button Text="Import recipe" AutomationId="ImportRecipe" Clicked="ImportClicked" Style="{StaticResource LibraryTab}"
+                        BackgroundColor="{DynamicResource AccentSurface}" />
+                <Button Grid.Column="1" Text="Pantry ideas" Style="{StaticResource LibraryTab}" AutomationId="RecipeIdeas"
+                        Clicked="IdeasClicked" BackgroundColor="{DynamicResource AccentSurface}" />
+                <Button Grid.Column="2" x:Name="DraftsButton" IsVisible="False" AutomationId="RecipeDrafts" Clicked="DraftsClicked"
+                        Style="{StaticResource LibraryTab}" Padding="7,2" BackgroundColor="{DynamicResource AccentSurface}" />
             </Grid>
+            <VerticalStackLayout x:Name="Filters" Spacing="6">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <Entry x:Name="Search" Placeholder="Recipe or ingredient" FontSize="15" AutomationId="FindRecipe"
+                           SemanticProperties.Description="Search by recipe or ingredient" ClearButtonVisibility="WhileEditing"
+                           TextChanged="SearchChanged" ReturnType="Search" />
+                    <Button Grid.Column="1" x:Name="CategoryButton" Text="Category ▾" AutomationId="FilterCategory"
+                            Style="{StaticResource LibraryTab}" Clicked="CategoryClicked" MaximumWidthRequest="134"
+                            Padding="6,0" LineBreakMode="TailTruncation" />
+                </Grid>
+                <Grid ColumnDefinitions="0.6*,1.15*,1.15*,1*" ColumnSpacing="4">
+                    <Button x:Name="AllTab" Text="All" Style="{StaticResource LibraryTab}" Clicked="TabClicked" AutomationId="AllRecipes" />
+                    <Button Grid.Column="1" x:Name="StarredTab" Text="Favorites" Style="{StaticResource LibraryTab}"
+                            Clicked="TabClicked" AutomationId="FavoriteRecipes" />
+                    <Button Grid.Column="2" x:Name="ImportedTab" Text="Imported" Style="{StaticResource LibraryTab}"
+                            Clicked="TabClicked" AutomationId="ImportedRecipes" />
+                    <Button Grid.Column="3" x:Name="IdeasTab" Text="For you" Style="{StaticResource LibraryTab}"
+                            Clicked="TabClicked" AutomationId="ForYou" />
+                </Grid>
+                <Button x:Name="SuggestionMeal" IsVisible="False" Style="{StaticResource LibraryTab}" Clicked="MealClicked"
+                        AutomationId="SuggestionMeal" />
+            </VerticalStackLayout>
             <Label x:Name="Status" Text="Loading recipes…" Style="{StaticResource Caption}" />
         </VerticalStackLayout>
-        <CollectionView x:Name="Recipes" Grid.Row="1" AutomationId="RecipeLibrary" SelectionMode="Single"
-                        SelectionChanged="RecipeSelected">
+        <CollectionView x:Name="Recipes" Grid.Row="1" AutomationId="RecipeLibrary" SelectionMode="None">
             <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="local:Recipe">
-                    <Border Margin="0,0,0,8" Padding="14,12" StrokeShape="RoundRectangle 14"
+                <DataTemplate x:DataType="local:RecipeCard">
+                    <Border Margin="0,0,0,9" Padding="10" StrokeShape="RoundRectangle 16"
                             Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinimumHeightRequest="44">
-                            <VerticalStackLayout Spacing="4" VerticalOptions="Center">
-                                <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="18" />
-                                <Label Text="{Binding Yield}" Style="{StaticResource Caption}" />
-                            </VerticalStackLayout>
-                            <Label Grid.Column="1" Text="{Binding EnergyPerServing}" Style="{StaticResource Caption}"
-                                   HorizontalTextAlignment="End" VerticalOptions="Center" MaximumWidthRequest="120" />
+                        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,48" ColumnSpacing="4">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Border IsVisible="{Binding HasPhoto}" StrokeThickness="0" HeightRequest="72" WidthRequest="72"
+                                        VerticalOptions="Center" Margin="0,0,10,0" StrokeShape="RoundRectangle 12">
+                                    <Image Source="{Binding Photo}" Aspect="AspectFill" />
+                                </Border>
+                                <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+                                    <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="18" MaxLines="2" LineBreakMode="TailTruncation" />
+                                    <Label Text="{Binding Meta}" Style="{StaticResource Caption}" FontSize="13" />
+                                    <Label Text="{Binding Energy}" FontSize="14" TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
+                                    <Label Text="{Binding Macros}" Style="{StaticResource Caption}" FontSize="13" />
+                                </VerticalStackLayout>
+                                <Button Grid.ColumnSpan="2" CommandParameter="{Binding .}" Clicked="RecipeSelected"
+                                        AutomationId="OpenRecipe" SemanticProperties.Description="{Binding Description}"
+                                        BackgroundColor="Transparent" />
+                            </Grid>
+                            <Button Grid.Column="1" Text="{Binding Star}" AutomationId="RecipeStar" FontSize="25"
+                                    VerticalOptions="Start" Style="{StaticResource LibraryTab}" SemanticProperties.Description="{Binding StarDescription}"
+                                    CommandParameter="{Binding .}" Clicked="StarClicked" />
+                            <Button Grid.Row="1" Grid.ColumnSpan="2" IsVisible="{Binding Suggested}" Text="{Binding Reason}"
+                                    AutomationId="RecipeReason" Margin="0,8,0,0" CommandParameter="{Binding .}" Clicked="ReasonClicked"
+                                    Style="{StaticResource LibraryTab}" BackgroundColor="{DynamicResource AccentSurface}" />
                         </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <CollectionView x:Name="Drafts" Grid.Row="1" IsVisible="False" AutomationId="RecipeDraftList">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:RecipeImportDraft">
+                    <Border Margin="0,0,0,10" Padding="14,12" StrokeShape="RoundRectangle 14"
+                            Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="18" MaxLines="2" LineBreakMode="TailTruncation" />
+                            <Label Text="{Binding Progress}" Style="{StaticResource Caption}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Button Text="Resume" AutomationId="ResumeRecipeDraft" Clicked="ResumeClicked"
+                                        CommandParameter="{Binding .}" />
+                                <Button Grid.Column="1" Text="Delete" AutomationId="DeleteRecipeDraft" Clicked="DeleteDraftClicked"
+                                        CommandParameter="{Binding .}" Style="{StaticResource SecondaryButton}" />
+                            </Grid>
+                        </VerticalStackLayout>
                     </Border>
                 </DataTemplate>
             </CollectionView.ItemTemplate>

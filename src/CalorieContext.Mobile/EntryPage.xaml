@@ -28,6 +28,30 @@
                     <Button x:Name="ProviderSource" AutomationId="OpenProductSource" Text="Open Food Facts source" Clicked="SourceClicked"
                             HorizontalOptions="Start" Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0"
                             IsVisible="False" />
+                    <VerticalStackLayout x:Name="RecipeSummary" IsVisible="False" Spacing="8">
+                        <Border x:Name="CoverFrame" IsVisible="False" StrokeThickness="0" StrokeShape="RoundRectangle 16">
+                            <Image x:Name="RecipeCover" HeightRequest="156" Aspect="AspectFill" />
+                        </Border>
+                        <Grid ColumnDefinitions="*,*,48" ColumnSpacing="6">
+                            <Button Text="Cook mode" AutomationId="CookingMode" Clicked="CookingClicked" FontSize="14" Padding="2,0" />
+                            <Button Grid.Column="1" x:Name="ShowIngredients" Text="Ingredients ▾" AutomationId="ShowRecipeDetails"
+                                    Clicked="IngredientsClicked" Style="{StaticResource SecondaryButton}" FontSize="14"
+                                    Padding="2,0" BackgroundColor="{DynamicResource AccentSurface}" />
+                            <Button x:Name="RecipeStar" Grid.Column="2" AutomationId="RecipeDetailStar"
+                                    Style="{StaticResource DateStep}" Clicked="RecipeStarClicked" />
+                        </Grid>
+                        <Border x:Name="RecipeContent" IsVisible="False" StrokeShape="RoundRectangle 16" Padding="14"
+                                Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                            <VerticalStackLayout Spacing="8">
+                                <Label Text="Ingredients · full batch" FontAttributes="Bold" />
+                                <Label x:Name="IngredientsList" LineHeight="1.25" />
+                                <Label x:Name="DirectionsTitle" Text="Directions" FontAttributes="Bold" />
+                                <Label x:Name="DirectionsText" />
+                                <Label x:Name="NotesTitle" Text="My notes" FontAttributes="Bold" />
+                                <Label x:Name="RecipeNotes" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </VerticalStackLayout>
                     <FlexLayout Wrap="Wrap" AlignItems="Center">
                         <Button x:Name="BrandedLibraryButton" AutomationId="SaveUsdaToFoods" Text="Save to Foods" Clicked="BrandedLibraryClicked"
                                 Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0,0,14,0" IsVisible="False" />
@@ -43,7 +67,7 @@
                                 Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0,0,14,0" IsVisible="False" />
                         <Button x:Name="ScaleRecipeButton" Text="Scale recipe" AutomationId="ScaleRecipe" Clicked="RecipeEditorClicked"
                                 Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0,0,14,0" IsVisible="False" />
-                        <Button x:Name="CookRecipeButton" Text="Cook" AutomationId="CookRecipe" Clicked="CookRecipeClicked"
+                        <Button x:Name="CookRecipeButton" Text="Use pantry" AutomationId="CookRecipe" Clicked="CookRecipeClicked"
                                 Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0,0,14,0"
                                 SemanticProperties.Description="Cook with pantry" IsVisible="False" />
                         <Button x:Name="PlanRecipeButton" Text="Plan meals" AutomationId="PlanRecipeMeals" Clicked="PlanRecipeClicked"

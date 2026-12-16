@@ -7,6 +7,7 @@ internal enum EntryDestination { Diary, Draft }
 
 internal readonly record struct Nutrition(double? Calories, double? Protein, double? Carbs, double? Fat)
 {
+    [System.Text.Json.Serialization.JsonInclude]
     internal NutritionDetails Details { get; init; }
 
     internal Nutrition ForGrams(double grams) => Scale(grams / 100);

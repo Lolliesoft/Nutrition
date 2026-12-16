@@ -95,9 +95,17 @@ internal sealed record ShoppingList(IReadOnlyList<ShoppingItem> Items, bool Plan
             .Select(group => new ShoppingGroup(group.Key, group.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)))
             .ToArray();
 
-    internal static string ToBuyText(IEnumerable<ShoppingItem> items) =>
+    internal static bool Matches(ShoppingItem item, string? query) =>
+        string.IsNullOrWhiteSpace(query) || item.Name.Contains(query.Trim(), StringComparison.CurrentCultureIgnoreCase)
+            || item.Category.ToString().Contains(query.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    internal static string ToBuyText(IEnumerable<ShoppingItem> items, bool quantities = true, ShoppingCategory? aisle = null) =>
         string.Join("\n", Groups(items, ShoppingState.ToBuy).SelectMany(group => group)
-            .Select(item => item.Quantity is { } amount ? $"{amount.Display} {item.Name}" : item.Name));
+            .Where(item => aisle is null || item.Category == aisle)
+            .Select(item => OneLine(quantities && item.Quantity is { } amount ? $"{amount.Display} {item.Name}" : item.Name)));
+
+    private static string OneLine(string text) =>
+        string.Join(" ", text.Split(['\r','\n','\u0085','\u2028','\u2029'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
 
     internal static string ShareText(MealPlanWeek week, IEnumerable<ShoppingItem> items, bool includeCompleted)
     {

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.GroceryExportPage" Title="Grocery apps">
+    <Grid Padding="16,12" RowSpacing="10" RowDefinitions="Auto,*,Auto">
+        <VerticalStackLayout Spacing="6">
+            <Label Text="Choose items to buy" FontSize="22" FontAttributes="Bold" />
+            <Label Text="Copy one item per line to paste into a grocery list, or share with an app that accepts text."
+                   Style="{StaticResource Caption}" />
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                <Picker x:Name="Aisle" Title="Aisle" AutomationId="GroceryAisle" FontSize="15"
+                        SelectedIndexChanged="AisleChanged" />
+                <Label Grid.Column="1" Text="Quantities" VerticalOptions="Center" FontSize="14" />
+                <Switch x:Name="Amounts" AutomationId="GroceryQuantities" Grid.Column="2" OnColor="{DynamicResource Accent}"
+                        SemanticProperties.Description="Include quantities" IsToggled="True" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <Label x:Name="CountLabel" FontAttributes="Bold" VerticalOptions="Center" AutomationId="GroceryCount" />
+                <Button Grid.Column="1" x:Name="AllButton" Style="{StaticResource SecondaryButton}" FontSize="14"
+                        Clicked="SelectAllClicked" AutomationId="SelectGroceries" />
+            </Grid>
+        </VerticalStackLayout>
+        <CollectionView x:Name="Rows" Grid.Row="1" SelectionMode="None">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:GroceryChoice">
+                    <Border Margin="0,0,0,6" Padding="4,7,12,7" BackgroundColor="{DynamicResource CardSurface}"
+                            Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 14">
+                        <Grid ColumnDefinitions="48,*">
+                            <CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" Color="{DynamicResource Accent}"
+                                      SemanticProperties.Description="{Binding Item.Name}" AutomationId="ChooseGrocery" />
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                                <VerticalStackLayout.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="ItemTapped" CommandParameter="{Binding .}" />
+                                </VerticalStackLayout.GestureRecognizers>
+                                <Label Text="{Binding Item.Name}" FontAttributes="Bold" />
+                                <Label Text="{Binding Description}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <VerticalStackLayout Grid.Row="2" Spacing="6">
+            <Label x:Name="Status" Style="{StaticResource Caption}" />
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                <Button x:Name="PreviewButton" Text="Preview" Clicked="SendClicked" Style="{StaticResource SecondaryButton}"
+                        FontSize="14" Padding="2,0" AutomationId="GroceryPreview" />
+                <Button Grid.Column="1" x:Name="CopyButton" Text="Copy" Clicked="SendClicked" Style="{StaticResource SecondaryButton}"
+                        BackgroundColor="{DynamicResource AccentSurface}" Padding="2,0" AutomationId="GroceryCopy" />
+                <Button Grid.Column="2" x:Name="ShareButton" Text="Share" Clicked="SendClicked" Padding="2,0" AutomationId="GroceryShare" />
+            </Grid>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

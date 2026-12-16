@@ -1,17 +1,21 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
-internal sealed record ImportReviewRow(ImportedLine Line, CatalogFood? Suggestion, RecipeIngredient? Confirmed = null, bool Skipped = false)
+internal sealed record ImportReviewRow(ImportedLine Line, CatalogFood? Suggestion, RecipeIngredient? Confirmed = null,
+    bool Skipped = false, bool Remembered = false)
 {
     public string Original => Line.Original;
     public string Description => Skipped ? "Skipped" : Confirmed is { } item
         ? $"Confirmed · {item.Name} · {item.Portion}"
         : Suggestion is { } food
-            ? $"Suggested · {food.Name} · " + (Line.Grams(food) is double grams ? $"{grams:0.###} g" : "Enter amount")
+            ? $"{(Remembered ? "Previously used" : "Suggested")} · {food.Name} · " + (Line.Grams(food) is double grams ? $"{grams:0.###} g" : "Enter amount")
             : "No suggestion. Search for the food or skip this line.";
+    public string? Missing => Skipped ? null : Confirmed?.MissingNutrition;
+    public bool ShowMissing => Missing is not null;
     public string ReviewText => Confirmed is null ? "Review" : "Edit";
     public bool CanReview => !Skipped && (Suggestion is not null || Confirmed is not null);
     public string SkipText => Skipped ? "Restore" : "Skip";
@@ -25,14 +29,82 @@ public partial class RecipeImportPage : ContentPage
     private RecipeReference? source;
     private CancellationTokenSource? reading;
     private bool opening;
+    private readonly string draftId;
+    private RecipeImportDraft? resume;
+    private bool configuring = true;
+    private bool initialized;
 
-    internal RecipeImportPage(DiaryStore diary, FoodCatalog catalog)
+    internal RecipeImportPage(DiaryStore diary, FoodCatalog catalog, RecipeImportDraft? draft = null, RecipeShare? shared = null)
     {
         this.diary = diary;
         this.catalog = catalog;
+        draftId = draft?.Id ?? Guid.NewGuid().ToString("N");
+        resume = draft;
         InitializeComponent();
         ProfileKeyboard.Attach(this, ImportScroll);
         BindableLayout.SetItemsSource(Rows, rows);
+        Link.Text = draft?.Link ?? shared?.Link ?? "";
+        Pasted.Text = draft?.Pasted ?? shared?.Ingredients ?? "";
+        ShowMessage(shared?.Hint);
+        Grid.SetColumnSpan(SaveDraft, 2);
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        if (initialized) return;
+        initialized = true;
+        Actions.IsEnabled = InputPanel.IsEnabled = false;
+        try
+        {
+            var preferences = await Task.Run(diary.ReadRecipeMatches);
+            Remember.IsToggled = preferences.Remember;
+            if (resume is { Lines.Length: > 0 } draft)
+            {
+                var ids = draft.Lines.Where(row => row.SuggestionId.HasValue).Select(row => row.SuggestionId!.Value).ToHashSet();
+                var foods = (await catalog.GetByIdsAsync(ids)).ToDictionary(food => food.Id);
+                var restored = draft.Lines.Select(row => new ImportReviewRow(ImportedLine.Parse(row.Text),
+                    foods.GetValueOrDefault(row.SuggestionId ?? 0), row.Confirmed, row.Skipped));
+                ShowReview(draft.Name, draft.Servings, draft.Source, restored);
+            }
+            resume = null;
+        }
+        catch (Exception error) when (error is IOException or SqliteException or InvalidDataException)
+        {
+            ShowMessage("Couldn’t load saved matches. Reopen this import and try again.");
+        }
+        finally
+        {
+            configuring = false;
+            Actions.IsEnabled = InputPanel.IsEnabled = true;
+        }
+    }
+
+    private async void RememberChanged(object? sender, ToggledEventArgs e)
+    {
+        if (configuring) return;
+        configuring = true;
+        Actions.IsEnabled = InputPanel.IsEnabled = false;
+        try
+        {
+            if (!e.Value && !await DisplayAlertAsync("Forget food matches?",
+                "Turning this off clears remembered foods. Saved recipes and drafts stay available.", "Forget", "Cancel"))
+            {
+                Remember.IsToggled = true;
+                return;
+            }
+            await Task.Run(() => diary.RememberRecipeMatches(e.Value));
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            Remember.IsToggled = !e.Value;
+            ShowMessage("Couldn’t change matching preferences. Try again.");
+        }
+        finally
+        {
+            configuring = false;
+            Actions.IsEnabled = InputPanel.IsEnabled = true;
+        }
     }
 
     protected override void OnDisappearing()
@@ -50,8 +122,9 @@ public partial class RecipeImportPage : ContentPage
                 ShowMessage("Copy a recipe link first, then tap Paste.");
             else
             {
-                Link.Text = text.Trim();
-                ShowMessage(null);
+                var shared = RecipeShare.Read(text);
+                Link.Text = shared.Link;
+                ShowMessage(shared.Link.Length > 0 ? null : "Copy a public HTTPS recipe address first.");
             }
         }
         catch (Exception error) when (error is FeatureNotSupportedException or InvalidOperationException)
@@ -66,46 +139,40 @@ public partial class RecipeImportPage : ContentPage
 
     private async Task ReadAsync(bool fromLink)
     {
-        if (reading is not null || !InputPanel.IsVisible) return;
+        if (reading is not null || configuring || opening || !InputPanel.IsVisible) return;
         using var operation = new CancellationTokenSource();
         reading = operation;
         var token = operation.Token;
         ShowMessage(null);
-        InputPanel.IsEnabled = false;
+        Actions.IsVisible = InputPanel.IsEnabled = false;
         BusyPanel.IsVisible = Spinner.IsRunning = true;
         Loading.Text = fromLink ? "Reading recipe…" : "Reading ingredients…";
         try
         {
             var link = Link.Text ?? "";
             var pasted = Pasted.Text ?? "";
+            if (fromLink && !await ConfirmDuplicateAsync(link, token)) return;
             var draft = fromLink
                 ? await Task.Run(() => RecipeLinkClient.Default.FetchAsync(link, token), token)
-                : ImportedRecipe.FromLines("", null, pasted);
+                : await Task.Run(() => ImportedRecipe.FromLines("", null, pasted), token);
             token.ThrowIfCancellationRequested();
+            if (draft.Source is { } source && RecipeShare.SourceKey(source.Link) != RecipeShare.SourceKey(link) &&
+                !await ConfirmDuplicateAsync(source.Link, token)) return;
+            var preferences = await Task.Run(diary.ReadRecipeMatches, token);
             var suggestions = new List<ImportReviewRow>();
-            var matches = new Dictionary<string, CatalogFood?>(StringComparer.OrdinalIgnoreCase);
+            var matches = new Dictionary<string, (CatalogFood? Food, bool Remembered)>(StringComparer.OrdinalIgnoreCase);
             foreach (var line in draft.Lines)
             {
                 Loading.Text = $"Matching ingredient {suggestions.Count + 1} of {draft.Lines.Count}…";
-                if (!matches.TryGetValue(line.Query, out var match) && FoodCatalog.SearchWords(line.Query).Length > 0)
+                if (!matches.TryGetValue(line.Original, out var match))
                 {
-                    var results = await catalog.SearchAsync(line.Query);
+                    match = await preferences.SuggestAsync(line, catalog);
                     token.ThrowIfCancellationRequested();
-                    // Prefer a food with an exact household measure when the page gives a volume.
-                    match = results.Take(8).FirstOrDefault(food => line.Grams(food) is > 0) ?? results.FirstOrDefault();
-                    matches[line.Query] = match;
+                    matches[line.Original] = match;
                 }
-                suggestions.Add(new(line, match));
+                suggestions.Add(new(line, match.Food, Remembered: match.Remembered));
             }
-            source = draft.Source;
-            Source.Text = source is null ? "Pasted ingredients" : $"From {new Uri(source.Link).IdnHost}";
-            RecipeTitle.Text = draft.Name;
-            YieldInput.Text = draft.Servings?.ToString(CultureInfo.CurrentCulture);
-            rows.Clear();
-            foreach (var suggestion in suggestions) rows.Add(suggestion);
-            InputPanel.IsVisible = false;
-            ReviewPanel.IsVisible = NextButton.IsVisible = true;
-            UpdateReview();
+            ShowReview(draft.Name, draft.Servings?.ToString(CultureInfo.CurrentCulture), draft.Source, suggestions);
             await ImportScroll.ScrollToAsync(0, 0, false);
         }
         catch (InvalidDataException error) { ShowMessage(error.Message); }
@@ -113,15 +180,73 @@ public partial class RecipeImportPage : ContentPage
         {
             ShowMessage(token.IsCancellationRequested ? "Import cancelled." : "This site took too long. Try again or paste the ingredients.");
         }
+        catch (SqliteException) { ShowMessage("Couldn’t check saved recipes. Try again."); }
         catch (Exception error) when (error is HttpRequestException or IOException or RegexMatchTimeoutException or NotSupportedException or UriFormatException)
         {
-            ShowMessage("Couldn’t read that page. Check the link and connection, or paste the ingredients below.");
+            ShowMessage(fromLink
+                ? "Couldn’t read that page. Check the link and connection, or paste the ingredients below."
+                : "Couldn’t match the ingredients. Check the lines and try again, or save a draft.");
         }
         finally
         {
             BusyPanel.IsVisible = Spinner.IsRunning = false;
-            InputPanel.IsEnabled = true;
+            Actions.IsVisible = InputPanel.IsEnabled = true;
             reading = null;
+        }
+    }
+
+    private async Task<bool> ConfirmDuplicateAsync(string link, CancellationToken token)
+    {
+        var existing = await Task.Run(() => diary.FindImportedRecipe(link), token);
+        token.ThrowIfCancellationRequested();
+        return existing is null || await DisplayAlertAsync("Recipe already saved",
+            $"“{existing.Name}” came from this page. Import another copy?", "Import copy", "Cancel");
+    }
+
+    private void ShowReview(string name, string? servings, RecipeReference? reference, IEnumerable<ImportReviewRow> suggestions)
+    {
+        source = reference;
+        Source.Text = source is null ? "Pasted ingredients" : $"From {new Uri(source.Link).IdnHost}";
+        RecipeTitle.Text = name;
+        YieldInput.Text = servings;
+        rows.Clear();
+        foreach (var row in suggestions) rows.Add(row);
+        InputPanel.IsVisible = false;
+        ReviewPanel.IsVisible = NextButton.IsVisible = true;
+        Grid.SetColumnSpan(SaveDraft, 1);
+        UpdateReview();
+    }
+
+    private RecipeImportDraft Snapshot() => InputPanel.IsVisible
+        ? new(draftId, "", "", null, [], Link.Text?.Trim() ?? "", Pasted.Text ?? "")
+        : new(draftId, RecipeTitle.Text?.Trim() ?? "", YieldInput.Text?.Trim() ?? "", source,
+            rows.Select(row => new RecipeDraftLine(row.Original, row.Confirmed, row.Skipped, row.Suggestion?.Id)).ToArray());
+
+    private async void DraftClicked(object? sender, EventArgs e)
+    {
+        if (opening || configuring || reading is not null) return;
+        var draft = Snapshot();
+        if (!draft.IsValid)
+        {
+            ShowMessage("Enter a public HTTPS link or paste ingredients to save a draft.");
+            return;
+        }
+        opening = true;
+        Actions.IsEnabled = ImportScroll.IsEnabled = false;
+        try
+        {
+            await Task.Run(() => diary.SaveRecipeDraft(draft));
+            if (ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
+                await Navigation.PopAsync();
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException or ArgumentException)
+        {
+            ShowMessage("Couldn’t save the draft. Check the ingredients and try again.");
+        }
+        finally
+        {
+            opening = false;
+            Actions.IsEnabled = ImportScroll.IsEnabled = true;
         }
     }
 
@@ -191,8 +316,7 @@ public partial class RecipeImportPage : ContentPage
             YieldInput.Focus();
             return;
         }
-        var draft = new Recipe(Guid.NewGuid().ToString("N"), RecipeTitle.Text.Trim(), servings.Value, null,
-            rows.Where(row => !row.Skipped).Select(row => row.Confirmed!).ToArray()) { Reference = source };
+        var draft = Snapshot();
         await OpenAsync(() => new RecipeEditorPage(diary, catalog, detailsPage: this, imported: draft));
     }
 
@@ -209,6 +333,8 @@ public partial class RecipeImportPage : ContentPage
         if (opening || !await DisplayAlertAsync("Start over?", "This will clear your ingredient matches.", "Start over", "Cancel")) return;
         ReviewPanel.IsVisible = NextButton.IsVisible = false;
         InputPanel.IsVisible = true;
+        Grid.SetColumnSpan(SaveDraft, 2);
+        source = null;
         rows.Clear();
         ShowMessage(null);
         await ImportScroll.ScrollToAsync(0, 0, false);

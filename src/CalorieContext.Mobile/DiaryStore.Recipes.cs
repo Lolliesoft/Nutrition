@@ -51,9 +51,10 @@ internal sealed partial class DiaryStore
         command.CommandText = $"""
             SELECT r.id, r.name, r.servings, r.cooked_grams,
                    i.name, i.amount, i.serving, i.food_id, i.calories, i.protein, i.carbs, i.fat, i.nutrition_details,
-                   s.value
+                   s.value, b.value
             FROM main.{RecipeTable} AS r LEFT JOIN main.{IngredientTable} AS i ON i.recipe_id = r.id
             LEFT JOIN main.settings AS s ON s.key = '{ReferencePrefix}' || r.id AND i.position = 0
+            LEFT JOIN main.settings AS b ON b.key = '{InfoPrefix}' || r.id AND i.position = 0
             ORDER BY r.name COLLATE NOCASE, r.id, i.position;
             """;
         using var rows = command.ExecuteReader();
@@ -69,7 +70,8 @@ internal sealed partial class DiaryStore
                 ingredients = [];
                 recipes.Add(new(id, rows.GetString(1), rows.GetDouble(2), Amount(rows, 3), ingredients)
                 {
-                    Reference = rows.IsDBNull(13) ? null : ReadRecipeReference(rows.GetValue(13))
+                    Reference = rows.IsDBNull(13) ? null : ReadRecipeReference(rows.GetValue(13)),
+                    Info = rows.IsDBNull(14) ? RecipeInfo.Empty : ParseInfo(rows.GetValue(14))
                 });
             }
             if (!rows.IsDBNull(4))
@@ -103,7 +105,8 @@ internal sealed partial class DiaryStore
         throw new InvalidDataException("Invalid recipe source.");
     }
 
-    internal void SaveRecipe(Recipe recipe, bool editing)
+    internal void SaveRecipe(Recipe recipe, bool editing, RecipeImportDraft? import = null,
+        RecipePhoto? photo = null, bool removePhoto = false)
     {
         if (!recipe.IsValid)
             throw new ArgumentException("A recipe needs a name, servings greater than zero, and at least one ingredient.", nameof(recipe));
@@ -132,6 +135,8 @@ internal sealed partial class DiaryStore
         }
         command.ExecuteNonQuery();
 
+        WriteInfo(db, transaction, recipe.Id, recipe.Info);
+        if (photo is not null || removePhoto) WritePhoto(db, transaction, recipe.Id, photo);
         using var ingredient = db.CreateCommand();
         ingredient.Transaction = transaction;
         if (editing)
@@ -160,6 +165,7 @@ internal sealed partial class DiaryStore
                 : item.Nutrition);
             ingredient.ExecuteNonQuery();
         }
+        if (import is not null) FinishImport(db, transaction, import, recipe);
         transaction.Commit();
     }
 
@@ -169,7 +175,9 @@ internal sealed partial class DiaryStore
         using var command = db.CreateCommand();
         using var transaction = db.BeginTransaction();
         command.Transaction = transaction;
-        command.CommandText = $"DELETE FROM {RecipeTable} WHERE id = $id; DELETE FROM settings WHERE key = $key;";
+        WritePhoto(db, transaction, recipe.Id, null);
+        command.CommandText = $"DELETE FROM {RecipeTable} WHERE id = $id; DELETE FROM settings WHERE key IN ($key,$info);";
+        command.Parameters.AddWithValue("$info", InfoPrefix + recipe.Id);
         command.Parameters.AddWithValue("$key", ReferencePrefix + recipe.Id);
         command.Parameters.AddWithValue("$id", recipe.Id);
         command.ExecuteNonQuery();

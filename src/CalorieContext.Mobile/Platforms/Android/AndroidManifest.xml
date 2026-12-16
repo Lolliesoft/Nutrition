@@ -19,6 +19,17 @@
               android:configChanges="density|orientation|smallestScreenSize|screenLayout|screenSize|uiMode"
               android:exported="true"
               android:launchMode="singleTop" android:theme="@style/CalorieContextTheme" />
+    <activity android:name="com.lolliesoft.caloriecontext.RecipeShareActivity"
+              android:exported="true" android:noHistory="true" android:excludeFromRecents="true"
+              android:taskAffinity="com.lolliesoft.caloriecontext.share" android:launchMode="singleTask"
+              android:label="CalorieContext" android:theme="@android:style/Theme.NoDisplay">
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
+        <data android:mimeType="text/uri-list" />
+      </intent-filter>
+    </activity>
     <activity android:name="com.lolliesoft.caloriecontext.LauncherActivity"
               android:exported="false" android:noHistory="true" android:excludeFromRecents="true"
               android:taskAffinity="com.lolliesoft.caloriecontext.launcher"

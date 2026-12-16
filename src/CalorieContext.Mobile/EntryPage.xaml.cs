@@ -11,7 +11,7 @@ public partial class EntryPage : ContentPage
     private readonly CatalogFood? food;
     private readonly SavedProduct? product;
     private readonly CustomFood? custom;
-    private readonly Recipe? recipe;
+    private Recipe? recipe;
     private readonly FoodCatalog? recipeCatalog;
     private readonly Nutrition recipeBatch;
     private readonly ServingMeasurements servingMeasurements;
@@ -152,6 +152,7 @@ public partial class EntryPage : ContentPage
             EditRecipeButton.IsVisible = ScaleRecipeButton.IsVisible = recipe is not null && recipeCatalog is not null;
             CookRecipeButton.IsVisible = PlanRecipeButton.IsVisible = recipe is not null;
             RecipeSourceButton.IsVisible = recipe?.Reference is not null;
+            if (recipe is not null) ShowRecipe(recipe);
         }
 
         if (measured)

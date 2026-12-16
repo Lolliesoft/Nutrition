@@ -58,6 +58,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/ReusablePlan.cs" Link="Mobile/ReusablePlan.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.PlanTemplates.cs" Link="Mobile/DiaryStore.PlanTemplates.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Recipes.cs" Link="Mobile/DiaryStore.Recipes.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.RecipeImports.cs" Link="Mobile/DiaryStore.RecipeImports.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.ShoppingLists.cs" Link="Mobile/DiaryStore.ShoppingLists.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/ShoppingList.cs" Link="Mobile/ShoppingList.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Pantry.cs" Link="Mobile/DiaryStore.Pantry.cs" />
@@ -88,7 +89,11 @@
     <Compile Include="../../src/CalorieContext.Mobile/UsdaBrandedClient.cs" Link="Mobile/UsdaBrandedClient.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/PackageLabelReview.cs" Link="Mobile/PackageLabelReview.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/Recipe.cs" Link="Mobile/Recipe.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/RecipeBook.cs" Link="Mobile/RecipeBook.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/RecipeSuggestions.cs" Link="Mobile/RecipeSuggestions.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.RecipeBook.cs" Link="Mobile/DiaryStore.RecipeBook.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/ImportedRecipe.cs" Link="Mobile/ImportedRecipe.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/RecipeImport.cs" Link="Mobile/RecipeImport.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/RecipeLinkClient.cs" Link="Mobile/RecipeLinkClient.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/WindowsBackupReader.cs" Link="Mobile/WindowsBackupReader.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Models.cs" Link="Models.cs" />

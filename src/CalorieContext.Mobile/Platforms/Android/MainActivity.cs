@@ -79,6 +79,11 @@ public sealed class MainActivity : MauiAppCompatActivity
     protected override async void OnPostResume()
     {
         base.OnPostResume();
+        if (Microsoft.Maui.Controls.Application.Current is App { PendingRecipe: { } share } host)
+        {
+            host.PendingRecipe = null;
+            await host.OpenSharedRecipeAsync(share);
+        }
         if (Intent is { } reminder && reminder.GetBooleanExtra(HealthReminders.OpenSchedule, false)
             && Microsoft.Maui.Controls.Application.Current is App app)
         {
@@ -130,15 +135,15 @@ public sealed class MainActivity : MauiAppCompatActivity
 
     internal Task<AndroidUri?> PickCalendarAsync() => PickDocumentAsync();
 
-    internal async Task<bool> CaptureNutritionLabelPhotoAsync(string path)
+    internal async Task<bool> CaptureFoodPhotoAsync(string path)
     {
         if (pendingLabelPhoto is not null)
             return false;
 
         using var file = new Java.IO.File(path);
         using var uri = AndroidX.Core.Content.FileProvider.GetUriForFile(this, $"{PackageName}.fileProvider", file)
-            ?? throw new IOException("Could not open the temporary label photo in Android.");
-        using var clip = ClipData.NewRawUri("Nutrition Facts photo", uri);
+            ?? throw new IOException("Could not open the temporary photo in Android.");
+        using var clip = ClipData.NewRawUri("Food photo", uri);
         using var intent = new Intent(MediaStore.ActionImageCapture);
         intent.PutExtra(MediaStore.ExtraOutput, uri);
         intent.ClipData = clip;

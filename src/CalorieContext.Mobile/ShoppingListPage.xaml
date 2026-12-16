@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.ShoppingListPage"
-             Title="Shopping list">
+             Title="Shopping list" HideSoftInputOnTapped="True">
     <ContentPage.ToolbarItems>
         <ToolbarItem x:Name="ShareAction" Text="Share" AutomationId="ShareShoppingList" Clicked="ShareClicked" />
     </ContentPage.ToolbarItems>
@@ -40,6 +40,13 @@
                         AutomationId="ShoppingPurchased" Clicked="FilterClicked" />
                 <Button x:Name="Have" Grid.Column="2" Text="Have" Style="{StaticResource ListFilter}"
                         AutomationId="ShoppingHave" Clicked="FilterClicked" />
+            </Grid>
+            <Grid x:Name="Tools" ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="False">
+                <Entry x:Name="Query" AutomationId="FindGroceries" Placeholder="Item or aisle" FontSize="15"
+                       ClearButtonVisibility="WhileEditing" TextChanged="SearchChanged" ReturnType="Search" />
+                <Button x:Name="ExportButton" Grid.Column="1" Text="Grocery apps" Style="{StaticResource SecondaryButton}"
+                        BackgroundColor="{DynamicResource AccentSurface}" Padding="12,0" FontSize="14"
+                        Clicked="ExportClicked" AutomationId="GroceryApps" />
             </Grid>
             <Label x:Name="Status" Text="Loading shopping list…" Style="{StaticResource Caption}" AutomationId="ShoppingStatus" />
         </VerticalStackLayout>

@@ -13,7 +13,8 @@ internal sealed record AndroidBackupSummary(DateTimeOffset CreatedAt, DateOnly? 
     long BrandedProducts = 0, long ShoppingLists = 0, long PantryItems = 0, long PlanTemplates = 0,
     bool HasPantryCook = false, long Leftovers = 0, long PlannedLeftovers = 0, bool HasMealUndo = false,
     bool HasPersonalGoals = false, int PlanCount = 0, WaterUnit Unit = default, MacroSplit? Split = null,
-    TargetAdjustmentMode? Adjustment = null, bool HasTargetUpdate = false)
+    TargetAdjustmentMode? Adjustment = null, bool HasTargetUpdate = false,
+    int RecipeDrafts = 0, int RecipeMatches = 0, bool RememberMatches = false, int RecipePhotos = 0, int RecipeFavorites = 0)
 {
     internal DateOnly? LatestDiaryDay => new[] { LastDay, LastWaterDay, LastJournalDay }.Max();
 }
@@ -231,7 +232,11 @@ internal sealed partial class DiaryStore
         var water = version >= WaterSchemaVersion ? ReadBackupWater(command, version >= WaterTransferSchemaVersion) : default;
         long openFoodFactsLabels = version >= ProductSourceSchemaVersion ? ReadBackupFoodFacts(command) : 0;
         long brandedProducts = version >= BrandedProductSchemaVersion ? ReadBackupBrandedProducts(command) : 0;
-        long recipes = version >= RecipeSchemaVersion ? ReadRecipes(command).Count : 0;
+        IReadOnlyList<Recipe> book = version >= RecipeSchemaVersion ? ReadRecipes(command) : [];
+        long recipes = book.Count;
+        int photos = ValidateRecipePhotos(source, book);
+        int recipeDrafts = ReadRecipeDrafts(source).Count;
+        var matches = ReadRecipeMatches(source);
         long shoppingLists = version >= ShoppingListSchemaVersion
             ? ReadBackupShoppingLists(command, version >= ShoppingEditsSchemaVersion) : 0;
         var pantry = version >= PantrySchemaVersion ? ReadPantry(command) : [];
@@ -272,7 +277,8 @@ internal sealed partial class DiaryStore
             healthEvents, labResults, problemFoods, medicationChanges, healthDocuments, bodyProfile != new BodyProfile(), brandedProducts,
             shoppingLists, pantry.Count, planTemplates, lastCook is { UndoBlocked: false }, leftovers.Count,
             leftovers.Sum(batch => batch.PlanCount), hasMealUndo, personalGoals != default, history, unit, currentPlan.Split,
-            mode ?? (personalGoals.UseEstimates ? TargetAdjustmentMode.Ask : null), notice is not null));
+            mode ?? (personalGoals.UseEstimates ? TargetAdjustmentMode.Ask : null), notice is not null,
+            recipeDrafts, matches.Foods.Count, matches.Remember, photos, book.Count(r => r.Info.Favorite)));
     }
 
     private static (long Notes, long Saved, long Logs, DateOnly? LastDay) ReadBackupJournal(SqliteCommand command, bool hasNoteClears)

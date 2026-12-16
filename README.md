@@ -6,6 +6,31 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.93–v0.7.96
+
+### Your recipe collection
+
+1. **Recipes** searches names and ingredients together. Tap a star to add or remove a favorite, filter by category or use **Imported** for recipes with a web source. In **Edit recipe**, choose one of the five categories or add a custom category. **Photo, directions & notes** lets you add one instruction per line and save personal notes. Original web directions remain in **Source & directions**.
+2. Open a recipe to see the full batch under **Ingredients** and the selected portion in Nutrition Facts. **Cook mode** steps through the directions with a temporary ingredient checklist and optional **Keep screen on**. Leaving cook mode clears the checks and restores the previous screen setting. **Use pantry** and logging a portion are separate actions.
+3. **Add photo** opens a choice of camera or a single image from the device. A resized copy and a small library thumbnail stay in the local diary. You can change or remove the picture. Android backup and restore include photos, categories, favorites, directions and notes, including saved final-review drafts. Earlier recipes still work without a photo.
+
+### For you
+
+In **Recipes → For you**, choose a meal for the date shown. Each suggestion considers one serving, compares it against the day's logged and planned meals, and checks pantry quantities for that serving. A future meal uses the future date for stock checks. Recipes marked as problem foods and recipes triggering a Health Advisor alert appear after the other recipes. Within each group, ordering considers pantry coverage, calorie fit and available macro targets. Missing values earn no points. Tap the explanation below a recipe to see projected totals, supply gaps and enabled checks. Verify ingredient labels separately. This preview leaves the diary, plan and pantry unchanged.
+
+### Grocery apps
+
+Open **Meal plan → Shopping list** to search by item or aisle. **To buy → Grocery apps** lets you select individual outstanding items or an aisle, include quantities, preview the text and copy or share it. See [grocery app options](docs/ANDROID_GROCERY_INTEGRATIONS.md) for AnyList paste instructions and the Instacart research.
+
+## Android v0.7.92
+
+### Share and finish a recipe
+
+1. In your browser, open a public recipe and choose **Share → CalorieContext**. Check the address, then tap **Import from link** to request it. If you already saved a recipe from this page, you can cancel or import another copy. Tracking parameters and page fragments are ignored when comparing links. You can also share plain ingredient text, or open **Recipes → Import recipe** and paste one ingredient per line. **Match ingredients** works offline.
+2. Check each original line against the suggested food and amount. The app recognizes mixed fractions and common preparation words. It can convert US cups, tablespoons and teaspoons using the selected food’s recorded portions. When the weight is unknown or ambiguous, enter it yourself. **Remember food matches** is optional. It learns confirmed catalog foods when you save the finished recipe, and calculates amounts again for each new line. Switch it off and confirm to forget the matches.
+3. Tap **Save draft** before fetching, during matching, or on the final review. Pick up where you left off under **Recipes → Drafts**. Android backups include the drafts, matching preference and remembered food choices. Drafts stay separate from your diary and saved recipes.
+4. **Review recipe** calls out skipped ingredients and missing nutrition data. Skipped lines contribute nothing. A dash means at least one included ingredient lacks that value. Check the yield and portions, then tap **Save recipe**. This removes the finished draft. Choose the saved recipe when logging a portion or building a meal plan.
+
 ## Android v0.7.91
 
 ### Bring a recipe into your diary

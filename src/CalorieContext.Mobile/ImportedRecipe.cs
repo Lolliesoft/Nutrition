@@ -115,22 +115,40 @@ internal sealed record ImportedRecipe(string Name, double? Servings, IReadOnlyLi
 
 internal sealed record ImportedLine(string Original, string Query, double? Quantity, string Unit)
 {
+    private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(1);
     private static readonly Regex Measure = new(
-        @"^(?:(?<whole>\d+)[\s-]+)?(?<number>\d+\s*/\s*\d+|\d+(?:\.\d+)?|\.\d+)\s*(?<unit>kilograms?|kg|grams?|g|pounds?|lbs?|ounces?|oz|cups?|tablespoons?|tbsps?|teaspoons?|tsps?|ml|millilit(?:er|re)s?|lit(?:er|re)s?|l|cloves?|slices?|pieces?|cans?|packages?|large|medium|small)?\b\.?\s*(?:of\s+)?",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250));
+        @"^(?:(?<whole>\d+)[\s-]+)?(?<number>\d+\s*/\s*\d+|\d+(?:\.\d+)?|\.\d+)\s*(?<unit>kilograms?|kg|grams?|g|pounds?|lbs?|ounces?|oz|fl\.?\s*oz|fluid ounces?|cups?|tablespoons?|tbsps?|tbs|teaspoons?|tsps?|ml|millilit(?:er|re)s?|lit(?:er|re)s?|l|cloves?|slices?|pieces?|cans?|packages?|large|medium|small)?\b\.?\s*(?:of\s+)?",
+        Options, Timeout);
+    private static readonly Regex Preparation = new(
+        @"\b(?:chopped|diced|minced|sliced|grated|shredded|mashed|crushed|peeled|seeded|trimmed|rinsed|divided|softened|melted|drained|packed|sifted|cubed|beaten)\b",
+        Options, Timeout);
+    private static readonly Regex Qualifiers = new(
+        @"\b(?:finely|roughly|coarsely|thinly|freshly|lightly|loosely|tightly|heaping|level|to taste|as needed|for garnish)\b",
+        Options, Timeout);
+    private static readonly Regex Whitespace = new(@"\s+", RegexOptions.None, Timeout);
+    private static readonly Regex InParentheses = new(@"\([^)]*\)", RegexOptions.None, Timeout);
+    private static readonly Regex Range = new(@"^(?:[-–—/]|to\s+\d)", Options, Timeout);
+    internal string MatchKey => Whitespace.Replace(Query.Trim(), " ").ToLowerInvariant();
+
+    private static string NormalizeMeasure(string text) =>
+        text.Trim().TrimStart('•', '-', '*').Trim().Replace('⁄', '/')
+            .Replace("½", " 1/2").Replace("¼", " 1/4").Replace("¾", " 3/4")
+            .Replace("⅓", " 1/3").Replace("⅔", " 2/3").Replace("⅛", " 1/8")
+            .Replace("⅜", " 3/8").Replace("⅝", " 5/8").Replace("⅞", " 7/8")
+            .Replace("⅕", " 1/5").Replace("⅖", " 2/5").Replace("⅗", " 3/5").Replace("⅘", " 4/5").Trim();
 
     internal static ImportedLine Parse(string text)
     {
-        string value = text.Trim().TrimStart('•', '-', '*').Trim()
-            .Replace("½", " 1/2").Replace("¼", " 1/4").Replace("¾", " 3/4")
-            .Replace("⅓", " 1/3").Replace("⅔", " 2/3").Replace("⅛", " 1/8")
-            .Replace("⅜", " 3/8").Replace("⅝", " 5/8").Replace("⅞", " 7/8").Trim();
+        string value = NormalizeMeasure(text);
         var match = Measure.Match(value);
         var rest = value[match.Length..];
-        var query = rest.Split(',', '(')[0].Trim();
-        if (query.Length == 0) query = text;
-        if (!match.Success || rest.StartsWith('-') || rest.StartsWith('–') || rest.StartsWith("to ", StringComparison.OrdinalIgnoreCase))
-            return new(text, query, null, "");
+        // Keep preparation in the original line for review and portion selection.
+        // Do not strip distinctions such as cooked, raw, dried, ground or unsalted.
+        var words = InParentheses.Replace(rest, " ").Split(',')[0];
+        var query = Whitespace.Replace(Preparation.Replace(Qualifiers.Replace(words, " "), " "), " ").Trim();
+        if (query.Length == 0) query = words.Trim().Length > 0 ? words.Trim() : text;
+        if (!match.Success || Range.IsMatch(rest)) return new(text, query, null, "");
         var parts = match.Groups["number"].Value.Split('/');
         if (!double.TryParse(parts[0].Trim(), CultureInfo.InvariantCulture, out var count)) return new(text, query, null, "");
         if (parts.Length == 2)
@@ -149,7 +167,9 @@ internal sealed record ImportedLine(string Original, string Query, double? Quant
         {
             "kilogram" => "kg", "gram" => "g", "pound" => "lb", "ounce" => "oz",
             "milliliter" or "millilitre" => "ml", "liter" or "litre" => "l",
-            "teaspoon" => "tsp", "tablespoon" => "tbsp", var other => other
+            "teaspoon" => "tsp", "tablespoon" or "tb" => "tbsp",
+            var fluid when fluid.StartsWith("fl", StringComparison.Ordinal) => "fl oz",
+            var other => other
         };
         return new(text, query, count is > 0 and <= 100000 ? count : null, unit);
     }
@@ -160,15 +180,46 @@ internal sealed record ImportedLine(string Original, string Query, double? Quant
         double? grams = Unit switch
         {
             "kg" => count * 1000, "g" => count, "lb" => count * 453.59237, "oz" => count * 28.349523125,
-            _ => null
+            _ => food is null ? null : FromPortions(food, count)
         };
-        // Never assume that a volume or count is a weight. Only exact, food-specific measures qualify.
-        if (grams is null && food is not null && Unit is "cup" or "tbsp" or "tsp" or "ml" or "l" or "clove" or "slice" or "piece" or "large" or "medium" or "small")
-        {
-            var measures = food.Portions.Where(p => p.Name.Equals($"1 {Unit}", StringComparison.OrdinalIgnoreCase))
-                .Select(p => p.Grams).Distinct().ToArray();
-            if (measures.Length == 1) grams = count * measures[0];
-        }
         return grams is >= 0.001 and <= 100000 ? Math.Round(grams.Value, 3) : null;
+    }
+
+    private double? FromPortions(CatalogFood food, double count)
+    {
+        if (Unit is "" or "can" or "package") return null;
+        int best = 0;
+        double? weight = null;
+        var prep = Preparation.Matches(Original).Select(m => m.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var portion in food.Portions)
+        {
+            if (portion.Name.Length is 0 or > 200 || portion.Grams <= 0) continue;
+            var measure = Parse(portion.Name);
+            if (measure.Quantity is not double basis || MeasureRatio(Unit, measure.Unit) is not double ratio) continue;
+            // A qualified cup (for example "1 cup, chopped") is usable only when
+            // the recipe specifies the same preparation. Never infer a density.
+            string suffix = Measure.Replace(NormalizeMeasure(portion.Name), "", 1).Trim(' ', ',', '(', ')');
+            if (suffix != "" && !prep.Contains(suffix)) continue;
+            int rank = (suffix == "" ? 0 : 4) + (measure.Unit == Unit ? 2 : 1);
+            if (rank < best) continue;
+            double candidate = Math.Round(count * ratio * portion.Grams / basis, 3);
+            if (rank > best) weight = candidate;
+            else if (candidate != weight) weight = null;
+            best = rank;
+        }
+        return weight;
+    }
+
+    private static double? MeasureRatio(string from, string to)
+    {
+        if (from == to) return 1;
+        if (from == "ml" && to == "l") return .001;
+        if (from == "l" && to == "ml") return 1000;
+        // US household measures. Only compare like volumes for this specific food.
+        static double? Teaspoons(string unit) => unit switch
+        {
+            "cup" => 48, "fl oz" => 6, "tbsp" => 3, "tsp" => 1, _ => null
+        };
+        return Teaspoons(from) / Teaspoons(to);
     }
 }

@@ -7,11 +7,11 @@
     <Grid SafeAreaEdges="SoftInput" RowDefinitions="*,Auto" Padding="16,12,16,10" RowSpacing="6">
         <ScrollView x:Name="ImportScroll">
             <VerticalStackLayout Spacing="14">
-                <VerticalStackLayout x:Name="InputPanel" Spacing="14">
+                <VerticalStackLayout x:Name="InputPanel" Spacing="10">
                     <Label Text="From a website" FontSize="22" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
-                    <Label Text="Paste the link to a public recipe page. You’ll review each ingredient before saving." />
+                    <Label Text="Paste a link or share one from your browser." Style="{StaticResource Caption}" />
                     <Border StrokeThickness="0" StrokeShape="RoundRectangle 16" BackgroundColor="{DynamicResource AccentSurface}"
-                            Padding="14">
+                            Padding="12">
                         <VerticalStackLayout Spacing="8">
                             <Label Text="Recipe URL" FontAttributes="Bold" />
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
@@ -24,13 +24,23 @@
                             <Button Text="Import from link" AutomationId="FetchRecipe" Clicked="FetchClicked" />
                         </VerticalStackLayout>
                     </Border>
-                    <Label Text="Import contacts the website directly. If a site blocks access or has no readable recipe, paste the ingredients instead."
+                    <Label Text="Import contacts the website directly. If it blocks access, paste the ingredients below."
                            Style="{StaticResource Caption}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <VerticalStackLayout VerticalOptions="Center" Spacing="2">
+                            <Label Text="Remember food matches" FontAttributes="Bold" />
+                            <Label Text="Suggest catalog foods from recipes you save. Always review quantities." Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Switch x:Name="Remember" Grid.Column="1" AutomationId="RememberRecipeMatches"
+                                SemanticProperties.Description="Remember food matches" Toggled="RememberChanged" />
+                    </Grid>
                     <BoxView Color="{DynamicResource Divider}" HeightRequest="1" />
                     <Label Text="From an ingredient list" FontSize="19" FontAttributes="Bold" />
                     <Label Text="Paste one ingredient per line. Works offline." Style="{StaticResource Caption}" />
                     <Editor x:Name="Pasted" AutomationId="RecipeImportLines" Placeholder="200 g flour&#10;2 eggs&#10;1 cup milk"
-                            MinimumHeightRequest="110" AutoSize="TextChanges" SemanticProperties.Description="Ingredients, one per line" />
+                            TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}"
+                            PlaceholderColor="{AppThemeBinding Light={StaticResource MutedInk}, Dark={StaticResource MutedLight}}"
+                            MinimumHeightRequest="94" AutoSize="TextChanges" SemanticProperties.Description="Ingredients, one per line" />
                     <Button Text="Match ingredients" AutomationId="MatchRecipeLines" Clicked="LinesClicked"
                             Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" />
                 </VerticalStackLayout>
@@ -40,7 +50,7 @@
                     <Entry x:Name="RecipeTitle" AutomationId="ImportTitle" MaxLength="150" Placeholder="Name your recipe"
                            SemanticProperties.Description="Imported recipe name" />
                     <Label Text="Servings in batch" Style="{StaticResource Caption}" />
-                    <Entry x:Name="YieldInput" AutomationId="ImportServings" Placeholder="Enter servings" Keyboard="Numeric"
+                    <Entry x:Name="YieldInput" AutomationId="ImportServings" Placeholder="Enter servings" Keyboard="Numeric" MaxLength="64"
                            SemanticProperties.Description="Servings in batch" />
                     <Label Text="Review ingredients" FontAttributes="Bold" FontSize="19" />
                     <Label Text="Check the food and amount for each line. Nutrition comes from the foods you confirm. Skipped items won’t count."
@@ -53,6 +63,8 @@
                                     <VerticalStackLayout Spacing="5">
                                         <Label Text="{Binding Original}" FontAttributes="Bold" FontSize="16" />
                                         <Label Text="{Binding Description}" Style="{StaticResource Caption}" />
+                                        <Label Text="{Binding Missing}" IsVisible="{Binding ShowMissing}" FontSize="13"
+                                               TextColor="{DynamicResource Accent}" LineBreakMode="WordWrap" />
                                         <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="4">
                                             <Button Text="{Binding ReviewText}" IsEnabled="{Binding CanReview}" Clicked="ReviewLine"
                                                     FontSize="14" Padding="4,0" MinimumHeightRequest="44" />
@@ -77,7 +89,12 @@
                 <Button Grid.Column="2" Text="Cancel" Style="{StaticResource SecondaryButton}" Clicked="CancelClicked" />
             </Grid>
             <Label x:Name="Message" IsVisible="False" Style="{StaticResource Caption}" AutomationId="ImportRecipeStatus" />
-            <Button x:Name="NextButton" Text="Review recipe" IsVisible="False" Clicked="NextClicked" AutomationId="ReviewImportedRecipe" />
+            <Grid x:Name="Actions" ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                <Button x:Name="SaveDraft" Text="Save draft" Clicked="DraftClicked" AutomationId="SaveImportDraft"
+                        Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" />
+                <Button x:Name="NextButton" Grid.Column="1" Text="Review recipe" IsVisible="False" Clicked="NextClicked"
+                        AutomationId="ReviewImportedRecipe" />
+            </Grid>
         </VerticalStackLayout>
     </Grid>
 </ContentPage>

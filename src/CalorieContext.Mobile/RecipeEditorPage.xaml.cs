@@ -11,33 +11,52 @@ public partial class RecipeEditorPage : ContentPage
     private readonly Recipe? original;
     private readonly Recipe? scaleSource;
     private readonly RecipeReference? reference;
+    private readonly RecipeImportDraft? import;
     private readonly Page? detailsPage;
     private readonly ObservableCollection<RecipeIngredient> ingredients;
     private Recipe? scaledRecipe;
     private Nutrition batch;
     private bool showBatch;
     private bool working;
+    private string category = "";
+    private bool favorite;
+    private RecipePhoto? photo;
+    private bool photoChanged;
+    private bool photoLoaded;
 
     public bool CanEditIngredients => scaleSource is null;
 
     internal RecipeEditorPage(DiaryStore diary, FoodCatalog catalog, Recipe? original = null, Page? detailsPage = null,
-        bool scaling = false, Recipe? imported = null)
+        bool scaling = false, RecipeImportDraft? imported = null)
     {
         this.diary = diary;
         this.catalog = catalog;
         this.original = scaling ? null : original;
         scaleSource = scaling ? original ?? throw new ArgumentNullException(nameof(original)) : null;
         this.detailsPage = detailsPage;
-        reference = (original ?? imported)?.Reference;
-        ingredients = new((this.original ?? imported)?.Ingredients ?? []);
+        import = imported;
+        reference = original?.Reference ?? imported?.Source;
+        ingredients = new(this.original?.Ingredients ?? imported?.Edited ??
+            imported?.Lines.Where(row => !row.Skipped).Select(row => row.Confirmed!).ToArray() ?? []);
         batch = Recipe.Total(ingredients);
         InitializeComponent();
+        ProfileKeyboard.Attach(this, EditorScroll);
+        var info = original?.Info ?? imported?.Info ?? RecipeInfo.Empty;
+        category = info.Category;
+        favorite = info.Favorite;
+        Notes.Text = info.Notes;
+        Directions.Text = info.Directions ?? reference?.Directions ?? "";
+        photo = imported?.Photo;
+        DisplayDetails();
         BindableLayout.SetItemsSource(IngredientRows, ingredients);
         if (imported is not null)
         {
             Title = "Review recipe";
             RecipeName.Text = imported.Name;
-            Servings.Text = imported.Servings.ToString(CultureInfo.CurrentCulture);
+            Servings.MaxLength = Math.Max(Servings.MaxLength, imported.Servings.Length);
+            Servings.Text = imported.Servings;
+            Weight.Text = imported.CookedWeight;
+            DraftButton.IsVisible = true;
         }
         if (original is not null)
         {
@@ -76,6 +95,107 @@ public partial class RecipeEditorPage : ContentPage
             ShowPreview();
         };
         ShowPreview();
+    }
+
+    private RecipeInfo Details() => new(favorite, category, Notes.Text?.Trim() ?? "",
+        (Directions.Text ?? "") == (reference?.Directions ?? "") ? null : Directions.Text?.Trim() ?? "");
+
+    private void DisplayDetails()
+    {
+        Category.Text = category.Length == 0 ? "Choose category" : category;
+        Star.Text = favorite ? "★" : "☆";
+        SemanticProperties.SetDescription(Star, favorite ? "Remove from favorites" : "Add to favorites");
+        PickPhoto.Text = photo is null ? "Add photo" : "Change photo";
+        ClearPhoto.IsVisible = Cover.IsVisible = photo is not null;
+        Cover.Source = photo is null ? null : AndroidFoodPhoto.Source(photo.Jpeg);
+    }
+
+    private void StarClicked(object? sender, EventArgs e)
+    {
+        favorite = !favorite;
+        DisplayDetails();
+    }
+
+    private async void CategoryClicked(object? sender, EventArgs e)
+    {
+        if (working) return;
+        working = true;
+        try
+        {
+            var choices = await Task.Run(() => RecipeInfo.Choices(diary.ReadRecipes()));
+            const string custom = "+ Custom category", clear = "No category";
+            var selected = await DisplayActionSheetAsync("Category", "Cancel", null, [.. choices, custom, clear]);
+            if (selected is null or "Cancel") return;
+            if (selected == custom)
+            {
+                selected = (await DisplayPromptAsync("Custom category", "Choose a name for this group of recipes.",
+                    "Use category", "Cancel", maxLength: 40))?.Trim();
+                if (string.IsNullOrEmpty(selected)) return;
+                if (selected is custom or clear or "Cancel" or "All categories" || selected.Any(char.IsControl))
+                {
+                    ShowError("Choose a different category name.");
+                    return;
+                }
+            }
+            category = selected == clear ? "" : choices.FirstOrDefault(c => c.Equals(selected, StringComparison.OrdinalIgnoreCase)) ?? selected;
+            DisplayDetails();
+        }
+        catch (Exception e1) when (e1 is SqliteException or InvalidDataException) { ShowError("Couldn’t load categories."); }
+        finally { working = false; }
+    }
+
+    private async void MoreClicked(object? sender, EventArgs e)
+    {
+        if (working) return;
+        if (!photoLoaded && (original ?? scaleSource) is { } saved)
+        {
+            working = true;
+            try
+            {
+                photo = await Task.Run(() => diary.ReadRecipePhoto(saved.Id));
+                photoLoaded = true;
+                DisplayDetails();
+            }
+            catch (Exception error) when (error is SqliteException or InvalidDataException)
+            {
+                ShowError("Couldn’t open this recipe photo.");
+            }
+            finally { working = false; }
+        }
+        Extras.IsVisible = !Extras.IsVisible;
+        More.Text = Extras.IsVisible ? "Photo, directions & notes  ▴" : "Photo, directions & notes  ▾";
+    }
+
+    private async void PhotoClicked(object? sender, EventArgs e)
+    {
+        if (working) return;
+        working = true;
+        try
+        {
+            const string take = "Take photo", choose = "Choose photo";
+            string? action = await DisplayActionSheetAsync("Recipe photo", "Cancel", null, choose, take);
+            if (action is not (choose or take)) return;
+            if (await AndroidFoodPhoto.RecipeAsync(action == take) is { } image)
+            {
+                photo = image;
+                photoChanged = true;
+                ShowError(null);
+                DisplayDetails();
+            }
+        }
+        catch (Exception error) when (error is PermissionException or UnauthorizedAccessException or IOException or
+            InvalidDataException or InvalidOperationException or ArgumentException or Java.Lang.Exception)
+        {
+            ShowError("Couldn’t open that photo. Check camera access or choose another image.");
+        }
+        finally { working = false; }
+    }
+
+    private void RemovePhoto(object? sender, EventArgs e)
+    {
+        photo = null;
+        photoChanged = true;
+        DisplayDetails();
     }
 
     private async void AddIngredientClicked(object? sender, EventArgs e)
@@ -147,6 +267,8 @@ public partial class RecipeEditorPage : ContentPage
     private void ShowPreview()
     {
         Preview.IsVisible = CanEditIngredients ? ingredients.Count > 0 : scaledRecipe is not null;
+        Coverage.Text = RecipeCoverage.Describe(scaledRecipe?.Ingredients ?? ingredients, import?.Lines.Count(row => row.Skipped) ?? 0);
+        CoveragePanel.IsVisible = !string.IsNullOrEmpty(Coverage.Text);
         if (!Preview.IsVisible)
             return;
         StyleOption(PerServing, !showBatch);
@@ -199,8 +321,11 @@ public partial class RecipeEditorPage : ContentPage
         {
             if (scaledRecipe is { } scaled)
             {
-                var copy = scaled with { Id = Guid.NewGuid().ToString("N"), Name = name };
-                await WriteAsync(() => diary.SaveRecipe(copy, editing: false), "The new recipe could not be saved. Try again.");
+                var copy = scaled with { Id = Guid.NewGuid().ToString("N"), Name = name, Info = Details() };
+                var cover = photo;
+                bool copyPhoto = !photoChanged && !photoLoaded;
+                await WriteAsync(() => diary.SaveRecipe(copy, editing: false,
+                    photo: copyPhoto ? diary.ReadRecipePhoto(scaled.Id) : cover), "The new recipe could not be saved. Try again.");
             }
             return;
         }
@@ -222,9 +347,25 @@ public partial class RecipeEditorPage : ContentPage
 
         var recipe = new Recipe(original?.Id ?? Guid.NewGuid().ToString("N"), name, count, weight, ingredients.ToArray())
         {
-            Reference = reference
+            Reference = reference, Info = Details()
         };
-        await WriteAsync(() => diary.SaveRecipe(recipe, editing: original is not null), "The recipe could not be saved. Try again.");
+        var image = original is null || photoChanged ? photo : null;
+        bool removePhoto = photoChanged && image is null;
+        await WriteAsync(() => diary.SaveRecipe(recipe, editing: original is not null, import: import,
+            photo: image, removePhoto: removePhoto), "The recipe could not be saved. Try again.");
+    }
+
+    private async void DraftClicked(object? sender, EventArgs e)
+    {
+        if (working || import is null) return;
+        var draft = import with
+        {
+            Name = RecipeName.Text?.Trim() ?? "",
+            Servings = Servings.Text?.Trim() ?? "",
+            CookedWeight = Weight.Text?.Trim() ?? "",
+            Edited = ingredients.ToArray(), Info = Details(), Photo = photo
+        };
+        await WriteAsync(() => diary.SaveRecipeDraft(draft), "The draft could not be saved. Check the ingredients and try again.");
     }
 
     private async void DeleteClicked(object? sender, EventArgs e)
@@ -240,7 +381,7 @@ public partial class RecipeEditorPage : ContentPage
         if (working)
             return;
         working = true;
-        SaveButton.IsEnabled = DeleteButton.IsEnabled = false;
+        SaveButton.IsEnabled = DraftButton.IsEnabled = DeleteButton.IsEnabled = false;
         ShowError(null);
         try
         {
@@ -259,7 +400,7 @@ public partial class RecipeEditorPage : ContentPage
         {
             working = false;
             SaveButton.IsEnabled = CanEditIngredients || scaledRecipe is not null;
-            DeleteButton.IsEnabled = true;
+            DraftButton.IsEnabled = DeleteButton.IsEnabled = true;
         }
     }
 

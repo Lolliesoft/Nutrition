@@ -2,6 +2,25 @@ using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
+internal sealed class RecipeCard(Recipe recipe, byte[]? image, RecipeSuggestion? idea = null)
+{
+    internal Recipe Recipe => recipe;
+    internal RecipeSuggestion? Idea => idea;
+    public string Name => recipe.Name;
+    public string Meta => recipe.Info.Category.Length > 0 ? $"{recipe.Info.Category} · {recipe.Yield}" : recipe.Yield;
+    public string Star => recipe.Info.Favorite ? "★" : "☆";
+    public string StarDescription => recipe.Info.Favorite ? $"Remove {Name} from favorites" : $"Add {Name} to favorites";
+    public bool HasPhoto => image is not null;
+    public ImageSource? Photo => image is null ? null : AndroidFoodPhoto.Source(image);
+    public bool Suggested => idea is not null;
+    public string Reason => $"{idea?.Reason}  ›";
+    private readonly Nutrition portion = recipe.ForPortion(recipe.BatchNutrition, 1, PortionUnit.Servings);
+    public string Energy => $"{Nutrition.FormatCalories(portion.Calories)} per serving";
+    public string Macros => $"P {Grams(portion.Protein)}   C {Grams(portion.Carbs)}   F {Grams(portion.Fat)}";
+    public string Description => $"{Name}, {Meta}, {Energy}, protein {Grams(portion.Protein)}, carbs {Grams(portion.Carbs)}, fat {Grams(portion.Fat)}";
+    private static string Grams(double? amount) => amount is double grams ? DiaryTargets.Format(grams, "g") : "—";
+}
+
 public partial class RecipeLibraryPage : ContentPage
 {
     private readonly DiaryStore diary;
@@ -20,27 +39,59 @@ public partial class RecipeLibraryPage : ContentPage
         this.meal = meal;
         this.destination = destination;
         InitializeComponent();
+        tab = AllTab;
+        suggestionMeal = meal ?? "Lunch";
         string action = destination == EntryDestination.Draft ? "Draft for" : "Logging for";
         LogDate.Text = meal is null ? $"{action} {day:D}" : $"{meal} · {day:D}";
     }
 
+    private int draftCount;
+    private string suggestionMeal;
+    private Button tab;
+    private string? category;
+    private RecipeCard[]? saved;
+    private Dictionary<string, byte[]> thumbnails = [];
+    private RecipeCard[]? suggestions;
+    private int suggestionRequest;
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
         int request = ++appearanceVersion;
         try
         {
-            var recipes = await Task.Run(diary.ReadRecipes);
+            var (recipes, drafts, images) = await Task.Run(() => (diary.ReadRecipes(), diary.ReadRecipeDrafts(), diary.ReadRecipeThumbnails()));
             if (request != appearanceVersion)
                 return;
-            Recipes.ItemsSource = recipes;
-            ShowStatus(recipes.Count == 0 ? "Your saved recipes will appear here." : null);
+            bool finished = saved is not null && recipes.Count > saved.Length;
+            thumbnails = images;
+            saved = recipes.Select(r => new RecipeCard(r, images.GetValueOrDefault(r.Id))).ToArray();
+            suggestions = null;
+            if (finished)
+            {
+                category = null;
+                tab = AllTab;
+                Search.Text = "";
+            }
+            if (!recipes.Any(r => r.Info.Category == category)) category = null;
+            Drafts.ItemsSource = drafts;
+            draftCount = drafts.Count;
+            ShowDrafts(!finished && Drafts.IsVisible && draftCount > 0);
+            if (tab == IdeasTab) await LoadSuggestionsAsync();
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
             if (request == appearanceVersion)
             {
+                saved = suggestions = null;
                 Recipes.ItemsSource = null;
+                Drafts.ItemsSource = null;
+                DraftsButton.IsVisible = false;
                 ShowStatus("Recipes could not load. Reopen the library to try again.");
             }
         }
@@ -49,6 +100,7 @@ public partial class RecipeLibraryPage : ContentPage
     protected override void OnDisappearing()
     {
         appearanceVersion++;
+        suggestionRequest++;
         base.OnDisappearing();
     }
 
@@ -58,13 +110,160 @@ public partial class RecipeLibraryPage : ContentPage
         Status.IsVisible = message is not null;
     }
 
-    private async void RecipeSelected(object? sender, SelectionChangedEventArgs e)
+    private async void RecipeSelected(object? sender, EventArgs e)
     {
-        if (e.CurrentSelection.FirstOrDefault() is Recipe recipe)
+        if (sender is Button { CommandParameter: RecipeCard card })
         {
-            Recipes.SelectedItem = null;
-            await OpenAsync(() => new EntryPage(diary, day, meal: meal, destination: destination, recipe: recipe, recipeCatalog: catalog));
+            string? selectedMeal = card.Suggested ? suggestionMeal : meal;
+            await OpenAsync(() => new EntryPage(diary, day, meal: selectedMeal, destination: destination,
+                recipe: card.Recipe, recipeCatalog: catalog));
         }
+    }
+
+    private void ShowDrafts(bool show)
+    {
+        DraftsButton.IsVisible = draftCount > 0;
+        DraftsButton.Text = show ? "Library" : $"Drafts ({draftCount})";
+        Drafts.IsVisible = show;
+        Recipes.IsVisible = Filters.IsVisible = !show;
+        ApplyFilters();
+    }
+
+    private void SearchChanged(object? sender, TextChangedEventArgs e) => ApplyFilters();
+
+    private void ApplyFilters()
+    {
+        if (saved is null) return;
+        if (Drafts.IsVisible)
+        {
+            ShowStatus("Unfinished imports · saved on this device");
+            return;
+        }
+        foreach (var button in new[] { AllTab, StarredTab, ImportedTab, IdeasTab })
+        {
+            button.SetDynamicResource(BackgroundColorProperty, tab == button ? "Accent" : "AccentSurface");
+            button.SetDynamicResource(Button.TextColorProperty, tab == button ? "AccentText" : "Accent");
+        }
+        CategoryButton.Text = $"{category ?? "Category"} ▾";
+        SuggestionMeal.IsVisible = tab == IdeasTab;
+        SuggestionMeal.Text = $"1 serving · {suggestionMeal} ▾";
+        var source = tab == IdeasTab ? suggestions : saved;
+        var filtered = source?.Where(c => RecipeInfo.Matches(c.Recipe, Search.Text, category,
+            tab == StarredTab, tab == ImportedTab)).ToArray();
+        Recipes.ItemsSource = filtered;
+        ShowStatus(filtered is null ? "Comparing pantry, targets and health checks…" :
+            filtered.Length > 0 ? null : saved.Length == 0 ? "Import or create a recipe to get started." :
+            !string.IsNullOrWhiteSpace(Search.Text) || category != null ? "No matching recipes. Try a different search or category." :
+            tab == StarredTab ? "Tap a star in All to save a favorite." : "No imported recipes yet.");
+    }
+
+    private async void CategoryClicked(object? sender, EventArgs e)
+    {
+        if (opening || saved is null) return;
+        const string all = "All categories";
+        var choice = await DisplayActionSheetAsync("Show recipes", "Cancel", null,
+            [all, .. RecipeInfo.Choices(saved.Select(c => c.Recipe))]);
+        if (choice is null or "Cancel") return;
+        category = choice == all ? null : choice;
+        ApplyFilters();
+    }
+
+    private async void StarClicked(object? sender, EventArgs e)
+    {
+        if (opening || sender is not Button { CommandParameter: RecipeCard card }) return;
+        opening = true;
+        try
+        {
+            var item = card.Recipe;
+            bool favorite = !item.Info.Favorite;
+            await Task.Run(() => diary.SetRecipeFavorite(item.Id, favorite));
+            var updated = item with { Info = item.Info with { Favorite = favorite } };
+            Update(saved);
+            Update(suggestions);
+            ApplyFilters();
+
+            void Update(RecipeCard[]? cards)
+            {
+                if (cards is null) return;
+                int index = Array.FindIndex(cards, c => c.Recipe.Id == item.Id);
+                if (index >= 0)
+                    cards[index] = new RecipeCard(updated, thumbnails.GetValueOrDefault(item.Id), cards[index].Idea);
+            }
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            ShowStatus("Couldn’t change that favorite. Reopen the library and try again.");
+        }
+        finally { opening = false; }
+    }
+
+    private async void TabClicked(object? sender, EventArgs e)
+    {
+        if (opening || sender is not Button button) return;
+        tab = button;
+        ApplyFilters();
+        if (tab == IdeasTab && suggestions is null) await LoadSuggestionsAsync();
+    }
+
+    private async void MealClicked(object? sender, EventArgs e)
+    {
+        if (opening) return;
+        string? choice = await DisplayActionSheetAsync("Compare one serving at", "Cancel", null,
+            DiaryEntry.MealChoices(null, suggestionMeal));
+        if (choice is null or "Cancel" || choice == suggestionMeal) return;
+        suggestionMeal = choice;
+        await LoadSuggestionsAsync();
+    }
+
+    private async Task LoadSuggestionsAsync()
+    {
+        int request = ++suggestionRequest;
+        string selected = suggestionMeal;
+        suggestions = null;
+        ApplyFilters();
+        try
+        {
+            var ranked = await Task.Run(() => diary.ReadRecipeSuggestions(DailyNavigation.Today, day, selected));
+            if (request != suggestionRequest || saved is null) return;
+            var byId = saved.ToDictionary(c => c.Recipe.Id);
+            suggestions = ranked.Where(s => byId.ContainsKey(s.Recipe.Id))
+                .Select(s => new RecipeCard(byId[s.Recipe.Id].Recipe, thumbnails.GetValueOrDefault(s.Recipe.Id), s)).ToArray();
+            if (tab == IdeasTab) ApplyFilters();
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            if (request == suggestionRequest && tab == IdeasTab)
+                ShowStatus("Couldn’t compare recipes. Tap For you to retry.");
+        }
+    }
+
+    private async void ReasonClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: RecipeCard { Idea: { } idea } })
+            await DisplayAlertAsync(idea.Recipe.Name, idea.Explanation, "Close");
+    }
+
+    private void DraftsClicked(object? sender, EventArgs e) => ShowDrafts(!Drafts.IsVisible);
+
+    private async void ResumeClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: RecipeImportDraft draft })
+            await OpenAsync(() => draft.Edited is null ? new RecipeImportPage(diary, catalog, draft)
+                : new RecipeEditorPage(diary, catalog, imported: draft));
+    }
+
+    private async void DeleteDraftClicked(object? sender, EventArgs e)
+    {
+        if (opening || sender is not Button { CommandParameter: RecipeImportDraft draft }) return;
+        opening = true;
+        try
+        {
+            if (!await DisplayAlertAsync("Delete recipe draft?", draft.Title, "Delete", "Cancel")) return;
+            await Task.Run(() => diary.DeleteRecipeDraft(draft.Id));
+            await LoadAsync();
+        }
+        catch (SqliteException) { ShowStatus("Couldn’t remove the draft. Try again."); }
+        finally { opening = false; }
     }
 
     private async void NewRecipeClicked(object? sender, EventArgs e) =>

@@ -2,9 +2,10 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:CalorieContext.Mobile"
-             x:Class="CalorieContext.Mobile.RecipeEditorPage" Title="New recipe">
-    <Grid RowDefinitions="*,Auto">
-        <ScrollView>
+             x:Class="CalorieContext.Mobile.RecipeEditorPage" Title="New recipe"
+             SafeAreaEdges="Container" HideSoftInputOnTapped="True">
+    <Grid RowDefinitions="*,Auto" SafeAreaEdges="SoftInput">
+        <ScrollView x:Name="EditorScroll">
             <VerticalStackLayout Padding="20,14,20,16" Spacing="15">
                 <VerticalStackLayout Spacing="4">
                     <Label Text="Recipe name" Style="{StaticResource Caption}" />
@@ -23,12 +24,48 @@
                                SemanticProperties.Description="Cooked batch weight in grams, optional" />
                     </VerticalStackLayout>
                 </Grid>
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <Button x:Name="Category" Text="Choose category" AutomationId="RecipeCategory"
+                                Clicked="CategoryClicked" BackgroundColor="{DynamicResource AccentSurface}"
+                                LineBreakMode="TailTruncation" Style="{StaticResource SecondaryButton}" />
+                        <Button x:Name="Star" Grid.Column="1" Text="☆" FontSize="24" WidthRequest="50"
+                                Style="{StaticResource SecondaryButton}" Clicked="StarClicked"
+                                AutomationId="RecipeEditorFavorite" BackgroundColor="{DynamicResource AccentSurface}" />
+                    </Grid>
+                    <Button x:Name="More" Text="Photo, directions &amp; notes  ▾" AutomationId="RecipeExtras"
+                            Style="{StaticResource SecondaryButton}" Clicked="MoreClicked" />
+                    <VerticalStackLayout x:Name="Extras" IsVisible="False" Spacing="8">
+                        <Image x:Name="Cover" IsVisible="False" HeightRequest="180" Aspect="AspectFit"
+                               SemanticProperties.Description="Recipe photo" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
+                            <Button x:Name="PickPhoto" Text="Add photo" Clicked="PhotoClicked" AutomationId="RecipePhoto"
+                                    BackgroundColor="{DynamicResource AccentSurface}" Style="{StaticResource SecondaryButton}" />
+                            <Button x:Name="ClearPhoto" Grid.Column="1" Text="Remove" IsVisible="False"
+                                    Style="{StaticResource SecondaryButton}" Clicked="RemovePhoto" AutomationId="RemoveRecipePhoto" />
+                        </Grid>
+                        <Label Text="Directions" FontAttributes="Bold" />
+                        <Editor x:Name="Directions" MaxLength="24000" AutoSize="TextChanges" MinimumHeightRequest="94"
+                                Placeholder="One step per line" SemanticProperties.Description="Directions, one step per line"
+                                AutomationId="RecipeDirections" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}"
+                                PlaceholderColor="{AppThemeBinding Light={StaticResource MutedInk}, Dark={StaticResource MutedLight}}" />
+                        <Label Text="Personal notes" FontAttributes="Bold" />
+                        <Editor x:Name="Notes" MaxLength="4000" AutoSize="TextChanges" MinimumHeightRequest="72"
+                                Placeholder="Tips, substitutions or changes for next time" SemanticProperties.Description="Personal notes"
+                                AutomationId="RecipeNotes" TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}"
+                                PlaceholderColor="{AppThemeBinding Light={StaticResource MutedInk}, Dark={StaticResource MutedLight}}" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <Label Text="Ingredients" FontSize="20" FontAttributes="Bold" VerticalOptions="Center"
                            SemanticProperties.HeadingLevel="Level2" />
                     <Button x:Name="AddIngredientButton" Grid.Column="1" Text="+ Add ingredient" AutomationId="AddRecipeIngredient"
                             Style="{StaticResource SecondaryButton}" Clicked="AddIngredientClicked" />
                 </Grid>
+                <Border x:Name="CoveragePanel" Padding="12,9" StrokeShape="RoundRectangle 12" StrokeThickness="0"
+                        BackgroundColor="{DynamicResource AccentSurface}" IsVisible="False">
+                    <Label x:Name="Coverage" AutomationId="RecipeCoverage" FontSize="14" />
+                </Border>
                 <VerticalStackLayout x:Name="IngredientRows" Spacing="8">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="local:RecipeIngredient">
@@ -41,6 +78,8 @@
                                             <Label Text="{Binding Portion}" Style="{StaticResource Caption}" />
                                             <Label Grid.Column="1" Text="{Binding Energy}" Style="{StaticResource Caption}" />
                                         </Grid>
+                                        <Label Text="{Binding MissingNutrition}" IsVisible="{Binding Incomplete}"
+                                               FontSize="13" TextColor="{DynamicResource Accent}" />
                                     </VerticalStackLayout>
                                     <Button Grid.Column="1" Text="Edit" AutomationId="EditRecipeIngredient"
                                             Style="{StaticResource SecondaryButton}" Padding="8,0"
@@ -69,7 +108,12 @@
         <VerticalStackLayout Grid.Row="1" Padding="20,8,20,12" Spacing="6"
                              BackgroundColor="{DynamicResource CardSurface}">
             <Label x:Name="Error" AutomationId="RecipeError" Style="{StaticResource Caption}" IsVisible="False" />
-            <Button x:Name="SaveButton" Text="Save recipe" AutomationId="SaveRecipe" Clicked="SaveClicked" />
+            <Grid ColumnDefinitions="Auto,*">
+                <Button x:Name="DraftButton" Text="Save draft" AutomationId="SaveReviewedDraft" Clicked="DraftClicked"
+                        IsVisible="False" Margin="0,0,6,0" Style="{StaticResource SecondaryButton}"
+                        BackgroundColor="{DynamicResource AccentSurface}" />
+                <Button x:Name="SaveButton" Grid.Column="1" Text="Save recipe" AutomationId="SaveRecipe" Clicked="SaveClicked" />
+            </Grid>
         </VerticalStackLayout>
     </Grid>
 </ContentPage>

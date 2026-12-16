@@ -29,6 +29,27 @@ public partial class App : Application
         return new DiaryStore(Path.Combine(directory, "diary.sqlite"));
     }
 
+    internal RecipeShare? PendingRecipe { get; set; }
+
+    internal async Task OpenSharedRecipeAsync(RecipeShare share)
+    {
+        if (Windows.FirstOrDefault()?.Page is not NavigationPage navigation) return;
+        if (navigation.Navigation.ModalStack.Count > 0 && navigation.CurrentPage is { } covered)
+        {
+            // Preserve an open note or quick-add action and resume sharing when it closes.
+            covered.Appearing += Resume;
+            void Resume(object? sender, EventArgs e)
+            {
+                covered.Appearing -= Resume;
+                covered.Dispatcher.Dispatch(async () => await OpenSharedRecipeAsync(share));
+            }
+            return;
+        }
+        if (navigation.CurrentPage is not RecipeLibraryPage)
+            await navigation.PushAsync(new RecipeLibraryPage(diary, catalog, DailyNavigation.Today, null, EntryDestination.Diary), false);
+        await navigation.PushAsync(new RecipeImportPage(diary, catalog, shared: share));
+    }
+
     internal async Task OpenPantryDatesAsync()
     {
         if (Windows.FirstOrDefault()?.Page is not NavigationPage navigation || navigation.Navigation.ModalStack.Count > 0)

@@ -81,7 +81,8 @@ public partial class ShoppingListPage : ContentPage
             ToolbarItems.Add(ShareAction);
         if (!any)
             ToolbarItems.Remove(ShareAction);
-        Summary.IsVisible = Filters.IsVisible = any;
+        Summary.IsVisible = Filters.IsVisible = Tools.IsVisible = any;
+        ExportButton.IsVisible = filter == ShoppingState.ToBuy && items.Any(i => !i.IsDone);
         int purchased = items.Count(item => item.IsChecked);
         int have = items.Count(item => item.State == ShoppingState.Have);
         int needed = items.Count - have;
@@ -91,13 +92,15 @@ public partial class ShoppingListPage : ContentPage
         SelectFilter(ToBuy, filter == ShoppingState.ToBuy);
         SelectFilter(Purchased, filter == ShoppingState.Purchased);
         SelectFilter(Have, filter == ShoppingState.Have);
-        var groups = ShoppingList.Groups(items, filter);
+        var groups = ShoppingList.Groups(items.Where(item => ShoppingList.Matches(item, Query.Text)), filter);
         Groceries.ItemsSource = groups.Select(group => new ShoppingRows(group, week, pantry)).ToArray();
         var messages = new List<string>();
         if (UpdateButton.IsVisible)
             messages.Add(noDrafts ? "No groceries needed from drafts. Your list is still saved." : "Your meal plan has changed.");
         if (!any)
             messages.Add("Add an item here or plan a food or recipe for this week.");
+        else if (groups.Length == 0 && !string.IsNullOrWhiteSpace(Query.Text))
+            messages.Add("No matching items in this tab.");
         else if (groups.Length == 0)
             messages.Add(filter switch
             {
@@ -211,6 +214,16 @@ public partial class ShoppingListPage : ContentPage
         finally { busy = false; }
     }
 
+    private void SearchChanged(object? sender, TextChangedEventArgs e) => ShowItems();
+
+    private async void ExportClicked(object? sender, EventArgs e)
+    {
+        if (busy || !items.Any(i => !i.IsDone)) return;
+        busy = true;
+        try { await Navigation.PushAsync(new GroceryExportPage(items, Query.Text)); }
+        finally { busy = false; }
+    }
+
     private async void ShareClicked(object? sender, EventArgs e)
     {
         if (busy || items.Count == 0)
@@ -219,7 +232,7 @@ public partial class ShoppingListPage : ContentPage
         try
         {
             const string copy = "Copy to buy", remaining = "Share to buy only", everything = "Full list with statuses";
-            string? choice = await DisplayActionSheetAsync("Shopping list", "Cancel", null,
+            string? choice = await DisplayActionSheetAsync("Shopping list · all aisles", "Cancel", null,
                 items.Any(item => !item.IsDone) ? [copy, remaining, everything] : [everything]);
             if (choice == copy)
             {

@@ -1,11 +1,15 @@
 using CalorieContext.Core;
+using System.Text.Json.Serialization;
 
 namespace CalorieContext.Mobile;
 
 internal sealed record RecipeIngredient(string Name, double Amount, string? Serving, int? FoodId, Nutrition Nutrition)
 {
-    public string Portion => UsesGrams ? $"{NutritionFact.FormatNumber(Amount)} g" : DiaryEntry.DescribeServing(Serving, Amount)!;
-    public string Energy => Nutrition.FormatCalories(Nutrition.Calories);
+    [JsonIgnore] public string Portion => UsesGrams ? $"{NutritionFact.FormatNumber(Amount)} g" : DiaryEntry.DescribeServing(Serving, Amount)!;
+    [JsonIgnore] public string Energy => Nutrition.FormatCalories(Nutrition.Calories);
+    [JsonIgnore] public string? MissingNutrition => RecipeCoverage.Missing(this);
+    [JsonIgnore] public bool Incomplete => MissingNutrition is not null;
+    [JsonInclude]
     internal PortionUnit Unit { get; init; } = Serving is null ? PortionUnit.Grams : PortionUnit.Servings;
     internal bool UsesGrams => Unit == PortionUnit.Grams;
     internal ServingMeasurements Measurements => Serving is null ? default : Nutrition.Details.ServingMeasurements.GetValueOrDefault();
@@ -25,6 +29,8 @@ internal sealed record Recipe(string Id, string Name, double Servings, double? C
 {
     internal const int MaxNameLength = 150;
     internal RecipeReference? Reference { get; init; }
+    internal RecipeInfo Info { get; init; } = RecipeInfo.Empty;
+    internal string Directions => Info.Directions ?? Reference?.Directions ?? "";
 
     internal double? GramsPerServing => CookedGrams / Servings;
     public string Yield => CookedGrams is double weight
@@ -37,7 +43,7 @@ internal sealed record Recipe(string Id, string Name, double Servings, double? C
     internal bool IsValid => Guid.TryParseExact(Id, "N", out _) && Name.Trim().Length is > 0 and <= MaxNameLength
         && EnergyBalance.Known(Servings) is > 0 && (CookedGrams is null || EnergyBalance.Known(CookedGrams) is > 0)
         && Ingredients.Count > 0 && Ingredients.All(ingredient => ingredient.IsValid)
-        && (Reference is null || Reference.IsValid);
+        && Info.IsValid && (Reference is null || Reference.IsValid);
 
     internal Recipe? ScaleToServings(double servings)
     {
