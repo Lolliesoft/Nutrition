@@ -101,7 +101,8 @@ internal sealed partial class DiaryStore
             SELECT day FROM activity_checkins WHERE day BETWEEN $first AND $last
             """;
         if (includeDiary)
-            command.CommandText += "\nUNION SELECT day FROM entries WHERE day BETWEEN $first AND $last";
+            command.CommandText += "\nUNION SELECT day FROM entries WHERE day BETWEEN $first AND $last" +
+                $"\nUNION SELECT day FROM {BiometricsTable} WHERE day BETWEEN $first AND $last";
         BindDateRange(command, first, last);
         return ReadDayKeys(command);
     }

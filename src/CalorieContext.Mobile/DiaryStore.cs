@@ -45,7 +45,8 @@ internal sealed partial class DiaryStore(string databasePath)
     private const long LeftoverSchemaVersion = 33;
     private const long LeftoverPlanSchemaVersion = 34;
     private const long MealUndoSchemaVersion = 35;
-    private const long SchemaVersion = MealUndoSchemaVersion;
+    private const long BiometricsSchemaVersion = 36;
+    private const long SchemaVersion = BiometricsSchemaVersion;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
@@ -1042,6 +1043,8 @@ internal sealed partial class DiaryStore(string databasePath)
             UpgradeLeftoverPlans(command);
         if (version < MealUndoSchemaVersion)
             CreateMealUndo(command);
+        if (version < BiometricsSchemaVersion)
+            CreateBiometrics(command);
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();

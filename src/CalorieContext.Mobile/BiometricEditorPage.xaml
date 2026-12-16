@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.BiometricEditorPage" SafeAreaEdges="Container" HideSoftInputOnTapped="True">
+    <Grid SafeAreaEdges="SoftInput" Padding="16,10" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+        <Label x:Name="Error" IsVisible="False" TextColor="{DynamicResource HealthAlert}" />
+        <ScrollView x:Name="ReadingScroll" Grid.Row="1">
+            <VerticalStackLayout Spacing="10">
+                <Border Padding="14,10" BackgroundColor="{DynamicResource AccentSurface}" StrokeThickness="0" StrokeShape="RoundRectangle 16">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Measurement" Style="{StaticResource Caption}" />
+                        <Picker x:Name="Kind" AutomationId="BiometricType" SemanticProperties.Description="Measurement"
+                                SelectedIndexChanged="KindChanged" FontAttributes="Bold" FontSize="18" />
+                    </VerticalStackLayout>
+                </Border>
+                <Grid ColumnDefinitions="1.3*,*" ColumnSpacing="12">
+                    <VerticalStackLayout>
+                        <Label Text="Date" Style="{StaticResource Caption}" />
+                        <DatePicker x:Name="When" AutomationId="BiometricDate" Format="MMM d, yyyy" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1">
+                        <Label Text="Time" Style="{StaticResource Caption}" />
+                        <TimePicker x:Name="At" AutomationId="BiometricTime" />
+                    </VerticalStackLayout>
+                </Grid>
+                <Border Padding="14" StrokeShape="RoundRectangle 16" Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <VerticalStackLayout>
+                                <Label x:Name="Prompt" Style="{StaticResource Caption}" />
+                                <Entry x:Name="Amount" AutomationId="BiometricAmount" FontSize="23" Keyboard="Numeric"
+                                       MaxLength="8" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" MinimumWidthRequest="92">
+                                <Label Text="Unit" Style="{StaticResource Caption}" />
+                                <Picker x:Name="Unit" AutomationId="BiometricUnit" SemanticProperties.Description="Reading unit" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Grid x:Name="PressureFields" ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <VerticalStackLayout>
+                                <Label Text="Diastolic" Style="{StaticResource Caption}" />
+                                <Entry x:Name="Lower" AutomationId="BiometricDiastolic" Keyboard="Numeric" FontSize="22" MaxLength="3"
+                                       SemanticProperties.Description="Diastolic in mmHg" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1">
+                                <Label Text="Pulse (optional)" Style="{StaticResource Caption}" />
+                                <Entry x:Name="Pulse" AutomationId="BiometricPulse" Keyboard="Numeric" FontSize="22"
+                                       Placeholder="bpm" MaxLength="3" SemanticProperties.Description="Optional pulse in bpm" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <VerticalStackLayout x:Name="ContextBox">
+                            <Label x:Name="ContextLabel" Style="{StaticResource Caption}" />
+                            <Picker x:Name="ReadingContext" AutomationId="BiometricContext" SemanticProperties.Description="Reading context" />
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+                <Label Text="Notes (optional)" Style="{StaticResource Caption}" />
+                <Editor x:Name="Notes" AutomationId="BiometricNote" HeightRequest="96" Placeholder="Add a note about this reading"
+                        SemanticProperties.Description="Reading notes" />
+                <Button x:Name="Delete" Text="Delete reading" Style="{StaticResource SecondaryButton}" TextColor="{DynamicResource HealthAlert}"
+                        AutomationId="DeleteBiometric" Clicked="DeleteClicked" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+            <Button Text="Cancel" Style="{StaticResource SecondaryButton}" Clicked="CancelClicked" />
+            <Button Grid.Column="1" x:Name="Save" Text="Save reading" AutomationId="SaveBiometric" Clicked="SaveClicked" />
+        </Grid>
+    </Grid>
+</ContentPage>

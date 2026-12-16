@@ -216,6 +216,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
             QuickAddAction.Barcode => new BarcodePage(diary, day, null, EntryDestination.Diary),
             QuickAddAction.Water => new WaterPage(diary, day),
             QuickAddAction.CheckIn => new CheckInPage(diary, day),
+            QuickAddAction.Biometric => new BiometricEditorPage(diary, day),
             _ => null
         };
         if (page is null)

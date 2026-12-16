@@ -31,7 +31,7 @@ public partial class DiaryCalendarPage : ContentPage
                 CalendarMode.CopySource => ("Choose source date", "Food logged", "logged days", "Jump to source date", diary.ReadLoggedDays),
             CalendarMode.Plan => ("Plan calendar", "Saved draft", "saved drafts", "Jump to plan date", diary.ReadDraftDays),
             CalendarMode.CheckIns => ("Check-in calendar", "Check-in recorded", "check-ins", "Jump to check-in date", diary.ReadCheckInDays),
-            CalendarMode.Health => ("Health calendar", "Food or check-in recorded", "recorded days", "Jump to health date", diary.ReadHealthDays),
+            CalendarMode.Health => ("Health calendar", "Food, check-in or biometric recorded", "recorded days", "Jump to health date", diary.ReadHealthDays),
             _ => ("Diary calendar", "Food logged", "logged days", "Jump to diary date", diary.ReadLoggedDays)
         };
         Title = calendar.Title;

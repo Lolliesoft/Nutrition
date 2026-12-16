@@ -50,6 +50,7 @@
                         <Label x:Name="Average" AutomationId="PlanWeekAverage" FontAttributes="Bold" FontSize="22" />
                         <Label x:Name="Target" AutomationId="PlanWeekTarget" FontSize="15" FontAttributes="Bold" />
                         <Label x:Name="Coverage" AutomationId="PlanWeekCoverage" Style="{StaticResource Caption}" />
+                        <Button x:Name="PlanMyDay" AutomationId="SmartWeekDay" Clicked="SmartDayClicked" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,3,0,0">
                             <Button x:Name="Targets" AutomationId="PlanWeekTargets" Clicked="TargetsClicked"
                                     Style="{StaticResource SecondaryButton}" FontSize="14" Padding="4,0"

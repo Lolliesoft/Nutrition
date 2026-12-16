@@ -14,8 +14,7 @@ internal sealed record RecipeSuggestion(Recipe Recipe, bool Review, double Score
 
         RecipeSuggestion Assess(Recipe recipe)
         {
-            var candidate = recipe.Ingredients.Select(i => new DiaryEntry(0, day, meal, i.Name,
-                i.UsesGrams ? i.Amount / recipe.Servings : null, i.FoodId, i.Nutrition.Scale(1 / recipe.Servings))).ToArray();
+            var candidate = recipe.IngredientEntries(day, meal, 1);
             var review = PlanReview.Create(new MealPlan(candidate, existing, plan.Targets), settings, marked);
             bool problem = marked.Contains(ProblemFood.RecipeKey(recipe.Id));
             bool alert = problem || review.Alerts.Count != 0;

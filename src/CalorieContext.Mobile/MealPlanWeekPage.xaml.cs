@@ -49,6 +49,7 @@ public partial class MealPlanWeekPage : ContentPage
     private void SelectWeek(DateOnly date)
     {
         focusedDate = date;
+        PlanMyDay.Text = $"Plan my day · {date:ddd, MMM d}";
         week = MealPlanWeek.Containing(date, culture.DateTimeFormat.FirstDayOfWeek);
         RangeButton.Text = week.First.Year == week.Last.Year ? $"{week.DateRange}  ▾"
             : $"{week.First:MMM d, yyyy} –\n{week.Last:MMM d, yyyy}  ▾";
@@ -162,6 +163,9 @@ public partial class MealPlanWeekPage : ContentPage
     private async void CalendarClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new DiaryCalendarPage(diary, focusedDate, SelectWeek, CalendarMode.Plan));
 
+    private async void SmartDayClicked(object? sender, EventArgs e) =>
+        await OpenPageAsync(() => new SmartPlanPage(diary, catalog, focusedDate));
+
     private async void ShoppingListClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new ShoppingListPage(diary, catalog, focusedDate));
 
@@ -173,7 +177,7 @@ public partial class MealPlanWeekPage : ContentPage
         if (e.CurrentSelection.FirstOrDefault() is not MealPlanWeekRow row)
             return;
         WeekDays.SelectedItem = null;
-        focusedDate = row.Day;
+        SelectWeek(row.Day);
         await OpenPageAsync(() => new MealPlanPage(diary, catalog, row.Day, selectDiaryDay, SelectWeek));
     }
 

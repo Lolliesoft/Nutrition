@@ -48,6 +48,7 @@ internal sealed record DailyOverview(DiaryDaySummary Food, WaterDay Water, Diary
 internal sealed record HealthOverview(int FoodCount, HealthAdvisorSettings Advisor, IReadOnlyList<HealthHistoryDay> History,
     IReadOnlyList<(NutrientGoal Goal, LoggedNutrient Logged)> Nutrients)
 {
+    internal BiometricHistory? Biometrics { get; init; }
     internal IReadOnlyList<DiaryEntry> Entries { get; init; } = [];
 }
 

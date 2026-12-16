@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.BiometricTrendPage">
+    <ContentPage.Resources>
+        <Style x:Key="TrendPanel" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{DynamicResource CardSurface}" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 17" />
+            <Setter Property="Stroke" Value="{DynamicResource CardStroke}" />
+            <Setter Property="Padding" Value="12,9" />
+        </Style>
+    </ContentPage.Resources>
+    <ScrollView>
+        <VerticalStackLayout Padding="14,8,14,16" Spacing="9">
+            <Grid ColumnDefinitions="46,*,46" ColumnSpacing="4">
+                <Button x:Name="Earlier" Text="‹" Clicked="PeriodClicked" AutomationId="BioPreviousPeriod"
+                        Style="{StaticResource DateStep}" SemanticProperties.Description="Previous period" />
+                <Button Grid.Column="1" x:Name="Dates" Clicked="CalendarClicked" AutomationId="BioRange"
+                        Style="{StaticResource SecondaryButton}" LineBreakMode="WordWrap" Padding="0,0" FontSize="15" />
+                <Button Grid.Column="2" x:Name="Later" Text="›" Clicked="PeriodClicked" AutomationId="BioNextPeriod"
+                        Style="{StaticResource DateStep}" SemanticProperties.Description="Next period" />
+            </Grid>
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                <Button x:Name="Week" Text="7 days" Clicked="RangeClicked" AutomationId="BioWeek" Padding="2,0" FontSize="14" />
+                <Button x:Name="Month" Text="30 days" Grid.Column="1" Clicked="RangeClicked" AutomationId="BioMonth" Padding="2,0" FontSize="14" />
+                <Button x:Name="Quarter" Text="90 days" Grid.Column="2" Clicked="RangeClicked" AutomationId="BioQuarter" Padding="2,0" FontSize="14" />
+            </Grid>
+            <Label x:Name="Status" Text="Loading readings…" Style="{StaticResource Caption}" />
+            <VerticalStackLayout x:Name="Details" IsVisible="False" Spacing="10">
+                <Border Style="{StaticResource TrendPanel}">
+                    <VerticalStackLayout Spacing="5">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                            <VerticalStackLayout VerticalOptions="Center">
+                                <Label x:Name="Amount" AutomationId="BioSelectedValue" FontAttributes="Bold" FontSize="23" />
+                                <Label x:Name="When" Style="{StaticResource Caption}" FontSize="13" />
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1" Text="+ Reading" x:Name="Add" Clicked="AddClicked" AutomationId="AddMetric" Padding="9,0" FontSize="14" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                            <Label x:Name="Legend" VerticalOptions="Center" Style="{StaticResource Caption}" FontSize="13" />
+                            <Picker Grid.Column="1" x:Name="Unit" SelectedIndexChanged="UnitChanged" AutomationId="BioUnits"
+                                    SemanticProperties.Description="Chart unit" IsVisible="False" />
+                        </Grid>
+                        <local:BiometricChart x:Name="Trend" HeightRequest="134" AutomationId="BiometricChart" />
+                        <Label x:Name="Change" Style="{StaticResource Caption}" FontSize="13" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource TrendPanel}" BackgroundColor="{DynamicResource AccentSurface}" StrokeThickness="0">
+                    <VerticalStackLayout Spacing="2">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <Label Text="Diary context" FontAttributes="Bold" FontSize="17" VerticalOptions="Center" />
+                            <Picker Grid.Column="1" x:Name="Compare" AutomationId="BioCompare" SelectedIndexChanged="CompareChanged"
+                                    SemanticProperties.Description="Compare diary totals" FontSize="15" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                            <Label x:Name="DayLabel" VerticalOptions="Center" Style="{StaticResource Caption}" />
+                            <Label x:Name="Total" Grid.Column="1" AutomationId="BioDiaryValue" FontAttributes="Bold" TextColor="{DynamicResource WaterAccent}" />
+                        </Grid>
+                        <local:BiometricChart x:Name="Bars" HeightRequest="84" AutomationId="BiometricDiaryChart" />
+                        <Label x:Name="Coverage" Style="{StaticResource Caption}" FontSize="13" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource TrendPanel}">
+                    <VerticalStackLayout Spacing="5">
+                        <Grid ColumnDefinitions="46,*,46" ColumnSpacing="4">
+                            <Button x:Name="Previous" Text="‹" Style="{StaticResource DateStep}" AutomationId="BioPreviousDay"
+                                    SemanticProperties.Description="Previous day" Clicked="StepClicked" />
+                            <Label Grid.Column="1" x:Name="Selected" FontAttributes="Bold" FontSize="16" VerticalOptions="Center"
+                                   HorizontalTextAlignment="Center" SemanticProperties.HeadingLevel="Level2" />
+                            <Button Grid.Column="2" x:Name="Next" Text="›" Style="{StaticResource DateStep}" AutomationId="BioNextDay"
+                                    SemanticProperties.Description="Next day" Clicked="StepClicked" />
+                        </Grid>
+                        <VerticalStackLayout x:Name="Entries" Spacing="4" />
+                    </VerticalStackLayout>
+                </Border>
+                <Label Text="Tap or drag across a chart to explore each day. Diary totals cover the whole day as logged. They don’t establish what caused a reading."
+                       Style="{StaticResource Caption}" FontSize="13" />
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

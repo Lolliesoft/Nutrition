@@ -62,7 +62,7 @@ public partial class HealthPage : ContentPage
         snapshot = null;
         AdvisorButton.IsEnabled = Contributors.IsEnabled = false;
         SourceNote.Text = null;
-        SummaryCard.IsVisible = HistoryCard.IsVisible = false;
+        SummaryCard.IsVisible = HistoryCard.IsVisible = BiometricCard.IsVisible = false;
         ShowStatus("Loading health summary…");
         try
         {
@@ -70,6 +70,14 @@ public partial class HealthPage : ContentPage
             if (request != loadVersion)
                 return;
             snapshot = health;
+            if (health.Biometrics is { } bio)
+            {
+                Readings.Clear();
+                foreach (var metric in bio.Pins)
+                    Readings.Add(BiometricRow.Create(bio, metric, () => OpenAsync(() =>
+                        new BiometricTrendPage(diary, day, metric))));
+                BiometricCard.IsVisible = true;
+            }
             FoodCount.Text = $"{health.FoodCount:N0} {(health.FoodCount == 1 ? "food" : "foods")} logged";
             var nutrients = health.Nutrients.Select(item => new HealthNutrientRow(item.Goal, item.Logged)).ToArray();
             BindableLayout.SetItemsSource(Nutrients, nutrients);
@@ -94,6 +102,12 @@ public partial class HealthPage : ContentPage
 
     private async void DateClicked(object? sender, EventArgs e) => await OpenAsync(() =>
         new DiaryCalendarPage(diary, mainNavigation.Day, mainNavigation.SelectDay, CalendarMode.Health));
+
+    private async void AddReadingClicked(object? sender, EventArgs e) =>
+        await OpenAsync(() => new BiometricEditorPage(diary, mainNavigation.Day));
+
+    private async void AllClicked(object? sender, EventArgs e) =>
+        await OpenAsync(() => new MeasurementsPage(diary, mainNavigation.Day));
 
     private async void ProfileClicked(object? sender, EventArgs e) => await OpenAsync(() => new ProfilePage(diary));
 

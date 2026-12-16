@@ -12,7 +12,7 @@
             <Setter Property="BackgroundColor" Value="{DynamicResource CardSurface}" />
         </Style>
     </ContentPage.Resources>
-    <Grid RowDefinitions="Auto,*" Padding="20,10,20,8" RowSpacing="10">
+    <Grid RowDefinitions="Auto,*" Padding="14,6,14,6" RowSpacing="6">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
             <Button x:Name="DateButton" AutomationId="HealthDate" Clicked="DateClicked" HorizontalOptions="Start"
                     Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" Padding="10,0" />
@@ -20,18 +20,29 @@
                     Style="{StaticResource SecondaryButton}" Padding="8,0" />
         </Grid>
         <ScrollView Grid.Row="1">
-            <VerticalStackLayout Spacing="12">
-                <Border Style="{StaticResource HealthCard}">
-                    <VerticalStackLayout Spacing="6">
-                        <Label Text="Health Advisor" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
-                        <Label Text="Manage daily checks, care plans, allergies, and food safety." Style="{StaticResource Caption}" />
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
-                            <Button x:Name="AdvisorButton" Text="Edit checks" AutomationId="OpenHealthAdvisor"
-                                    Clicked="AdvisorClicked" Style="{StaticResource SecondaryButton}" Padding="6,0" />
-                            <Button x:Name="Contributors" Grid.Column="1" Text="Food contributions" AutomationId="FoodContributions"
-                                    Clicked="SourcesClicked" Padding="5,4" LineBreakMode="WordWrap" IsEnabled="False" />
+            <VerticalStackLayout Spacing="10">
+                <Border Style="{StaticResource HealthCard}" Padding="12,8" StrokeThickness="0" BackgroundColor="{DynamicResource AccentSurface}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
+                        <local:GlyphView Symbol="Health" WidthRequest="24" HeightRequest="24" Tint="{DynamicResource Accent}" VerticalOptions="Center" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Text="Health Advisor" FontSize="18" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label Text="Checks, care plans and allergies" Style="{StaticResource Caption}" FontSize="13" />
+                        </VerticalStackLayout>
+                        <Button x:Name="AdvisorButton" Grid.Column="2" Text="Edit checks" AutomationId="OpenHealthAdvisor"
+                                Clicked="AdvisorClicked" Style="{StaticResource SecondaryButton}" Padding="4,0" FontSize="14" />
+                    </Grid>
+                </Border>
+                <Border x:Name="BiometricCard" Style="{StaticResource HealthCard}" Padding="12,8,12,2" IsVisible="False">
+                    <VerticalStackLayout Spacing="4">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
+                            <VerticalStackLayout VerticalOptions="Center">
+                                <Label Text="Biometrics" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                                <Label Text="Latest in 7 days" Style="{StaticResource Caption}" FontSize="13" />
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1" Text="+ Reading" AutomationId="AddBiometric" Clicked="AddReadingClicked" Padding="10,0" FontSize="15" />
                         </Grid>
-                        <Label x:Name="SourceNote" Style="{StaticResource Caption}" />
+                        <VerticalStackLayout x:Name="Readings" />
+                        <Button Text="All measurements  ›" AutomationId="AllMeasurements" Clicked="AllClicked" Style="{StaticResource SecondaryButton}" />
                     </VerticalStackLayout>
                 </Border>
                 <Label x:Name="Status" Text="Loading health summary…" Style="{StaticResource Caption}" />
@@ -59,6 +70,9 @@
                     <VerticalStackLayout Spacing="8">
                         <Label Text="Nutrient intake" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
                         <Label x:Name="FoodCount" AutomationId="HealthFoodCount" Style="{StaticResource Caption}" />
+                        <Button x:Name="Contributors" Text="Food contributions" AutomationId="FoodContributions"
+                                Clicked="SourcesClicked" Padding="5,4" LineBreakMode="WordWrap" IsEnabled="False" />
+                        <Label x:Name="SourceNote" Style="{StaticResource Caption}" />
                         <VerticalStackLayout x:Name="Nutrients" Spacing="2">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="local:HealthNutrientRow">

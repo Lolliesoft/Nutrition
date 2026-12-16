@@ -6,6 +6,28 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.97–v0.7.99
+
+### Plan my day
+
+In **Dashboard → Meal plan**, choose **Plan my day** for the displayed date, or open a specific day and use the same button. Suggestions use your local recipe library. Meals already logged or drafted stay in place. A morning, afternoon or evening snack also counts as an occupied snack slot.
+
+- The planner considers the date’s calorie and macro targets, favorites, recipe categories, pantry stock, Problem Foods and enabled Health Advisor checks. It tries distinct recipes and portions between half and two servings. It may leave slots open. Missing nutrition information limits the comparisons.
+- Pick a different recipe, skip a meal or adjust a serving in quarter steps. Review projected totals, ingredient shortages and checks before saving. Check ingredients against their original labels.
+- **Save to draft** adds just the selected recipes. The pantry and food log stay unchanged. Open **Shopping list** and refresh from the plan to include the new portions. The planning preview compares the selected day with stock, while the shopping list covers the week.
+
+### Biometrics at a glance
+
+Open **Health → + Reading** or **+ → Log biometric**. Record blood pressure with optional pulse and position, heart rate, blood glucose with meal timing, waist, body fat, sleep, energy or mood. Set the date and time and optionally add a note. Each reading has its own history entry. Weight uses **Check-ins** and its existing one-weight-per-day behavior.
+
+Below Health Advisor, the three favorites show their latest values within seven days of the selected Health date. Tap **All measurements** and use a star to replace a favorite. Tap a measurement to see history, add another reading, edit or delete. Android backup and restore include the readings and favorite positions. Backups contain personal information. Keep them private. Windows diary exchange does not include these new readings.
+
+### Compare with the diary
+
+Choose **7, 30 or 90 days** in a measurement and tap or drag either chart to select a date. The top chart uses the last reading for each recorded date in the selected unit. Blood pressure has separate systolic and diastolic lines. Select the unit when the period includes more than one. The list below shows all readings on the selected date, including other units.
+
+The lower chart shows logged totals for the selected nutrient, calories or water. Drafts are excluded. Partial totals are labeled and omitted from the bars. A day without a log has no bar. Entries later in the same day can contribute to the day’s total. Comparisons provide context and do not establish causation, diagnose conditions or change targets.
+
 ## Android v0.7.93–v0.7.96
 
 ### Your recipe collection

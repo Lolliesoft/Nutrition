@@ -97,6 +97,13 @@ internal sealed record Recipe(string Id, string Name, double Servings, double? C
         };
     }
 
+    internal DiaryEntry[] IngredientEntries(DateOnly day, string meal, double servings)
+    {
+        double factor = servings / Servings;
+        return Ingredients.Select(i => new DiaryEntry(0, day, meal, i.Name,
+            i.UsesGrams ? i.Amount * factor : null, i.FoodId, i.Nutrition.Scale(factor))).ToArray();
+    }
+
     internal DiaryEntry? ForPlannedMeal(DateOnly day, string meal, Nutrition batch, double servings)
     {
         if (string.IsNullOrWhiteSpace(meal) || ServingMeasurements.PositiveAmount(servings / Servings) is null)

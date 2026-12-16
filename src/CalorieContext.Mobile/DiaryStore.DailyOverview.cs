@@ -77,7 +77,10 @@ internal sealed partial class DiaryStore
         var carbs = new NutrientGoal(AdvisorNutrient.MealCarbs, week.Days.First(item => item.Date == day).Plan.Targets.Carbs);
         var nutrients = NutrientGoal.ForAdvisor(advisor).Append(carbs)
             .Select(goal => (goal, LoggedNutrient.ForDay(entries, goal.Nutrient))).ToArray();
-        return new HealthOverview(entries.Length, advisor, history, nutrients) { Entries = entries };
+        return new HealthOverview(entries.Length, advisor, history, nutrients)
+        {
+            Entries = entries, Biometrics = ReadBiometrics(db, transaction, day, 7)
+        };
     }
 
     internal NutrientTrendReport ReadNutrientTrends(DateOnly end)

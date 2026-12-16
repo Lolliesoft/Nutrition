@@ -10,6 +10,9 @@
     <ProjectReference Include="../../src/CalorieContext.Core/CalorieContext.Core.csproj" />
     <Compile Include="../../src/CalorieContext.Mobile/AdvisorCareSettings.cs" Link="Mobile/AdvisorCareSettings.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/CheckIn.cs" Link="Mobile/CheckIn.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/Biometrics.cs" Link="Mobile/Biometrics.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/BiometricComparison.cs" Link="Mobile/BiometricComparison.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Biometrics.cs" Link="Mobile/DiaryStore.Biometrics.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/BodyProfile.cs" Link="Mobile/BodyProfile.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/NutrientSources.cs" Link="Mobile/NutrientSources.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/TargetInsights.cs" Link="Mobile/TargetInsights.cs" />
@@ -91,6 +94,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/Recipe.cs" Link="Mobile/Recipe.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/RecipeBook.cs" Link="Mobile/RecipeBook.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/RecipeSuggestions.cs" Link="Mobile/RecipeSuggestions.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/SmartMealPlan.cs" Link="Mobile/SmartMealPlan.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.RecipeBook.cs" Link="Mobile/DiaryStore.RecipeBook.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/ImportedRecipe.cs" Link="Mobile/ImportedRecipe.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/RecipeImport.cs" Link="Mobile/RecipeImport.cs" />

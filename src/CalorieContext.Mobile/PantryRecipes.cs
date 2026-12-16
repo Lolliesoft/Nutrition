@@ -92,12 +92,7 @@ internal sealed class PantryRecipeIndex
         // Pantry rows carry names, not food IDs. Combine repeated ingredients before
         // comparison so the same 100 g cannot cover two separate 75 g ingredients.
         double factor = servings / recipe.Servings;
-        var checks = recipe.Ingredients.Select(ingredient => ShoppingList.ForIngredient(ingredient, factor))
-            .GroupBy(item => PantryInventory.Measure(item.Name, item.Quantity?.Unit ?? "").Key)
-            .Select(group => Check(group.First(), group))
-            .OrderBy(item => item.Ready)
-            .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToArray();
+        var checks = CheckItems(recipe.Ingredients.Select(ingredient => ShoppingList.ForIngredient(ingredient, factor)));
         return new(recipe, servings, checks)
         {
             Preview = plan is null ? null : new RecipePlanPreview(plan,
@@ -105,6 +100,14 @@ internal sealed class PantryRecipeIndex
         };
     }
 
+    // Aggregate across dishes before comparing with a single supply of each ingredient.
+    internal IngredientCheck[] CheckItems(IEnumerable<ShoppingItem> items) =>
+        items
+            .GroupBy(item => PantryInventory.Measure(item.Name, item.Quantity?.Unit ?? "").Key)
+            .Select(group => Check(group.First(), group))
+            .OrderBy(item => item.Ready)
+            .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToArray();
     private IngredientCheck Check(ShoppingItem first, IEnumerable<ShoppingItem> group)
     {
         string name = first.Name;

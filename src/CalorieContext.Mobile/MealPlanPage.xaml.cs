@@ -128,6 +128,9 @@ public partial class MealPlanPage : ContentPage
             await OpenPageAsync(() => new DailyTargetsPage(diary, diary.ReadProfileSettings()));
     }
 
+    private async void SmartDayClicked(object? sender, EventArgs e) =>
+        await OpenPageAsync(() => new SmartPlanPage(diary, catalog, day));
+
     private async void IdeasClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new KitchenPage(diary, catalog, day, dates: false));
 

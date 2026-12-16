@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.SmartPlanPage" Title="Plan my day">
+    <Grid RowDefinitions="*,Auto" Padding="16,8,16,12" RowSpacing="8">
+        <ScrollView>
+            <VerticalStackLayout Spacing="10">
+                <Label x:Name="DateHeading" FontAttributes="Bold" FontSize="21" SemanticProperties.HeadingLevel="Level1" />
+                <Label x:Name="Status" Text="Finding recipes…" Style="{StaticResource Caption}" />
+                <Button x:Name="Library" Text="Open recipes" IsVisible="False" Clicked="LibraryClicked" />
+                <VerticalStackLayout x:Name="Proposal" Spacing="10" IsVisible="False">
+                    <Border BackgroundColor="{DynamicResource AccentSurface}" StrokeThickness="0"
+                            StrokeShape="RoundRectangle 18" Padding="14">
+                        <VerticalStackLayout Spacing="5">
+                            <Label Text="Projected day" FontAttributes="Bold" FontSize="17" />
+                            <Label x:Name="Energy" AutomationId="SmartEnergy" FontSize="22" FontAttributes="Bold" />
+                            <local:DiaryTotalsRow x:Name="MacroTotals" />
+                            <Label Text="Logged + planned + selected recipes" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <VerticalStackLayout x:Name="Rows" Spacing="8" />
+                    <Button x:Name="Advisor" Style="{StaticResource SecondaryButton}" Clicked="AdvisorClicked"
+                            AutomationId="SmartReview" BackgroundColor="{DynamicResource AccentSurface}" />
+                    <Border Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16"
+                            BackgroundColor="{DynamicResource CardSurface}" Padding="14">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Pantry &amp; groceries" FontAttributes="Bold" FontSize="18" />
+                            <Label x:Name="Supplies" AutomationId="SmartSupplies" FontSize="15" />
+                            <Label Text="For this day’s draft and selections. Refresh your weekly shopping list after saving. Pantry stock stays unchanged."
+                                   Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Label Text="Suggestions use saved recipes, meal categories, favorites, pantry stock and available targets. Review ingredient labels and missing amounts before saving."
+                           Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Button x:Name="Save" AutomationId="SaveSmartPlan" Grid.Row="1" Text="Save to draft" Clicked="SaveClicked" IsEnabled="False" />
+    </Grid>
+</ContentPage>
