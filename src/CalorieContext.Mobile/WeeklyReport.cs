@@ -22,6 +22,7 @@ internal sealed record WeeklyReport(DateOnly End, int LoggedDays, IReadOnlyList<
     string? WeightTarget, string? WeightGoalProgress)
 {
     internal string DateRange => DiaryWeek.FormatRange(End);
+    internal WaterUnit Unit { get; init; }
     internal string? TargetSummary { get; init; }
     internal IReadOnlyList<WeeklyChange> Changes { get; init; } = [];
     internal string ComparisonSummary => DiaryWeek.FirstDay(End).DayNumber < DiaryWeek.DaysInWeek
@@ -30,7 +31,7 @@ internal sealed record WeeklyReport(DateOnly End, int LoggedDays, IReadOnlyList<
           + "Days show complete totals for the previous → selected week. A dash means there isn’t enough data.";
     internal string FoodSummary => $"{LoggedDays} of {DiaryWeek.DaysInWeek} days with food logged";
     internal string WaterSummary => Water.Count == 0 ? "No water logged this week."
-        : $"{WaterEntry.Format(WaterMillilitres)} logged across {Water.Count} {(Water.Count == 1 ? "day" : "days")}";
+        : $"{Unit.Format(WaterMillilitres)} logged across {Water.Count} {(Water.Count == 1 ? "day" : "days")}";
     internal string WeightSummary => Weights.Count == 0 ? "No weight check-ins this week."
         : $"{Weights.Count} weight {(Weights.Count == 1 ? "check-in" : "check-ins")}";
     internal const string CoverageDescription = "Complete days are counted out of the days with food logged.";
@@ -61,11 +62,12 @@ internal sealed record WeeklyReport(DateOnly End, int LoggedDays, IReadOnlyList<
         string? progress = latest is not null && body.GoalFraction is double fraction
             ? $"{fraction.ToString("P0", CultureInfo.CurrentCulture)} toward goal · check-in {latest.Day:MMM d}" : null;
         return new(week.Days[^1].Date, week.LoggedDays, rows,
-            week.Water.Select(day => new DatedSummaryRow(day.Day, WaterEntry.Format(day.Millilitres))).ToArray(),
+            week.Water.Select(day => new DatedSummaryRow(day.Day, week.Unit.Format(day.Millilitres))).ToArray(),
             week.Water.Sum(day => day.Millilitres),
             week.CheckIns.Weights.Select(weight => new DatedSummaryRow(weight.Day, weight.Format(body.Unit))).ToArray(),
             body.TargetText is string target ? $"Current target {target}" : null, progress)
         {
+            Unit = week.Unit,
             TargetSummary = week.CalorieTargetSummary,
             Changes = changes
         };

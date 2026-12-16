@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.PersonalGoalsView">
+    <Border BackgroundColor="{DynamicResource AccentSurface}" StrokeThickness="0" StrokeShape="RoundRectangle 18" Padding="16,10,16,14">
+        <VerticalStackLayout Spacing="6">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <Label Text="Personal goals" FontAttributes="Bold" FontSize="20" VerticalOptions="Center" />
+                <Button Grid.Column="1" Text="Edit" AutomationId="EditPersonalGoals" Style="{StaticResource SecondaryButton}"
+                        Clicked="EditClicked" SemanticProperties.Description="Edit personal goals" />
+            </Grid>
+            <Label x:Name="About" AutomationId="PersonalGoalSummary" />
+            <Label x:Name="Energy" AutomationId="ProfileEnergySummary" Style="{StaticResource Caption}" />
+            <Label x:Name="Water" AutomationId="ProfileWaterSummary" />
+        </VerticalStackLayout>
+    </Border>
+</ContentView>

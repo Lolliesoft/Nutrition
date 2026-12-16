@@ -60,7 +60,8 @@ public partial class HealthPage : ContentPage
         SemanticProperties.SetDescription(DateButton, $"Choose health date, {day:D}");
         int request = ++loadVersion;
         snapshot = null;
-        AdvisorButton.IsEnabled = false;
+        AdvisorButton.IsEnabled = Contributors.IsEnabled = false;
+        SourceNote.Text = null;
         SummaryCard.IsVisible = HistoryCard.IsVisible = false;
         ShowStatus("Loading health summary…");
         try
@@ -77,6 +78,10 @@ public partial class HealthPage : ContentPage
             BindableLayout.SetItemsSource(History, health.History);
             EmptyHistory.IsVisible = health.History.Count == 0;
             AdvisorButton.IsEnabled = true;
+            Contributors.IsEnabled = health.FoodCount > 0;
+            SourceNote.Text = Contributors.IsEnabled
+                ? "See which portions contributed most and which foods lack data."
+                : "Log food on this date to see its contributions.";
             SummaryCard.IsVisible = HistoryCard.IsVisible = true;
             ShowStatus(null);
         }
@@ -101,6 +106,11 @@ public partial class HealthPage : ContentPage
     {
         if (snapshot is { } health)
             await OpenAsync(() => new HealthAdvisorPage(diary, health.Advisor));
+    }
+
+    private async void SourcesClicked(object? sender, EventArgs e)
+    {
+        if (snapshot is { FoodCount: > 0 } health) await OpenAsync(() => new NutrientSourcesPage(health));
     }
 
     private async void CheckInsClicked(object? sender, EventArgs e) =>

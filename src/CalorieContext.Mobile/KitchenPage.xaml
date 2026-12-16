@@ -18,7 +18,7 @@
                         </VerticalStackLayout>
                     </Border>
                     <Button x:Name="Reminder" Style="{StaticResource SecondaryButton}" AutomationId="PantryReminders"
-                            Clicked="ReminderClicked" FontSize="14"/>
+                            Clicked="ReminderClicked" FontSize="14" LineBreakMode="WordWrap" BackgroundColor="{DynamicResource AccentSurface}"/>
                     <Grid x:Name="Filters" ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="2">
                         <CheckBox x:Name="Ready" AutomationId="IdeasReady" CheckedChanged="FilterChanged"/>
                         <Label Grid.Column="1" Text="Ready now" VerticalOptions="Center" FontSize="14"/>

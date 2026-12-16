@@ -4,6 +4,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
 {
     private const string TabKey = "diary_open_tab";
     private const string DateKey = "diary_open_date";
+    private const string WelcomeKey = "profile_welcome_pending";
     private DiaryLocation location = DiaryLocation.Restore(Preferences.Default.Get(TabKey, ""), Preferences.Default.Get(DateKey, ""));
     private DateOnly lastLocalDay = Today;
     private NavigationPage? navigation;
@@ -14,13 +15,29 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
 
     internal Window CreateWindow()
     {
-        navigation = new NavigationPage(CreatePage(location.Tab));
-        navigation.SetDynamicResource(NavigationPage.BarBackgroundColorProperty, "ToolbarBackground");
-        navigation.SetDynamicResource(NavigationPage.BarTextColorProperty, "ToolbarText");
-        var window = new Window(navigation);
+        var window = new Window();
+        // Check before the first read creates an empty SQLite file. An upgrade already has a diary.
+        bool welcome = Preferences.Default.Get(WelcomeKey, !diary.DatabaseExists);
+        Preferences.Default.Set(WelcomeKey, welcome);
+        SetRoot(welcome ? new WelcomePage(diary, SelectDay, MarkComplete, FinishWelcome) : CreatePage(location.Tab));
         window.Resumed += ResumeVisibleDay;
-        window.Stopped += (_, _) => (navigation.CurrentPage as DiaryPage)?.CancelSharedDiaryCheck();
+        window.Stopped += (_, _) => (navigation?.CurrentPage as DiaryPage)?.CancelSharedDiaryCheck();
         return window;
+
+        void MarkComplete() => Preferences.Default.Set(WelcomeKey, false);
+        void FinishWelcome()
+        {
+            MarkComplete();
+            location = location with { Tab = DailyTab.Diary };
+            SetRoot(CreatePage(DailyTab.Diary));
+        }
+        void SetRoot(ContentPage root)
+        {
+            navigation = new NavigationPage(root);
+            navigation.SetDynamicResource(NavigationPage.BarBackgroundColorProperty, "ToolbarBackground");
+            navigation.SetDynamicResource(NavigationPage.BarTextColorProperty, "ToolbarText");
+            window.Page = navigation;
+        }
     }
 
     internal void SelectDay(DateOnly day)

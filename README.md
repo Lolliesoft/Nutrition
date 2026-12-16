@@ -6,6 +6,136 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.91
+
+### Bring a recipe into your diary
+
+1. Open **Recipes → Import recipe**. Paste a public HTTPS recipe link and tap **Import from link**. The app requests the page directly from the website and looks for a structured Recipe (JSON-LD). It does not sign in or run the site's scripts. If the site blocks the request or doesn't publish usable ingredients, paste one ingredient per line and select **Match ingredients**. This second option works offline.
+2. Check the recipe name, servings per batch and each suggested food. **Review** lets you confirm a portion. Use **Search** to choose a different food. Enter the weight when a household measure has no unique conversion for that food. Skipped ingredients are excluded from nutrition totals. At least one ingredient must be confirmed.
+3. Tap **Review recipe**, check the batch in the recipe editor, then save. Nutrition comes from the foods and portions you confirmed. Open the saved recipe and choose **Source & directions** to see the original link and any imported steps. Android backups include this information. Use public links without personal access codes.
+
+### Dashboard, goals and reminders
+
+- An optional profile first name adds a greeting under **CalorieContext** based on local time. The palette next to the streak opens **Themes**.
+- **Profile → Daily targets → Edit → Grams** supports typing and sliders for protein, carbs and fat. Sliders set whole grams. Type for decimals, clear a field or slide fully left to unset it. Percentage mode remains available.
+- **Progress → Weight** shows the next quarter of your goal and the distance remaining. The estimated goal date uses the recent trend toward your target over the last 28 days. It needs at least three recorded days spanning a week and a latest check-in no more than a week old. It is a projection only and has no effect on targets.
+- **Settings → Notifications → 15 minutes before fast ends** works independently of the start and completion alerts. It initially follows the completion preference. The fast must last longer than 15 minutes. For more precise timing on Android 12 or later, tap **Alarms & reminders** here and allow access for CalorieContext. Without this optional access Android may delay delivery. A stopped or finished fast won't produce a late advance alert.
+- In **Shopping list → Share → Copy to buy**, copy only the items still needed, one per line, including edits to quantities. Paste into a grocery app that accepts a text list. Purchased items and items you have are left out.
+
+## Android v0.7.90
+
+### Daily target updates
+
+In **Profile → Daily targets → Edit**, choose how CalorieContext handles changes to your latest weight, height, sex, age, usual activity or weight management goal. The setting applies to future changes. Selecting it alone leaves your plan in place.
+
+- **Ask before updating** is the default for estimated plans. Save the check-in or profile first, then review the new estimate or keep the current targets. Backing out of the review leaves the saved measurements intact.
+- **Automatically update** applies an eligible change starting today. The Dashboard shows the reason, date and old and new calories. **View changes** compares the macros. **Undo** restores the previous calorie and macro targets starting today while keeping the new weight, profile, water goal and update preference. The latest automatic change stays available across restarts until dismissed, undone or superseded.
+- **Keep targets fixed** is the default for manual plans. Choose this for targets you want to control yourself. Applying new absolute targets from a Windows import also switches to fixed targets.
+
+For changes in **Set up profile**, select **Continue with this setting** to use the existing plan and update preference. Selecting a new Recommended, Customize or Manual plan instead is an explicit choice. Changes use the existing estimate checks. Incomplete or ineligible profiles, older weigh-ins, repeated values and changes to display units do not trigger an update. Linked macro percentages follow calories. Recommended grams recalculate with the estimate. Independently entered grams stay fixed.
+
+**Profile → Target history** includes the reason for each dated plan. The last plan on a day applies until the next change. Android backups include the preference, change reasons and any available Undo. Older backups use the same defaults as an upgrade. Windows transfers still carry absolute nutrition targets.
+
+## Android v0.7.89
+
+This cumulative test build includes v0.7.85 through v0.7.89. Install over v0.7.84 to keep your existing diary. For an extra recovery copy, use **Settings → Export Android backup** before installing.
+
+### What's new
+
+- **v0.7.85 · Macro percentages and water units.** Under **Profile → Daily targets → Edit**, select **Percentages** and adjust the sliders. The ring shows the split and the gram values update with calories. Changing one slider balances the other shares to keep the sum at 100%. Select **Grams** for independent fields. The same editor is available in Manual and Customize during setup. A new latest weight check-in can offer an estimate review if estimates are enabled and the estimated calories change. In v0.7.90 this follows your daily target update preference.
+- **v0.7.86 · Target history.** Open **Profile → Target history** for a dated list of calories, grams, percentage splits, water and weight goals. Edits apply from the local date of the save. The last edit on a date wins. Diary totals, plans, projections and weekly calorie comparisons use the applicable nutrition targets. The weight goal ring continues to track your current goal. An older installation has one undated starting plan. Dates before the first known plan use that plan because earlier changes cannot be reconstructed.
+- **v0.7.87 · Daily focus and weekly comparisons.** From the Dashboard shortcut menu choose **Arrange shortcuts → Daily focus**. Pick calories, protein, carbs, fat or water. The default is Off. Food balances follow **Consumed** or **Projected**. Water follows logged drinks. **Progress → Overview → Your targets** compares each nutrient’s average with the average target for the same dates. Empty days, incomplete values and dates without a target are excluded per row. A recorded zero counts. A week with different calorie targets has no single dashed target line.
+- **v0.7.88 · Health Advisor food contributions.** Select a logged date in **Health → Food contributions**. Choose a nutrient and optionally a meal. Contributions are ordered by amount in the logged portion. The bars use the known subtotal. Use **Only foods missing data** to find incomplete entries. Meal carb checks use the configured meal target. Daily limits appear only for all meals. Draft portions are excluded.
+- **v0.7.89 · Loading and recovery.** Profile reads use one background snapshot. Health reuses the selected week’s entries. Target history loads in groups of 30. Restore preview checks saved targets and preferences and shows the water unit, percentage mode and plan count.
+
+### Water and backup compatibility
+
+Tap **Water** on the Dashboard or edit the water unit during setup. Choose millilitres, litres, US fluid ounces or US cups. The tracker stores whole mL and rounds new amounts to the nearest mL. Unit changes only affect display and input. Use today's Water screen to edit the daily goal. Selecting a past day still lets you log or correct drinks on that date.
+
+Android backup ZIPs include target history, macro settings, water preferences and Daily focus. Windows transfers continue to exchange absolute nutrition targets and water totals in mL. Importing changed absolute targets switches the current macro editor to Grams. Previous percentage plans remain in Android history.
+
+### Profile setup introduced in v0.7.84
+
+On a new installation, choose **Get started**, **Restore a backup** (Android or Windows), or **Skip for now**. No account is required. Upgrades with an existing diary open normally. Choose **Profile → Choose calorie targets** to compare the options directly, or **Profile → Set up profile** to go through all nine steps.
+
+### Set up a daily plan
+
+1. Enter an optional first name, age in years and sex. Add height and a starting weight or use the latest check-in. New profiles start in lb and ft/in. The calculator converts to kg and cm.
+2. Choose a weight goal, an optional target weight and your usual activity. Choosing a target weight sets the destination on the Progress chart. It does not replace your current weight in the calculation.
+3. In **Health Advisor**, review care plans, allergies, label and food safety checks if applicable. **Use in profile** keeps edits in the draft.
+4. On **Calorie targets** (step 7), choose how you want to set your plan. If estimates are unavailable, the screen explains why. You can update your profile answers or continue with Manual.
+   - **Recommended** shows the estimated daily calories and macros. Tap **How is this calculated?** for the breakdown or **Customize these targets** to edit them.
+   - **Customize** starts with the estimate and lets you change calories, protein, carbs and fat independently. **Reset to estimate** reloads the current estimate.
+   - **Manual** starts with your saved targets or blank fields. You can use it without supplying personal measurements.
+5. Choose the unit and optional daily water goal. Use **Back** to try a different method. Manual and Customize keep separate edits while setup is open. **Keep my saved targets** switches to Manual with the original numbers.
+6. Tap **Review plan**, check the totals, then tap **Save profile**. The app saves the profile, chosen method, targets, first weigh-in and Advisor changes together. Leaving before this step discards the draft. Android backups retain the last setup choice. Restoring a v0.7.83 backup keeps the exact targets and estimate preference without guessing a method.
+
+The app calculates estimates offline. Age is stored in years, so update it in Profile when needed. Later weight check-ins follow your daily target update preference. Android backup ZIPs contain the personal details you enter, including your first name if supplied. Keep exported copies private. Older Android backups without personal goals remain supported.
+
+### How estimates work
+
+**Estimated BMR** is the resting energy estimate from the [Mifflin–St Jeor equation](https://pubmed.ncbi.nlm.nih.gov/2305711/). **Maintenance** is the unrounded resting estimate multiplied by a usual activity factor (1.2, 1.375, 1.55, 1.725 or 1.9). Exercise is already included. The [BMR calculator](https://www.calculator.net/bmr-calculator.html) illustrates the difference between resting energy and daily needs.
+
+For a starting estimate, the app uses maintenance for a stable weight, subtracts 300 kcal/day for a loss goal or adds 300 for a gain goal. The default split allocates 20% of energy to protein, 50% to carbohydrate and 30% to fat. Grams are rounded separately. These are editable app defaults within [adult macronutrient reference ranges](https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/dietary-reference-intakes/tables/reference-values-macronutrients.html). They are estimates and cannot predict a specific rate of weight change.
+
+**Manual entry** is available throughout. Use it for pregnancy, breastfeeding, growth, prescribed targets or specialized diets. The [NIH Body Weight Planner](https://www.niddk.nih.gov/bwp) describes limitations of adult weight estimates. CalorieContext limits its general suggestions to ages 20–78, with complete inputs and no active kidney or PKU plan. It uses [adult BMI categories](https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html) to withhold suggestions below a current or goal BMI of 18.5, and withholds deficit suggestions below a current BMI of 25. Conflicting goals, heights outside 100–250 cm, targets below resting energy or outside 1,500–6,000 kcal/day also keep entry manual. These limits are app safeguards, not individual nutrition recommendations.
+
+## Android v0.7.82
+
+The signed Android test APK updates v0.7.81 in place. You can export a backup from Settings first.
+
+### Water by calories
+
+Tap the water drop and total below the calorie count to log water for the selected diary date. The meter follows the water goal in both **Consumed** and **Projected**. The shortcut row has room for Notes, Check-in, Scan barcode, Intermittent fasting, Copy day and **•••** on a 320 dp screen.
+
+Open **Settings → Dashboard** or **••• → Arrange shortcuts** to change the order or show hidden tools. Turn off **Water by calories** to put water back in the shortcut row. The layout, shortcut order and visibility are part of Android backups.
+
+### Profile setup
+
+Open **Profile → Set up profile** for Daily targets, optional Body measurements, Health Advisor and Review. **Skip this step** keeps existing measurements. Review your entries and tap **Save profile** to save all steps together. A starting weight creates a single check-in for today. If there is already a check-in, the form shows the latest weight. You can also use **Profile → Body measurements → Edit** at any time.
+
+New profiles use pounds and feet/inches. Saved unit choices and existing weigh-ins take priority. Tap **kg** or **cm** to convert entered values. Use whole feet and fewer than 12 inches. Decimal inches are supported. The keyboard's **Next** key moves to the next visible number field, and **Done** finishes the last field. Saving is a separate action.
+
+## Android v0.7.81
+
+Install the signed Android test APK over v0.7.80 to keep your diary. You can export an Android backup from Settings first.
+
+### Dashboard
+
+Choose **Consumed** for logged foods or **Projected** to include the remaining plan. Tap **Macros** or **Nutrients** under the calorie ring to change both the totals for the day and the summaries of logged meals. The sliders open the three nutrient choices directly.
+
+Open **••• → Arrange shortcuts** or **Settings → Dashboard**. Use the arrows to reorder the tools and the switches to hide individual shortcuts. Hidden tools and any that do not fit remain in **•••**. Choose whether to remember expanded meals and the nutrition view. Turn on **Health Advisor alerts** to see a summary when your existing checks flag a food or total. Tap it for details. The review follows Consumed or Projected. Android backups include these Dashboard preferences.
+
+Use **••• → Copy yesterday’s meal** to select a meal from the day before the displayed date. You can also expand an empty meal and tap the copy button when that meal was logged the previous day. Review the portions and confirm. Copies append to logged foods and leave meal plans, inventory, medication, activity and notes alone.
+
+Tap a logged food to edit it. Hold it to edit, duplicate, move to another meal, change its Favorites status or delete it. If a food has no reusable library entry, you can save the logged portion as a custom favorite. Moving or deleting a food linked to a logged plan ends undo for that plan.
+
+### Weight
+
+Open **Progress → Overview → Weight**. **+ Check-in** opens the last date of the displayed week. You can change the date there. Tap a check-in to inspect it, then tap another or drag between two points. You can also choose **From** and **To**. Change uses the earlier measurement as the starting value and keeps the two dates in chronological order. The goal ring always compares your latest weight with the starting weight and target saved in Profile.
+
+### Notifications
+
+Open **Settings → Notifications** to pause or resume all reminders. Choose Health schedule, fasting starts, fasting ends and pantry dates individually. Turning the master switch off cancels pending reminders and keeps your choices. Android notification access is required for delivery. These switches and pantry reminder times stay on the device.
+
+## Android v0.7.80
+
+Install the signed Android test APK over v0.7.79 to keep your diary. You can export an Android backup from Settings first.
+
+### Review and undo a logged plan
+
+The Dashboard shows **logged** and **planned** calories separately in each meal header. Tap a planned food to edit that portion directly, or use **Edit** to choose from the list. **Move** changes the entire planned meal. The arrows beside the date step one day at a time. When reusing a weekly plan, the arrows step one week and refresh the copy preview.
+
+After **Log** or **Add plan to diary**, open that date on the Dashboard and tap **Undo** above the calorie summary. Confirm to return those foods to their original plan. This restores the reserved portions, even when logging used the last of a batch. It leaves any other diary entries and pantry ingredients alone. Cooking stays completed.
+
+Undo covers the most recent planned meal or day logged on Android. It survives a restart and an Android backup and restore. Logging another plan replaces it. Editing or removing a linked diary entry or changing a linked leftover batch ends it. If you already sent a copy to Windows, review that copy separately.
+
+### Pantry reminder settings
+
+Open **Pantry → Use soon & reminders → Date reminders**. Choose a local time and include dates due today only, through tomorrow, or through the next three or seven days. Turn on **Daily reminder** and tap **Save reminders**. The default is 9 AM with a three-day lookahead. Reminders start off unless you already enabled them.
+
+**Send test notification** checks delivery without switching daily reminders on or using today's reminder. Tap the notification to review best-before dates. Android can delay delivery. Time, reminder range and notification permissions stay on the device.
+
 ## Android v0.7.74–v0.7.79
 
 The v0.7.79 Android test APK includes all six updates. Install it over the previous signed test build to keep your diary. You can export an Android backup from Settings first.

@@ -21,6 +21,8 @@ public partial class PlanCopyPage : ContentPage
         this.applied = applied;
         InitializeComponent();
         Heading.Text = source.IsWeek ? "Destination week" : "Destination day";
+        SemanticProperties.SetDescription(Earlier, source.IsWeek ? "Previous week" : "Previous day");
+        SemanticProperties.SetDescription(Later, source.IsWeek ? "Next week" : "Next day");
     }
 
     protected override async void OnAppearing()
@@ -42,6 +44,8 @@ public partial class PlanCopyPage : ContentPage
         var date = destination;
         string range = source.IsWeek ? MealPlanWeek.Containing(date).DateRange : date.ToString("ddd, MMM d, yyyy");
         Destination.Text = $"{range}  ▾";
+        Earlier.IsEnabled = date.DayNumber >= Step;
+        Later.IsEnabled = date.DayNumber <= DateOnly.MaxValue.DayNumber - Step;
         SemanticProperties.SetDescription(Destination, $"Choose destination, {range}");
         preview = null;
         Apply.IsEnabled = false;
@@ -82,6 +86,15 @@ public partial class PlanCopyPage : ContentPage
             if (request == version)
                 Summary.Text = "Preview unavailable. Choose the destination again to retry.";
         }
+    }
+
+    private int Step => source.IsWeek ? 7 : 1;
+
+    private async void StepClicked(object? sender, EventArgs e)
+    {
+        if (busy || sender is not Button { IsEnabled: true }) return;
+        destination = destination.AddDays(sender == Earlier ? -Step : Step);
+        await RefreshAsync();
     }
 
     private async void DateClicked(object? sender, EventArgs e)

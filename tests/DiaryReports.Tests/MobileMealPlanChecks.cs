@@ -22,6 +22,8 @@ internal static partial class MobileMealPlanChecks
             await CheckLeftoversAsync(folder.FullName);
             await CheckLeftoverPlansAsync(folder.FullName);
             await CheckDashboardMealsAsync(folder.FullName);
+            CheckDashboardPreferences(folder.FullName);
+            CheckWeightComparison();
             CheckKitchenIdeas(folder.FullName);
             CheckPlanAdvisor(folder.FullName);
             CheckWeekComparison(folder.FullName);

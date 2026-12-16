@@ -29,10 +29,27 @@ internal sealed record DailyOverview(DiaryDaySummary Food, WaterDay Water, Diary
     string? Note, IReadOnlyList<MedicationLog> Medications)
 {
     internal DiaryDaySummary? Projection { get; init; }
+    internal string? PlannedEnergy { get; init; }
+    internal MealLogUndo? Undo { get; init; }
+    internal TargetNotice? TargetUpdate { get; init; }
+    internal string? FirstName { get; init; }
+    internal string? GreetingAt(TimeOnly localTime)
+    {
+        if (string.IsNullOrWhiteSpace(FirstName)) return null;
+        var period = localTime.Hour switch { >= 5 and < 12 => "morning", >= 12 and < 18 => "afternoon", _ => "evening" };
+        return $"Good {period}, {FirstName}";
+    }
+    internal DashboardSettings Dashboard { get; init; } = new();
+    internal PlanReview? ConsumedReview { get; init; }
+    internal PlanReview? ProjectedReview { get; init; }
+    internal IReadOnlySet<string> YesterdayMeals { get; init; } = new HashSet<string>();
 }
 
 internal sealed record HealthOverview(int FoodCount, HealthAdvisorSettings Advisor, IReadOnlyList<HealthHistoryDay> History,
-    IReadOnlyList<(NutrientGoal Goal, LoggedNutrient Logged)> Nutrients);
+    IReadOnlyList<(NutrientGoal Goal, LoggedNutrient Logged)> Nutrients)
+{
+    internal IReadOnlyList<DiaryEntry> Entries { get; init; } = [];
+}
 
 internal sealed record HealthHistoryDay(DateOnly Day, int FoodCount, WeightCheckIn? Weight, double ActivityMinutes)
 {

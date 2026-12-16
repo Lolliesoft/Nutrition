@@ -11,7 +11,8 @@ public partial class RecipeIngredientPage : ContentPage
     private double? generatedAmount;
     private bool closing;
 
-    internal RecipeIngredientPage(RecipeIngredient original, Action<RecipeIngredient?> select, bool editing = false, Page? pickerPage = null)
+    internal RecipeIngredientPage(RecipeIngredient original, Action<RecipeIngredient?> select, bool editing = false, Page? pickerPage = null,
+        ImportedLine? importedLine = null, CatalogFood? catalogFood = null)
     {
         this.original = original;
         this.select = select;
@@ -24,7 +25,17 @@ public partial class RecipeIngredientPage : ContentPage
             "RecipeIngredient", "RecipeIngredientWholePackage");
         PortionOptions.UnitSelected += UnitSelected;
         PortionOptions.WholePackageSelected += WholePackageSelected;
-        SelectPortion(original.Unit, original.Amount);
+        if (importedLine is null)
+            SelectPortion(original.Unit, original.Amount);
+        else
+        {
+            var grams = original.UsesGrams || original.Measurements.Weight.HasValue ? importedLine.Grams(catalogFood) : null;
+            OriginalLine.Text = $"Recipe calls for {importedLine.Original}\n" + (grams is null
+                ? "Enter the amount for the whole batch. No matching measure was found."
+                : "Confirm the weight for the whole batch.");
+            OriginalLine.IsVisible = true;
+            SelectPortion(grams is null ? original.Unit : PortionUnit.Grams, grams);
+        }
         Amount.TextChanged += (_, _) => ShowPortion();
         RemoveButton.IsVisible = editing;
         if (editing)

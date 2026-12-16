@@ -5,6 +5,7 @@ namespace CalorieContext.Mobile;
 internal sealed record TrendDay(DateOnly Date, LoggedNutrient Calories, LoggedNutrient Protein, LoggedNutrient Carbs,
     LoggedNutrient Fat)
 {
+    internal DayPlan Plan { get; init; }
     internal bool HasEntries => Calories.EntryCount > 0;
 
     internal static TrendDay Create(DateOnly date, IEnumerable<DiaryEntry> foods) => new(date,
@@ -50,10 +51,20 @@ internal sealed class DiaryWeek
     internal IReadOnlyList<TrendDay> Days { get; }
     internal int LoggedDays { get; }
     internal double? CalorieTarget { get; }
+    internal WaterUnit Unit { get; private init; }
+    internal bool ChangingCalories => Days.Select(day => day.Plan.Targets.Calories).Distinct().Skip(1).Any();
     internal string? CalorieTargetSummary
     {
         get
         {
+            if (ChangingCalories)
+            {
+                var comparable = Days.Where(d => d.HasEntries && d.Calories.IsComplete &&
+                    d.Calories.Subtotal.HasValue && d.Plan.Targets.Calories is > 0).ToArray();
+                if (comparable.Length == 0) return null;
+                int over = comparable.Count(d => d.Calories.Subtotal > d.Plan.Targets.Calories);
+                return $"{comparable.Length - over} at or below · {over} above each day’s target. Only complete days with targets count.";
+            }
             if (CalorieTarget is not double target || Calories.Days == 0)
                 return null;
             int above = Days.Count(d => d.HasEntries && d.Calories.IsComplete && d.Calories.Subtotal > target);
@@ -81,7 +92,8 @@ internal sealed class DiaryWeek
     }
 
     internal static DiaryWeek Create(DateOnly end, IEnumerable<DiaryEntry> entries, DiaryTargets targets,
-        WeekCheckIns? checkIns = null, IReadOnlyList<WaterDayTotal>? water = null)
+        WeekCheckIns? checkIns = null, IReadOnlyList<WaterDayTotal>? water = null,
+        Func<DateOnly, DayPlan>? plans = null, WaterUnit unit = default)
     {
         var start = FirstDay(end);
         var byDay = entries.ToLookup(entry => entry.Day);
@@ -89,9 +101,10 @@ internal sealed class DiaryWeek
         for (int index = 0; index < days.Length; index++)
         {
             var date = start.AddDays(index);
-            days[index] = TrendDay.Create(date, byDay[date]);
+            days[index] = TrendDay.Create(date, byDay[date]) with { Plan = plans?.Invoke(date) ?? new DayPlan(targets, null) };
         }
-        double? target = targets.Calories is double amount && double.IsFinite(amount) && amount > 0 ? amount : null;
-        return new DiaryWeek(days, target, checkIns ?? WeekCheckIns.Empty, water ?? []);
+        double? target = days[0].Plan.Targets.Calories is double amount && double.IsFinite(amount) && amount > 0 &&
+            days.All(day => day.Plan.Targets.Calories == amount) ? amount : null;
+        return new DiaryWeek(days, target, checkIns ?? WeekCheckIns.Empty, water ?? []) { Unit = unit };
     }
 }

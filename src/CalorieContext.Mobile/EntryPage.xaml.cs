@@ -151,6 +151,7 @@ public partial class EntryPage : ContentPage
             EditCustomButton.IsVisible = custom is not null;
             EditRecipeButton.IsVisible = ScaleRecipeButton.IsVisible = recipe is not null && recipeCatalog is not null;
             CookRecipeButton.IsVisible = PlanRecipeButton.IsVisible = recipe is not null;
+            RecipeSourceButton.IsVisible = recipe?.Reference is not null;
         }
 
         if (measured)
@@ -391,6 +392,28 @@ public partial class EntryPage : ContentPage
             LoadDiaryContext(selectedMeal);
             UpdateMeasuredPortion();
         }
+    }
+
+    private async void RecipeSourceClicked(object? sender, EventArgs e)
+    {
+        if (recipe?.Reference is not { } source) return;
+        var uri = new Uri(source.Link);
+        var visit = new Button { Text = $"Open {uri.IdnHost}", LineBreakMode = LineBreakMode.WordWrap };
+        var content = new VerticalStackLayout { Padding = 18, Spacing = 14 };
+        content.Add(new Label { Text = recipe.Name, FontAttributes = FontAttributes.Bold, FontSize = 20 });
+        content.Add(visit);
+        content.Add(new Label { Text = source.Directions ?? "See the original page for directions." });
+        var page = new ContentPage { Title = "Source & directions", Content = new ScrollView { Content = content } };
+        visit.Clicked += async (_, _) =>
+        {
+            try
+            {
+                if (await Browser.Default.OpenAsync(uri, BrowserLaunchMode.External)) return;
+            }
+            catch (Exception error) when (error is InvalidOperationException or FeatureNotSupportedException) { }
+            await page.DisplayAlertAsync("Couldn’t open website", "Check your browser and connection.", "OK");
+        };
+        await Navigation.PushAsync(page);
     }
 
     private async void SourceClicked(object? sender, EventArgs e)

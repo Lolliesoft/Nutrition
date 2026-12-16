@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.TargetHistoryPage" Title="Target history">
+    <Grid Padding="16,10" RowDefinitions="Auto,Auto,*" RowSpacing="10">
+        <Label Text="The last plan saved each day applies until the next change. Earlier diary dates use the first known plan."
+               Style="{StaticResource Caption}" />
+        <Label Grid.Row="1" x:Name="Status" Text="Loading targets…" Style="{StaticResource Caption}" />
+        <CollectionView Grid.Row="2" x:Name="Plans" SelectionMode="None">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:PlanHistoryRow">
+                    <Border StrokeShape="RoundRectangle 16" BackgroundColor="{DynamicResource CardSurface}"
+                            Stroke="{DynamicResource CardStroke}" Padding="14" Margin="0,0,0,10">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{Binding Date}" TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
+                            <Label Text="{Binding Reason}" IsVisible="{Binding HasReason}" Style="{StaticResource Caption}" />
+                            <Label Text="{Binding Energy}" FontSize="20" FontAttributes="Bold" />
+                            <Label Text="{Binding Macros}" />
+                            <Label Text="{Binding Ratio}" IsVisible="{Binding Linked}" Style="{StaticResource Caption}" />
+                            <BoxView Color="{DynamicResource Divider}" HeightRequest="1" Margin="0,4" />
+                            <Label Text="{Binding Goals}" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+            <CollectionView.Footer>
+                <Button x:Name="Older" Text="Earlier plans" AutomationId="EarlierPlans" IsVisible="False"
+                        Style="{StaticResource SecondaryButton}" Clicked="LoadOlder" />
+            </CollectionView.Footer>
+        </CollectionView>
+    </Grid>
+</ContentPage>

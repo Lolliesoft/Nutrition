@@ -172,7 +172,7 @@ internal sealed partial class DiaryStore
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = "SELECT unit FROM weight_checkins ORDER BY day DESC LIMIT 1;";
-        return command.ExecuteScalar() is string unit ? ReadWeightUnit(unit) : WeightUnit.Kilograms;
+        return command.ExecuteScalar() is string unit ? ReadWeightUnit(unit) : WeightUnit.Pounds;
     }
 
     private static WeightUnit ReadWeightUnit(string unit) => unit switch
@@ -182,14 +182,20 @@ internal sealed partial class DiaryStore
         _ => throw new InvalidDataException("The diary contains an unreadable weight unit.")
     };
 
-    internal void SaveWeight(WeightCheckIn weight)
+    internal TargetProposal? SaveWeight(WeightCheckIn weight)
     {
         if (!WeightCheckIn.IsValidAmount(weight.Amount, weight.Unit))
             throw new ArgumentOutOfRangeException(nameof(weight));
         using var db = Open();
         using var transaction = db.BeginTransaction();
+        var previous = ReadLatestWeight(db, transaction);
         WriteWeightWithGoalBaseline(db, transaction, weight);
+        TargetProposal? review = null;
+        if (weight.Day <= PlanDay() && (previous is null || weight.Day >= previous.Day) &&
+            TargetAdjustments.WeightChanged(previous, weight))
+            review = AdjustPlan(db, transaction, CurrentPlan(db, transaction), fromWeight: true);
         transaction.Commit();
+        return review;
     }
 
     private static void WriteWeightWithGoalBaseline(SqliteConnection db, SqliteTransaction transaction, WeightCheckIn weight)

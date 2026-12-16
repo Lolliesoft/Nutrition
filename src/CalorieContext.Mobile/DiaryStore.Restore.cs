@@ -11,7 +11,9 @@ internal sealed record AndroidBackupSummary(DateTimeOffset CreatedAt, DateOnly? 
     long MedicationLogs = 0, DateOnly? LastJournalDay = null, long HealthEvents = 0, long LabResults = 0,
     long ProblemFoods = 0, long MedicationChanges = 0, long HealthDocuments = 0, bool HasBodyMeasurements = false,
     long BrandedProducts = 0, long ShoppingLists = 0, long PantryItems = 0, long PlanTemplates = 0,
-    bool HasPantryCook = false, long Leftovers = 0, long PlannedLeftovers = 0)
+    bool HasPantryCook = false, long Leftovers = 0, long PlannedLeftovers = 0, bool HasMealUndo = false,
+    bool HasPersonalGoals = false, int PlanCount = 0, WaterUnit Unit = default, MacroSplit? Split = null,
+    TargetAdjustmentMode? Adjustment = null, bool HasTargetUpdate = false)
 {
     internal DateOnly? LatestDiaryDay => new[] { LastDay, LastWaterDay, LastJournalDay }.Max();
 }
@@ -53,6 +55,8 @@ internal sealed partial class DiaryStore
         (MyProductTable, ProductColumns),
         (LeftoverTable, LeftoverColumns),
         ("planned_entries", DraftColumns),
+        (MealUndoBatches, LeftoverColumns),
+        (MealUndoEntries, "entry_id, draft_id, batch_id, token"),
         (PlanTemplateTable, PlanTemplateColumns),
         (PlanTemplateItems, PlanTemplateFoodColumns),
         (ShoppingTable, ShoppingColumns),
@@ -92,6 +96,7 @@ internal sealed partial class DiaryStore
             && (table.Name != PantryTable || version >= PantrySchemaVersion)
             && (table.Name != PantryCookTable || version >= PantryCookSchemaVersion)
             && (table.Name != LeftoverTable || version >= LeftoverSchemaVersion)
+            && (table.Name is not (MealUndoEntries or MealUndoBatches) || version >= MealUndoSchemaVersion)
             && (table.Name is not (PlanTemplateTable or PlanTemplateItems) || version >= PlanTemplateSchemaVersion)
             && (table.Name != WaterTransferTable || version >= WaterTransferSchemaVersion)
             && (table.Name != NoteClearsTable || version >= NoteTransferSchemaVersion)
@@ -217,6 +222,12 @@ internal sealed partial class DiaryStore
 
         var targets = DiaryTargets.Read(source);
         var bodyProfile = ReadBodySettings(source);
+        var personalGoals = ReadPersonalGoals(source);
+        var currentPlan = CurrentPlan(source, null);
+        var mode = ReadAdjustment(source);
+        var notice = ReadNotice(source);
+        int history = ValidateHistory(source, currentPlan, notice);
+        var unit = ReadWaterUnit(source);
         var water = version >= WaterSchemaVersion ? ReadBackupWater(command, version >= WaterTransferSchemaVersion) : default;
         long openFoodFactsLabels = version >= ProductSourceSchemaVersion ? ReadBackupFoodFacts(command) : 0;
         long brandedProducts = version >= BrandedProductSchemaVersion ? ReadBackupBrandedProducts(command) : 0;
@@ -226,6 +237,7 @@ internal sealed partial class DiaryStore
         var pantry = version >= PantrySchemaVersion ? ReadPantry(command) : [];
         var leftovers = version >= LeftoverSchemaVersion
             ? ReadLeftovers(command, includePlans: version >= LeftoverPlanSchemaVersion) : [];
+        bool hasMealUndo = version >= MealUndoSchemaVersion && ValidateMealLog(command).Entries.Count > 0;
         var lastCook = version >= PantryCookSchemaVersion
             ? ReadLastCook(command, version >= LeftoverSchemaVersion, version >= LeftoverPlanSchemaVersion) : null;
         if (lastCook is not null && !lastCook.MatchesStock(pantry))
@@ -259,7 +271,8 @@ internal sealed partial class DiaryStore
             openFoodFactsLabels, recipes, journal.Notes, journal.Saved, journal.Logs, journal.LastDay,
             healthEvents, labResults, problemFoods, medicationChanges, healthDocuments, bodyProfile != new BodyProfile(), brandedProducts,
             shoppingLists, pantry.Count, planTemplates, lastCook is { UndoBlocked: false }, leftovers.Count,
-            leftovers.Sum(batch => batch.PlanCount)));
+            leftovers.Sum(batch => batch.PlanCount), hasMealUndo, personalGoals != default, history, unit, currentPlan.Split,
+            mode ?? (personalGoals.UseEstimates ? TargetAdjustmentMode.Ask : null), notice is not null));
     }
 
     private static (long Notes, long Saved, long Logs, DateOnly? LastDay) ReadBackupJournal(SqliteCommand command, bool hasNoteClears)

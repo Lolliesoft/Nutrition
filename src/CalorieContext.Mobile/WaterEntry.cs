@@ -11,7 +11,8 @@ internal sealed record WaterEntry(long Id, DateOnly Day, long Millilitres, int? 
 
     internal static string Format(long millilitres) => $"{millilitres:N0} mL";
 
-    public string Amount => Format(Millilitres);
+    internal WaterUnit Unit { get; init; }
+    public string Amount => Unit.Format(Millilitres);
     public string TimeAdded => MinuteAdded is int minute
         ? TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(minute)).ToString("t", CultureInfo.CurrentCulture)
         : "Daily total from Windows";
@@ -19,7 +20,7 @@ internal sealed record WaterEntry(long Id, DateOnly Day, long Millilitres, int? 
     public string RemoveDescription => $"Remove {Amount}, {TimeAdded}";
 }
 
-internal sealed record WaterDay(IReadOnlyList<WaterEntry> Entries, int? Goal)
+internal sealed record WaterDay(IReadOnlyList<WaterEntry> Entries, int? Goal, WaterUnit Unit = default)
 {
     internal long Millilitres => Entries.Sum(static entry => (long)entry.Millilitres);
 }

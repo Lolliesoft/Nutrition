@@ -8,6 +8,7 @@ public partial class HealthAdvisorPage : ContentPage
 {
     private readonly DiaryStore diary;
     private readonly HealthAdvisorSettings original;
+    private readonly Action<HealthAdvisorSettings>? updateDraft;
     private readonly (Button Tab, View Content)[] sections;
     private readonly Dictionary<FoodAllergens, CheckBox> allergenOptions = [];
     private readonly Dictionary<CareCondition, CheckBox> conditionOptions = [];
@@ -18,11 +19,14 @@ public partial class HealthAdvisorPage : ContentPage
     private readonly CheckBox hydrogenatedOils;
     private readonly CheckBox caffeine;
 
-    internal HealthAdvisorPage(DiaryStore diary, HealthAdvisorSettings settings)
+    internal HealthAdvisorPage(DiaryStore diary, HealthAdvisorSettings settings, Action<HealthAdvisorSettings>? updateDraft = null)
     {
         this.diary = diary;
         original = settings;
+        this.updateDraft = updateDraft;
         InitializeComponent();
+        if (updateDraft is not null) SaveButton.Text = "Use in profile";
+        ProfileKeyboard.Attach(this, SectionsScroll);
         sections = [(DailyTab, AdvisorEditor), (CareTab, CareSection), (LabelsTab, LabelsSection), (SafetyTab, SafetySection)];
         AdvisorEditor.Load(settings);
         AdvisorEditor.Edited += (_, _) => SettingsError.IsVisible = false;
@@ -57,7 +61,7 @@ public partial class HealthAdvisorPage : ContentPage
         AllergyReference.CommandParameter = HealthAdvisor.AllergySource;
         GlutenReference.CommandParameter = FoodSafety.CeliacSource;
         SwallowingReference.CommandParameter = new HealthReference("IDDSI framework", "https://www.iddsi.org/standards/framework");
-        SelectSection(DailyTab);
+        SelectSection(updateDraft is null ? DailyTab : CareTab);
     }
 
     private async void TabClicked(object? sender, EventArgs e)
@@ -205,7 +209,10 @@ public partial class HealthAdvisorPage : ContentPage
         SaveButton.IsEnabled = false;
         try
         {
-            await Task.Run(() => diary.SaveHealthAdvisorEdits(original, settings));
+            if (updateDraft is null)
+                await Task.Run(() => diary.SaveHealthAdvisorEdits(original, settings));
+            else
+                updateDraft(settings);
             await Navigation.PopAsync();
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)

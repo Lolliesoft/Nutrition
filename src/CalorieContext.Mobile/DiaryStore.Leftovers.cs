@@ -8,10 +8,10 @@ internal sealed partial class DiaryStore
     private const string LeftoverColumns =
         "id, name, cooked, saved, remaining, location, best_before, calories, protein, carbs, fat, nutrition_details";
 
-    private static void CreateLeftoverTable(SqliteCommand command)
+    private static void CreateLeftoverTable(SqliteCommand command, string table = LeftoverTable)
     {
-        command.CommandText = """
-            CREATE TABLE IF NOT EXISTS leftovers (
+        command.CommandText = $"""
+            CREATE TABLE IF NOT EXISTS {table} (
                 id TEXT PRIMARY KEY NOT NULL,
                 name TEXT NOT NULL,
                 cooked TEXT NOT NULL,
@@ -34,10 +34,11 @@ internal sealed partial class DiaryStore
         return ReadLeftovers(command);
     }
 
-    private static List<LeftoverBatch> ReadLeftovers(SqliteCommand command, string? id = null, bool includePlans = true)
+    private static List<LeftoverBatch> ReadLeftovers(SqliteCommand command, string? id = null, bool includePlans = true,
+        string table = LeftoverTable)
     {
         command.Parameters.Clear();
-        command.CommandText = $"SELECT {LeftoverColumns} FROM main.{LeftoverTable} " +
+        command.CommandText = $"SELECT {LeftoverColumns} FROM main.{table} " +
             (id is null ? "ORDER BY best_before IS NULL, best_before, cooked, name COLLATE NOCASE, id;" : "WHERE id = $id;");
         if (id is not null)
             command.Parameters.AddWithValue("$id", id);
@@ -67,18 +68,19 @@ internal sealed partial class DiaryStore
         return result;
     }
 
-    private static bool InsertLeftovers(SqliteCommand command, LeftoverBatch item)
+    private static bool InsertLeftovers(SqliteCommand command, LeftoverBatch item, string table = LeftoverTable)
     {
         command.Parameters.Clear();
         command.CommandText = $"""
-            INSERT INTO {LeftoverTable} ({LeftoverColumns})
-            VALUES ($id, $name, $cooked, $saved, $saved, $location, $date, $calories, $protein, $carbs, $fat, $details)
+            INSERT INTO {table} ({LeftoverColumns})
+            VALUES ($id, $name, $cooked, $saved, $remaining, $location, $date, $calories, $protein, $carbs, $fat, $details)
             ON CONFLICT(id) DO NOTHING;
             """;
         command.Parameters.AddWithValue("$id", item.Id);
         command.Parameters.AddWithValue("$name", item.Name);
         command.Parameters.AddWithValue("$cooked", DayKey(item.Cooked));
         command.Parameters.AddWithValue("$saved", item.Saved);
+        command.Parameters.AddWithValue("$remaining", item.Remaining);
         BindStorage(command, item);
         BindNutrition(command, item.PerServing);
         return command.ExecuteNonQuery() == 1;

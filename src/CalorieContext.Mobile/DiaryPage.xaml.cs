@@ -15,6 +15,7 @@ public partial class DiaryPage : ContentPage
     private int refreshVersion;
     private DateOnly day;
     private DateOnly? displayedDay;
+    private MealLogUndo? displayedUndo;
     private DiaryStreak? displayedStreak;
     private string? displayedNote;
     private readonly HashSet<string> expandedMeals = new(StringComparer.OrdinalIgnoreCase);
@@ -30,9 +31,10 @@ public partial class DiaryPage : ContentPage
         this.mainNavigation = mainNavigation;
         sharedDiaryCheck = new(token => AndroidSharedDiaryFolder.CheckForUpdates(diary, token), ShowSharedDiaryNotice);
         Progress.ProfileRequested += ProfileClicked;
+        Progress.WaterRequested += WaterClicked;
         Progress.NutrientsRequested += NutrientsClicked;
         Progress.NutritionModeChanged += NutritionModeChanged;
-        Progress.SummaryRequested += SummaryRequested;
+        Progress.ReviewChanged += ReviewChanged;
         FastingTimer.RunningRequested += FastingRunningRequested;
         ShowDate(mainNavigation.Day, DailyNavigation.Today);
     }
@@ -40,12 +42,14 @@ public partial class DiaryPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (Window is { } window) window.Resumed += ResumeDashboard;
         RefreshSharedDiaryNotice();
         await RefreshSelectedDayAsync();
     }
 
     protected override void OnDisappearing()
     {
+        if (Window is { } window) window.Resumed -= ResumeDashboard;
         refreshVersion++;
         CancelSharedDiaryCheck();
         FastingTimer.Pause();
@@ -53,6 +57,14 @@ public partial class DiaryPage : ContentPage
     }
 
     internal void RefreshSharedDiaryNotice() => _ = sharedDiaryCheck.RefreshAsync();
+
+    private async void ResumeDashboard(object? sender, EventArgs e) => await RefreshSelectedDayAsync();
+
+    private async void ThemesClicked(object? sender, EventArgs e)
+    {
+        if (Application.Current is App app)
+            await OpenDiaryPageAsync(() => new ThemesPage(app));
+    }
 
     internal void CancelSharedDiaryCheck() => sharedDiaryCheck.Cancel();
 
@@ -99,6 +111,7 @@ public partial class DiaryPage : ContentPage
         string? status = null;
         try
         {
+            await displayWrite;
             summary = await Task.Run(() => diary.ReadDailyOverview(selected, today));
             if (summary.Food.Calories.Logged.EntryCount == 0 && summary.Projection is null)
                 status = "No foods logged for this day.";
@@ -123,16 +136,38 @@ public partial class DiaryPage : ContentPage
     {
         DiaryStatus.Text = status;
         DiaryStatus.IsVisible = status is not null;
-        Progress.ShowDashboard(summary);
-        if (summary is not null && expandedDay != day)
+        if (summary is not null)
         {
+            display = summary.Dashboard;
+            showNutrients = display.RememberNutrition && display.ShowNutrients;
+            ArrangeTools();
+        }
+        Greeting.Text = summary?.GreetingAt(TimeOnly.FromDateTime(DateTime.Now));
+        Greeting.IsVisible = !string.IsNullOrWhiteSpace(Greeting.Text);
+        Progress.ShowDashboard(summary, showNutrients);
+        ShowTargetNotice(summary?.TargetUpdate);
+        displayedUndo = summary?.Undo;
+        UndoPanel.IsVisible = displayedUndo is not null;
+        if (displayedUndo is { } undo)
+            LoggedSummary.Text = $"{undo.Meal ?? "Day plan"} logged · {undo.Count} {(undo.Count == 1 ? "food" : "foods")}";
+        if (summary is not null && (expandedDay != day || displayReset))
+        {
+            displayReset = false;
             expandedDay = day;
             expandedMeals.Clear();
-            var firstMeal = summary.Food.Meals.FirstOrDefault(meal => meal.Draft.Count > 0)
-                ?? summary.Food.Meals.FirstOrDefault(meal => meal.HasEntries);
-            if (firstMeal is not null)
-                expandedMeals.Add(firstMeal.Name);
-            medicationsExpanded = firstMeal is null && summary.Medications.Count > 0;
+            if (display.RememberMeals && display.ExpandedMeals is { } saved)
+            {
+                expandedMeals.UnionWith(saved);
+                medicationsExpanded = display.MedicationsExpanded;
+            }
+            else
+            {
+                var firstMeal = summary.Food.Meals.FirstOrDefault(meal => meal.Draft.Count > 0)
+                    ?? summary.Food.Meals.FirstOrDefault(meal => meal.HasEntries);
+                if (firstMeal is not null)
+                    expandedMeals.Add(firstMeal.Name);
+                medicationsExpanded = firstMeal is null && summary.Medications.Count > 0;
+            }
         }
         else if (summary is not null && Meals.ItemsSource is DiaryMealGroup[] previous)
         {
@@ -143,7 +178,7 @@ public partial class DiaryPage : ContentPage
                 expandedMeals.Add(added.Name);
         }
         Meals.ItemsSource = summary?.Food.Meals.Select(meal =>
-            new DiaryMealGroup(meal, expandedMeals.Contains(meal.Name), showNutrients)).ToArray();
+            new DiaryMealGroup(meal, expandedMeals.Contains(meal.Name), showNutrients, summary.YesterdayMeals.Contains(meal.Name))).ToArray();
         displayedNote = summary?.Note;
         NotesButton.IsEnabled = summary is not null;
         NoteDot.IsVisible = displayedNote is not null;
@@ -154,15 +189,7 @@ public partial class DiaryPage : ContentPage
         ShowMedications();
         BindableLayout.SetItemsSource(MedicationRows, summary?.Medications);
         FastingTimer.Show(summary?.Fasting);
-        WaterButton.IsEnabled = summary is not null;
-        WaterTotal.Text = summary?.Water is { } water
-            ? water.Goal is int goal ? $"{water.Millilitres:N0} / {WaterEntry.Format(goal)}"
-                : WaterEntry.Format(water.Millilitres)
-            : "Water";
-        WaterMeter.IsVisible = summary?.Water.Goal is > 0;
-        if (summary?.Water is { Goal: > 0 } waterWithGoal)
-            WaterMeter.Progress = Math.Clamp((double)waterWithGoal.Millilitres / waterWithGoal.Goal.Value, 0, 1);
-        SemanticProperties.SetDescription(WaterButton, summary is null ? "Log water" : $"Log water, {WaterTotal.Text}");
+        WaterTool.Show(summary?.Water);
         displayedStreak = summary?.Streak;
         StreakChip.IsVisible = displayedStreak.HasValue && !TodayButton.IsVisible;
         if (displayedStreak is { } streak)
@@ -184,24 +211,6 @@ public partial class DiaryPage : ContentPage
         StreakChip.IsVisible = isToday && displayedStreak.HasValue;
     }
 
-    private void QuickToolsResized(object? sender, EventArgs e)
-    {
-        double width = QuickTools.Width;
-        CheckTool.IsVisible = width >= 337;
-        CopyTool.IsVisible = FastTool.IsVisible = width >= 379;
-        MoreTools.IsVisible = !CopyTool.IsVisible;
-    }
-
-    private async void MoreToolsClicked(object? sender, EventArgs e)
-    {
-        if (opening) return;
-        string[] hidden = CheckTool.IsVisible ? ["Intermittent fasting", "Copy day"] : ["Check-in", "Intermittent fasting", "Copy day"];
-        var choice = await DisplayActionSheetAsync("Diary shortcuts", "Cancel", null, hidden);
-        if (choice == "Check-in") CheckInClicked(sender, e);
-        if (choice == "Intermittent fasting") FastingClicked(sender, e);
-        if (choice == "Copy day") CopyDayClicked(sender, e);
-    }
-
     private async void DashboardRecipesClicked(object? sender, EventArgs e) =>
         await OpenDiaryPageAsync(() => new RecipeLibraryPage(diary, catalog, day, null, EntryDestination.Diary));
 
@@ -214,20 +223,32 @@ public partial class DiaryPage : ContentPage
             await OpenDiaryPageAsync(() => new MoveMealDraftPage(diary, group.Draft, mainNavigation.SelectDay));
     }
 
+    private async void PlannedFoodTapped(object? sender, TappedEventArgs e)
+    {
+        if (e.Parameter is DiaryEntry item)
+            await EditPlannedAsync([item]);
+    }
+
     private async void EditPlannedClicked(object? sender, EventArgs e)
     {
-        if (opening || day != displayedDay || sender is not Button { CommandParameter: DiaryMealGroup { HasPlan: true } group })
+        if (sender is Button { CommandParameter: DiaryMealGroup { HasPlan: true } group })
+            await EditPlannedAsync(group.Draft);
+    }
+
+    private async Task EditPlannedAsync(IReadOnlyList<DiaryEntry> draft)
+    {
+        if (opening || day != displayedDay)
             return;
         opening = true;
         try
         {
-            var entry = group.Draft[0];
-            if (group.Draft.Count > 1)
+            var entry = draft[0];
+            if (draft.Count > 1)
             {
-                var choices = group.Draft.Select((item, i) => $"{i + 1}. {item.Name} · {item.PortionDescription}").ToArray();
+                var choices = draft.Select((item, i) => $"{i + 1}. {item.Name} · {item.PortionDescription}").ToArray();
                 int index = Array.IndexOf(choices, await DisplayActionSheetAsync("Edit planned food", "Cancel", null, choices));
                 if (index < 0) return;
-                entry = group.Draft[index];
+                entry = draft[index];
             }
             if (day != entry.Day) return;
             if (entry.LeftoverId is not string id)
@@ -241,6 +262,33 @@ public partial class DiaryPage : ContentPage
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
             await DisplayAlertAsync("Meal plan", "Reopen the day to review this portion.", "OK");
+        }
+        finally { opening = false; }
+    }
+
+    private async void UndoMealLogClicked(object? sender, EventArgs e)
+    {
+        if (opening || displayedUndo is not { } undo || undo.Day != day || day != displayedDay)
+            return;
+        opening = true;
+        try
+        {
+            string message = $"Return {undo.Count} {(undo.Count == 1 ? "food" : "foods")} to the plan for {day:D}?";
+            if (undo.HasLeftovers)
+                message += " The original leftover portions will be reserved again.";
+            message += "\n\nCopies already sent to Windows stay there.";
+            if (!await DisplayAlertAsync("Undo logging?", message, "Undo", "Cancel") || day != undo.Day
+                || Navigation.NavigationStack.LastOrDefault() != this)
+                return;
+            bool restored = await Task.Run(() => diary.TryUndoMealLog(undo));
+            await RefreshSelectedDayAsync();
+            if (!restored)
+                await DisplayAlertAsync("Plan changed", "This log can no longer be undone.", "OK");
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException or InvalidOperationException)
+        {
+            await RefreshSelectedDayAsync();
+            await DisplayAlertAsync("Couldn’t undo logging", "Review your diary and plan before trying again.", "OK");
         }
         finally { opening = false; }
     }
@@ -280,18 +328,11 @@ public partial class DiaryPage : ContentPage
         finally { opening = false; }
     }
 
-    private async void SummaryRequested(object? sender, EventArgs e)
-    {
-        if (opening || displayedDay != day)
-            return;
-        var choice = await DisplayActionSheetAsync("Dashboard summary", "Cancel", null, "Macros", "Nutrients", "Customize nutrients");
-        if (Navigation.NavigationStack.LastOrDefault() == this)
-            Progress.SelectSummary(choice);
-    }
-
     private void NutritionModeChanged(object? sender, bool nutrients)
     {
         showNutrients = nutrients;
+        if (display.RememberNutrition)
+            SaveDisplay(display with { ShowNutrients = nutrients });
         if (Meals.ItemsSource is DiaryMealGroup[] groups)
         {
             foreach (var group in groups)
@@ -308,11 +349,13 @@ public partial class DiaryPage : ContentPage
         else
             expandedMeals.Add(group.Name);
         group.SetExpanded(!group.IsExpanded);
+        RememberExpansion();
     }
 
     private void MedicationToggleClicked(object? sender, EventArgs e)
     {
         medicationsExpanded = !medicationsExpanded;
+        RememberExpansion();
         ShowMedications();
     }
 
@@ -472,6 +515,7 @@ public partial class DiaryPage : ContentPage
     private async void MedicationTrackerClicked(object? sender, EventArgs e)
     {
         medicationsExpanded = true;
+        RememberExpansion();
         ShowMedications();
         await OpenDiaryPageAsync(() => new MedicationTrackerPage(diary, day));
     }
@@ -509,30 +553,20 @@ public partial class DiaryPage : ContentPage
         {
             var choice = await DisplayActionSheetAsync("Settings", "Close", null, "Themes", "Import Android backup",
                 "Export Android backup", "Restore Windows backup", "Export diary to Windows", "Encrypted diary transfer", "Saved Meals", "Meal planner", "Pantry", "Copy day",
-                "Intermittent fasting", "Diary streak", "Turn on notifications", "Activities", "USDA search");
+                "Intermittent fasting", "Diary streak", "Notifications", "Dashboard", "Activities", "USDA search");
             if (choice == "Diary streak")
             {
                 await ShowStreakAsync(showSummary: false);
                 return;
             }
-            if (choice == "Turn on notifications")
-            {
-                if (await HealthReminders.RequestAppAccessAsync())
-                {
-                    await Task.WhenAll(HealthReminders.RefreshAsync(), FastingReminders.RefreshAsync());
-                    await DisplayAlertAsync("Notifications", "CalorieContext notifications are on.", "OK");
-                }
-                else if (await DisplayAlertAsync("Notifications", "Turn on CalorieContext notifications in Android Settings.",
-                             "Open settings", "Cancel"))
-                {
-                    AppInfo.Current.ShowSettingsUI();
-                }
-                return;
-            }
+            await displayWrite;
+            if (choice is "Import Android backup" or "Dashboard") displayReset = true;
 
             ContentPage? page = choice switch
             {
                 "Themes" when Application.Current is App app => new ThemesPage(app),
+                "Dashboard" => new DashboardSettingsPage(diary, display),
+                "Notifications" => new NotificationSettingsPage(),
                 "Activities" => new ActivityPage(diary, day),
                 "Restore Windows backup" => new BackupImportPage(diary, mainNavigation.SelectDay),
                 "Export diary to Windows" => new DiaryTransferPage(diary, day),
@@ -597,6 +631,7 @@ public partial class DiaryPage : ContentPage
         if (sender is Button { CommandParameter: string meal })
         {
             expandedMeals.Add(meal);
+            RememberExpansion();
             await OpenFoodSearchAsync(meal);
         }
     }
@@ -616,20 +651,13 @@ public partial class DiaryPage : ContentPage
         }
     }
 
-    private async void EditTapped(object? sender, TappedEventArgs e)
+    private async void EditTapped(object? sender, EventArgs e)
     {
-        if (opening || sender is not BindableObject { BindingContext: DiaryEntry entry })
+        if (opening || sender is not BindableObject { BindingContext: DiaryEntry entry } || entry.Day != day)
             return;
 
         opening = true;
-        try
-        {
-            CatalogFood? food = null;
-            if (entry.FoodId is int id)
-                food = await catalog.GetAsync(id);
-            if (ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
-                await Navigation.PushAsync(new EntryPage(diary, entry.Day, food, entry));
-        }
+        try { await EditLoggedFoodAsync(entry); }
         catch (IOException)
         {
             await DisplayAlertAsync("Food catalog unavailable", "Reopen CalorieContext and try again.", "OK");

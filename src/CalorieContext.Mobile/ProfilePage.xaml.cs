@@ -13,25 +13,31 @@ public partial class ProfilePage : ContentPage
         InitializeComponent();
     }
 
-    protected override void OnAppearing()
+    private int generation;
+
+    protected override void OnDisappearing()
+    {
+        generation++;
+        base.OnDisappearing();
+    }
+
+    protected override async void OnAppearing()
     {
         base.OnAppearing();
+        int request = ++generation;
         try
         {
-            Summary.Show(diary.ReadProfileSettings());
-            var body = diary.ReadBodyProfile();
-            CurrentWeight.Text = body.Current?.Format(body.Unit) ?? "—";
-            WeightDate.IsVisible = body.Current is not null;
-            WeightDate.Text = body.Current?.Day.ToString("d");
-            TargetWeight.Text = body.TargetText ?? "—";
-            HeightValue.Text = body.Settings.HeightText ?? "—";
-            Bmi.Text = body.Bmi?.ToString("0.0") ?? "—";
-            SexValue.Text = body.Settings.Sex?.ToString() ?? "—";
+            var (settings, body) = await Task.Run(diary.ReadProfile);
+            if (request != generation) return;
+            Summary.Show(settings);
+            BodySummary.Show(body);
+            PersonalSummary.Show(settings, body);
             ProfileCards.IsVisible = true;
             ProfileError.IsVisible = false;
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
+            if (request != generation) return;
             ProfileCards.IsVisible = false;
             ProfileError.IsVisible = true;
         }
@@ -40,8 +46,14 @@ public partial class ProfilePage : ContentPage
     private async void SetUpProfileClicked(object? sender, EventArgs e) =>
         await OpenEditorAsync(() => new ProfileSetupPage(diary, diary.ReadProfileSettings()));
 
+    private async void HistoryClicked(object? sender, EventArgs e) =>
+        await OpenEditorAsync(() => new TargetHistoryPage(diary));
+
+    private async void ChooseTargetsClicked(object? sender, EventArgs e) =>
+        await OpenEditorAsync(() => new ProfileSetupPage(diary, diary.ReadProfileSettings(), targetsOnly: true));
+
     private async void EditTargetsClicked(object? sender, EventArgs e) =>
-        await OpenEditorAsync(() => new DailyTargetsPage(diary, diary.ReadTargets()));
+        await OpenEditorAsync(() => new DailyTargetsPage(diary, diary.ReadProfileSettings()));
 
     private async void EditHealthAdvisorClicked(object? sender, EventArgs e) =>
         await OpenEditorAsync(() => new HealthAdvisorPage(diary, diary.ReadHealthAdvisorSettings()));

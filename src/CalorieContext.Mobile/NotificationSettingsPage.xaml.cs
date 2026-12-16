@@ -1,0 +1,135 @@
+using Microsoft.Data.Sqlite;
+
+namespace CalorieContext.Mobile;
+
+public partial class NotificationSettingsPage : ContentPage
+{
+    private bool updating = true;
+
+    public NotificationSettingsPage() => InitializeComponent();
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (Window is { } window) window.Resumed += Resumed;
+        LoadSwitches();
+    }
+
+    protected override void OnDisappearing()
+    {
+        if (Window is { } window) window.Resumed -= Resumed;
+        base.OnDisappearing();
+    }
+
+    private void Resumed(object? sender, EventArgs e)
+    {
+        if (!updating) LoadSwitches();
+    }
+
+    private void LoadSwitches()
+    {
+        updating = true;
+        bool allowed = ReminderPreferences.SystemAllowed;
+        Master.IsToggled = allowed && ReminderPreferences.Enabled;
+        Health.IsToggled = ReminderPreferences.Health;
+        Starts.IsToggled = ReminderPreferences.Start;
+        Ends.IsToggled = ReminderPreferences.End;
+        Advance.IsToggled = ReminderPreferences.Advance;
+        Pantry.IsToggled = PantryReminders.Enabled;
+        Categories.IsEnabled = PantryOptions.IsVisible = Master.IsToggled;
+        Categories.Opacity = Master.IsToggled ? 1 : .55;
+        bool blocked = Master.IsToggled && ((Health.IsToggled && !HealthReminders.Allowed)
+            || ((Starts.IsToggled || Advance.IsToggled || Ends.IsToggled) && !FastingReminders.Allowed)
+            || (Pantry.IsToggled && !PantryReminders.Allowed));
+        Status.Text = !allowed ? "Android notifications are off. Allow them on this device to receive reminders."
+            : !Master.IsToggled ? "Reminders paused · choices saved"
+            : blocked ? "Some reminders are blocked in Android notification settings."
+            : "Android notifications allowed";
+        SystemSettings.IsVisible = !allowed || blocked;
+        TimingPanel.IsVisible = OperatingSystem.IsAndroidVersionAtLeast(31) && Master.IsToggled &&
+            (Starts.IsToggled || Advance.IsToggled || Ends.IsToggled) && FastingReminders.Allowed;
+        if (OperatingSystem.IsAndroidVersionAtLeast(31) && TimingPanel.IsVisible &&
+            Android.App.Application.Context.GetSystemService(Android.Content.Context.AlarmService) is Android.App.AlarmManager alarms)
+            TimingStatus.Text = alarms.CanScheduleExactAlarms()
+                ? "Precise alarms are allowed for fasting reminders."
+                : "Android may delay reminders. For more precise timing, allow alarms and reminders for CalorieContext.";
+        updating = false;
+    }
+
+    private async void Changed(object? sender, ToggledEventArgs e)
+    {
+        if (updating) return;
+        updating = true;
+        Content.IsEnabled = false;
+        try
+        {
+            if (sender == Master)
+            {
+                if (e.Value && !await HealthReminders.RequestAppAccessAsync()) return;
+                ReminderPreferences.Enabled = e.Value;
+                await ReminderPreferences.RefreshAllAsync();
+            }
+            else if (sender == Pantry)
+                await PantryReminders.SetAsync(e.Value, PantryReminders.Current);
+            else if (sender == Health)
+            {
+                ReminderPreferences.Health = e.Value;
+                await HealthReminders.RefreshAsync();
+            }
+            else
+            {
+                if (sender == Starts) ReminderPreferences.Start = e.Value;
+                else if (sender == Advance) ReminderPreferences.Advance = e.Value;
+                else if (sender == Ends)
+                {
+                    ReminderPreferences.Advance = Advance.IsToggled;
+                    ReminderPreferences.End = e.Value;
+                }
+                await FastingReminders.RefreshAsync();
+            }
+        }
+        catch (Exception error) when (error is PermissionException or Java.Lang.SecurityException or SqliteException or InvalidDataException)
+        {
+            await DisplayAlertAsync("Notifications", "Check Android notification access and try again.", "OK");
+        }
+        finally
+        {
+            Content.IsEnabled = true;
+            LoadSwitches();
+        }
+    }
+
+    private async void TimingClicked(object? sender, EventArgs e)
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(31) || Platform.CurrentActivity is not { } activity) return;
+        try
+        {
+            using var address = Android.Net.Uri.Parse($"package:{activity.PackageName}");
+            using var intent = new Android.Content.Intent(Android.Provider.Settings.ActionRequestScheduleExactAlarm, address);
+            activity.StartActivity(intent);
+        }
+        catch (Exception error) when (error is Android.Content.ActivityNotFoundException or Java.Lang.SecurityException)
+        {
+            await DisplayAlertAsync("Alarms & reminders",
+                "Open Android Settings and look for Alarms & reminders under Special app access. Without access, alerts may arrive late.", "OK");
+        }
+    }
+
+    private void SystemClicked(object? sender, EventArgs e)
+    {
+        if (OperatingSystem.IsAndroidVersionAtLeast(26) && Platform.CurrentActivity is { } activity)
+        {
+            using var intent = new Android.Content.Intent(Android.Provider.Settings.ActionAppNotificationSettings);
+            intent.PutExtra(Android.Provider.Settings.ExtraAppPackage, activity.PackageName);
+            if (intent.ResolveActivity(activity.PackageManager!) is not null)
+            {
+                activity.StartActivity(intent);
+                return;
+            }
+        }
+        AppInfo.Current.ShowSettingsUI();
+    }
+
+    private async void PantryClicked(object? sender, EventArgs e) =>
+        await Navigation.PushAsync(new PantryReminderPage());
+}

@@ -6,7 +6,13 @@ using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
-internal readonly record struct ProfileSettings(DiaryTargets Targets, HealthAdvisorSettings Advisor);
+internal readonly record struct ProfileSettings(DiaryTargets Targets, HealthAdvisorSettings Advisor,
+    PersonalGoals Goals = default, int? WaterGoal = null, MacroSplit? Split = null, WaterUnit Unit = default,
+    TargetAdjustmentMode? Adjustment = null)
+{
+    internal TargetAdjustmentMode Mode => Adjustment ??
+        (Goals.UseEstimates ? TargetAdjustmentMode.Ask : TargetAdjustmentMode.Fixed);
+}
 
 internal sealed partial class DiaryStore(string databasePath)
 {
@@ -38,7 +44,8 @@ internal sealed partial class DiaryStore(string databasePath)
     private const long PantryCookSchemaVersion = 32;
     private const long LeftoverSchemaVersion = 33;
     private const long LeftoverPlanSchemaVersion = 34;
-    private const long SchemaVersion = LeftoverPlanSchemaVersion;
+    private const long MealUndoSchemaVersion = 35;
+    private const long SchemaVersion = MealUndoSchemaVersion;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
@@ -75,7 +82,7 @@ internal sealed partial class DiaryStore(string databasePath)
     {
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: true);
-        return (ReadDay(db, day, transaction), DiaryTargets.Read(db, transaction));
+        return (ReadDay(db, day, transaction), PlanFor(db, transaction, day).Targets);
     }
 
     internal DiaryWeek ReadWeek(DateOnly end)
@@ -85,11 +92,16 @@ internal sealed partial class DiaryStore(string databasePath)
         return ReadWeek(db, transaction, end);
     }
 
-    internal (DiaryWeek Week, BodyProfileStatus Body) ReadWeekWithBodyProfile(DateOnly end)
+    internal (DiaryWeek Week, BodyProfileStatus Body, WeightMilestones? Milestones) ReadWeekWithBodyProfile(DateOnly end)
     {
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: true);
-        return (ReadWeek(db, transaction, end), ReadBodyProfile(db, transaction));
+        var body = ReadBodyProfile(db, transaction);
+        var today = PlanDay();
+        var first = DateOnly.FromDayNumber(Math.Max(0, today.DayNumber - 27));
+        var milestones = body.Settings.TargetKg.HasValue
+            ? WeightMilestones.Describe(body, ReadWeights(db, transaction, first, today), today) : null;
+        return (ReadWeek(db, transaction, end), body, milestones);
     }
 
     internal WeeklyReport ReadWeeklyReport(DateOnly end)
@@ -114,8 +126,9 @@ internal sealed partial class DiaryStore(string databasePath)
         IReadOnlyList<DiaryEntry> entries)
     {
         var first = DiaryWeek.FirstDay(end);
-        return DiaryWeek.Create(end, entries, DiaryTargets.Read(db, transaction),
-            ReadWeekCheckIns(db, transaction, first, end), ReadWeekWater(db, transaction, first, end));
+        return DiaryWeek.Create(end, entries, default,
+            ReadWeekCheckIns(db, transaction, first, end), ReadWeekWater(db, transaction, first, end),
+            PlansFor(db, transaction, first, end), ReadWaterUnit(db, transaction));
     }
 
     private static IReadOnlyList<DiaryEntry> ReadDiaryRange(SqliteConnection db, SqliteTransaction transaction,
@@ -248,7 +261,9 @@ internal sealed partial class DiaryStore(string databasePath)
 
         using var db = Open();
         using var transaction = db.BeginTransaction();
+        var before = CurrentPlan(db, transaction);
         edited.Save(transaction, beforeEdit: original);
+        RecordPlan(db, transaction, before, TargetChange.Manual, absolute: true);
         transaction.Commit();
     }
 
@@ -263,20 +278,74 @@ internal sealed partial class DiaryStore(string databasePath)
     {
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: true);
-        return new ProfileSettings(DiaryTargets.Read(db, transaction), ReadHealthAdvisorSettings(db, transaction));
+        return ReadProfileSettings(db, transaction);
     }
 
-    internal void SaveProfileSettings(ProfileSettings original, ProfileSettings edited)
+    internal (ProfileSettings Settings, BodyProfileStatus Body) ReadProfile()
     {
-        if (edited == original)
-            return;
+        using var db = Open();
+        using var transaction = db.BeginTransaction(deferred: true);
+        return (ReadProfileSettings(db, transaction), ReadBodyProfile(db, transaction));
+    }
+
+    private static ProfileSettings ReadProfileSettings(SqliteConnection db, SqliteTransaction transaction)
+    {
+        return new ProfileSettings(DiaryTargets.Read(db, transaction), ReadHealthAdvisorSettings(db, transaction),
+            ReadPersonalGoals(db, transaction), ReadWaterGoal(db, transaction), ReadSplit(db, transaction), ReadWaterUnit(db, transaction),
+            ReadAdjustment(db, transaction));
+    }
+
+    internal TargetProposal? SaveProfileSettings(ProfileSettings original, ProfileSettings edited, BodyProfileEdit? body = null,
+        BodyProfileStatus? estimateBasis = null, TargetChange? explicitChange = null)
+    {
+        if (edited == original && body is not { Changed: true })
+            return null;
 
         using var db = Open();
         using var transaction = db.BeginTransaction();
+        if (estimateBasis is not null && (ReadBodyProfile(db, transaction) != estimateBasis ||
+            ReadProfileSettings(db, transaction) != original))
+            throw new InvalidOperationException("Your profile or check-ins changed. Reopen setup to review the estimate.");
+        var before = CurrentPlan(db, transaction);
+        if (edited.Split != original.Split || edited.Targets != original.Targets)
+        {
+            if (before.Split != original.Split || ((edited.Split ?? original.Split) != null && before.Targets != original.Targets))
+                throw new InvalidOperationException("Targets changed. Reopen Profile to review them.");
+            if (edited.Split is MacroSplit ratio && ratio.Calculate(edited.Targets.Calories) != edited.Targets)
+                throw new InvalidOperationException("Review the percentages and daily calories.");
+            if (edited.Split != original.Split)
+                WriteNumberSetting(db, transaction, SplitKey, edited.Split?.Code);
+        }
+        if (original.Unit != edited.Unit)
+        {
+            if (!Enum.IsDefined(edited.Unit)) throw new ArgumentOutOfRangeException(nameof(edited));
+            if (ReadWaterUnit(db, transaction) != original.Unit)
+                throw new InvalidOperationException("The water unit changed. Reopen setup to review it.");
+            WriteNumberSetting(db, transaction, WaterUnitKey, (int)edited.Unit);
+        }
+        if (original.Adjustment != edited.Adjustment)
+        {
+            if (edited.Adjustment is { } mode && !Enum.IsDefined(mode))
+                throw new ArgumentOutOfRangeException(nameof(edited));
+            if (ReadAdjustment(db, transaction) != original.Adjustment)
+                throw new InvalidOperationException("Your target update preference changed. Reopen Profile to review it.");
+            WriteNumberSetting(db, transaction, AdjustmentKey, (int?)edited.Adjustment);
+        }
+        WriteGoalEdits(db, transaction, original, edited);
         if (edited.Targets != original.Targets)
             edited.Targets.Save(transaction, beforeEdit: original.Targets);
+        if (body is { Changed: true })
+            WriteBodyProfile(db, transaction, body);
         SaveAdvisorEdits(db, transaction, original.Advisor, edited.Advisor);
+        TargetProposal? review = null;
+        bool inputsChanged = TargetAdjustments.InputsChanged(original.Goals, edited.Goals, body);
+        if (inputsChanged && explicitChange is null && original.Targets == edited.Targets &&
+            original.Split == edited.Split && original.Goals.Method == edited.Goals.Method)
+            review = AdjustPlan(db, transaction, before, fromWeight: false);
+        else
+            RecordPlan(db, transaction, before, explicitChange ?? (inputsChanged ? TargetChange.Profile : TargetChange.Manual));
         transaction.Commit();
+        return review;
     }
 
     internal void SaveHealthAdvisorEdits(HealthAdvisorSettings original, HealthAdvisorSettings edited)
@@ -664,6 +733,7 @@ internal sealed partial class DiaryStore(string databasePath)
         }
         var activities = importActivities && activityChoices is not null
             ? ActivityDiaryStorage.Apply(transaction, ActivityTable, activityPlan, activityChoices) : default;
+        var previousPlan = CurrentPlan(db, transaction);
         var targets = importDailyTargets && targetChoices is not null
             ? DiaryTargetStorage.Apply(transaction, targetPlan, targetChoices) : default;
         var customFoods = importCustomFoods && customFoodChoices is not null
@@ -718,6 +788,7 @@ internal sealed partial class DiaryStore(string databasePath)
         bool appliedTargets = useTargets && backup.TransferTargets is null && backup.Targets.WouldChange(DiaryTargets.Read(db, transaction));
         if (appliedTargets)
             backup.Targets.Save(transaction);
+        RecordPlan(db, transaction, previousPlan, TargetChange.Imported, absolute: true);
         transaction.Commit();
         return new ImportResult(added, alreadyPresent, appliedTargets, latestDay)
         {
@@ -969,6 +1040,8 @@ internal sealed partial class DiaryStore(string databasePath)
             CreateLeftoverTable(command);
         if (version < LeftoverPlanSchemaVersion)
             UpgradeLeftoverPlans(command);
+        if (version < MealUndoSchemaVersion)
+            CreateMealUndo(command);
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();
@@ -1034,5 +1107,10 @@ internal sealed partial class DiaryStore(string databasePath)
 [JsonSerializable(typeof(NutritionDetails))]
 [JsonSerializable(typeof(AdvisorCareSettings))]
 [JsonSerializable(typeof(BodyProfile))]
+[JsonSerializable(typeof(DayPlan))]
+[JsonSerializable(typeof(TargetNotice))]
+[JsonSerializable(typeof(RecipeReference))]
+[JsonSerializable(typeof(PersonalGoals))]
+[JsonSerializable(typeof(DashboardSettings))]
 [JsonSerializable(typeof(AdditionalDiaryNutrients))]
 internal sealed partial class DiaryJsonContext : JsonSerializerContext;

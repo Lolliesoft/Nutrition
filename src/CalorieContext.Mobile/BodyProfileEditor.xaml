@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.BodyProfileEditor">
+    <ContentView.Resources>
+        <Style x:Key="Choice" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="MinimumWidthRequest" Value="0" />
+            <Setter Property="MinimumHeightRequest" Value="44" />
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style x:Key="Number" TargetType="Entry">
+            <Setter Property="MinimumHeightRequest" Value="48" />
+            <Setter Property="Keyboard" Value="Numeric" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}" />
+        </Style>
+        <Style x:Key="Section" TargetType="Label">
+            <Setter Property="FontSize" Value="19" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+    </ContentView.Resources>
+    <VerticalStackLayout x:Name="BodyFields" Spacing="10">
+        <Grid ColumnDefinitions="*,64,64" ColumnSpacing="4">
+            <Label Text="Weight" Style="{StaticResource Section}" />
+            <Button x:Name="Pounds" Grid.Column="1" Text="lb" AutomationId="BodyPounds" Style="{StaticResource Choice}" Clicked="WeightUnitClicked" />
+            <Button x:Name="Kilograms" Grid.Column="2" Text="kg" AutomationId="BodyKilograms" Style="{StaticResource Choice}" Clicked="WeightUnitClicked" />
+        </Grid>
+        <Grid x:Name="WeightFields" ColumnDefinitions="*,*" ColumnSpacing="12" Margin="0,0,0,6">
+            <VerticalStackLayout x:Name="InitialWeightFields" Spacing="3">
+                <Label Text="Starting weight" Style="{StaticResource Caption}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <Entry x:Name="InitialWeight" AutomationId="BodyInitialWeight" Style="{StaticResource Number}" />
+                    <Label x:Name="InitialUnit" Grid.Column="1" VerticalOptions="Center" Style="{StaticResource Caption}" />
+                </Grid>
+            </VerticalStackLayout>
+            <VerticalStackLayout x:Name="CurrentWeightFields" Spacing="3" IsVisible="False">
+                <Label Text="Latest check-in" Style="{StaticResource Caption}" />
+                <Label x:Name="CurrentWeight" AutomationId="BodyLatestWeight" FontAttributes="Bold" />
+                <Label x:Name="WeightDate" Style="{StaticResource Caption}" />
+            </VerticalStackLayout>
+            <VerticalStackLayout x:Name="TargetFields" Grid.Column="1" Spacing="3">
+                <Label Text="Target weight" Style="{StaticResource Caption}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <Entry x:Name="Target" AutomationId="BodyTargetWeight" Style="{StaticResource Number}" />
+                    <Label x:Name="TargetUnit" Grid.Column="1" VerticalOptions="Center" Style="{StaticResource Caption}" />
+                </Grid>
+            </VerticalStackLayout>
+        </Grid>
+        <Grid ColumnDefinitions="*,64,64" ColumnSpacing="4">
+            <Label Text="Height" Style="{StaticResource Section}" />
+            <Button x:Name="Imperial" Grid.Column="1" Text="ft/in" AutomationId="BodyFeetInches" Style="{StaticResource Choice}" Clicked="HeightUnitClicked" />
+            <Button x:Name="Metric" Grid.Column="2" Text="cm" AutomationId="BodyCentimeters" Style="{StaticResource Choice}" Clicked="HeightUnitClicked" />
+        </Grid>
+        <VerticalStackLayout x:Name="MetricHeight" Spacing="3" IsVisible="False">
+            <Label Text="Centimeters" Style="{StaticResource Caption}" />
+            <Entry x:Name="Centimeters" Style="{StaticResource Number}" AutomationId="BodyHeightCm"
+                   SemanticProperties.Description="Height in centimeters" />
+        </VerticalStackLayout>
+        <Grid x:Name="ImperialHeight" ColumnDefinitions="*,*" ColumnSpacing="12">
+            <VerticalStackLayout Spacing="3">
+                <Label Text="Feet" Style="{StaticResource Caption}" />
+                <Entry x:Name="Feet" Style="{StaticResource Number}" AutomationId="BodyHeightFeet" SemanticProperties.Description="Feet" />
+            </VerticalStackLayout>
+            <VerticalStackLayout Grid.Column="1" Spacing="3">
+                <Label Text="Inches" Style="{StaticResource Caption}" />
+                <Entry x:Name="Inches" Style="{StaticResource Number}" AutomationId="BodyHeightInches" SemanticProperties.Description="Inches" />
+            </VerticalStackLayout>
+        </Grid>
+        <VerticalStackLayout x:Name="SexFields" Spacing="8">
+            <Label Text="Sex" Style="{StaticResource Section}" />
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                <Button x:Name="Unset" Text="Not set" AutomationId="BodySexUnset" Style="{StaticResource Choice}" Clicked="SexClicked" />
+                <Button x:Name="Male" Grid.Column="1" Text="Male" AutomationId="BodySexMale" Style="{StaticResource Choice}" Clicked="SexClicked" />
+                <Button x:Name="Female" Grid.Column="2" Text="Female" AutomationId="BodySexFemale" Style="{StaticResource Choice}" Clicked="SexClicked" />
+            </Grid>
+        </VerticalStackLayout>
+    </VerticalStackLayout>
+</ContentView>

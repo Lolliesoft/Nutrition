@@ -125,7 +125,7 @@ public partial class MealPlanPage : ContentPage
     private async void TargetsClicked(object? sender, EventArgs e)
     {
         if (plan is { } current)
-            await OpenPageAsync(() => new DailyTargetsPage(diary, current.Targets));
+            await OpenPageAsync(() => new DailyTargetsPage(diary, diary.ReadProfileSettings()));
     }
 
     private async void IdeasClicked(object? sender, EventArgs e) =>

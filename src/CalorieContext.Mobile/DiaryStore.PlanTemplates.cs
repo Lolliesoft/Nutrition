@@ -197,12 +197,13 @@ internal sealed partial class DiaryStore
         var transaction = command.Transaction!;
         var week = MealPlanWeek.Containing(destination);
         var mapped = source.MapTo(destination, week);
-        var targets = DiaryTargets.Read(db, transaction);
+        var plans = PlansFor(db, transaction, week.First, week.Last);
+        var targets = plans(destination).Targets;
         var logged = ReadDiaryRange(db, transaction, week.First, week.Last);
         var draft = ReadDiaryRange(db, transaction, week.First, week.Last, EntryDestination.Draft);
         var current = logged.Concat(draft).ToLookup(item => item.Day);
         var days = mapped.GroupBy(food => food.Day).OrderBy(group => group.Key)
-            .Select(group => PlanCopyDay.Create(group.Key, group, current[group.Key], targets)).ToArray();
+            .Select(group => PlanCopyDay.Create(group.Key, group, current[group.Key], plans(group.Key).Targets)).ToArray();
 
         PlanShoppingUpdate? update = null;
         if (shopping)

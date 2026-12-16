@@ -7,19 +7,26 @@ public partial class DiaryProgressView : ContentView
     private bool showProjection;
     private DailyOverview? overview;
     internal event EventHandler? ProfileRequested;
+    internal event EventHandler? WaterRequested;
     internal event EventHandler? NutrientsRequested;
     internal event EventHandler<bool>? NutritionModeChanged;
+    internal event EventHandler<PlanReview?>? ReviewChanged;
+    internal bool Projected => showProjection;
 
     public DiaryProgressView()
     {
         InitializeComponent();
         RingCanvas.Drawable = ring;
+        SummaryWater.Requested += (_, e) => WaterRequested?.Invoke(this, e);
     }
 
-    internal void ShowDashboard(DailyOverview? summary)
+    internal void ShowDashboard(DailyOverview? summary, bool nutrients)
     {
         overview = summary;
+        showNutrients = nutrients;
         DayModes.IsVisible = true;
+        SummaryWater.IsVisible = summary?.Dashboard.ShowWaterByCalories == true;
+        SummaryWater.Show(summary?.Water);
         CalorieRing.WidthRequest = CalorieRing.HeightRequest = 86;
         RefreshMode();
     }
@@ -31,26 +38,19 @@ public partial class DiaryProgressView : ContentView
     {
         SetSelected(ConsumedButton, !showProjection);
         SetSelected(ProjectedButton, showProjection);
-        Show(showProjection ? overview?.Projection ?? overview?.Food : overview?.Food, showProjection);
+        var selected = showProjection ? overview?.Projection ?? overview?.Food : overview?.Food;
+        Show(selected, showProjection);
+        FocusSummary.Text = overview is null || selected is null ? null :
+            TargetComparison.FocusText(overview.Dashboard.Focus, selected, overview.Water, showProjection);
+        FocusStrip.IsVisible = FocusSummary.Text is not null;
         CaloriesRemaining.FontSize = 17;
         CaloriesTotal.FontSize = CaloriesTotal.Text.Length > 10 ? 21 : 27;
-        var planned = overview?.Food.Meals.SelectMany(m => m.Draft).ToArray();
-        PlanNote.IsVisible = planned is { Length: > 0 } || showProjection;
-        PlanNote.Text = planned is { Length: > 0 }
-            ? $"{(showProjection ? "Includes" : "+")} {DiaryMeal.PlanEnergy(planned)} planned"
+        var planned = overview?.PlannedEnergy;
+        PlanNote.IsVisible = planned is not null || showProjection;
+        PlanNote.Text = planned is not null
+            ? $"{(showProjection ? "Includes" : "+")} {planned} planned"
             : "No remaining plans";
-    }
-
-    internal event EventHandler? SummaryRequested;
-
-    private void ChooseSummaryClicked(object? sender, EventArgs e) => SummaryRequested?.Invoke(this, e);
-
-    internal void SelectSummary(string? choice)
-    {
-        if (choice == "Customize nutrients" || (choice == "Nutrients" && overview?.Food.ExtraNutrients.Count == 0))
-            CustomizeNutrientsClicked(this, EventArgs.Empty);
-        else if (choice is "Macros" or "Nutrients")
-            SetNutritionMode(choice == "Nutrients");
+        ReviewChanged?.Invoke(this, showProjection ? overview?.ProjectedReview : overview?.ConsumedReview);
     }
 
     internal void Show(DiaryDaySummary? day, bool projected = false)
@@ -95,7 +95,8 @@ public partial class DiaryProgressView : ContentView
         ShowMacro(ProteinTotal, ProteinNote, ProteinBar, ProteinFill, day?.Protein, projected ? PlanMetric.Protein : null);
         ShowMacro(CarbsTotal, CarbsNote, CarbsBar, CarbsFill, day?.Carbs, projected ? PlanMetric.Carbs : null);
         ShowMacro(FatTotal, FatNote, FatBar, FatFill, day?.Fat, projected ? PlanMetric.Fat : null);
-        NutritionTabs.IsVisible = !DayModes.IsVisible && day is not null && NutrientsRequested is not null;
+        NutritionTabs.IsVisible = day is not null && NutrientsRequested is not null;
+        SummaryDivider.IsVisible = !NutritionTabs.IsVisible;
         AdditionalTotals.Totals = day?.ExtraNutrients;
         EmptyNutrients.IsVisible = day?.ExtraNutrients.Count == 0;
         UpdateNutritionMode();
@@ -103,7 +104,13 @@ public partial class DiaryProgressView : ContentView
 
     private void SetTargetClicked(object? sender, EventArgs e) => ProfileRequested?.Invoke(this, e);
     private void MacrosClicked(object? sender, EventArgs e) => SetNutritionMode(false);
-    private void NutrientsClicked(object? sender, EventArgs e) => SetNutritionMode(true);
+    private void NutrientsClicked(object? sender, EventArgs e)
+    {
+        if (overview?.Food.ExtraNutrients.Count == 0)
+            CustomizeNutrientsClicked(sender, e);
+        else
+            SetNutritionMode(true);
+    }
 
     private void CustomizeNutrientsClicked(object? sender, EventArgs e)
     {
@@ -131,8 +138,15 @@ public partial class DiaryProgressView : ContentView
 
         Macros.IsVisible = !showNutrients;
         NutrientOptions.IsVisible = showNutrients;
-        SetSelected(MacrosButton, !showNutrients);
-        SetSelected(NutrientsButton, showNutrients);
+        Grid.SetColumn(ActiveTab, showNutrients ? 1 : 0);
+        StyleTab(MacrosButton, !showNutrients);
+        StyleTab(NutrientsButton, showNutrients);
+    }
+
+    private static void StyleTab(Button button, bool selected)
+    {
+        button.FontAttributes = selected ? FontAttributes.Bold : FontAttributes.None;
+        SemanticProperties.SetDescription(button, selected ? $"{button.Text}, selected" : button.Text);
     }
 
     private static void SetSelected(Button button, bool selected)

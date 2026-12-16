@@ -119,7 +119,7 @@ public partial class MealPlanWeekPage : ContentPage
     private async void TargetsClicked(object? sender, EventArgs e)
     {
         if (days.Count > 0)
-            await OpenPageAsync(() => new DailyTargetsPage(diary, days[0].Plan.Targets));
+            await OpenPageAsync(() => new DailyTargetsPage(diary, diary.ReadProfileSettings()));
     }
 
     private MealPlanWeekRow CreateRow(MealPlanWeekDay day)

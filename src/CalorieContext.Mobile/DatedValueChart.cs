@@ -9,6 +9,10 @@ internal sealed class DatedValueChart(bool connect = false) : IDrawable
     private IReadOnlyList<DatedReading> readings = [];
     private IReadOnlyList<DateOnly> markerDates = [];
     private RectF plot;
+    internal WeightComparison? Selection { get; set; }
+
+    internal int NearestReading(double x) => plot.Width <= 0 ? -1 :
+        WeightComparison.Nearest(readings, first.DayNumber + (x - plot.Left) / plot.Width * (last.DayNumber - first.DayNumber));
 
     internal void Show(DateOnly from, DateOnly through, IReadOnlyList<DatedReading> values, IReadOnlyList<DateOnly>? markers = null)
     {
@@ -16,6 +20,7 @@ internal sealed class DatedValueChart(bool connect = false) : IDrawable
         last = through;
         readings = values;
         markerDates = markers ?? [];
+        Selection = null;
         plot = default;
     }
 
@@ -59,13 +64,26 @@ internal sealed class DatedValueChart(bool connect = false) : IDrawable
         float labelWidth = Math.Min(bounds.Width * 0.36f, 6 + labels.Max(label =>
             canvas.GetStringSize(label, Microsoft.Maui.Graphics.Font.Default, 11).Width));
         float left = bounds.Left + labelWidth + 7;
-        float right = bounds.Right - 7;
-        float top = bounds.Top + 10;
+        float right = bounds.Right - (Selection.HasValue ? 12 : 7);
+        float top = bounds.Top + (Selection.HasValue ? 12 : 10);
         float bottom = bounds.Bottom - 27;
         float plotHeight = bottom - top;
         plot = new RectF(left, top, right - left, plotHeight);
 
         canvas.Antialias = true;
+        if (Selection is { } range)
+        {
+            float start = PositionForDate(range.From.Day), end = PositionForDate(range.To.Day);
+            canvas.SaveState();
+            canvas.FillColor = accent.WithAlpha(0.08f);
+            canvas.FillRectangle(start, top, end - start, plotHeight);
+            canvas.StrokeColor = accent.WithAlpha(0.65f);
+            canvas.StrokeSize = 1;
+            canvas.StrokeDashPattern = [3, 3];
+            canvas.DrawLine(start, top, start, bottom + 4);
+            if (!range.Single) canvas.DrawLine(end, top, end, bottom + 4);
+            canvas.RestoreState();
+        }
         canvas.StrokeColor = guide;
         canvas.StrokeSize = 1;
         canvas.FontColor = ink;
@@ -108,7 +126,14 @@ internal sealed class DatedValueChart(bool connect = false) : IDrawable
             float y = bottom - (float)fraction * plotHeight;
             if (connect && previous is PointF point)
                 canvas.DrawLine(point.X, point.Y, x, y);
-            canvas.FillCircle(x, y, 3.75f);
+            if (Selection is { } selected && (reading.Day == selected.From.Day || reading.Day == selected.To.Day))
+            {
+                canvas.FillColor = accent.WithAlpha(.2f);
+                canvas.FillCircle(x, y, 11);
+                canvas.FillColor = accent;
+                canvas.FillCircle(x, y, 5.5f);
+            }
+            else canvas.FillCircle(x, y, 3.75f);
             previous = new PointF(x, y);
         }
 

@@ -11,6 +11,17 @@
     <Compile Include="../../src/CalorieContext.Mobile/AdvisorCareSettings.cs" Link="Mobile/AdvisorCareSettings.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/CheckIn.cs" Link="Mobile/CheckIn.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/BodyProfile.cs" Link="Mobile/BodyProfile.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/NutrientSources.cs" Link="Mobile/NutrientSources.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/TargetInsights.cs" Link="Mobile/TargetInsights.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/TargetAdjustments.cs" Link="Mobile/TargetAdjustments.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/PlanPreferences.cs" Link="Mobile/PlanPreferences.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.TargetHistory.cs" Link="Mobile/DiaryStore.TargetHistory.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/PersonalGoals.cs" Link="Mobile/PersonalGoals.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.PersonalGoals.cs" Link="Mobile/DiaryStore.PersonalGoals.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/WeightComparison.cs" Link="Mobile/WeightComparison.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/WeightMilestones.cs" Link="Mobile/WeightMilestones.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DashboardSettings.cs" Link="Mobile/DashboardSettings.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Dashboard.cs" Link="Mobile/DiaryStore.Dashboard.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.BodyProfile.cs" Link="Mobile/DiaryStore.BodyProfile.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DailyOverview.cs" Link="Mobile/DailyOverview.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DatedReading.cs" Link="Mobile/DatedReading.cs" />
@@ -42,6 +53,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/HealthLabTrends.cs" Link="Mobile/HealthLabTrends.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Journal.cs" Link="Mobile/DiaryStore.Journal.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.MealPlans.cs" Link="Mobile/DiaryStore.MealPlans.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.MealUndo.cs" Link="Mobile/DiaryStore.MealUndo.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/PlanNutrition.cs" Link="Mobile/PlanNutrition.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/ReusablePlan.cs" Link="Mobile/ReusablePlan.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.PlanTemplates.cs" Link="Mobile/DiaryStore.PlanTemplates.cs" />
@@ -76,6 +88,8 @@
     <Compile Include="../../src/CalorieContext.Mobile/UsdaBrandedClient.cs" Link="Mobile/UsdaBrandedClient.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/PackageLabelReview.cs" Link="Mobile/PackageLabelReview.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/Recipe.cs" Link="Mobile/Recipe.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/ImportedRecipe.cs" Link="Mobile/ImportedRecipe.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/RecipeLinkClient.cs" Link="Mobile/RecipeLinkClient.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/WindowsBackupReader.cs" Link="Mobile/WindowsBackupReader.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Models.cs" Link="Models.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryLayout.cs" Link="DiaryLayout.cs" />

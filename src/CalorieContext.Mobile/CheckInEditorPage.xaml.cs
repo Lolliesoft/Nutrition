@@ -115,18 +115,18 @@ public partial class CheckInEditorPage : ContentPage
             ShowError($"Enter a duration greater than zero and up to {ActivityCheckIn.MaxMinutes:N0} minutes.");
             return;
         }
-        await PersistAsync(() => diary.SaveActivity(new ActivityCheckIn(activity?.Id ?? 0, day, name, minutes)));
+        await PersistAsync(() => { diary.SaveActivity(new ActivityCheckIn(activity?.Id ?? 0, day, name, minutes)); return null; });
     }
 
     private async void RemoveClicked(object? sender, EventArgs e)
     {
         if (weight is not null)
-            await PersistAsync(() => diary.DeleteWeight(day), removing: true);
+            await PersistAsync(() => { diary.DeleteWeight(day); return null; }, removing: true);
         else if (activity is { } original)
-            await PersistAsync(() => diary.DeleteActivity(original), removing: true);
+            await PersistAsync(() => { diary.DeleteActivity(original); return null; }, removing: true);
     }
 
-    private async Task PersistAsync(Action change, bool removing = false)
+    private async Task PersistAsync(Func<TargetProposal?> change, bool removing = false)
     {
         if (working)
             return;
@@ -137,7 +137,8 @@ public partial class CheckInEditorPage : ContentPage
         {
             if (removing && !await DisplayAlertAsync($"Remove this {Subject}?", DateCaption.Text, "Remove", "Cancel"))
                 return;
-            await Task.Run(change);
+            var review = await Task.Run(change);
+            await DailyTargetsPage.OfferAsync(this, diary, review);
             if (IsTopPage)
                 await Navigation.PopAsync();
         }
@@ -156,6 +157,8 @@ public partial class CheckInEditorPage : ContentPage
             SaveButton.IsEnabled = RemoveButton.IsEnabled = true;
         }
     }
+
+
 
     private void ShowError(string message)
     {

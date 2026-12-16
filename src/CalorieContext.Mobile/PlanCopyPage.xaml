@@ -7,8 +7,15 @@
         <ScrollView x:Name="PreviewScroll">
             <VerticalStackLayout Padding="16,14" Spacing="10">
                 <Label x:Name="Heading" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
-                <Button x:Name="Destination" AutomationId="CopyDestination" Clicked="DateClicked" LineBreakMode="WordWrap"
-                        Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" />
+                <Grid ColumnDefinitions="44,*,44" ColumnSpacing="5">
+                    <Button x:Name="Earlier" Style="{StaticResource DateStep}" Text="‹"
+                            AutomationId="CopyEarlier" Clicked="StepClicked" />
+                    <Button Grid.Column="1" x:Name="Destination" AutomationId="CopyDestination" Clicked="DateClicked"
+                            LineBreakMode="WordWrap" FontSize="14" Padding="2,0" Style="{StaticResource SecondaryButton}"
+                            BackgroundColor="{DynamicResource AccentSurface}" />
+                    <Button Grid.Column="2" x:Name="Later" Style="{StaticResource DateStep}" Text="›"
+                            AutomationId="CopyLater" Clicked="StepClicked" />
+                </Grid>
                 <Border StrokeShape="RoundRectangle 16" Stroke="{DynamicResource CardStroke}"
                         BackgroundColor="{DynamicResource CardSurface}" Padding="8,4,12,10">
                     <VerticalStackLayout>

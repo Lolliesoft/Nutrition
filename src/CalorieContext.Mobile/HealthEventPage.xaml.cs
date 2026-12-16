@@ -96,7 +96,7 @@ public partial class HealthEventPage : ContentPage
             bool notifications = scheduled.ReminderMinutes is null || await HealthReminders.RequestAccessAsync();
             await HealthReminders.RefreshAsync();
             if (!notifications)
-                await DisplayAlertAsync("Event saved", "Enable CalorieContext notifications in Android Settings to receive reminders.", "OK");
+                await DisplayAlertAsync("Event saved", HealthReminders.DisabledMessage, "OK");
             await Navigation.PopAsync();
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)

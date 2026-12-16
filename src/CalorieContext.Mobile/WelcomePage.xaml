@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.WelcomePage"
+             Title="Welcome" NavigationPage.HasNavigationBar="False" SafeAreaEdges="All"
+             BackgroundColor="{DynamicResource ToolbarBackground}">
+    <ScrollView BackgroundColor="{DynamicResource PageSurface}">
+        <VerticalStackLayout Padding="22,26,22,20" Spacing="14" MaximumWidthRequest="520" VerticalOptions="Center">
+            <Border BackgroundColor="{DynamicResource ToolbarBackground}" StrokeThickness="0"
+                    StrokeShape="RoundRectangle 28" Padding="12,24">
+                <VerticalStackLayout Spacing="6">
+                    <Image Source="{DynamicResource ToolbarLogo}" WidthRequest="94" HeightRequest="94"
+                           Aspect="AspectFit" AutomationProperties.IsInAccessibleTree="False" />
+                    <Label Text="Welcome to" TextColor="{DynamicResource ToolbarText}" HorizontalTextAlignment="Center" />
+                    <Label Text="CalorieContext" TextColor="{DynamicResource ToolbarText}" FontSize="28"
+                           FontAttributes="Bold" HorizontalTextAlignment="Center" SemanticProperties.HeadingLevel="Level1"/>
+                </VerticalStackLayout>
+            </Border>
+            <Label Text="Your nutrition. Your health. Your goals." FontSize="21"
+                   HorizontalTextAlignment="Center" FontAttributes="Bold" Margin="0,6" />
+            <Label Text="Set up your diary, estimate daily targets or enter your own. Review everything before you save."
+                   HorizontalTextAlignment="Center" />
+            <Label Text="Your profile stays on this device unless you export it. No account needed."
+                   HorizontalTextAlignment="Center" Style="{StaticResource Caption}" Margin="0,0,0,8" />
+            <Button Text="Get started" AutomationId="WelcomeStart" Clicked="StartClicked" />
+            <Button Text="Restore a backup" AutomationId="WelcomeRestore" Clicked="RestoreClicked"
+                    Style="{StaticResource SecondaryButton}" />
+            <Button Text="Skip for now" AutomationId="WelcomeSkip" Clicked="SkipClicked"
+                    Style="{StaticResource SecondaryButton}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

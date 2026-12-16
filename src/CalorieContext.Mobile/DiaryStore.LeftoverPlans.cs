@@ -38,11 +38,8 @@ internal sealed partial class DiaryStore
             double reserved = 0;
             foreach (var draft in entries)
             {
-                double count = batch.PlannedServings(draft);
-                reserved += count;
-                if (string.IsNullOrWhiteSpace(draft.Meal) || draft.Name != batch.Name || draft.FoodId.HasValue
-                    || draft.Serving != "1 serving" || draft.Nutrition != batch.PerServing.Scale(count)
-                    || !double.IsFinite(reserved) || IngredientCheck.Difference(reserved, batch.Remaining) > 0)
+                reserved += CheckedServings(batch, draft);
+                if (!double.IsFinite(reserved) || IngredientCheck.Difference(reserved, batch.Remaining) > 0)
                     throw new InvalidDataException("A planned portion does not match its leftover batch.");
             }
             batches[i] = batch with
@@ -54,6 +51,15 @@ internal sealed partial class DiaryStore
         }
         if (plans.Count > 0)
             throw new InvalidDataException("A meal plan refers to a missing leftover batch.");
+    }
+
+    private static double CheckedServings(LeftoverBatch batch, DiaryEntry draft)
+    {
+        double count = batch.PlannedServings(draft);
+        if (string.IsNullOrWhiteSpace(draft.Meal) || draft.Name != batch.Name || draft.FoodId.HasValue
+            || draft.Serving != "1 serving" || draft.Nutrition != batch.PerServing.Scale(count))
+            throw new InvalidDataException("A planned portion does not match its leftover batch.");
+        return count;
     }
 
     internal LeftoverBatch? ReadLeftover(string id)
@@ -139,9 +145,9 @@ internal sealed partial class DiaryStore
     }
 
     // Check every linked batch before writing the diary. One batch may supply several meals on this day.
-    private static List<(string Id, double Remaining)> PlanDeductions(SqliteCommand command, IReadOnlyList<DiaryEntry> draft)
+    private static List<(LeftoverBatch Batch, double Remaining)> PlanDeductions(SqliteCommand command, IReadOnlyList<DiaryEntry> draft)
     {
-        var result = new List<(string, double)>();
+        var result = new List<(LeftoverBatch, double)>();
         foreach (var group in draft.Where(item => item.HasLeftover).GroupBy(item => item.LeftoverId!))
         {
             var batch = ReadLeftovers(command, group.Key).SingleOrDefault()
@@ -150,7 +156,7 @@ internal sealed partial class DiaryStore
             double remaining = IngredientCheck.Difference(batch.Remaining, used);
             if (remaining >= batch.Remaining || (remaining == 0 && batch.PlanCount > group.Count()))
                 throw new InvalidOperationException("Check the planned amounts for " + batch.Name + ".");
-            result.Add((batch.Id, remaining));
+            result.Add((batch, remaining));
         }
         return result;
     }

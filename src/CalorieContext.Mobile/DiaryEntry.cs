@@ -151,6 +151,7 @@ internal sealed record DiaryEntry(long Id, DateOnly Day, string Meal, string Nam
 
     internal static string? DescribeServing(string? serving, double? quantity) => (serving, quantity) switch
     {
+        ("1 serving", double count) => Recipe.DescribeServings(count),
         (string label, 1) => label,
         (string label, double amount) => $"{amount:0.##} × {label}",
         _ => null

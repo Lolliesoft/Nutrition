@@ -3,20 +3,134 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.ProfileSetupPage"
-             Title="Profile setup" NavigationPage.HasBackButton="False" HideSoftInputOnTapped="True">
-    <Grid RowDefinitions="*,Auto" RowSpacing="12" Padding="20,16,20,12">
+             Title="Profile setup" NavigationPage.HasBackButton="False" HideSoftInputOnTapped="True" SafeAreaEdges="Container">
+    <Grid SafeAreaEdges="SoftInput" RowDefinitions="*,Auto" RowSpacing="10" Padding="18,12,18,8">
         <ScrollView x:Name="SetupScroll">
             <VerticalStackLayout Spacing="16">
                 <VerticalStackLayout Spacing="8">
                     <Label x:Name="StepCounter" AutomationId="ProfileSetupStep" Style="{StaticResource Caption}" />
-                    <ProgressBar x:Name="SetupProgress" ProgressColor="{AppThemeBinding Light=#466855, Dark=#A9D1B6}"
+                    <ProgressBar x:Name="SetupProgress" ProgressColor="{DynamicResource Accent}"
                                  AutomationProperties.IsInAccessibleTree="False" />
                 </VerticalStackLayout>
                 <Label x:Name="StepHeading" FontSize="30" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
-                <local:DailyTargetsEditor x:Name="TargetsEditor" />
-                <local:HealthAdvisorEditor x:Name="AdvisorEditor" IsVisible="False" />
+                <VerticalStackLayout x:Name="AboutStep" Spacing="10">
+                    <Label Text="First name (optional)" Style="{StaticResource Caption}" />
+                    <Entry x:Name="FirstName" AutomationId="ProfileFirstName" SemanticProperties.Description="First name"
+                           MaxLength="50" MinimumHeightRequest="48" />
+                    <Label Text="Age in years" Style="{StaticResource Caption}" />
+                    <Entry x:Name="Age" AutomationId="ProfileAge" SemanticProperties.Description="Age in years"
+                           Keyboard="Numeric" MaxLength="3" MinimumHeightRequest="48" />
+                    <ContentView x:Name="SexHost" Margin="0,6" />
+                    <Label Text="Age and sex help estimate resting energy. Leave either blank to enter targets yourself."
+                           Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="MeasurementStep" Spacing="10" IsVisible="False">
+                    <Label Text="Optional. A starting weight adds your first check-in when you save your profile."
+                           x:Name="BodyHint" Style="{StaticResource Caption}" />
+                    <local:BodyProfileEditor x:Name="BodyEditor" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="GoalStep" Spacing="12" IsVisible="False">
+                    <Label Text="What would you like to do?" />
+                    <VerticalStackLayout x:Name="GoalChoices" Spacing="10" />
+                    <Label Text="You can change your goal in Profile at any time." Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="WeightStep" Spacing="12" IsVisible="False">
+                    <Label x:Name="WeightContext" AutomationId="SetupWeightContext" FontAttributes="Bold" />
+                    <ContentView x:Name="TargetHost" />
+                    <Label Text="Optional. The Progress chart uses your target weight. Your current weight is used for energy estimates."
+                           Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="ActivityStep" Spacing="12" IsVisible="False">
+                    <Label Text="Choose a typical week, including work and exercise." Style="{StaticResource Caption}" />
+                    <VerticalStackLayout x:Name="ActivityChoices" Spacing="9" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="AdvisorStep" Spacing="12" IsVisible="False">
+                    <Button Text="Care plans, allergies and food safety" AutomationId="SetupCarePlans"
+                            Clicked="CareClicked" Style="{StaticResource SecondaryButton}" LineBreakMode="WordWrap" />
+                    <Label x:Name="CareSummary" Style="{StaticResource Caption}" IsVisible="False" />
+                    <local:HealthAdvisorEditor x:Name="AdvisorEditor" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="MethodStep" Spacing="12" IsVisible="False">
+                    <Border x:Name="ExistingPlan" IsVisible="False" BackgroundColor="{DynamicResource AccentSurface}"
+                            StrokeShape="RoundRectangle 16" StrokeThickness="0" Padding="14">
+                        <VerticalStackLayout Spacing="8">
+                            <Label x:Name="ExistingMode" TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
+                            <Label x:Name="ExistingDetail" Style="{StaticResource Caption}" />
+                            <Button Text="Continue with this setting" AutomationId="UseTargetUpdateMode"
+                                    Clicked="ContinueWithSetting" LineBreakMode="WordWrap" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Label Text="How would you like to set your daily calories and macros?" />
+                    <Label x:Name="MethodReason" AutomationId="TargetMethodReason" IsVisible="False"
+                           TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
+                    <local:TargetMethodCard x:Name="RecommendedCard" />
+                    <local:TargetMethodCard x:Name="CustomizeCard" />
+                    <local:TargetMethodCard x:Name="ManualCard" />
+                    <Label x:Name="EstimateNotice" Style="{StaticResource Caption}"
+                           Text="Estimates are for ages 20–78. Choose Manual during pregnancy or breastfeeding, or for prescribed targets or a specialized diet." />
+                    <Button x:Name="UpdateAnswers" AutomationId="EditTargetAnswers" Text="Update profile answers"
+                            Clicked="EditGoalsClicked" Style="{StaticResource SecondaryButton}" LineBreakMode="WordWrap" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="PlanStep" Spacing="12" IsVisible="False">
+                    <Border x:Name="EstimateCard" StrokeThickness="0" BackgroundColor="{DynamicResource AccentSurface}"
+                            StrokeShape="RoundRectangle 18" Padding="15,13">
+                        <VerticalStackLayout Spacing="7">
+                            <Label Text="Suggested daily target" Style="{StaticResource Caption}" />
+                            <Label x:Name="SuggestedCalories" AutomationId="SuggestedCalories" FontSize="30"
+                                   TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
+                            <Label x:Name="EstimateDetail" AutomationId="SetupEnergyDetails" />
+                            <BoxView HeightRequest="1" Color="{DynamicResource Divider}" Margin="0,3" />
+                            <Grid AutomationId="SuggestedMacros" ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto"
+                                  ColumnSpacing="6" RowSpacing="2" Margin="0,0,0,5">
+                                <Label Text="Protein" Style="{StaticResource Caption}" />
+                                <Label Grid.Column="1" Text="Carbs" Style="{StaticResource Caption}" />
+                                <Label Grid.Column="2" Text="Fat" Style="{StaticResource Caption}" />
+                                <Label Grid.Row="1" x:Name="SuggestedProtein" FontAttributes="Bold" FontSize="18" />
+                                <Label Grid.Row="1" Grid.Column="1" x:Name="SuggestedCarbs" FontAttributes="Bold" FontSize="18" />
+                                <Label Grid.Row="1" Grid.Column="2" x:Name="SuggestedFat" FontAttributes="Bold" FontSize="18" />
+                                <Label Grid.Row="2" Text="20%" Style="{StaticResource Caption}" />
+                                <Label Grid.Row="2" Grid.Column="1" Text="50%" Style="{StaticResource Caption}" />
+                                <Label Grid.Row="2" Grid.Column="2" Text="30%" Style="{StaticResource Caption}" />
+                            </Grid>
+                            <Button Text="Customize these targets" AutomationId="CustomizeSuggestedTargets"
+                                    Clicked="CustomizeClicked" LineBreakMode="WordWrap" />
+                            <Button Text="How is this calculated?" AutomationId="ExplainProfileEstimate" Clicked="ExplainClicked"
+                                    Style="{StaticResource SecondaryButton}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border x:Name="CustomEstimate" IsVisible="False" StrokeThickness="0" StrokeShape="RoundRectangle 16"
+                            Padding="13,10" BackgroundColor="{DynamicResource AccentSurface}">
+                        <Grid ColumnDefinitions="*,48" ColumnSpacing="4">
+                            <VerticalStackLayout Spacing="3" VerticalOptions="Center">
+                                <Label x:Name="CustomCalories" AutomationId="CustomEstimateCalories" FontAttributes="Bold"
+                                       TextColor="{DynamicResource Accent}" />
+                                <Label x:Name="CustomMacros" Style="{StaticResource Caption}" AutomationId="CustomEstimateMacros" />
+                            </VerticalStackLayout>
+                            <Grid Grid.Column="1" VerticalOptions="Center" HeightRequest="48">
+                                <Button AutomationId="ExplainCustomEstimate" Clicked="ExplainClicked" BackgroundColor="Transparent"
+                                        Padding="0" MinimumWidthRequest="0" SemanticProperties.Description="How is this calculated?" />
+                                <local:GlyphView Symbol="Information" Tint="{DynamicResource Accent}" WidthRequest="23"
+                                                 HeightRequest="23" HorizontalOptions="Center" VerticalOptions="Center" />
+                            </Grid>
+                        </Grid>
+                    </Border>
+                    <Label x:Name="PlanStatus" AutomationId="SetupPlanStatus" IsVisible="False" Style="{StaticResource Caption}" />
+                    <local:DailyTargetsEditor x:Name="TargetsEditor" />
+                    <Picker x:Name="Units" Title="Water unit" AutomationId="SetupWaterUnit" />
+                    <Label x:Name="WaterLabel" Text="Water goal (optional)" Style="{StaticResource Caption}" />
+                    <Entry x:Name="Water" AutomationId="SetupWaterGoal" SemanticProperties.Description="Daily water goal in millilitres"
+                           Keyboard="Numeric" MinimumHeightRequest="48" MaxLength="10" />
+                    <Button x:Name="ResetTargets" Text="Reset to estimate" AutomationId="ResetPlanTargets"
+                            Clicked="ResetTargetsClicked" Style="{StaticResource SecondaryButton}" />
+                    <Button x:Name="KeepTargets" Text="Keep my saved targets" AutomationId="KeepOriginalTargets"
+                            Clicked="KeepClicked" Style="{StaticResource SecondaryButton}" LineBreakMode="WordWrap" />
+                </VerticalStackLayout>
+                <Label x:Name="CareWarning" AutomationId="ProfileCareNotice" TextColor="{DynamicResource Accent}"
+                       IsVisible="False" FontAttributes="Bold" />
                 <local:ProfileSummaryView x:Name="Review" IsVisible="False"
                                           EditTargets="EditTargetsClicked" EditAdvisor="EditAdvisorClicked" />
+                <local:PersonalGoalsView x:Name="PersonalReview" IsVisible="False" EditRequested="EditGoalsClicked" />
+                <local:BodyProfileSummary x:Name="BodyReview" IsVisible="False" EditRequested="EditBodyClicked" />
             </VerticalStackLayout>
         </ScrollView>
         <VerticalStackLayout Grid.Row="1" Spacing="6">
@@ -26,7 +140,7 @@
                 <Button x:Name="BackButton" Text="Back" AutomationId="BackProfileSetup" Clicked="BackClicked"
                         IsVisible="False" Style="{StaticResource SecondaryButton}" />
                 <Button x:Name="LaterButton" Text="Set up later" AutomationId="SkipProfileSetup" Clicked="LaterClicked"
-                        Style="{StaticResource SecondaryButton}" />
+                        Style="{StaticResource SecondaryButton}" LineBreakMode="WordWrap" />
             </Grid>
         </VerticalStackLayout>
     </Grid>

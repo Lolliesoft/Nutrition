@@ -36,13 +36,28 @@ internal sealed partial class DiaryStore
         }
     }
 
-    internal void SaveBodyProfile(BodyProfile original, BodyProfile edited, WeightCheckIn? firstWeight)
+    internal TargetProposal? SaveBodyProfile(BodyProfile original, BodyProfile edited, WeightCheckIn? firstWeight)
     {
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        var before = CurrentPlan(db, transaction);
+        var edit = new BodyProfileEdit(original, edited, firstWeight);
+        WriteBodyProfile(db, transaction, edit);
+        TargetProposal? review = null;
+        if (TargetAdjustments.InputsChanged(default, default, edit))
+            review = AdjustPlan(db, transaction, before, fromWeight: false);
+        else
+            RecordPlan(db, transaction, before, TargetChange.Profile);
+        transaction.Commit();
+        return review;
+    }
+
+    private static void WriteBodyProfile(SqliteConnection db, SqliteTransaction transaction, BodyProfileEdit change)
+    {
+        var (original, edited, firstWeight) = change;
         if (!edited.IsValid || firstWeight is { } initial && !WeightCheckIn.IsValidAmount(initial.Amount, initial.Unit))
             throw new ArgumentException("Enter valid measurements and weight values.");
 
-        using var db = Open();
-        using var transaction = db.BeginTransaction();
         var current = ReadBodyProfile(db, transaction);
         var existing = current.Settings;
         // A simultaneous check-in can establish the baseline while the profile editor is open.
@@ -64,7 +79,6 @@ internal sealed partial class DiaryStore
                 ?? (current.Current ?? firstWeight)?.AmountIn(WeightUnit.Kilograms);
         }
         WriteBodySettings(db, transaction, edited with { BaselineKg = baseline });
-        transaction.Commit();
     }
 
     private static void WriteBodySettings(SqliteConnection db, SqliteTransaction transaction, BodyProfile settings)

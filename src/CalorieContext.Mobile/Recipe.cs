@@ -24,6 +24,7 @@ internal sealed record RecipeIngredient(string Name, double Amount, string? Serv
 internal sealed record Recipe(string Id, string Name, double Servings, double? CookedGrams, IReadOnlyList<RecipeIngredient> Ingredients)
 {
     internal const int MaxNameLength = 150;
+    internal RecipeReference? Reference { get; init; }
 
     internal double? GramsPerServing => CookedGrams / Servings;
     public string Yield => CookedGrams is double weight
@@ -35,7 +36,8 @@ internal sealed record Recipe(string Id, string Name, double Servings, double? C
 
     internal bool IsValid => Guid.TryParseExact(Id, "N", out _) && Name.Trim().Length is > 0 and <= MaxNameLength
         && EnergyBalance.Known(Servings) is > 0 && (CookedGrams is null || EnergyBalance.Known(CookedGrams) is > 0)
-        && Ingredients.Count > 0 && Ingredients.All(ingredient => ingredient.IsValid);
+        && Ingredients.Count > 0 && Ingredients.All(ingredient => ingredient.IsValid)
+        && (Reference is null || Reference.IsValid);
 
     internal Recipe? ScaleToServings(double servings)
     {

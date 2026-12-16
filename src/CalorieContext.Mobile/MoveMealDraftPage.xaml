@@ -14,9 +14,15 @@
                     <VerticalStackLayout Spacing="10">
                         <VerticalStackLayout Spacing="3">
                             <Label Text="New date" Style="{StaticResource Caption}" />
-                            <Button x:Name="DateButton" Style="{StaticResource SecondaryButton}" Padding="8,0"
-                                    HorizontalOptions="Start" BackgroundColor="{DynamicResource AccentSurface}"
-                                    AutomationId="MoveDraftDate" Clicked="CalendarClicked" />
+                            <Grid ColumnDefinitions="44,*,44" ColumnSpacing="5">
+                                <Button x:Name="Earlier" Style="{StaticResource DateStep}" Text="‹" Clicked="StepClicked"
+                                        AutomationId="MovePreviousDay" SemanticProperties.Description="Previous day" />
+                                <Button Grid.Column="1" x:Name="DateButton" Style="{StaticResource SecondaryButton}" Padding="2,0"
+                                        LineBreakMode="WordWrap" FontSize="14" BackgroundColor="{DynamicResource AccentSurface}"
+                                        AutomationId="MoveDraftDate" Clicked="CalendarClicked" />
+                                <Button Grid.Column="2" x:Name="Later" Style="{StaticResource DateStep}" Text="›" Clicked="StepClicked"
+                                        AutomationId="MoveNextDay" SemanticProperties.Description="Next day" />
+                            </Grid>
                         </VerticalStackLayout>
                         <VerticalStackLayout Spacing="3">
                             <Label Text="Meal" Style="{StaticResource Caption}" />

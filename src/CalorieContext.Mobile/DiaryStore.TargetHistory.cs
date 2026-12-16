@@ -1,0 +1,205 @@
+using System.Text.Json;
+using CalorieContext.Core;
+using Microsoft.Data.Sqlite;
+
+namespace CalorieContext.Mobile;
+
+internal readonly record struct DayPlan([property: System.Text.Json.Serialization.JsonRequired] DiaryTargets Targets, int? Water, MacroSplit? Split = null,
+    double? WeightKg = null, WeightGoal? Goal = null, TargetChange Reason = TargetChange.Earlier)
+{
+    internal bool IsValid => new[] { Targets.Calories, Targets.Protein, Targets.Carbs, Targets.Fat }
+        .All(n => n is null || DiaryTargetTransfer.IsValidAmount(n.Value))
+        && (Split is null || Split.Value.Calculate(Targets.Calories) == Targets)
+        && (Water is null || WaterEntry.IsValidAmount(Water.Value))
+        && (WeightKg is null || WeightCheckIn.IsValidAmount(WeightKg.Value, WeightUnit.Kilograms))
+        && (Goal is null || Enum.IsDefined(Goal.Value)) && Enum.IsDefined(Reason);
+}
+
+internal sealed record DatedPlan(DateOnly Start, DayPlan Plan);
+
+internal sealed partial class DiaryStore
+{
+    private const string PlanPrefix = "day_plan_";
+    private const string WaterUnitKey = "water_unit";
+    private const string SplitKey = "macro_split";
+    internal Func<DateOnly> PlanDay { get; init; } = static () => DateOnly.FromDateTime(DateTime.Today);
+
+    private static int? PlanNumber(SqliteConnection db, SqliteTransaction? transaction, string key)
+    {
+        using var cmd = db.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandText = "SELECT value FROM settings WHERE key = $key;";
+        cmd.Parameters.AddWithValue("$key", key);
+        return cmd.ExecuteScalar() switch
+        {
+            null => null,
+            long n when n is >= 0 and <= 9999 => (int)n,
+            double d when d is >= 0 and <= 9999 && d == Math.Truncate(d) => (int)d,
+            _ => throw new InvalidDataException("Invalid saved target preferences.")
+        };
+    }
+
+    private static WaterUnit ReadWaterUnit(SqliteConnection db, SqliteTransaction? transaction = null)
+    {
+        var unit = (WaterUnit)(PlanNumber(db, transaction, WaterUnitKey) ?? 0);
+        return Enum.IsDefined(unit) ? unit : throw new InvalidDataException("Unknown water unit.");
+    }
+
+    internal void SaveWaterUnit(WaterUnit unit)
+    {
+        if (!Enum.IsDefined(unit)) throw new ArgumentOutOfRangeException(nameof(unit));
+        SaveNumberSetting(WaterUnitKey, (int)unit);
+    }
+
+    private static MacroSplit? ReadSplit(SqliteConnection db, SqliteTransaction? transaction = null)
+    {
+        if (PlanNumber(db, transaction, SplitKey) is not int code) return null;
+        var split = new MacroSplit(code / 100, code % 100);
+        return split.IsValid ? split : throw new InvalidDataException("Invalid macro percentages.");
+    }
+
+    private static DayPlan CurrentPlan(SqliteConnection db, SqliteTransaction? tx) =>
+        new(DiaryTargets.Read(db, tx), ReadWaterGoal(db, tx), ReadSplit(db, tx),
+            ReadBodySettings(db, tx).TargetKg, ReadPersonalGoals(db, tx).Goal);
+
+    // The value and its history are committed together. A Windows transfer carries absolute
+    // targets only and cannot silently retain a percentage link to different numbers.
+    private void RecordPlan(SqliteConnection db, SqliteTransaction tx, DayPlan before, TargetChange reason, bool absolute = false)
+    {
+        var after = CurrentPlan(db, tx);
+        if (absolute && before.Targets != after.Targets && after.Split is not null)
+        {
+            WriteNumberSetting(db, tx, SplitKey, null);
+            after = after with { Split = null };
+        }
+        if (before == after) return;
+        if (before.Targets != after.Targets || before.Split != after.Split)
+        {
+            WriteNotice(db, tx, null);
+            // A new absolute set of values is a manual override, including Windows imports.
+            if (absolute && (ReadAdjustment(db, tx) is not null || ReadPersonalGoals(db, tx).UseEstimates))
+                WriteNumberSetting(db, tx, AdjustmentKey, (int)TargetAdjustmentMode.Fixed);
+        }
+        if (!after.IsValid) throw new InvalidOperationException("Review the calorie and macro targets together.");
+        using var cmd = db.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "SELECT EXISTS(SELECT 1 FROM settings WHERE key GLOB 'day_plan_*');";
+        bool first = (long)cmd.ExecuteScalar()! == 0;
+        cmd.CommandText = """
+            INSERT INTO settings(key,value) VALUES ($key,$json)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+            """;
+        var key = cmd.Parameters.Add("$key", SqliteType.Text);
+        var json = cmd.Parameters.Add("$json", SqliteType.Text);
+        // Pre-history upgrades have no trustworthy original start date.
+        if (first && before != default) Save(DateOnly.MinValue, before);
+        // Avoid removing history if the device clock has moved backwards.
+        var today = PlanDay();
+        using var latest = db.CreateCommand();
+        latest.Transaction = tx;
+        latest.CommandText = "SELECT MAX(key) FROM settings WHERE key GLOB 'day_plan_*';";
+        if (latest.ExecuteScalar() is string last && ReadDayKey(last[PlanPrefix.Length..]) > today)
+            throw new InvalidOperationException("A later plan already exists. Check your device date before changing targets.");
+        // A second change to water or the weight goal must not erase today's calorie change.
+        if (before.Targets == after.Targets && before.Split == after.Split)
+        {
+            latest.CommandText = "SELECT key,value FROM settings WHERE key = $today;";
+            latest.Parameters.AddWithValue("$today", PlanPrefix + DayKey(today));
+            using var reader = latest.ExecuteReader();
+            if (reader.Read() && DecodePlan(reader).Plan.Reason is var previous &&
+                previous is not (TargetChange.Earlier or TargetChange.Water or TargetChange.Profile))
+                reason = previous;
+        }
+        Save(today, after with { Reason = reason });
+
+        void Save(DateOnly day, DayPlan plan)
+        {
+            key.Value = PlanPrefix + DayKey(day);
+            json.Value = JsonSerializer.Serialize(plan, DiaryJsonContext.Default.DayPlan);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    private static DatedPlan DecodePlan(SqliteDataReader row)
+    {
+        var start = ReadDayKey(row.GetString(0)[PlanPrefix.Length..]);
+        try
+        {
+            if (row.GetValue(1) is string text && text.Length <= 2048 && text.StartsWith('{')
+                && JsonSerializer.Deserialize(text, DiaryJsonContext.Default.DayPlan) is { IsValid: true } plan)
+                return new(start, plan);
+        }
+        catch (JsonException error) { throw new InvalidDataException("Invalid target history.", error); }
+        throw new InvalidDataException("Invalid target history.");
+    }
+
+    // Fetch only the active plan at the start of a range and changes within it.
+    // Existing undated diaries retain their first known plan for earlier days.
+    private static Func<DateOnly, DayPlan> PlansFor(SqliteConnection db, SqliteTransaction tx, DateOnly start, DateOnly end)
+    {
+        using var cmd = db.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            SELECT key,value FROM settings WHERE key BETWEEN
+                COALESCE((SELECT MAX(key) FROM settings WHERE key BETWEEN $low AND $start), $low)
+                AND $end ORDER BY key;
+            """;
+        cmd.Parameters.AddWithValue("$low", PlanPrefix + DayKey(DateOnly.MinValue));
+        cmd.Parameters.AddWithValue("$start", PlanPrefix + DayKey(start));
+        cmd.Parameters.AddWithValue("$end", PlanPrefix + DayKey(end));
+        List<DatedPlan> plans = [];
+        using (var rows = cmd.ExecuteReader())
+            while (rows.Read()) plans.Add(DecodePlan(rows));
+        if (plans.Count == 0)
+        {
+            cmd.CommandText = "SELECT key,value FROM settings WHERE key >= $low AND key GLOB 'day_plan_*' ORDER BY key LIMIT 1;";
+            using (var rows = cmd.ExecuteReader())
+                if (rows.Read()) plans.Add(DecodePlan(rows));
+        }
+        if (plans.Count == 0)
+        {
+            var current = new DayPlan(DiaryTargets.Read(db, tx), ReadWaterGoal(db, tx));
+            return _ => current;
+        }
+        return date => (plans.LastOrDefault(row => row.Start <= date) ?? plans[0]).Plan;
+    }
+
+    private static DayPlan PlanFor(SqliteConnection db, SqliteTransaction tx, DateOnly day) =>
+        PlansFor(db, tx, day, day)(day);
+
+    internal IReadOnlyList<DatedPlan> ReadPlanHistory(DateOnly? before = null)
+    {
+        using var db = Open();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "SELECT key,value FROM settings WHERE key GLOB 'day_plan_*' AND key < $before ORDER BY key DESC LIMIT 31;";
+        cmd.Parameters.AddWithValue("$before", PlanPrefix + (before is DateOnly date ? DayKey(date) : ":"));
+        var result = new List<DatedPlan>();
+        using (var rows = cmd.ExecuteReader())
+            while (rows.Read()) result.Add(DecodePlan(rows));
+        if (before is null && result.Count == 0 && CurrentPlan(db, null) is var original && original != default)
+            result.Add(new(DateOnly.MinValue, original));
+        return result;
+    }
+
+    private static int ValidateHistory(SqliteConnection db, DayPlan current, TargetNotice? notice)
+    {
+        if (!current.IsValid) throw new InvalidDataException("The saved plan is inconsistent.");
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "SELECT key,value FROM settings WHERE key GLOB 'day_plan_*' ORDER BY key DESC;";
+        using var rows = cmd.ExecuteReader();
+        int count = 0;
+        bool matched = notice is null;
+        while (rows.Read())
+        {
+            var item = DecodePlan(rows);
+            if (notice is not null && item.Start == notice.Day && item.Plan.Reason == notice.Reason &&
+                current.Targets == notice.After && current.Split == notice.Split &&
+                item.Plan.Targets == notice.After && item.Plan.Split == notice.Split)
+                matched = true;
+            if (count++ == 0 && (item.Plan with { Reason = default }) != current)
+                throw new InvalidDataException("Target history does not match the saved plan.");
+        }
+        if (!matched) throw new InvalidDataException("The automatic target update does not match target history.");
+        return count;
+    }
+}

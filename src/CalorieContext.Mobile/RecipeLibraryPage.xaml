@@ -9,7 +9,12 @@
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10" Padding="20,12,20,12">
         <VerticalStackLayout Spacing="6">
             <Label x:Name="LogDate" AutomationId="RecipeLibraryDate" Style="{StaticResource Caption}" />
-            <Button Text="Meal ideas from your pantry" Style="{StaticResource SecondaryButton}" AutomationId="RecipeIdeas" Clicked="IdeasClicked"/>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Text="Import recipe" AutomationId="ImportRecipe" Clicked="ImportClicked" Style="{StaticResource SecondaryButton}"
+                        BackgroundColor="{DynamicResource AccentSurface}" Padding="6,0" LineBreakMode="WordWrap" />
+                <Button Grid.Column="1" Text="Pantry ideas" Style="{StaticResource SecondaryButton}" AutomationId="RecipeIdeas"
+                        Clicked="IdeasClicked" Padding="6,0" LineBreakMode="WordWrap" />
+            </Grid>
             <Label x:Name="Status" Text="Loading recipes…" Style="{StaticResource Caption}" />
         </VerticalStackLayout>
         <CollectionView x:Name="Recipes" Grid.Row="1" AutomationId="RecipeLibrary" SelectionMode="Single"

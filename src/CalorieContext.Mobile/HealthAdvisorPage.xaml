@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.HealthAdvisorPage"
-             Title="Health Advisor">
+             Title="Health Advisor" SafeAreaEdges="Container">
     <ContentPage.Resources>
         <Style x:Key="AdvisorTabButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="FontSize" Value="14" />
@@ -16,7 +16,7 @@
             <Setter Property="MinimumHeightRequest" Value="48" />
         </Style>
     </ContentPage.Resources>
-    <Grid Padding="20,12,20,12" RowDefinitions="Auto,*,Auto" RowSpacing="12">
+    <Grid SafeAreaEdges="SoftInput" Padding="20,12,20,12" RowDefinitions="Auto,*,Auto" RowSpacing="12">
         <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="4">
             <Button x:Name="DailyTab" Text="Daily checks" AutomationId="AdvisorDailyTab"
                     Style="{StaticResource AdvisorTabButton}" Clicked="TabClicked" />

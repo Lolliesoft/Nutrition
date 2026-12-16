@@ -118,28 +118,15 @@ public partial class KitchenPage : ContentPage
             : "Soonest dates first among ready options. Tap a portion to review it before planning. Each idea uses the current stock independently.";
     }
 
-    private void UpdateReminder() => Reminder.Text = !PantryReminders.Enabled ? "Turn on date reminders"
-        : PantryReminders.Allowed ? "Date reminders on · 9 AM" : "Date reminders blocked";
+    private void UpdateReminder() => Reminder.Text = !PantryReminders.Enabled ? "Date reminders · Off"
+        : !ReminderPreferences.Enabled ? "Date reminders · Paused"
+        : PantryReminders.Allowed ? $"Reminders · {PantryReminders.Current.Description}" : "Date reminders blocked";
 
     private async void ReminderClicked(object? sender, EventArgs e)
     {
         if (opening) return;
         opening = true;
-        try
-        {
-            bool enable = !PantryReminders.Enabled;
-            if (!await DisplayAlertAsync("Pantry date reminders",
-                "One local reminder around 9 AM when a pantry item or prepared batch is dated today or in the next three days. Only this device is affected.",
-                enable ? "Turn on" : "Turn off", "Cancel")) return;
-            if (enable && (!await HealthReminders.RequestAppAccessAsync() || !PantryReminders.Allowed))
-            {
-                if (await DisplayAlertAsync("Notifications off", "Enable pantry notifications in Android Settings.", "Settings", "Cancel"))
-                    AppInfo.Current.ShowSettingsUI();
-                return;
-            }
-            await PantryReminders.SetAsync(enable);
-            UpdateReminder();
-        }
+        try { await Navigation.PushAsync(new PantryReminderPage()); }
         finally { opening = false; }
     }
 

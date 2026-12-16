@@ -81,5 +81,7 @@ public partial class HealthAdvisorEditor : ContentView
         SodiumTargetField.IsVisible = !onlyEnabledTargets || SodiumSwitch.IsToggled;
         SaturatedFatTargetField.IsVisible = !onlyEnabledTargets || SaturatedFatSwitch.IsToggled;
         MealCarbTargetField.IsVisible = !onlyEnabledTargets || MealCarbsSwitch.IsToggled;
+        ProfileKeyboard.SetOrder([.. new[] { SodiumTarget, SaturatedFatTarget, MealCarbTarget }
+            .Where(entry => entry.Parent is VisualElement { IsVisible: true })]);
     }
 }

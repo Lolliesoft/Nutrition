@@ -7,8 +7,11 @@ public partial class ProfileSummaryView : ContentView
     public event EventHandler? EditTargets;
     public event EventHandler? EditAdvisor;
 
-    internal void Show(ProfileSettings profile)
+    internal void Show(ProfileSettings profile, bool reviewing = false)
     {
+        TargetSource.IsVisible = profile.Goals.Method.HasValue || profile.Split.HasValue;
+        UpdateMode.Text = profile.Mode.Label();
+        TargetSource.Text = profile.Split is { } ratio ? ratio.Summary : reviewing ? $"Selected plan · {profile.Goals.Method}" : $"Last setup · {profile.Goals.Method}";
         CaloriesValue.Text = TargetText(profile.Targets.Calories, "kcal");
         ProteinValue.Text = TargetText(profile.Targets.Protein, "g");
         CarbsValue.Text = TargetText(profile.Targets.Carbs, "g");

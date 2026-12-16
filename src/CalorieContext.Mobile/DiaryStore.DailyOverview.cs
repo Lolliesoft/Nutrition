@@ -13,20 +13,49 @@ internal sealed partial class DiaryStore
         var entries = ReadDay(db, day, transaction);
         using var command = db.CreateCommand();
         command.Transaction = transaction;
-        var marked = ReadProblemFoods(command).Select(item => item.Key).ToHashSet(StringComparer.Ordinal);
+        var display = ReadDashboardSettings(db, transaction);
+        var drafts = ReadDay(db, day, transaction, EntryDestination.Draft);
+        var marked = entries.Count == 0 && (!display.AdvisorAlerts || drafts.Count == 0)
+            ? [] : ReadProblemFoods(command).Select(item => item.Key).ToHashSet(StringComparer.Ordinal);
         var markedEntries = marked.Count == 0 ? entries : entries.Select(entry =>
             ProblemFood.KeyFor(entry) is string key && marked.Contains(key) ? entry with { IsProblemFood = true } : entry).ToArray();
-        var targets = DiaryTargets.Read(db, transaction);
+        var plan = PlanFor(db, transaction, day);
+        var targets = plan.Targets;
         var extras = ReadDiaryNutrients(db, transaction);
-        var drafts = ReadDay(db, day, transaction, EntryDestination.Draft);
         var food = DiaryDaySummary.Create(markedEntries, targets, extras, drafts);
         var streak = ReadStreakVisibility(db, transaction)
             ? ReadStreak(db, transaction, today) : (DiaryStreak?)null;
         var fasting = day == today ? ReadFastingPlan(db, transaction) : null;
-        return new DailyOverview(food, ReadWaterDay(db, transaction, day), streak, fasting,
+        var undo = ReadMealLogUndo(command);
+        var yesterday = new HashSet<string>(StringComparer.Ordinal);
+        if (day > DateOnly.MinValue)
+        {
+            command.Parameters.Clear();
+            command.CommandText = "SELECT DISTINCT meal FROM entries WHERE day = $yesterday;";
+            command.Parameters.AddWithValue("$yesterday", DayKey(day.AddDays(-1)));
+            using var reader = command.ExecuteReader();
+            while (reader.Read()) yesterday.Add(reader.GetString(0));
+        }
+        PlanReview? consumed = null, projected = null;
+        if (display.AdvisorAlerts && (entries.Count > 0 || drafts.Count > 0))
+        {
+            var advisor = ReadHealthAdvisorSettings(db, transaction);
+            // Review the entire selected set once, with no pre-logged portion counted twice.
+            consumed = PlanReview.Create(new(entries, [], targets), advisor, marked);
+            projected = drafts.Count == 0 ? consumed : PlanReview.Create(new([..entries, ..drafts], [], targets), advisor, marked);
+        }
+        return new DailyOverview(food, ReadWaterDay(db, transaction, day, plan), streak, fasting,
             ReadDiaryNote(db, transaction, day), ReadMedicationLogs(db, transaction, day))
         {
-            Projection = drafts.Count == 0 ? null : DiaryDaySummary.Create([..entries, ..drafts], targets, extras)
+            TargetUpdate = ReadNotice(db, transaction),
+            FirstName = ReadPersonalGoals(db, transaction).FirstName,
+            Dashboard = display,
+            YesterdayMeals = yesterday,
+            ConsumedReview = consumed,
+            ProjectedReview = projected,
+            Undo = undo?.Day == day ? undo : null,
+            PlannedEnergy = drafts.Count == 0 ? null : DiaryMeal.PlanEnergy(drafts),
+            Projection = drafts.Count == 0 ? null : DiaryDaySummary.Totals([..entries, ..drafts], targets, extras)
         };
     }
 
@@ -34,8 +63,10 @@ internal sealed partial class DiaryStore
     {
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: true);
-        var entries = ReadDay(db, day, transaction);
-        var week = ReadWeek(db, transaction, day);
+        var end = DiaryWeek.ClampEnd(day);
+        var range = ReadDiaryRange(db, transaction, DiaryWeek.FirstDay(end), end);
+        var entries = range.Where(item => item.Day == day).ToArray();
+        var week = BuildWeek(db, transaction, end, range);
         var weights = week.CheckIns.Weights.ToDictionary(weight => weight.Day);
         var minutes = week.CheckIns.ActivityDays.ToDictionary(activity => activity.Day, activity => activity.Minutes);
         var history = week.Days.Reverse().Where(item => item.Date <= day)
@@ -43,10 +74,10 @@ internal sealed partial class DiaryStore
                 weights.GetValueOrDefault(item.Date), minutes.GetValueOrDefault(item.Date)))
             .Where(item => item.HasRecords).ToArray();
         var advisor = ReadHealthAdvisorSettings(db, transaction);
-        var carbs = new NutrientGoal(AdvisorNutrient.MealCarbs, DiaryTargets.Read(db, transaction).Carbs);
+        var carbs = new NutrientGoal(AdvisorNutrient.MealCarbs, week.Days.First(item => item.Date == day).Plan.Targets.Carbs);
         var nutrients = NutrientGoal.ForAdvisor(advisor).Append(carbs)
             .Select(goal => (goal, LoggedNutrient.ForDay(entries, goal.Nutrient))).ToArray();
-        return new HealthOverview(entries.Count, advisor, history, nutrients);
+        return new HealthOverview(entries.Length, advisor, history, nutrients) { Entries = entries };
     }
 
     internal NutrientTrendReport ReadNutrientTrends(DateOnly end)
@@ -98,7 +129,13 @@ internal sealed partial class DiaryStore
     private void SaveNumberSetting(string key, int? value)
     {
         using var db = Open();
+        WriteNumberSetting(db, null, key, value);
+    }
+
+    private static void WriteNumberSetting(SqliteConnection db, SqliteTransaction? transaction, string key, int? value)
+    {
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         command.Parameters.AddWithValue("$key", key);
         if (value is int amount)
         {

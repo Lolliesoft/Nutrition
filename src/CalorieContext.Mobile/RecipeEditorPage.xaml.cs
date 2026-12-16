@@ -10,6 +10,7 @@ public partial class RecipeEditorPage : ContentPage
     private readonly FoodCatalog catalog;
     private readonly Recipe? original;
     private readonly Recipe? scaleSource;
+    private readonly RecipeReference? reference;
     private readonly Page? detailsPage;
     private readonly ObservableCollection<RecipeIngredient> ingredients;
     private Recipe? scaledRecipe;
@@ -20,17 +21,24 @@ public partial class RecipeEditorPage : ContentPage
     public bool CanEditIngredients => scaleSource is null;
 
     internal RecipeEditorPage(DiaryStore diary, FoodCatalog catalog, Recipe? original = null, Page? detailsPage = null,
-        bool scaling = false)
+        bool scaling = false, Recipe? imported = null)
     {
         this.diary = diary;
         this.catalog = catalog;
         this.original = scaling ? null : original;
         scaleSource = scaling ? original ?? throw new ArgumentNullException(nameof(original)) : null;
         this.detailsPage = detailsPage;
-        ingredients = new(this.original?.Ingredients ?? []);
+        reference = (original ?? imported)?.Reference;
+        ingredients = new((this.original ?? imported)?.Ingredients ?? []);
         batch = Recipe.Total(ingredients);
         InitializeComponent();
         BindableLayout.SetItemsSource(IngredientRows, ingredients);
+        if (imported is not null)
+        {
+            Title = "Review recipe";
+            RecipeName.Text = imported.Name;
+            Servings.Text = imported.Servings.ToString(CultureInfo.CurrentCulture);
+        }
         if (original is not null)
         {
             Title = scaling ? "Scale recipe" : "Edit recipe";
@@ -212,7 +220,10 @@ public partial class RecipeEditorPage : ContentPage
             return;
         }
 
-        var recipe = new Recipe(original?.Id ?? Guid.NewGuid().ToString("N"), name, count, weight, ingredients.ToArray());
+        var recipe = new Recipe(original?.Id ?? Guid.NewGuid().ToString("N"), name, count, weight, ingredients.ToArray())
+        {
+            Reference = reference
+        };
         await WriteAsync(() => diary.SaveRecipe(recipe, editing: original is not null), "The recipe could not be saved. Try again.");
     }
 

@@ -22,14 +22,19 @@ internal sealed record DiaryDaySummary(IReadOnlyList<DiaryMeal> Meals, DiaryProg
         var plans = (drafts ?? []).ToLookup(entry => entry.Meal, StringComparer.Ordinal);
         var names = DiaryEntry.Meals.Where(meal => meal is "Breakfast" or "Lunch" or "Dinner" or "Snacks" || byMeal.Contains(meal) || plans.Contains(meal))
             .Concat(byMeal.Concat(plans).Select(group => group.Key).Except(DiaryEntry.Meals, StringComparer.Ordinal));
-        return new DiaryDaySummary(
-            names.Select(name => new DiaryMeal(name, byMeal[name], extras) { Draft = plans[name].ToArray() }).ToArray(),
+        var meals = names.Select(name => new DiaryMeal(name, byMeal[name], extras) { Draft = plans[name].ToArray() }).ToArray();
+        return Totals(entries, targets, extras, meals);
+    }
+
+    // A projected Dashboard needs the totals, but never a second set of meal groups and nutrient rows.
+    internal static DiaryDaySummary Totals(IReadOnlyList<DiaryEntry> entries, DiaryTargets targets,
+        IReadOnlyList<DiaryNutrient> extras, IReadOnlyList<DiaryMeal>? meals = null) =>
+        new(meals ?? [],
             new(LoggedNutrient.ForDay(entries, static nutrition => nutrition.Calories), targets.Calories),
             new(LoggedNutrient.ForDay(entries, static nutrition => nutrition.Protein), targets.Protein),
             new(LoggedNutrient.ForDay(entries, static nutrition => nutrition.Carbs), targets.Carbs),
             new(LoggedNutrient.ForDay(entries, static nutrition => nutrition.Fat), targets.Fat),
             DiaryNutrientTotal.ForFoods(entries, extras));
-    }
 }
 
 internal sealed class DiaryMeal : List<DiaryEntry>

@@ -19,6 +19,8 @@
                     <Button Grid.Column="1" Text="Edit" AutomationId="EditDailyTargets" Clicked="EditTargetsClicked"
                             Style="{StaticResource SecondaryButton}" SemanticProperties.Description="Edit daily targets" />
                 </Grid>
+                <Label x:Name="TargetSource" AutomationId="ProfileTargetMethod" Style="{StaticResource Caption}" IsVisible="False" />
+                <Label x:Name="UpdateMode" AutomationId="ProfileUpdateMode" TextColor="{DynamicResource Accent}" FontAttributes="Bold" FontSize="14" />
                 <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="14" RowSpacing="12">
                     <VerticalStackLayout Spacing="2">
                         <Label Text="Calories" Style="{StaticResource Caption}" />

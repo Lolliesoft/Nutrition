@@ -19,7 +19,12 @@ internal static class FastingReminders
     private const int OpenRequest = 310;
     private const int EndNotification = 311;
     private const int StartNotification = 313;
+    private const string AdvanceAction = "com.lolliesoft.caloriecontext.FASTING_ADVANCE";
+    private const string ArmedAdvanceKey = "fasting_reminder_advance";
+    private const int AdvanceRequest = 314;
+    private const int AdvanceNotification = 315;
     private static readonly object Gate = new();
+    internal static bool Allowed => ReminderPreferences.Enabled && HealthReminders.NotificationsEnabled(AndroidApp.Context, Channel);
 
     internal static Task RefreshAsync(DateTimeOffset? manualStart = null) => Task.Run(() =>
     {
@@ -45,15 +50,24 @@ internal static class FastingReminders
         }
         var starting = default(FastingStartReminder);
         var completion = default(FastingCompletion);
+        var advance = default(FastingAdvanceReminder);
+        bool advanceEnabled = ReminderPreferences.Advance;
+        DateTimeOffset? activeEnd = null;
         bool manualDue = false;
-        if (HealthReminders.NotificationsEnabled(context, Channel))
+        bool startEnabled = ReminderPreferences.Start, endEnabled = ReminderPreferences.End;
+        if (Allowed && (startEnabled || endEnabled || advanceEnabled))
         {
             var plan = App.OpenDiary(context).ReadFastingPlan();
             var now = DateTimeOffset.UtcNow;
             var zone = TimeZoneInfo.Local;
-            starting = plan?.CheckStartReminder(now, zone, ArmedTime(ArmedStartKey)) ?? default;
-            completion = plan?.CheckCompletion(now, zone, ArmedTime(ArmedEndKey)) ?? default;
-            if (manualStart is { } requested && plan?.Manual is { } active && active.Contains(now)
+            if (startEnabled) starting = plan?.CheckStartReminder(now, zone, ArmedTime(ArmedStartKey)) ?? default;
+            if (endEnabled) completion = plan?.CheckCompletion(now, zone, ArmedTime(ArmedEndKey)) ?? default;
+            if (advanceEnabled && plan is not null)
+            {
+                advance = plan.CheckAdvanceReminder(now, zone, ArmedTime(ArmedAdvanceKey));
+                activeEnd = plan.Check(now, zone).Active?.End;
+            }
+            if (startEnabled && manualStart is { } requested && plan?.Manual is { } active && active.Contains(now)
                 && active.Start.ToUnixTimeMilliseconds() == requested.ToUnixTimeMilliseconds()
                 && Preferences.Default.Get(NotifiedManualStartKey, 0L) != requested.ToUnixTimeMilliseconds())
             {
@@ -63,10 +77,16 @@ internal static class FastingReminders
         }
 
         UpdateAlarm(context, alarms, EndAction, EndRequest, ArmedEndKey, completion.NextEnd);
+        UpdateAlarm(context, alarms, AdvanceAction, AdvanceRequest, ArmedAdvanceKey, advance.NextAlert);
+        if (advance.EndingSoon is { } end && end > DateTimeOffset.UtcNow && Allowed && ReminderPreferences.Advance)
+            Notify(context, notifications, AdvanceNotification, "Fast ending soon",
+                $"Your fast ends at {end.ToLocalTime():t}.", end);
+        else if (activeEnd is null || activeEnd > DateTimeOffset.UtcNow.AddMinutes(15) || completion.Due)
+            notifications.Cancel(AdvanceNotification);
         UpdateAlarm(context, alarms, StartAction, StartRequest, ArmedStartKey, starting.NextStart);
-        if (completion.Due)
+        if (completion.Due && Allowed && ReminderPreferences.End)
             Notify(context, notifications, EndNotification, "Fast complete", "Your intermittent fast has ended.");
-        if (starting.Due || manualDue)
+        if ((starting.Due || manualDue) && Allowed && ReminderPreferences.Start)
             Notify(context, notifications, StartNotification, "Fast started", "Your intermittent fast has started.");
     }
 
@@ -113,7 +133,8 @@ internal static class FastingReminders
         alarms.SetAndAllowWhileIdle(AlarmType.RtcWakeup, millis, alarm);
     }
 
-    private static void Notify(Context context, NotificationManager notifications, int id, string title, string message)
+    private static void Notify(Context context, NotificationManager notifications, int id, string title, string message,
+        DateTimeOffset? expires = null)
     {
         using var intent = new Intent(context, typeof(MainActivity)).AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
         using var open = PendingIntent.GetActivity(context, OpenRequest, intent, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
@@ -121,6 +142,8 @@ internal static class FastingReminders
         builder.SetSmallIcon(Resource.Drawable.ic_health_schedule_notification);
         builder.SetContentTitle(title);
         builder.SetContentText(message);
+        if (expires.HasValue)
+            builder.SetTimeoutAfter(Math.Max(1L, (long)(expires.Value - DateTimeOffset.UtcNow).TotalMilliseconds));
         builder.SetContentIntent(open);
         builder.SetAutoCancel(true);
         using var notification = builder.Build();

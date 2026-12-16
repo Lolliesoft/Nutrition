@@ -218,16 +218,17 @@ public partial class ShoppingListPage : ContentPage
         busy = true;
         try
         {
-            bool full = false;
-            if (items.Any(item => item.IsDone))
+            const string copy = "Copy to buy", remaining = "Share to buy only", everything = "Full list with statuses";
+            string? choice = await DisplayActionSheetAsync("Shopping list", "Cancel", null,
+                items.Any(item => !item.IsDone) ? [copy, remaining, everything] : [everything]);
+            if (choice == copy)
             {
-                const string remaining = "To buy only", everything = "Full list with statuses";
-                string? choice = await DisplayActionSheetAsync("Share shopping list", "Cancel", null,
-                    items.Any(item => !item.IsDone) ? [remaining, everything] : [everything]);
-                if (choice is not (remaining or everything))
-                    return;
-                full = choice == everything;
+                await Clipboard.Default.SetTextAsync(ShoppingList.ToBuyText(items));
+                await DisplayAlertAsync("To buy copied", "Paste the remaining items into your grocery app. Each item is on its own line.", "OK");
+                return;
             }
+            if (choice is not (remaining or everything)) return;
+            bool full = choice == everything;
             await Share.Default.RequestAsync(new ShareTextRequest
             {
                 Title = "Share shopping list",

@@ -1,4 +1,3 @@
-using System.Globalization;
 using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
@@ -11,6 +10,7 @@ public partial class WaterPage : ContentPage
     private WaterDay? snapshot;
     private int loadVersion;
     private bool editing;
+    private WaterUnit Unit => snapshot?.Unit ?? WaterUnit.Millilitres;
 
     internal WaterPage(DiaryStore diary, DateOnly day)
     {
@@ -18,6 +18,7 @@ public partial class WaterPage : ContentPage
         this.day = day;
         InitializeComponent();
         WaterDate.Text = day.ToString("D");
+        Units.ItemsSource = WaterMeasure.Names;
     }
 
     protected override async void OnAppearing()
@@ -41,13 +42,24 @@ public partial class WaterPage : ContentPage
             if (request != loadVersion)
                 return;
             snapshot = water;
-            Total.Text = WaterEntry.Format(water.Millilitres);
-            Goal.Text = water.Goal is int goal ? $"Daily goal {WaterEntry.Format(goal)}" : "No daily goal set";
+            Units.SelectedIndex = (int)Unit;
+            Units.IsEnabled = !editing;
+            CustomAmount.Placeholder = $"Amount ({Unit.Symbol()})";
+            SemanticProperties.SetDescription(CustomAmount, CustomAmount.Placeholder);
+            int first = Unit is WaterUnit.FluidOunces or WaterUnit.Cups ? 237 : 250;
+            int second = first == 237 ? 473 : 500;
+            Small.Text = $"+ {Unit.Format(first)}";
+            Small.CommandParameter = first;
+            Large.Text = $"+ {Unit.Format(second)}";
+            Large.CommandParameter = second;
+            Total.Text = Unit.Format(water.Millilitres);
+            Goal.Text = water.Goal is int goal ? $"Daily goal {Unit.Format(goal)}" : "No daily goal set";
+            GoalButton.IsVisible = day == DateOnly.FromDateTime(DateTime.Today);
             GoalButton.Text = water.Goal.HasValue ? "Edit goal" : "Set goal";
             GoalProgress.IsVisible = water.Goal.HasValue;
             GoalProgress.Progress = water.Goal is int target ? Math.Min(1, (double)water.Millilitres / target) : 0;
             if (water.Goal is int amount)
-                SemanticProperties.SetDescription(GoalProgress, $"{Total.Text} of {WaterEntry.Format(amount)}");
+                SemanticProperties.SetDescription(GoalProgress, $"{Total.Text} of {Unit.Format(amount)}");
             BindableLayout.SetItemsSource(Entries, water.Entries);
             EmptyEntries.IsVisible = water.Entries.Count == 0;
             ShowStatus(status);
@@ -59,15 +71,35 @@ public partial class WaterPage : ContentPage
         }
     }
 
+    private async void ChangeUnit(object? sender, EventArgs e)
+    {
+        if (snapshot is null || editing || Units.SelectedIndex < 0 || Units.SelectedIndex == (int)Unit) return;
+        var next = (WaterUnit)Units.SelectedIndex;
+        long pending = 0;
+        if (!string.IsNullOrWhiteSpace(CustomAmount.Text) && !Unit.TryRead(CustomAmount.Text, WaterEntry.MaxMillilitres, out pending))
+        {
+            Units.SelectedIndex = (int)Unit;
+            ShowStatus("Finish or clear the amount before switching units.");
+            return;
+        }
+        await EditAsync(async () =>
+        {
+            await Task.Run(() => diary.SaveWaterUnit(next));
+            if (pending > 0) CustomAmount.Text = next.Input(pending);
+            await RefreshAsync();
+        });
+        Units.SelectedIndex = (int)Unit;
+    }
+
     private async void PresetClicked(object? sender, EventArgs e)
     {
-        if (sender is Button { CommandParameter: string text } && TryReadAmount(text, out int amount))
+        if (sender is Button { CommandParameter: int amount })
             await AddAsync(amount);
     }
 
     private async void CustomClicked(object? sender, EventArgs e)
     {
-        if (editing)
+        if (editing || snapshot is null)
             return;
         if (!TryReadAmount(CustomAmount.Text, out int amount))
         {
@@ -85,7 +117,7 @@ public partial class WaterPage : ContentPage
         await Task.Run(() => diary.SaveWater(entry));
         if (clearCustom)
             CustomAmount.Text = string.Empty;
-        await RefreshAsync($"{entry.Amount} logged.");
+        await RefreshAsync($"{Unit.Format(amount)} logged.");
     });
 
     private async void EditClicked(object? sender, EventArgs e)
@@ -94,12 +126,11 @@ public partial class WaterPage : ContentPage
         {
             await EditAsync(async () =>
             {
-                string help = entry.IsDailyTotal ? "Enter the daily amount from Windows in mL." : AmountHelp;
-                string? text = await PromptAmountAsync("Edit water entry", help, entry.Millilitres, entry.IsDailyTotal ? 12 : 4);
+                string help = entry.IsDailyTotal ? $"Enter the daily amount from Windows in {Unit.Symbol()}." : AmountHelp;
+                string? text = await PromptAmountAsync("Edit water entry", help, entry.Millilitres, entry.IsDailyTotal ? 17 : 10);
                 if (text is null)
                     return;
-                if (!long.TryParse(text, NumberStyles.Integer, CultureInfo.CurrentCulture, out long amount) ||
-                    !(entry.IsDailyTotal ? WaterDiaryTransfer.IsValidTotal(amount) : WaterEntry.IsValidAmount(amount)))
+                if (!Unit.TryRead(text, entry.IsDailyTotal ? WaterDiaryTransfer.MaxMillilitres : WaterEntry.MaxMillilitres, out long amount))
                 {
                     ShowStatus(help);
                     return;
@@ -129,7 +160,7 @@ public partial class WaterPage : ContentPage
         await EditAsync(async () =>
         {
             string? text = await PromptAmountAsync("Daily water goal",
-                "Enter your personal goal in mL. Leave it blank to remove the goal.", snapshot?.Goal);
+                $"Enter your goal in {Unit.Symbol()}. Leave it blank to remove the goal.", snapshot?.Goal);
             if (text is null)
                 return;
             int? goal = null;
@@ -147,15 +178,16 @@ public partial class WaterPage : ContentPage
         });
     }
 
-    private Task<string> PromptAmountAsync(string title, string message, long? amount, int maxLength = 4) =>
-        DisplayPromptAsync(title, message, "Save", "Cancel", "mL", maxLength: maxLength, keyboard: Keyboard.Numeric,
-            initialValue: amount?.ToString(CultureInfo.CurrentCulture));
+    private Task<string> PromptAmountAsync(string title, string message, long? amount, int maxLength = 10) =>
+        DisplayPromptAsync(title, message, "Save", "Cancel", Unit.Symbol(), maxLength: maxLength, keyboard: Keyboard.Numeric,
+            initialValue: amount is long ml ? Unit.Input(ml) : "");
 
     private async Task EditAsync(Func<Task> edit)
     {
-        if (editing)
+        if (editing || snapshot is null)
             return;
         editing = true;
+        Units.IsEnabled = false;
         try
         {
             await edit();
@@ -171,13 +203,20 @@ public partial class WaterPage : ContentPage
         finally
         {
             editing = false;
+            Units.IsEnabled = snapshot is not null;
         }
     }
 
-    private static string AmountHelp => $"Enter a whole amount from 1 to {WaterEntry.MaxMillilitres:N0} mL.";
+    private string AmountHelp => Unit == WaterUnit.Millilitres
+        ? $"Enter a whole amount from 1 to {WaterEntry.MaxMillilitres:N0} mL."
+        : $"Enter a positive amount in {Unit.Symbol()} up to {Unit.Input(WaterEntry.MaxMillilitres)}. Saved to the nearest mL.";
 
-    private static bool TryReadAmount(string? text, out int amount) =>
-        int.TryParse(text, NumberStyles.Integer, CultureInfo.CurrentCulture, out amount) && WaterEntry.IsValidAmount(amount);
+    private bool TryReadAmount(string? text, out int amount)
+    {
+        bool valid = Unit.TryRead(text, WaterEntry.MaxMillilitres, out var ml);
+        amount = (int)ml;
+        return valid;
+    }
 
     private void ShowStatus(string? text)
     {

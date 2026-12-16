@@ -10,7 +10,8 @@ using AndroidApp = Android.App.Application;
 namespace CalorieContext.Mobile;
 
 [BroadcastReceiver(Enabled = true, Exported = false)]
-[IntentFilter([Intent.ActionBootCompleted, Intent.ActionMyPackageReplaced, Intent.ActionTimeChanged, Intent.ActionTimezoneChanged])]
+[IntentFilter([Intent.ActionBootCompleted, Intent.ActionMyPackageReplaced, Intent.ActionTimeChanged, Intent.ActionTimezoneChanged,
+    AlarmManager.ActionScheduleExactAlarmPermissionStateChanged])]
 public sealed class HealthReminderReceiver : BroadcastReceiver
 {
     public override void OnReceive(Context? context, Intent? intent)
@@ -21,7 +22,7 @@ public sealed class HealthReminderReceiver : BroadcastReceiver
 
         async Task FinishAsync()
         {
-            try { await Task.WhenAll(HealthReminders.RefreshAsync(), FastingReminders.RefreshAsync(), PantryReminders.RefreshAsync()).ConfigureAwait(false); }
+            try { await ReminderPreferences.RefreshAllAsync().ConfigureAwait(false); }
             finally { pending?.Finish(); }
         }
     }
@@ -33,13 +34,17 @@ internal static class HealthReminders
     private const string Channel = "health-schedule";
     private const string NextReminder = "health_schedule_next_reminder";
     private static readonly object Gate = new();
+    internal static bool Allowed => ReminderPreferences.Enabled && ReminderPreferences.Health && NotificationsEnabled(AndroidApp.Context, Channel);
+    internal static string DisabledMessage => ReminderPreferences.Enabled && ReminderPreferences.Health
+        ? "Enable CalorieContext notifications in Android Settings to receive reminders."
+        : "Health reminders are paused. Turn them on in CalorieContext Settings → Notifications.";
 
     internal static async Task<bool> RequestAccessAsync()
     {
-        if (!await RequestAppAccessAsync())
+        if (!ReminderPreferences.Enabled || !ReminderPreferences.Health || !await RequestAppAccessAsync())
             return false;
-        await FastingReminders.RefreshAsync();
-        return NotificationsEnabled(AndroidApp.Context, Channel);
+        await Task.WhenAll(FastingReminders.RefreshAsync(), PantryReminders.RefreshAsync());
+        return Allowed;
     }
 
     internal static async Task<bool> RequestAppAccessAsync()
@@ -71,7 +76,7 @@ internal static class HealthReminders
         if (receiver is null)
             return;
 
-        if (!NotificationsEnabled(context, Channel))
+        if (!Allowed)
         {
             alarms.Cancel(receiver);
             Preferences.Default.Remove(NextReminder);
@@ -145,7 +150,7 @@ internal static class HealthReminders
         builder.SetAutoCancel(true);
         builder.SetOnlyAlertOnce(true);
         using var notification = builder.Build();
-        if (notification is not null)
+        if (notification is not null && Allowed)
             manager.Notify($"{occurrence.Event.Uid}:{occurrence.Key}", 0, notification);
     }
 

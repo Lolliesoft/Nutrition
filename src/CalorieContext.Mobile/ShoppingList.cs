@@ -95,6 +95,10 @@ internal sealed record ShoppingList(IReadOnlyList<ShoppingItem> Items, bool Plan
             .Select(group => new ShoppingGroup(group.Key, group.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)))
             .ToArray();
 
+    internal static string ToBuyText(IEnumerable<ShoppingItem> items) =>
+        string.Join("\n", Groups(items, ShoppingState.ToBuy).SelectMany(group => group)
+            .Select(item => item.Quantity is { } amount ? $"{amount.Display} {item.Name}" : item.Name));
+
     internal static string ShareText(MealPlanWeek week, IEnumerable<ShoppingItem> items, bool includeCompleted)
     {
         var text = new StringBuilder($"Shopping list · {week.DateRange}");

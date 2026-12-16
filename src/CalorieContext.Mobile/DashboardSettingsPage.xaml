@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.DashboardSettingsPage"
+             Title="Dashboard settings">
+    <Grid RowDefinitions="*,Auto" Padding="14,8,14,6" RowSpacing="8">
+        <ScrollView>
+            <VerticalStackLayout Spacing="10">
+                <Label Text="Arrange shortcuts" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Text="Water by calories" VerticalOptions="Center" />
+                    <Switch x:Name="WaterByCalories" Grid.Column="1" AutomationId="WaterByCalories"
+                            SemanticProperties.Description="Show water beside calories instead of in the shortcut row" />
+                </Grid>
+                <Label Text="Use the arrows to order the shortcuts. Hidden tools and any that don’t fit stay in the ••• menu."
+                       Style="{StaticResource Caption}" />
+                <Border BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}"
+                        StrokeShape="RoundRectangle 16" Padding="10,6">
+                    <VerticalStackLayout x:Name="Tools" Spacing="3" />
+                </Border>
+                <Border BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}"
+                        StrokeShape="RoundRectangle 16" Padding="10,6">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="3">
+                        <Grid Grid.Row="4" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" ColumnSpacing="14" Margin="0,8,0,2">
+                            <Label Text="Daily focus" VerticalOptions="Center" />
+                            <Picker x:Name="FocusChoice" Grid.Column="1" Title="Daily focus" AutomationId="DailyFocusChoice" />
+                        </Grid>
+                        <Label Text="Remember expanded meals" VerticalOptions="Center" />
+                        <Switch x:Name="RememberMeals" Grid.Column="1" AutomationId="RememberExpandedMeals"
+                                SemanticProperties.Description="Remember expanded meals" />
+                        <Label Grid.Row="1" Text="Remember nutrient view" VerticalOptions="Center" />
+                        <Switch x:Name="RememberNutrition" Grid.Column="1" Grid.Row="1" AutomationId="RememberNutritionView"
+                                SemanticProperties.Description="Remember Macros or Nutrients" />
+                        <Label Grid.Row="2" Text="Health Advisor alerts" VerticalOptions="Center" />
+                        <Switch x:Name="AdvisorAlerts" Grid.Column="1" Grid.Row="2" AutomationId="DashboardHealthAlerts"
+                                SemanticProperties.Description="Health Advisor alerts" />
+                        <Label Grid.Row="3" Grid.ColumnSpan="2" Text="Show a compact alert below your totals when a food or total needs review."
+                               Style="{StaticResource Caption}" />
+                    </Grid>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Button Grid.Row="1" x:Name="SaveButton" Text="Save changes" AutomationId="SaveDashboardSettings" Clicked="SaveClicked" />
+    </Grid>
+</ContentPage>

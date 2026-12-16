@@ -43,11 +43,12 @@ internal sealed partial class DiaryStore
     {
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: true);
-        return ReadWaterDay(db, transaction, day);
+        return ReadWaterDay(db, transaction, day, PlanFor(db, transaction, day));
     }
 
-    private static WaterDay ReadWaterDay(SqliteConnection db, SqliteTransaction transaction, DateOnly day)
+    private static WaterDay ReadWaterDay(SqliteConnection db, SqliteTransaction transaction, DateOnly day, DayPlan plan)
     {
+        var unit = ReadWaterUnit(db, transaction);
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = $"SELECT {WaterColumns} FROM {WaterTable} WHERE day = $day ORDER BY id;";
@@ -61,13 +62,13 @@ internal sealed partial class DiaryStore
                 int minute = reader.GetInt32(3);
                 if (!WaterEntry.IsValidAmount(amount) || minute is < 0 or >= 1440)
                     throw new InvalidDataException("The diary contains an unreadable water entry.");
-                entries.Add(new WaterEntry(reader.GetInt64(0), day, amount, minute));
+                entries.Add(new WaterEntry(reader.GetInt64(0), day, amount, minute) { Unit = unit });
             }
         }
         command.CommandText = $"SELECT millilitres FROM {WaterTransferTable} WHERE day = $day;";
         if (command.ExecuteScalar() is long fromWindows && fromWindows > 0)
-            entries.Insert(0, new WaterEntry(0, day, fromWindows, null));
-        return new WaterDay(entries, ReadWaterGoal(db, transaction));
+            entries.Insert(0, new WaterEntry(0, day, fromWindows, null) { Unit = unit });
+        return new WaterDay(entries, plan.Water, unit);
     }
 
     private static IReadOnlyList<WaterDayTotal> ReadWeekWater(SqliteConnection db, SqliteTransaction transaction,
@@ -132,7 +133,12 @@ internal sealed partial class DiaryStore
     {
         if (goal.HasValue && !WaterEntry.IsValidAmount(goal.Value))
             throw new ArgumentOutOfRangeException(nameof(goal));
-        SaveNumberSetting(WaterGoalKey, goal);
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        var before = CurrentPlan(db, transaction);
+        WriteNumberSetting(db, transaction, WaterGoalKey, goal);
+        RecordPlan(db, transaction, before, TargetChange.Water);
+        transaction.Commit();
     }
 
     internal void SaveWater(WaterEntry entry)

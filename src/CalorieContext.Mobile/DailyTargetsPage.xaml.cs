@@ -5,15 +5,81 @@ namespace CalorieContext.Mobile;
 public partial class DailyTargetsPage : ContentPage
 {
     private readonly DiaryStore diary;
-    private readonly DiaryTargets original;
+    private readonly ProfileSettings original;
 
-    internal DailyTargetsPage(DiaryStore diary, DiaryTargets targets)
+    private readonly TargetProposal? proposal;
+    private BodyProfileStatus? basis;
+
+    internal DailyTargetsPage(DiaryStore diary, ProfileSettings targets, TargetProposal? proposal = null)
     {
         this.diary = diary;
         original = targets;
+        this.proposal = proposal;
         InitializeComponent();
-        TargetsEditor.Load(targets);
-        TargetsEditor.Edited += (_, _) => SaveError.IsVisible = false;
+        ProfileKeyboard.Attach(this, TargetsScroll);
+        TargetsEditor.Load(proposal?.Proposed ?? targets.Targets, split: targets.Split);
+        if (proposal is not null)
+        {
+            Title = "Review estimated targets";
+            ReviewInfo.Text = $"{targets.Targets.Calories:N0} → {proposal.Proposed.Calories:N0} kcal";
+            ReviewInfo.IsVisible = true;
+        }
+        UpdateChoice.ItemsSource = Enum.GetValues<TargetAdjustmentMode>().Select(mode => mode.Label()).ToArray();
+        UpdateChoice.SelectedIndex = (int)targets.Mode;
+        TargetsEditor.Edited += UpdateModeChanged;
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        if (basis is not null) return;
+        try
+        {
+            basis = proposal?.Body ?? await Task.Run(diary.ReadBodyProfile);
+            ShowUpdateHint();
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            ShowError("Couldn’t check your measurements. Reopen Daily targets to try again.");
+        }
+    }
+
+    private void UpdateModeChanged(object? sender, EventArgs e)
+    {
+        SaveError.IsVisible = false;
+        ShowUpdateHint();
+    }
+
+    private void ShowUpdateHint()
+    {
+        if (UpdateChoice.SelectedIndex < 0) return;
+        var mode = (TargetAdjustmentMode)UpdateChoice.SelectedIndex;
+        if (mode == TargetAdjustmentMode.Fixed)
+        {
+            UpdateHint.Text = "Your targets stay the same until you edit them.";
+            return;
+        }
+        if (basis is not null && TargetAdjustments.Estimate(original, basis, out var reason) is null)
+        {
+            UpdateHint.Text = $"Updates paused. {reason}";
+            return;
+        }
+        string action = mode == TargetAdjustmentMode.Ask ? "Review a new estimate" : "Update automatically";
+        string macros = TargetsEditor.Split is not null ? "Your percentages stay linked." :
+            original.Goals.Method == TargetMethod.Recommended ? "Recommended macros follow calories. Custom grams stay fixed." :
+            "Your custom grams stay fixed.";
+        UpdateHint.Text = $"{action} when your latest weight or profile changes. {macros}";
+    }
+
+    internal static async Task OfferAsync(ContentPage page, DiaryStore diary, TargetProposal? offer)
+    {
+        if (offer is null || page.Navigation.NavigationStack.LastOrDefault() != page) return;
+        string saved = offer.Reason == TargetChange.ReviewedWeight ? "Weight saved." : "Profile saved.";
+        string message = $"{saved} Your new estimate is {offer.Proposed.Calories:N0} kcal per day. " +
+            $"Your current target is {offer.Profile.Targets.Calories:N0} kcal. You can review the change before saving.";
+        if (await page.DisplayAlertAsync("Review daily targets?", message, "Review targets", "Keep targets") &&
+            page.Navigation.NavigationStack.LastOrDefault() == page)
+            page.Navigation.InsertPageBefore(new DailyTargetsPage(diary, offer.Profile, offer), page);
     }
 
     private async void SaveClicked(object? sender, EventArgs e)
@@ -29,8 +95,39 @@ public partial class DailyTargetsPage : ContentPage
         SaveButton.IsEnabled = false;
         try
         {
-            diary.SaveTargetEdits(original, edited);
-            await Navigation.PopAsync();
+            if (edited.Protein != original.Targets.Protein &&
+                original.Advisor.Kidney is { Enabled: true, ProteinMaximum: double limit } && edited.Protein > limit &&
+                !await DisplayAlertAsync("Review protein target", EnergyEstimate.CareNotice(edited, original.Advisor)!,
+                    "Keep manual target", "Go back")) return;
+
+            var mode = (TargetAdjustmentMode)UpdateChoice.SelectedIndex;
+            if (mode != original.Mode && mode != TargetAdjustmentMode.Fixed)
+            {
+                if (edited.Calories is null || basis is null)
+                {
+                    ShowError("Set a daily calorie target and complete your profile first.");
+                    return;
+                }
+                if (TargetAdjustments.Estimate(original, basis, out var reason) is null)
+                {
+                    ShowError(reason);
+                    return;
+                }
+            }
+            var updated = original with { Targets = edited, Split = TargetsEditor.Split,
+                Adjustment = mode == original.Mode ? original.Adjustment : mode };
+            bool accepted = proposal is not null && edited == proposal.Proposed && updated.Split == original.Split;
+            if (!accepted && (updated.Targets != original.Targets || updated.Split != original.Split) &&
+                original.Goals.Method == TargetMethod.Recommended)
+                updated = updated with { Goals = original.Goals.WithMethod(TargetMethod.Customize) };
+            await Task.Run(() => diary.SaveProfileSettings(original, updated, estimateBasis: proposal?.Body ??
+                (mode != original.Mode && mode != TargetAdjustmentMode.Fixed ? basis : null),
+                explicitChange: accepted ? proposal!.Reason : TargetChange.Manual));
+            if (Navigation.NavigationStack.LastOrDefault() == this) await Navigation.PopAsync();
+        }
+        catch (InvalidOperationException error)
+        {
+            ShowError(error.Message);
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {

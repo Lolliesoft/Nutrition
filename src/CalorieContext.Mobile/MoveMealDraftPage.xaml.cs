@@ -20,7 +20,8 @@ public partial class MoveMealDraftPage : ContentPage
         wholeMeal = reviewed;
         Title = "Move planned meal";
         FoodName.Text = $"{draft.Meal} · {draft.Day:ddd, MMM d}";
-        CurrentPortion.Text = string.Join(", ", reviewed.Select(food => food.Name));
+        CurrentPortion.Text = string.Join("\n", reviewed.Select(food =>
+            food.HasPortion ? $"{food.Name} · {food.PortionDescription}" : food.Name));
         MoveButton.Text = "Move meal";
     }
 
@@ -46,6 +47,12 @@ public partial class MoveMealDraftPage : ContentPage
         DateButton.Text = date.ToString("ddd, MMM d, yyyy", CultureInfo.CurrentCulture) + "  ▾";
         SemanticProperties.SetDescription(DateButton, $"Choose destination date, {date:D}");
         UpdateActions();
+    }
+
+    private void StepClicked(object? sender, EventArgs e)
+    {
+        if (!moving && !opening && IsTopPage && sender is Button { IsEnabled: true })
+            SelectDay(day.AddDays(sender == Earlier ? -1 : 1));
     }
 
     private async void CalendarClicked(object? sender, EventArgs e)
@@ -98,6 +105,8 @@ public partial class MoveMealDraftPage : ContentPage
     private void UpdateActions()
     {
         DateButton.IsEnabled = MealPicker.IsEnabled = !moving;
+        Earlier.IsEnabled = !moving && day > DateOnly.MinValue;
+        Later.IsEnabled = !moving && day < DateOnly.MaxValue;
         MoveButton.IsEnabled = !moving && !draftChanged && MealPicker.SelectedItem is string meal
             && (day != draft.Day || meal != draft.Meal);
     }

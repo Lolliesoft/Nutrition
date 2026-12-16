@@ -69,9 +69,11 @@
 
                 <Border x:Name="WeightCard" Style="{StaticResource TrendCard}" IsVisible="False">
                     <VerticalStackLayout Spacing="7">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <Label Text="Weight" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
-                            <Label x:Name="LatestWeight" Grid.Column="1" AutomationId="TrendLatestWeight"
+                        <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="4">
+                            <Label Text="Weight" FontSize="19" FontAttributes="Bold" VerticalOptions="Center" SemanticProperties.HeadingLevel="Level2" />
+                            <Button Grid.Column="1" Text="+ Check-in" AutomationId="TrendWeightCheckIn" FontSize="13"
+                                    Padding="10,0" MinimumHeightRequest="44" Clicked="WeightCheckInClicked" />
+                            <Label x:Name="LatestWeight" Grid.Column="2" AutomationId="TrendLatestWeight" HorizontalTextAlignment="End"
                                    FontAttributes="Bold" VerticalOptions="Center" />
                         </Grid>
                         <Border x:Name="WeightGoal" IsVisible="False" Padding="12,8" StrokeThickness="0"
@@ -89,11 +91,57 @@
                                 </Grid>
                             </Grid>
                         </Border>
+                        <VerticalStackLayout x:Name="MilestonePanel" Spacing="4" IsVisible="False" Margin="2,0">
+                            <Label x:Name="MilestoneHeading" AutomationId="WeightMilestone" FontAttributes="Bold"
+                                   TextColor="{DynamicResource Accent}" />
+                            <Label x:Name="GoalRemaining" AutomationId="WeightRemaining" />
+                            <Label x:Name="GoalOutlook" AutomationId="WeightOutlook" Style="{StaticResource Caption}" />
+                            <BoxView HeightRequest="1" Color="{DynamicResource Divider}" Margin="0,4,0,0" />
+                        </VerticalStackLayout>
                         <Label x:Name="WeightNote" AutomationId="TrendWeightNote" Style="{StaticResource Caption}" />
+                        <Grid x:Name="WeightDelta" IsVisible="False" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <Label x:Name="WeightChange" AutomationId="TrendWeightChange" FontAttributes="Bold"
+                                   TextColor="{DynamicResource Accent}" FontSize="20" VerticalOptions="Center" />
+                            <Border Grid.Column="1" x:Name="DeltaBadge" BackgroundColor="{DynamicResource AccentSurface}"
+                                    Padding="10,4" StrokeThickness="0" StrokeShape="RoundRectangle 9">
+                                <Label x:Name="ChangePercent" AutomationId="TrendWeightChangePercent"
+                                       TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
+                            </Border>
+                        </Grid>
                         <GraphicsView x:Name="WeightChart" HeightRequest="168" AutomationId="TrendWeightChart" />
+                        <VerticalStackLayout x:Name="WeightSelection" Spacing="3" IsVisible="False">
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto">
+                                <Label Text="From" Style="{StaticResource Caption}" />
+                                <Label Grid.Column="1" Text="To" Style="{StaticResource Caption}" />
+                                <Picker x:Name="FromWeight" Grid.Row="1" AutomationId="CompareWeightFrom" Title="From"
+                                        FontSize="13" SelectedIndexChanged="WeightDateChanged" />
+                                <Picker x:Name="ToWeight" Grid.Column="1" Grid.Row="1" AutomationId="CompareWeightTo" Title="To"
+                                        FontSize="13" SelectedIndexChanged="WeightDateChanged" />
+                            </Grid>
+                            <Label Text="Tap a point or drag between check-ins to compare." FontSize="12" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
                     </VerticalStackLayout>
                 </Border>
 
+                <Border x:Name="ComparisonCard" Style="{StaticResource TrendCard}" IsVisible="False">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Your targets" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                        <Label Text="Average logged / average target. Each row uses only dates with complete values and a saved target." Style="{StaticResource Caption}" />
+                        <VerticalStackLayout x:Name="Comparisons" Spacing="9">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="local:TargetComparison">
+                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="6">
+                                        <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                        <Label Grid.Column="1" Text="{Binding Percent}" TextColor="{DynamicResource Accent}" FontAttributes="Bold" HorizontalTextAlignment="End" />
+                                        <Label Grid.Row="1" Text="{Binding Averages}" Style="{StaticResource Caption}" />
+                                        <Label Grid.Row="1" Grid.Column="1" Text="{Binding Coverage}" Style="{StaticResource Caption}" HorizontalTextAlignment="End" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                        <Button Text="Target history" AutomationId="ProgressHistory" Style="{StaticResource SecondaryButton}" Clicked="HistoryClicked" />
+                    </VerticalStackLayout>
+                </Border>
                 <Border x:Name="MacroCard" Style="{StaticResource TrendCard}" IsVisible="False">
                     <VerticalStackLayout Spacing="10">
                         <Label Text="Daily macro averages" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />

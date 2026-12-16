@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
@@ -5,6 +6,7 @@ namespace CalorieContext.Mobile;
 internal sealed partial class DiaryStore
 {
     private const string RecipeTable = "recipes";
+    private const string ReferencePrefix = "recipe_source_";
     private const string RecipeColumns = "id, name, servings, cooked_grams";
     private const string IngredientTable = "recipe_ingredients";
     private const string IngredientColumns = "recipe_id, position, name, amount, serving, food_id, calories, protein, carbs, fat, nutrition_details";
@@ -48,8 +50,10 @@ internal sealed partial class DiaryStore
         // Read the headers and their snapshots in one statement so edits cannot split the view.
         command.CommandText = $"""
             SELECT r.id, r.name, r.servings, r.cooked_grams,
-                   i.name, i.amount, i.serving, i.food_id, i.calories, i.protein, i.carbs, i.fat, i.nutrition_details
+                   i.name, i.amount, i.serving, i.food_id, i.calories, i.protein, i.carbs, i.fat, i.nutrition_details,
+                   s.value
             FROM main.{RecipeTable} AS r LEFT JOIN main.{IngredientTable} AS i ON i.recipe_id = r.id
+            LEFT JOIN main.settings AS s ON s.key = '{ReferencePrefix}' || r.id AND i.position = 0
             ORDER BY r.name COLLATE NOCASE, r.id, i.position;
             """;
         using var rows = command.ExecuteReader();
@@ -63,7 +67,10 @@ internal sealed partial class DiaryStore
             {
                 previousId = id;
                 ingredients = [];
-                recipes.Add(new(id, rows.GetString(1), rows.GetDouble(2), Amount(rows, 3), ingredients));
+                recipes.Add(new(id, rows.GetString(1), rows.GetDouble(2), Amount(rows, 3), ingredients)
+                {
+                    Reference = rows.IsDBNull(13) ? null : ReadRecipeReference(rows.GetValue(13))
+                });
             }
             if (!rows.IsDBNull(4))
             {
@@ -84,6 +91,18 @@ internal sealed partial class DiaryStore
         return recipes;
     }
 
+    private static RecipeReference ReadRecipeReference(object value)
+    {
+        try
+        {
+            if (value is string json && json.Length <= 180000 &&
+                JsonSerializer.Deserialize(json, DiaryJsonContext.Default.RecipeReference) is { IsValid: true } reference)
+                return reference;
+        }
+        catch (JsonException error) { throw new InvalidDataException("Invalid recipe source.", error); }
+        throw new InvalidDataException("Invalid recipe source.");
+    }
+
     internal void SaveRecipe(Recipe recipe, bool editing)
     {
         if (!recipe.IsValid)
@@ -101,6 +120,17 @@ internal sealed partial class DiaryStore
         command.Parameters.AddWithValue("$weight", (object?)recipe.CookedGrams ?? DBNull.Value);
         if (command.ExecuteNonQuery() != 1)
             throw new InvalidDataException("This recipe is no longer available.");
+
+        // The settings table travels with Android backups, including older diaries.
+        command.Parameters.Clear();
+        command.CommandText = "DELETE FROM settings WHERE key = $key;";
+        command.Parameters.AddWithValue("$key", ReferencePrefix + recipe.Id);
+        if (recipe.Reference is { } source)
+        {
+            command.CommandText = "INSERT OR REPLACE INTO settings(key,value) VALUES ($key,$json);";
+            command.Parameters.AddWithValue("$json", JsonSerializer.Serialize(source, DiaryJsonContext.Default.RecipeReference));
+        }
+        command.ExecuteNonQuery();
 
         using var ingredient = db.CreateCommand();
         ingredient.Transaction = transaction;
@@ -137,8 +167,12 @@ internal sealed partial class DiaryStore
     {
         using var db = Open();
         using var command = db.CreateCommand();
-        command.CommandText = $"DELETE FROM {RecipeTable} WHERE id = $id;";
+        using var transaction = db.BeginTransaction();
+        command.Transaction = transaction;
+        command.CommandText = $"DELETE FROM {RecipeTable} WHERE id = $id; DELETE FROM settings WHERE key = $key;";
+        command.Parameters.AddWithValue("$key", ReferencePrefix + recipe.Id);
         command.Parameters.AddWithValue("$id", recipe.Id);
         command.ExecuteNonQuery();
+        transaction.Commit();
     }
 }

@@ -22,8 +22,36 @@ internal sealed record KitchenDate(string Name, DateOnly Date, string Detail, Pa
         _ => $"Best before {Date:ddd, MMM d}"
     };
 
-    internal static int ReminderCount(IEnumerable<KitchenDate> rows, DateOnly today) =>
-        rows.Count(row => row.Date.DayNumber - today.DayNumber is >= 0 and <= 3);
+    internal static int ReminderCount(IEnumerable<KitchenDate> rows, DateOnly today, int daysAhead = 3) =>
+        rows.Count(row => row.Date >= today && row.Date.DayNumber - today.DayNumber <= daysAhead);
+}
+
+internal readonly record struct PantryReminderSchedule(TimeOnly Time, int DaysAhead)
+{
+    internal static readonly int[] Windows = [0, 1, 3, 7];
+    internal static PantryReminderSchedule FromSettings(int minute, int days) =>
+        new(minute is >= 0 and < 1440 ? TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(minute)) : new TimeOnly(9, 0),
+            Windows.Contains(days) ? days : 3);
+
+    internal static string WindowLabel(int days) => days switch
+    {
+        0 => "Today only",
+        1 => "Today and tomorrow",
+        _ => $"Today and the next {days} days"
+    };
+
+    internal string Description => $"{Time:t} · {WindowLabel(DaysAhead)}";
+
+    // Rebuild a local clock time each day. On a spring-forward gap use the first valid minute.
+    internal (DateTime Next, bool Due) Check(DateTime localNow, int lastSentDay, TimeZoneInfo zone)
+    {
+        var today = DateOnly.FromDateTime(localNow);
+        bool due = TimeOnly.FromDateTime(localNow) >= Time && lastSentDay != today.DayNumber;
+        var next = (due || lastSentDay == today.DayNumber ? today.AddDays(1) : today).ToDateTime(Time);
+        while (zone.IsInvalidTime(next))
+            next = next.AddMinutes(1);
+        return (next, due);
+    }
 }
 
 internal sealed record MealIdea(string Name, string Reason, string Portion, DateOnly? UseSoon,
@@ -71,6 +99,22 @@ internal sealed record MealIdea(string Name, string Reason, string Portion, Date
 
 internal sealed partial class DiaryStore
 {
+    // Reminders only need a count. Avoid decoding all recipe nutrition and reservations at startup.
+    internal int CountKitchenReminders(DateOnly today, int daysAhead)
+    {
+        if (!PantryReminderSchedule.Windows.Contains(daysAhead))
+            throw new ArgumentOutOfRangeException(nameof(daysAhead));
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = """
+            SELECT (SELECT COUNT(*) FROM pantry_items WHERE amount > 0 AND best_before BETWEEN $today AND $end)
+                 + (SELECT COUNT(*) FROM leftovers WHERE remaining > 0 AND best_before BETWEEN $today AND $end);
+            """;
+        command.Parameters.AddWithValue("$today", DayKey(today));
+        command.Parameters.AddWithValue("$end", DayKey(DateOnly.FromDayNumber(Math.Min(today.DayNumber + daysAhead, DateOnly.MaxValue.DayNumber))));
+        return Convert.ToInt32(command.ExecuteScalar());
+    }
+
     internal IReadOnlyList<KitchenDate> ReadKitchenDates(DateOnly today)
     {
         using var db = Open();

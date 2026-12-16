@@ -3,28 +3,51 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="CalorieContext.Mobile.DailyTargetsEditor">
     <VerticalStackLayout Spacing="14">
-        <Label Text="All targets are optional. Leave a field blank to clear it." Style="{StaticResource Caption}" />
-        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="14" RowSpacing="12">
-            <VerticalStackLayout Spacing="4">
-                <Label Text="Calories (kcal)" />
-                <Entry x:Name="CaloriesInput" AutomationId="DailyCaloriesTarget" Keyboard="Numeric"
-                       MinimumHeightRequest="48" SemanticProperties.Description="Daily calories in kilocalories, optional" />
-            </VerticalStackLayout>
-            <VerticalStackLayout Grid.Column="1" Spacing="4">
-                <Label Text="Protein (g)" />
-                <Entry x:Name="ProteinInput" AutomationId="DailyProteinTarget" Keyboard="Numeric"
-                       MinimumHeightRequest="48" SemanticProperties.Description="Daily protein in grams, optional" />
-            </VerticalStackLayout>
-            <VerticalStackLayout Grid.Row="1" Spacing="4">
-                <Label Text="Carbs (g)" />
-                <Entry x:Name="CarbsInput" AutomationId="DailyCarbsTarget" Keyboard="Numeric"
-                       MinimumHeightRequest="48" SemanticProperties.Description="Daily carbs in grams, optional" />
-            </VerticalStackLayout>
-            <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="4">
-                <Label Text="Fat (g)" />
-                <Entry x:Name="FatInput" AutomationId="DailyFatTarget" Keyboard="Numeric"
-                       MinimumHeightRequest="48" SemanticProperties.Description="Daily fat in grams, optional" />
-            </VerticalStackLayout>
+        <Label x:Name="ModeHint" Style="{StaticResource Caption}" />
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+            <Button x:Name="GramsButton" Text="Grams" AutomationId="MacroGrams" Clicked="ChooseMode" />
+            <Button x:Name="PercentButton" Text="Percentages" Grid.Column="1" Padding="4,0" AutomationId="MacroPercent" Clicked="ChooseMode" />
         </Grid>
+        <VerticalStackLayout Spacing="4">
+            <Label Text="Calories (kcal)" />
+            <Entry x:Name="CaloriesInput" AutomationId="DailyCaloriesTarget" Keyboard="Numeric"
+                   MinimumHeightRequest="48" SemanticProperties.Description="Daily calories in kilocalories" />
+        </VerticalStackLayout>
+        <Grid x:Name="GramFields" ColumnDefinitions="*,90" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
+              ColumnSpacing="12" RowSpacing="0">
+            <Label Text="Protein (g)" FontAttributes="Bold" VerticalOptions="Center" />
+            <Entry x:Name="ProteinInput" Grid.Column="1" AutomationId="DailyProteinTarget" Keyboard="Numeric"
+                   MinimumHeightRequest="48" HorizontalTextAlignment="End" SemanticProperties.Description="Daily protein in grams, optional" />
+            <Slider Grid.Row="1" Grid.ColumnSpan="2" x:Name="ProteinGramsSlider" MinimumHeightRequest="44"
+                    AutomationId="ProteinGramsSlider" SemanticProperties.Description="Protein grams" />
+            <Label Grid.Row="2" Text="Carbs (g)" FontAttributes="Bold" VerticalOptions="Center" />
+            <Entry x:Name="CarbsInput" Grid.Row="2" Grid.Column="1" AutomationId="DailyCarbsTarget" Keyboard="Numeric"
+                   MinimumHeightRequest="48" HorizontalTextAlignment="End" SemanticProperties.Description="Daily carbs in grams, optional" />
+            <Slider Grid.Row="3" Grid.ColumnSpan="2" x:Name="CarbsGramsSlider" MinimumHeightRequest="44"
+                    AutomationId="CarbsGramsSlider" SemanticProperties.Description="Carbohydrate grams" />
+            <Label Grid.Row="4" Text="Fat (g)" FontAttributes="Bold" VerticalOptions="Center" />
+            <Entry x:Name="FatInput" Grid.Row="4" Grid.Column="1" AutomationId="DailyFatTarget" Keyboard="Numeric"
+                   MinimumHeightRequest="48" HorizontalTextAlignment="End" SemanticProperties.Description="Daily fat in grams, optional" />
+            <Slider Grid.Row="5" Grid.ColumnSpan="2" x:Name="FatGramsSlider" MinimumHeightRequest="44"
+                    AutomationId="FatGramsSlider" SemanticProperties.Description="Fat grams" />
+        </Grid>
+        <VerticalStackLayout x:Name="RatioFields" IsVisible="False" Spacing="3">
+            <Grid ColumnDefinitions="92,*" ColumnSpacing="14">
+                <GraphicsView x:Name="Ring" HeightRequest="90" WidthRequest="90" InputTransparent="True" />
+                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="3">
+                    <Label Text="100% of daily calories" FontAttributes="Bold" />
+                    <Label Text="Grams adjust as you change calories. Switch to Grams to edit them independently." Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Grid>
+            <Label x:Name="ProteinReadout" FontAttributes="Bold" />
+            <Slider x:Name="ProteinSlider" Maximum="98" Minimum="1" MinimumHeightRequest="44"
+                    AutomationId="ProteinShare" SemanticProperties.Description="Protein percentage" />
+            <Label x:Name="CarbsReadout" FontAttributes="Bold" />
+            <Slider x:Name="CarbsSlider" Maximum="98" Minimum="1" MinimumHeightRequest="44"
+                    AutomationId="CarbsShare" SemanticProperties.Description="Carbs percentage" />
+            <Label x:Name="FatReadout" FontAttributes="Bold" />
+            <Slider x:Name="FatSlider" Maximum="98" Minimum="1" MinimumHeightRequest="44"
+                    AutomationId="FatShare" SemanticProperties.Description="Fat percentage" />
+        </VerticalStackLayout>
     </VerticalStackLayout>
 </ContentView>

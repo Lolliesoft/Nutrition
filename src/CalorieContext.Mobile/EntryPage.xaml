@@ -37,6 +37,8 @@
                                 Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0,0,14,0" IsVisible="False" />
                         <Button x:Name="EditCustomButton" Text="Edit custom food" AutomationId="EditCustomFood" Clicked="EditCustomClicked"
                                 Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0" IsVisible="False" />
+                        <Button x:Name="RecipeSourceButton" Text="Source &amp; directions" AutomationId="RecipeSource" Clicked="RecipeSourceClicked"
+                                Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0,0,14,0" IsVisible="False" />
                         <Button x:Name="EditRecipeButton" Text="Edit recipe" AutomationId="EditRecipe" Clicked="RecipeEditorClicked"
                                 Style="{StaticResource SecondaryButton}" FontSize="13" Padding="0,0,14,0" IsVisible="False" />
                         <Button x:Name="ScaleRecipeButton" Text="Scale recipe" AutomationId="ScaleRecipe" Clicked="RecipeEditorClicked"

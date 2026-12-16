@@ -3,10 +3,23 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.DailyTargetsPage"
-             Title="Daily targets">
-    <Grid Padding="20,16,20,12" RowDefinitions="*,Auto" RowSpacing="12">
-        <ScrollView>
-            <local:DailyTargetsEditor x:Name="TargetsEditor" />
+             Title="Daily targets" SafeAreaEdges="Container" HideSoftInputOnTapped="True">
+    <Grid SafeAreaEdges="SoftInput" Padding="20,16,20,12" RowDefinitions="*,Auto" RowSpacing="12">
+        <ScrollView x:Name="TargetsScroll">
+            <VerticalStackLayout Spacing="14">
+                <Border BackgroundColor="{DynamicResource AccentSurface}" StrokeThickness="0"
+                        StrokeShape="RoundRectangle 16" Padding="14,12">
+                    <VerticalStackLayout Spacing="4">
+                        <Label x:Name="ReviewInfo" AutomationId="ReviewTargetChanges" IsVisible="False"
+                               FontAttributes="Bold" TextColor="{DynamicResource Accent}" Margin="0,0,0,6" />
+                        <Label Text="Daily target updates" FontAttributes="Bold" FontSize="17" />
+                        <Picker x:Name="UpdateChoice" AutomationId="TargetUpdateMode" Title="Daily target updates"
+                                MinimumHeightRequest="48" SelectedIndexChanged="UpdateModeChanged" />
+                        <Label x:Name="UpdateHint" AutomationId="TargetUpdateHint" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </Border>
+                <local:DailyTargetsEditor x:Name="TargetsEditor" />
+            </VerticalStackLayout>
         </ScrollView>
         <VerticalStackLayout Grid.Row="1" Spacing="8">
             <Label x:Name="SaveError" AutomationId="DailyTargetError" Style="{StaticResource Caption}" IsVisible="False" />

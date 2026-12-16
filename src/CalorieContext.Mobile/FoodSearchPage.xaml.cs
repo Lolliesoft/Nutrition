@@ -14,6 +14,7 @@ public partial class FoodSearchPage : ContentPage
     private readonly EntryDestination destination;
     private readonly DailyNavigation? mainNavigation;
     private readonly Action<RecipeIngredient>? ingredientSelected;
+    private readonly ImportedLine? importedLine;
     private IReadOnlyList<DiaryEntry> recentFoods = [];
     private IReadOnlyList<SavedProduct> savedProducts = [];
     private IReadOnlyList<CustomFood> customFoods = [];
@@ -31,7 +32,7 @@ public partial class FoodSearchPage : ContentPage
 
     internal FoodSearchPage(DiaryStore diary, FoodCatalog catalog, DateOnly day, string? meal = null,
         EntryDestination destination = EntryDestination.Diary, DailyNavigation? mainNavigation = null,
-        Action<RecipeIngredient>? ingredientSelected = null)
+        Action<RecipeIngredient>? ingredientSelected = null, ImportedLine? importedLine = null)
     {
         this.diary = diary;
         this.catalog = catalog;
@@ -40,6 +41,7 @@ public partial class FoodSearchPage : ContentPage
         this.destination = destination;
         this.mainNavigation = mainNavigation;
         this.ingredientSelected = ingredientSelected;
+        this.importedLine = importedLine;
         InitializeComponent();
         FoodSourcePicker.ItemsSource = new[] { "All sources" }.Concat(Sources.Select(source => source.Label()))
             .Append(UsdaBrandedClient.SourceOption).ToArray();
@@ -47,6 +49,12 @@ public partial class FoodSearchPage : ContentPage
         if (ingredientSelected is not null)
         {
             Title = "Choose ingredient";
+            if (importedLine is not null)
+            {
+                SearchBox.Text = importedLine.Query;
+                LoggingContext.Text = importedLine.Original;
+                LoggingContext.IsVisible = true;
+            }
             ToolbarItems.Remove(RecipesAction);
             ToolbarItems.Remove(ProblemFoodsAction);
             FoodActions.IsVisible = RecentButton.IsVisible = false;
@@ -352,14 +360,14 @@ public partial class FoodSearchPage : ContentPage
     {
         if (ingredientSelected is null)
             return OpenEntryAsync(result.Catalog, result.Recent, result.Product, result.Custom);
-        return result.AsIngredient() is { } ingredient ? OpenPageAsync(() => CreateIngredientPage(ingredient)) : Task.CompletedTask;
+        return result.AsIngredient() is { } ingredient ? OpenPageAsync(() => CreateIngredientPage(ingredient, result.Catalog)) : Task.CompletedTask;
     }
 
-    private RecipeIngredientPage CreateIngredientPage(RecipeIngredient ingredient) => new(ingredient, selected =>
+    private RecipeIngredientPage CreateIngredientPage(RecipeIngredient ingredient, CatalogFood? catalogFood = null) => new(ingredient, selected =>
     {
         if (selected is not null)
             ingredientSelected?.Invoke(selected);
-    }, pickerPage: this);
+    }, pickerPage: this, importedLine: importedLine, catalogFood: catalogFood);
 
     private async void RecipesClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new RecipeLibraryPage(diary, catalog, Day, meal, destination));

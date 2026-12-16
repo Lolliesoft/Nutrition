@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.NotificationSettingsPage"
+             Title="Notifications">
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="12">
+            <Border Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}"
+                    Padding="14,8" StrokeShape="RoundRectangle 16">
+                <VerticalStackLayout Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto" MinimumHeightRequest="48">
+                        <Label Text="Notifications" FontSize="20" FontAttributes="Bold" VerticalOptions="Center" />
+                        <Switch x:Name="Master" Grid.Column="1" SemanticProperties.Description="Notifications"
+                                AutomationId="MasterNotifications" Toggled="Changed" />
+                    </Grid>
+                    <BoxView HeightRequest="1" Color="{DynamicResource Divider}" />
+                    <Grid x:Name="Categories" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
+                        <Label Text="Health schedule" VerticalOptions="Center" />
+                        <Switch x:Name="Health" Grid.Column="1" SemanticProperties.Description="Health schedule"
+                                AutomationId="HealthNotifications" Toggled="Changed" />
+                        <Label Grid.Row="1" Text="Fasting starts" VerticalOptions="Center" />
+                        <Switch x:Name="Starts" Grid.Column="1" Grid.Row="1" SemanticProperties.Description="Fasting starts"
+                                AutomationId="FastingStartNotifications" Toggled="Changed" />
+                        <Label Grid.Row="2" Text="15 minutes before fast ends" VerticalOptions="Center" />
+                        <Switch x:Name="Advance" Grid.Column="1" Grid.Row="2" SemanticProperties.Description="15 minutes before fast ends"
+                                AutomationId="FastingAdvanceNotifications" Toggled="Changed" />
+                        <Label Grid.Row="3" Text="Fasting ends" VerticalOptions="Center" />
+                        <Switch x:Name="Ends" Grid.Column="1" Grid.Row="3" SemanticProperties.Description="Fasting ends"
+                                AutomationId="FastingEndNotifications" Toggled="Changed" />
+                        <Label Grid.Row="4" Text="Pantry dates" VerticalOptions="Center" />
+                        <Switch x:Name="Pantry" Grid.Column="1" Grid.Row="4" SemanticProperties.Description="Pantry dates"
+                                AutomationId="PantryNotifications" Toggled="Changed" />
+                    </Grid>
+                    <Label x:Name="Status" AutomationId="ReminderStatus" Style="{StaticResource Caption}" Margin="0,4" />
+                </VerticalStackLayout>
+            </Border>
+            <Button x:Name="SystemSettings" Text="Android notification settings" Style="{StaticResource SecondaryButton}"
+                    Clicked="SystemClicked" AutomationId="AndroidNotifications" />
+            <Border x:Name="TimingPanel" StrokeThickness="0" BackgroundColor="{DynamicResource AccentSurface}"
+                    StrokeShape="RoundRectangle 16" Padding="14,12" IsVisible="False">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Fasting reminder timing" FontSize="16" FontAttributes="Bold" />
+                    <Label x:Name="TimingStatus" Style="{StaticResource Caption}" AutomationId="FastingTimingStatus" />
+                    <Button Text="Alarms &amp; reminders" Style="{StaticResource SecondaryButton}"
+                            Clicked="TimingClicked" AutomationId="FastingTimingAccess" />
+                </VerticalStackLayout>
+            </Border>
+            <Button x:Name="PantryOptions" Text="Pantry time and date range" Style="{StaticResource SecondaryButton}"
+                    Clicked="PantryClicked" AutomationId="NotificationPantryOptions" />
+            <Label Text="Switching notifications off keeps your reminders and schedules. These settings apply only to this device."
+                   Style="{StaticResource Caption}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

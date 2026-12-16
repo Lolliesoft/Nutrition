@@ -27,6 +27,7 @@ public partial class BackupImportPage : ContentPage
     private IReadOnlyDictionary<DateOnly, MealDraftChoice>? mealDraftChoices;
     private bool busy;
     private bool reviewOpening;
+    internal Action? ImportCompleted { get; init; }
 
     internal BackupImportPage(DiaryStore diary, Action<DateOnly> selectDay, bool encryptedDiary = false,
         SharedDiaryDocument? sharedDocument = null)
@@ -367,7 +368,7 @@ public partial class BackupImportPage : ContentPage
         reviewOpening = true;
         try
         {
-            await Navigation.PushAsync(new WaterDiaryReviewPage(summary.WaterChanges, waterChoices, selected =>
+            await Navigation.PushAsync(new WaterDiaryReviewPage(diary.ReadProfileSettings().Unit, summary.WaterChanges, waterChoices, selected =>
             {
                 waterChoices = selected;
                 ShowWaterChoiceCount(summary.WaterChanges.Count);
@@ -672,6 +673,7 @@ public partial class BackupImportPage : ContentPage
                 waterDecisions, noteDecisions, weightDecisions, activityDecisions, targetDecisions, customFoodDecisions, savedMealDecisions,
                 mealDraftDecisions));
             sharedDocument?.Folder.MarkImported();
+            ImportCompleted?.Invoke();
             ClearBackup();
             if (IsTopPage)
                 ShowResult(imported);

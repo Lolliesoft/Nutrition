@@ -28,6 +28,7 @@ internal readonly record struct FastingStatus(FastingWindow? Active, DateTimeOff
 
 internal readonly record struct FastingCompletion(bool Due, DateTimeOffset? NextEnd);
 internal readonly record struct FastingStartReminder(bool Due, DateTimeOffset? NextStart);
+internal readonly record struct FastingAdvanceReminder(DateTimeOffset? EndingSoon, DateTimeOffset? NextAlert);
 
 internal sealed record FastingPlan(TimeOnly Start, TimeOnly End, bool Automatic, DateTimeOffset ScheduleFrom,
     FastingWindow? Manual = null, DateTimeOffset? SkippedStart = null, DateOnly? StartDay = null, bool RepeatDaily = true)
@@ -81,6 +82,29 @@ internal sealed record FastingPlan(TimeOnly Start, TimeOnly End, bool Automatic,
         bool due = armedStart is { } start && status.Active is { } active && active.Start == start
             && active != Manual && now - start <= TimeSpan.FromHours(1);
         return new(due, status.NextStart);
+    }
+
+    internal FastingAdvanceReminder CheckAdvanceReminder(DateTimeOffset now, TimeZoneInfo zone, DateTimeOffset? armed)
+    {
+        var lead = TimeSpan.FromMinutes(15);
+        var status = Check(now, zone);
+        DateTimeOffset? endingSoon = null;
+        if (status.Active is { } active && active.Duration > lead)
+        {
+            var when = active.End - lead;
+            if (when > now) return new(null, when);
+            // A delayed alarm is relevant only to the same, still-running fast.
+            if (armed == when) endingSoon = active.End;
+        }
+        // Re-arm even if start and completion notifications are both disabled.
+        // Look past a short window at a daylight-saving transition.
+        for (int i = 0; i < 3 && status.NextStart is { } start; i++)
+        {
+            status = Check(start, zone);
+            if (status.Active is { } next && next.Duration > lead)
+                return new(endingSoon, next.End - lead);
+        }
+        return new(endingSoon, null);
     }
 
     internal FastingPlan StartNow(DateTimeOffset now, TimeZoneInfo zone) =>

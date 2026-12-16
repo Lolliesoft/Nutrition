@@ -3,7 +3,7 @@ namespace CalorieContext.Mobile;
 public enum AppGlyph
 {
     Diary, Food, Health, Trends, Water, Streak, Profile, Barcode, Breakfast, Lunch, Dinner,
-    CheckIn, Clock, Information, Pill, Alert, Notes, Plus, ChevronDown, ChevronUp, Customize, Settings, Copy, Bookmark, Recipes
+    CheckIn, Clock, Information, Pill, Alert, Notes, Plus, ChevronDown, ChevronUp, Customize, Settings, Copy, Bookmark, Recipes, Target, Palette
 }
 
 public sealed class GlyphView : GraphicsView
@@ -73,6 +73,11 @@ public sealed class GlyphView : GraphicsView
             .MoveTo(4, 16).CurveTo(4, 6, 20, 6, 20, 16).MoveTo(12, 8.5f).LineTo(12, 5.5f)
             .MoveTo(3, 17).LineTo(21, 17).MoveTo(6, 20).LineTo(18, 20);
 
+        private static readonly PathF Palette = new PathF()
+            .MoveTo(12, 2).CurveTo(6, 2, 2, 6.3f, 2, 12).CurveTo(2, 17.4f, 6.4f, 22, 12, 22)
+            .CurveTo(14, 22, 15.1f, 20.6f, 14, 18.7f).CurveTo(12.9f, 16.6f, 14, 15, 16.2f, 15)
+            .LineTo(18, 15).CurveTo(21, 15, 22, 13, 22, 10.9f).CurveTo(22, 6, 17.5f, 2, 12, 2);
+
         private static readonly PathF Pill = new PathF()
             .MoveTo(5.2f, 18.8f).CurveTo(3.4f, 17, 3.4f, 14, 5.2f, 12.2f).LineTo(12.2f, 5.2f)
             .CurveTo(14, 3.4f, 17, 3.4f, 18.8f, 5.2f).CurveTo(20.6f, 7, 20.6f, 10, 18.8f, 11.8f)
@@ -94,6 +99,14 @@ public sealed class GlyphView : GraphicsView
             canvas.StrokeLineJoin = LineJoin.Round;
             switch (view.Symbol)
             {
+                case AppGlyph.Palette:
+                    canvas.DrawPath(Palette);
+                    canvas.FillColor = view.Tint;
+                    canvas.FillCircle(6.4f, 13, 1.4f);
+                    canvas.FillCircle(8.4f, 8, 1.4f);
+                    canvas.FillCircle(13.2f, 6.5f, 1.4f);
+                    canvas.FillCircle(17.6f, 9.5f, 1.4f);
+                    break;
                 case AppGlyph.Barcode:
                     canvas.DrawPath(BarcodeFrame);
                     canvas.FillColor = view.Tint;
@@ -189,6 +202,11 @@ public sealed class GlyphView : GraphicsView
                     canvas.DrawLine(8.5f, 8.5f, 15.5f, 8.5f);
                     canvas.DrawLine(8.5f, 12, 15.5f, 12);
                     canvas.DrawLine(8.5f, 15.5f, 13.5f, 15.5f);
+                    break;
+                case AppGlyph.Target:
+                    canvas.DrawCircle(12, 12, 9);
+                    canvas.DrawCircle(12, 12, 5);
+                    canvas.DrawCircle(12, 12, 1);
                     break;
                 case AppGlyph.Settings:
                     canvas.DrawCircle(12, 12, 7.2f);

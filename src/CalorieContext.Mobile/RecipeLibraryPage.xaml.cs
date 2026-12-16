@@ -70,6 +70,9 @@ public partial class RecipeLibraryPage : ContentPage
     private async void NewRecipeClicked(object? sender, EventArgs e) =>
         await OpenAsync(() => new RecipeEditorPage(diary, catalog));
 
+    private async void ImportClicked(object? sender, EventArgs e) =>
+        await OpenAsync(() => new RecipeImportPage(diary, catalog));
+
     private async void LeftoversClicked(object? sender, EventArgs e) =>
         await OpenAsync(() => new LeftoversPage(diary, day, meal, destination));
 

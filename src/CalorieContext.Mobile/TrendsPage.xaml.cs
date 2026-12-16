@@ -31,6 +31,8 @@ public partial class TrendsPage : ContentPage
         ShowMode(showNutrients: nutrient is not null);
         Chart.Drawable = drawable;
         WeightChart.Drawable = weightPlot;
+        WeightChart.HandlerChanged += WeightHandlerChanged;
+        WeightChart.HandlerChanging += WeightHandlerChanging;
         WeightGoalPlot.Drawable = weightGoalPlot;
         for (int index = 0; index < dayButtons.Length; index++)
         {
@@ -134,6 +136,14 @@ public partial class TrendsPage : ContentPage
     private async void PreviousClicked(object? sender, EventArgs e) => await LoadWeekAsync(DiaryWeek.Shift(end, -1));
     private async void NextClicked(object? sender, EventArgs e) => await LoadWeekAsync(DiaryWeek.Shift(end, 1));
 
+    private async void HistoryClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { IsEnabled: true } button) return;
+        button.IsEnabled = false;
+        try { await Navigation.PushAsync(new TargetHistoryPage(diary)); }
+        finally { button.IsEnabled = true; }
+    }
+
     private async void WeeklyReportClicked(object? sender, EventArgs e)
     {
         if (closing || showingNutrients)
@@ -169,14 +179,20 @@ public partial class TrendsPage : ContentPage
         WeekRange.Text = DiaryWeek.FormatRange(end);
         PreviousWeek.IsEnabled = end > DiaryWeek.FirstWeekEnd;
         NextWeek.IsEnabled = end < DateOnly.MaxValue;
-        CalorieCard.IsVisible = MacroCard.IsVisible = WeightCard.IsVisible = WaterCard.IsVisible = false;
+        ComparisonCard.IsVisible = CalorieCard.IsVisible = MacroCard.IsVisible = WeightCard.IsVisible = WaterCard.IsVisible = false;
         ShowStatus("Loading diary…");
 
         try
         {
-            var (week, body) = await Task.Run(() => diary.ReadWeekWithBodyProfile(requestedEnd));
+            var (week, body, milestones) = await Task.Run(() => diary.ReadWeekWithBodyProfile(requestedEnd));
             if (request == loadVersion)
+            {
+                MilestonePanel.IsVisible = milestones is not null;
+                MilestoneHeading.Text = milestones?.Next;
+                GoalRemaining.Text = milestones?.Remaining;
+                GoalOutlook.Text = milestones?.Outlook;
                 ShowWeek(week, body);
+            }
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
@@ -194,7 +210,8 @@ public partial class TrendsPage : ContentPage
         CalorieAverageDays.Text = week.Calories.Amount.HasValue
             ? $"Dotted line · {week.Calories.Days} complete {(week.Calories.Days == 1 ? "day" : "days")}"
             : "No complete calorie totals to average.";
-        TargetNote.Text = week.CalorieTarget is double target ? $"Dashed line · current target {Nutrition.FormatCalories(target)}" : null;
+        TargetNote.Text = week.CalorieTarget is double target ? $"Dashed line · daily target {Nutrition.FormatCalories(target)}"
+            : week.ChangingCalories ? "Targets changed this week. Comparisons use the target for each date." : null;
         TargetNote.IsVisible = TargetNote.Text is not null;
         TargetBreakdown.Text = week.CalorieTargetSummary;
         TargetBreakdown.IsVisible = TargetBreakdown.Text is not null;
@@ -229,14 +246,17 @@ public partial class TrendsPage : ContentPage
         drawable.Reference = week.CalorieTarget;
         drawable.Average = week.Calories.Amount;
         CalorieCard.IsVisible = true;
+        var comparisons = TargetComparison.ForWeek(week);
+        ComparisonCard.IsVisible = comparisons.Count > 0;
+        BindableLayout.SetItemsSource(Comparisons, comparisons);
         MacroCard.IsVisible = week.LoggedDays != 0;
         ShowWeights(week, body);
         WaterCard.IsVisible = week.Water.Count > 0;
         if (WaterCard.IsVisible)
         {
-            TotalWater.Text = $"{WaterEntry.Format(week.Water.Sum(day => day.Millilitres))} logged";
+            TotalWater.Text = $"{week.Unit.Format(week.Water.Sum(day => day.Millilitres))} logged";
             BindableLayout.SetItemsSource(WaterRows, week.Water.Select(day =>
-                new DatedSummaryRow(day.Day, WaterEntry.Format(day.Millilitres))).ToArray());
+                new DatedSummaryRow(day.Day, week.Unit.Format(day.Millilitres))).ToArray());
         }
         Chart.Invalidate();
         ShowStatus(week.LoggedDays == 0 ? "No foods logged in these seven days." : null);
@@ -248,9 +268,11 @@ public partial class TrendsPage : ContentPage
         WeightTarget.Text = body.TargetText;
         var goal = body.GoalFraction;
         WeightGoalRing.IsVisible = goal.HasValue;
-        WeightGoalNote.Text = body.Current is { } current
-            ? $"Latest · {current.Format(body.Unit)}"
+        WeightGoalNote.Text = body.Settings.BaselineKg is double start
+            ? $"Start · {new WeightCheckIn(default, start, WeightUnit.Kilograms).Format(body.Unit)}"
             : "Log a weight check-in to track your goal.";
+        if (body.Current is { } current)
+            WeightGoalNote.Text += $"\nLatest · {current.Format(body.Unit)}";
         if (goal is double progress)
         {
             WeightGoalPercent.Text = progress.ToString("P0", CultureInfo.CurrentCulture);
@@ -261,6 +283,9 @@ public partial class TrendsPage : ContentPage
         var weights = week.CheckIns.Weights;
         WeightCard.IsVisible = true;
         WeightChart.IsVisible = LatestWeight.IsVisible = weights.Count > 0;
+        WeightSelection.IsVisible = WeightDelta.IsVisible = weights.Count > 1;
+        weightReadings = [];
+        activePoint = -1;
         if (weights.Count == 0)
         {
             WeightNote.Text = "No weight check-ins in this range.";
@@ -270,8 +295,15 @@ public partial class TrendsPage : ContentPage
         var unit = body.Settings.WeightUnit ?? latest.Unit;
         LatestWeight.Text = latest.Format(unit);
         WeightNote.Text = $"{weights.Count} {(weights.Count == 1 ? "check-in" : "check-ins")} · {WeightCheckIn.Symbol(unit)}";
-        weightPlot.Show(week.Days[0].Date, week.Days[^1].Date,
-            weights.Select(weight => new DatedReading(weight.Day, weight.AmountIn(unit))).ToArray());
+        weightUnit = unit;
+        var labels = weights.Select(weight => $"{weight.Day:MMM d} · {weight.AmountIn(unit):0.##}").ToArray();
+        FromWeight.ItemsSource = labels;
+        ToWeight.ItemsSource = labels;
+        weightReadings = weights.Select(weight => new DatedReading(weight.Day, weight.AmountIn(unit))).ToArray();
+        weightPlot.Show(week.Days[0].Date, week.Days[^1].Date, weightReadings);
+        SelectWeights(0, weights.Count - 1);
+        if (weights.Count == 1)
+            WeightNote.Text = $"1 check-in · {latest.Day:MMM d} · {latest.Format(unit)}";
         SemanticProperties.SetDescription(WeightChart, "Weight check-ins. " + string.Join(". ",
             weights.Select(weight => $"{weight.Day:D}, {weight.Format(unit)}")));
         WeightChart.Invalidate();

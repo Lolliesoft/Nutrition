@@ -11,6 +11,7 @@ public partial class BackupRestorePage : ContentPage
     private readonly Action<DateOnly> selectDay;
     private PreparedAndroidBackup? backup;
     private AndroidBackupSummary? restored;
+    internal Action? RestoreCompleted { get; init; }
     private bool busy;
 
     internal BackupRestorePage(DiaryStore diary, Action<DateOnly> selectDay)
@@ -106,6 +107,7 @@ public partial class BackupRestorePage : ContentPage
         [
             ("Food diary entries", summary.Entries.ToString("N0")),
             ("Daily targets", $"{targetCount} of 4"),
+            ("Personal goals", summary.HasPersonalGoals ? "Included" : "None"),
             ("Health Advisor settings", summary.HasAdvisorSettings ? "Included" : "None"),
             ("Saved meals", summary.SavedMeals.ToString("N0")),
             ("Recipes", summary.Recipes.ToString("N0")),
@@ -114,6 +116,7 @@ public partial class BackupRestorePage : ContentPage
             ("Pantry items", summary.PantryItems.ToString("N0")),
             ("Leftover batches", summary.Leftovers.ToString("N0")),
             ("Planned leftover portions", summary.PlannedLeftovers.ToString("N0")),
+            ("Undo last plan log", summary.HasMealUndo ? "Available" : "None"),
             ("Last cook available to undo", summary.HasPantryCook ? "Yes" : "No"),
             ("Plan templates", summary.PlanTemplates.ToString("N0")),
             ("Barcode labels", summary.Products.ToString("N0")),
@@ -122,7 +125,12 @@ public partial class BackupRestorePage : ContentPage
             ("Weight check-ins", summary.Weights.ToString("N0")),
             ("Activity check-ins", summary.Activities.ToString("N0")),
             ("Water entries", summary.WaterEntries.ToString("N0")),
-            ("Daily water goal", summary.WaterGoal is int goal ? WaterEntry.Format(goal) : "None"),
+            ("Macro targets", summary.Split?.Summary ?? "Grams"),
+            ("Target history", $"{summary.PlanCount} saved plans"),
+            ("Daily target updates", (summary.Adjustment ?? TargetAdjustmentMode.Fixed).Label() +
+                (summary.HasTargetUpdate ? " · Undo available" : "")),
+            ("Water unit", WaterMeasure.Names[(int)summary.Unit]),
+            ("Daily water goal", summary.WaterGoal is int goal ? summary.Unit.Format(goal) : "None"),
             ("Diary notes", summary.DiaryNotes.ToString("N0")),
             ("Saved medications and supplements", summary.SavedMedications.ToString("N0")),
             ("Medication and supplement logs", summary.MedicationLogs.ToString("N0")),
@@ -193,7 +201,8 @@ public partial class BackupRestorePage : ContentPage
             ShowStatus(needsRecovery ? "Saving a recovery copy and restoring…" : "Restoring the backup…");
             string cache = FileSystem.CacheDirectory;
             await Task.Run(() => Restore(selected, cache, recovery, () => recoverySaved = true));
-            await Task.WhenAll(HealthReminders.RefreshAsync(), FastingReminders.RefreshAsync());
+            RestoreCompleted?.Invoke();
+            await ReminderPreferences.RefreshAllAsync();
             ShowResult(selected.Summary, recoverySaved);
         }
         catch (InvalidDataException error)

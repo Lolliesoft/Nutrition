@@ -45,7 +45,7 @@ public partial class HealthCalendarImportPage : ContentPage
             await HealthReminders.RefreshAsync();
             string message = $"{result.Added:N0} added · {result.Duplicates:N0} already present · {result.Skipped:N0} skipped";
             if (!notifications)
-                message += "\nEnable CalorieContext notifications in Android Settings to receive reminders.";
+                message += "\n" + HealthReminders.DisabledMessage;
             await DisplayAlertAsync("Calendar imported", message, "OK");
             await Navigation.PopAsync();
         }

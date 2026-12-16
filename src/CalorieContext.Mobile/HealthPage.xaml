@@ -25,8 +25,13 @@
                     <VerticalStackLayout Spacing="6">
                         <Label Text="Health Advisor" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                         <Label Text="Manage daily checks, care plans, allergies, and food safety." Style="{StaticResource Caption}" />
-                        <Button x:Name="AdvisorButton" Text="Edit checks" AutomationId="OpenHealthAdvisor"
-                                Clicked="AdvisorClicked" HorizontalOptions="Start" Style="{StaticResource SecondaryButton}" Padding="6,0" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                            <Button x:Name="AdvisorButton" Text="Edit checks" AutomationId="OpenHealthAdvisor"
+                                    Clicked="AdvisorClicked" Style="{StaticResource SecondaryButton}" Padding="6,0" />
+                            <Button x:Name="Contributors" Grid.Column="1" Text="Food contributions" AutomationId="FoodContributions"
+                                    Clicked="SourcesClicked" Padding="5,4" LineBreakMode="WordWrap" IsEnabled="False" />
+                        </Grid>
+                        <Label x:Name="SourceNote" Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
                 </Border>
                 <Label x:Name="Status" Text="Loading health summary…" Style="{StaticResource Caption}" />

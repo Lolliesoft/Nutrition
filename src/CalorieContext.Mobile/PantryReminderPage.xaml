@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.PantryReminderPage" Title="Pantry reminders" SafeAreaEdges="All">
+    <Grid RowDefinitions="*,Auto" Padding="16,10" RowSpacing="8">
+        <ScrollView>
+            <VerticalStackLayout Spacing="12">
+                <Border Padding="14,10" StrokeThickness="0" StrokeShape="RoundRectangle 16"
+                        BackgroundColor="{DynamicResource AccentSurface}">
+                    <VerticalStackLayout Spacing="4">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Daily reminder" FontAttributes="Bold" FontSize="19" VerticalOptions="Center"
+                                   TextColor="{DynamicResource Accent}" SemanticProperties.HeadingLevel="Level1" />
+                            <Switch x:Name="Daily" Grid.Column="1" AutomationId="DailyPantryReminder" OnColor="{DynamicResource Accent}"
+                                    MinimumHeightRequest="48" SemanticProperties.Description="Daily pantry reminder" />
+                        </Grid>
+                        <Label Text="Get one notification when a pantry item or leftover has a best-before date in the selected range. Past dates and empty batches are excluded." FontSize="14" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border StrokeShape="RoundRectangle 16" Stroke="{DynamicResource CardStroke}" Padding="14,10"
+                        BackgroundColor="{DynamicResource CardSurface}">
+                    <VerticalStackLayout Spacing="5">
+                        <Label Text="Local time" Style="{StaticResource Caption}" />
+                        <TimePicker x:Name="At" AutomationId="PantryReminderTime" MinimumHeightRequest="48"
+                                    Format="t" SemanticProperties.Description="Reminder time" />
+                        <Label Text="Best-before dates" Style="{StaticResource Caption}" />
+                        <Picker x:Name="Range" AutomationId="PantryReminderWindow" MinimumHeightRequest="48"
+                                SemanticProperties.Description="Best-before date range" />
+                    </VerticalStackLayout>
+                </Border>
+                <Label Text="These settings apply to this device. If the time has passed, saving checks today’s dates right away. Android may delay delivery." Style="{StaticResource Caption}" />
+                <Button Text="Send test notification" Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"
+                        AutomationId="TestPantryReminder" Clicked="TestClicked" />
+                <Label x:Name="Status" IsVisible="False" Style="{StaticResource Caption}" AutomationId="PantryReminderStatus"/>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Button Grid.Row="1" Text="Save reminders" AutomationId="SavePantryReminders" Clicked="SaveClicked" />
+    </Grid>
+</ContentPage>

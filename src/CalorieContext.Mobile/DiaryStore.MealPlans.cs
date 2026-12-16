@@ -67,7 +67,7 @@ internal sealed partial class DiaryStore
     }
 
     private static MealPlan ReadMealPlan(SqliteConnection db, SqliteTransaction transaction, DateOnly day) =>
-        new(ReadDay(db, day, transaction, EntryDestination.Draft), ReadDay(db, day, transaction), DiaryTargets.Read(db, transaction));
+        new(ReadDay(db, day, transaction, EntryDestination.Draft), ReadDay(db, day, transaction), PlanFor(db, transaction, day).Targets);
 
     internal IReadOnlyList<MealPlanWeekDay> ReadMealPlanWeek(MealPlanWeek week)
     {
@@ -75,12 +75,12 @@ internal sealed partial class DiaryStore
         using var transaction = db.BeginTransaction(deferred: true);
         var drafts = ReadDiaryRange(db, transaction, week.First, week.Last, EntryDestination.Draft).ToLookup(entry => entry.Day);
         var logged = ReadDiaryRange(db, transaction, week.First, week.Last).ToLookup(entry => entry.Day);
-        var targets = DiaryTargets.Read(db, transaction);
+        var plans = PlansFor(db, transaction, week.First, week.Last);
         var days = new List<MealPlanWeekDay>();
         for (int number = week.First.DayNumber; number <= week.Last.DayNumber; number++)
         {
             var date = DateOnly.FromDayNumber(number);
-            days.Add(new(date, new MealPlan(drafts[date].ToArray(), logged[date].ToArray(), targets)));
+            days.Add(new(date, new MealPlan(drafts[date].ToArray(), logged[date].ToArray(), plans(date).Targets)));
         }
         return days;
     }
@@ -202,6 +202,7 @@ internal sealed partial class DiaryStore
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         var deductions = log ? PlanDeductions(command, draft) : [];
+        var loggedIds = new List<long>(draft.Count);
         command.Parameters.Clear();
         string where = meal is null ? "day = $day" : "day = $day AND meal = $meal";
         command.Parameters.AddWithValue("$day", DayKey(day));
@@ -211,17 +212,22 @@ internal sealed partial class DiaryStore
         {
             command.CommandText = $"""
                 INSERT INTO entries (day, meal, {FoodColumns})
-                SELECT day, meal, {FoodColumns} FROM planned_entries WHERE {where} ORDER BY id;
+                SELECT day, meal, {FoodColumns} FROM planned_entries WHERE {where} ORDER BY id RETURNING id;
                 """;
-            if (command.ExecuteNonQuery() != draft.Count)
+            using var inserted = command.ExecuteReader();
+            while (inserted.Read())
+                loggedIds.Add(inserted.GetInt64(0));
+            if (loggedIds.Count != draft.Count)
                 throw new InvalidOperationException("Some foods could not be logged. Review this draft.");
         }
         command.CommandText = $"DELETE FROM planned_entries WHERE {where};";
         if (command.ExecuteNonQuery() != draft.Count)
             throw new InvalidOperationException("The draft changed. Review it and try again.");
-        foreach (var (id, remaining) in deductions)
-            if (!ConsumeLeftovers(command, id, remaining))
+        foreach (var (batch, remaining) in deductions)
+            if (!ConsumeLeftovers(command, batch.Id, remaining))
                 throw new InvalidOperationException("A leftover batch changed. Review the plan again.");
+        if (log)
+            SaveMealLogUndo(command, draft, loggedIds, deductions);
         if (all.Count == draft.Count)
             MealDraftSyncStorage.RecordLoggedDraft(transaction, day);
         transaction.Commit();

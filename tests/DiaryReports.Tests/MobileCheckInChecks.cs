@@ -95,15 +95,18 @@ internal static class MobileCheckInChecks
 
         var diary = new DiaryStore(path);
         var empty = diary.ReadCheckInDay(last);
-        Require(empty is { Weight: null, ActivityMinutes: 0, PreferredUnit: WeightUnit.Kilograms }
+        Require(empty is { Weight: null, ActivityMinutes: 0, PreferredUnit: WeightUnit.Pounds }
             && empty.Activities.Count == 0 && diary.ReadTargets() == targets
             && diary.ReadMealPlan(outside).Draft.Single().Name == "Tomorrow's oats"
             && diary.ReadDay(last).Single().Name == food.Name,
-            "Updating the v5 database starts with empty check-ins and preserves the diary, draft, and targets.");
+            "A migrated diary with no saved unit or check-ins starts in pounds and preserves the diary, draft and targets.");
 
         var kilos = new WeightCheckIn(first, 80, WeightUnit.Kilograms);
         var pounds = new WeightCheckIn(last, 174.5, WeightUnit.Pounds);
         diary.SaveWeight(kilos with { Amount = 81 });
+        Require(diary.ReadBodyProfile().Unit == WeightUnit.Kilograms &&
+            diary.ReadCheckInDay(outside).PreferredUnit == WeightUnit.Kilograms,
+            "An existing metric check-in takes priority over the new pounds default.");
         diary.SaveWeight(kilos);
         diary.SaveWeight(pounds);
         diary.SaveWeight(kilos with { Day = first.AddDays(-1), Amount = 82 });

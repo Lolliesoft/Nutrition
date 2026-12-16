@@ -33,6 +33,15 @@
             <Setter Property="BackgroundColor" Value="Transparent" />
             <Setter Property="TextColor" Value="{DynamicResource Accent}" />
         </Style>
+        <Style x:Key="DateStep" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="MinimumWidthRequest" Value="44" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontSize" Value="23" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
+        </Style>
+        <Style TargetType="TimePicker">
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}" />
+        </Style>
         <Style TargetType="Entry">
             <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}" />
             <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource MutedInk}, Dark={StaticResource MutedLight}}" />
