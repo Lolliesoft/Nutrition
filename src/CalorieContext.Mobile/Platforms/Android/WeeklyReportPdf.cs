@@ -18,7 +18,8 @@ internal static class WeeklyReportPdf
     private static readonly int[] NutritionColumns = [228, 150, 150];
     private static readonly int[] CheckInColumns = [228, 300];
 
-    internal static void Write(WeeklyReport report, bool includeWater, bool includeWeight, Stream output)
+    internal static void Write(WeeklyReport report, bool includeWater, bool includeWeight,
+        ActivityReportRow[] activity, string? source, Stream output)
     {
         var plum = AColor.Rgb(66, 34, 69);
         var ink = AColor.Rgb(36, 30, 38);
@@ -43,6 +44,10 @@ internal static class WeeklyReportPdf
             DrawTable("Week over week", string.Join("\n", new[] { report.TargetSummary, report.ComparisonSummary }.OfType<string>()),
                 ["Daily average", "Previous", "Change", "Days"], [184, 130, 132, 82],
                 report.Changes.Select(row => new[] { row.Name, row.PreviousValue, row.Change, row.Coverage }).ToArray());
+            if (activity.Length > 0)
+                DrawTable("Activity & sleep", $"{source}\nOnly days with readings count. Daily goals use your current settings.",
+                    ["Measurement", "Result", "Coverage", "Goal"], [143, 97, 92, 196],
+                    activity.Select(r => new[] { r.Name, r.Value, r.Coverage, r.Goal }).ToArray());
             if (includeWater)
                 DrawTable("Water", report.WaterSummary, ["Date", "Water logged"], CheckInColumns,
                     report.Water.Select(row => new[] { row.Date, row.Value }).ToArray());

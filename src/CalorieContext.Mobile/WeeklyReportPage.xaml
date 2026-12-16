@@ -89,6 +89,30 @@
                     </VerticalStackLayout>
                 </Border>
 
+                <Border x:Name="ActivityCard" AutomationId="WeeklyActivity" Style="{StaticResource ReportCard}" IsVisible="False">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Activity &amp; sleep" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                        <Label x:Name="ActivitySource" Style="{StaticResource Caption}" />
+                        <VerticalStackLayout x:Name="ActivityRows" Spacing="9">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="local:ActivityReportRow">
+                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="2">
+                                        <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="15" />
+                                        <Label Grid.Column="1" Text="{Binding Value}" TextColor="{DynamicResource WaterAccent}" FontAttributes="Bold" />
+                                        <Label Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Coverage}" Style="{StaticResource Caption}" FontSize="13" />
+                                        <Label Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Goal}" FontSize="13" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                        <Label Text="Only days with readings count. Goals use your current Profile settings." Style="{StaticResource Caption}" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Text="Include activity and sleep in PDF" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" x:Name="IncludeActivity" AutomationId="IncludeActivityPdf" SemanticProperties.Description="Include activity and sleep in PDF" Toggled="SectionsChanged" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
                 <Border x:Name="WaterCard" AutomationId="WeeklyReportWater" Style="{StaticResource ReportCard}">
                     <VerticalStackLayout Spacing="5">
                         <Label Text="Water" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />

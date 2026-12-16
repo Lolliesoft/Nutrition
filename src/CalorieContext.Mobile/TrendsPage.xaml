@@ -67,6 +67,7 @@
                     </VerticalStackLayout>
                 </Border>
 
+                <local:ConnectedWeekView x:Name="ConnectedWeek" IsVisible="False" />
                 <Border x:Name="WeightCard" Style="{StaticResource TrendCard}" IsVisible="False">
                     <VerticalStackLayout Spacing="7">
                         <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="4">

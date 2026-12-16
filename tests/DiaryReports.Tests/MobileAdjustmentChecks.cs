@@ -118,6 +118,12 @@ internal static class MobileAdjustmentChecks
             copy.ReadBodyProfile().Current!.Amount == pounds && copy.ReadPlanHistory()[0].Plan.Reason == TargetChange.Undo &&
             copy.ReadDayWithTargets(day.AddDays(-1)).Targets == notice.After &&
             copy.ReadDailyOverview(day, day).TargetUpdate is null, "Undo once from today without touching weight or water.");
+        var savedPlan = copy.ReadProfileSettings();
+        Require(savedPlan.Mode == TargetAdjustmentMode.Automatic &&
+            copy.TryImportWeight(new(day, 77, WeightUnit.Kilograms)) &&
+            copy.ReadBodyProfile().Current?.Day == day && copy.ReadProfileSettings() == savedPlan &&
+            copy.ReadDailyOverview(day, day).TargetUpdate is null,
+            "A confirmed Health Connect import leaves the plan intact even with automatic adjustments enabled.");
         diary.SaveWeight(new(day, 77, WeightUnit.Kilograms));
         var latest = diary.ReadDailyOverview(day, day).TargetUpdate!;
         Require(!diary.ResolveTargetNotice(notice.Id, true) && !diary.ResolveTargetNotice(notice.Id, false) &&

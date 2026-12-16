@@ -4,7 +4,7 @@ public enum AppGlyph
 {
     Diary, Food, Health, Trends, Water, Streak, Profile, Barcode, Breakfast, Lunch, Dinner,
     CheckIn, Clock, Information, Pill, Alert, Notes, Plus, ChevronDown, ChevronUp, Customize, Settings, Copy, Bookmark, Recipes, Target, Palette,
-    Pressure, Pulse
+    Pressure, Pulse, Steps, Moon, Scale, Flame
 }
 
 public sealed class GlyphView : GraphicsView
@@ -133,6 +133,26 @@ public sealed class GlyphView : GraphicsView
                     break;
                 case AppGlyph.Pulse:
                     canvas.DrawPath(new PathF().MoveTo(2, 12).LineTo(7, 12).LineTo(10, 4).LineTo(14, 20).LineTo(17, 12).LineTo(22, 12));
+                    break;
+                case AppGlyph.Steps:
+                    canvas.DrawPath(new PathF().MoveTo(4, 12).CurveTo(1, 3, 10, 1, 10, 8).LineTo(10, 12).LineTo(4, 12)
+                        .MoveTo(14, 16).LineTo(14, 11).CurveTo(14, 5, 23, 7, 20, 16).LineTo(14, 16)
+                        .MoveTo(5, 15).LineTo(10, 15).CurveTo(10, 20, 5, 20, 5, 15)
+                        .MoveTo(14, 19).LineTo(19, 19).CurveTo(19, 23, 14, 23, 14, 19));
+                    break;
+                case AppGlyph.Moon:
+                    canvas.DrawPath(new PathF().MoveTo(11, 3).CurveTo(-1, 5, 1, 21, 12, 21)
+                        .CurveTo(16, 21, 20, 18, 21, 14).CurveTo(13, 17, 7, 10, 11, 3));
+                    break;
+                case AppGlyph.Scale:
+                    canvas.DrawRoundedRectangle(3, 3, 18, 18, 4);
+                    canvas.DrawPath(new PathF().MoveTo(7, 9).CurveTo(10, 6, 14, 6, 17, 9));
+                    canvas.DrawLine(12, 12, 14, 8);
+                    break;
+                case AppGlyph.Flame:
+                    canvas.DrawPath(new PathF().MoveTo(11, 2).CurveTo(12, 8, 4, 9, 5, 16)
+                        .CurveTo(6, 24, 19, 23, 19, 14).CurveTo(19, 12, 18, 10, 17, 9)
+                        .LineTo(15, 12).CurveTo(16, 8, 14, 4, 11, 2));
                     break;
                 case AppGlyph.Water:
                     canvas.DrawPath(Drop);

@@ -11,6 +11,13 @@
     <Compile Include="../../src/CalorieContext.Mobile/AdvisorCareSettings.cs" Link="Mobile/AdvisorCareSettings.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/CheckIn.cs" Link="Mobile/CheckIn.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/Biometrics.cs" Link="Mobile/Biometrics.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/ActivityGoals.cs" Link="Mobile/ActivityGoals.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.ActivityGoals.cs" Link="Mobile/DiaryStore.ActivityGoals.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/ConnectedWorkouts.cs" Link="Mobile/ConnectedWorkouts.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Workouts.cs" Link="Mobile/DiaryStore.Workouts.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/HealthNutrition.cs" Link="Mobile/HealthNutrition.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/HealthConnectSummary.cs" Link="Mobile/HealthConnectSummary.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/HealthSources.cs" Link="Mobile/HealthSources.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/BiometricComparison.cs" Link="Mobile/BiometricComparison.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Biometrics.cs" Link="Mobile/DiaryStore.Biometrics.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/BodyProfile.cs" Link="Mobile/BodyProfile.cs" />

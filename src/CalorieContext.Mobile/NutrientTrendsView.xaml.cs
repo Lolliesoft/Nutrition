@@ -146,7 +146,7 @@ public partial class NutrientTrendsView : ContentView
         DayListHeading.Text = $"Logged days · {goal.Nutrient.DisplayName}";
         var rows = series.Days.Select(day => new NutrientTrendDayRow(day, goal.Nutrient)).ToArray();
         BindableLayout.SetItemsSource(DayList, rows.Reverse().Where(row => row.Day.Coverage != TrendCoverage.Unlogged).ToArray());
-        drawable.Days = series.Days;
+        drawable.SetNutrition(series.Days);
         drawable.Reference = goal.Reference;
         SetChartDayButtons(rows);
         Chart.Invalidate();

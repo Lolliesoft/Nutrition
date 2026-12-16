@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.HealthConnectPage"
+             Title="Health Connect">
+    <ContentPage.Resources>
+        <Style x:Key="ConnectCard" TargetType="Border">
+            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 16" />
+            <Setter Property="Stroke" Value="{DynamicResource CardStroke}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource CardSurface}" />
+        </Style>
+    </ContentPage.Resources>
+    <ScrollView>
+        <VerticalStackLayout Padding="14,10,14,22" Spacing="12">
+            <Border Style="{StaticResource ConnectCard}" StrokeThickness="0" BackgroundColor="{DynamicResource WaterSurface}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <local:GlyphView Symbol="Pulse" WidthRequest="26" HeightRequest="26" VerticalOptions="Center" Tint="{DynamicResource WaterAccent}" />
+                    <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+                        <Label x:Name="AccessTitle" AutomationId="ConnectionStatus" FontAttributes="Bold" FontSize="18" SemanticProperties.HeadingLevel="Level1" />
+                        <Label x:Name="AccessSummary" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                    <Button Grid.Column="2" x:Name="Manage" Text="Manage" AutomationId="ManageHealthAccess" Clicked="ManageClicked"
+                            SemanticProperties.Description="Manage CalorieContext read permissions in Health Connect"
+                            Style="{StaticResource SecondaryButton}" Padding="4,0" FontSize="15" />
+                </Grid>
+            </Border>
+            <VerticalStackLayout x:Name="Intro" Spacing="12">
+                <Label Text="See your day in one place" FontSize="21" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                <Label Text="See steps, distance, active calories, average heart rate, sleep, weight and body fat from your health apps." />
+                <Label Text="Allow your fitness app to share with Health Connect. Choose what CalorieContext can read on the next screen. You can start with just Steps." />
+                <Label Text="Read-only access. Readings refresh while the app is open. You can turn off automatic refresh here. Only weights and workouts you confirm become check-ins." Style="{StaticResource Caption}" />
+                <Button Text="Connect &amp; sync" x:Name="Connect" Clicked="ConnectClicked" AutomationId="ConnectHealth" />
+            </VerticalStackLayout>
+            <VerticalStackLayout x:Name="Controls" Spacing="10" IsVisible="False">
+                <Grid ColumnDefinitions="48,*,48" ColumnSpacing="6">
+                    <Button x:Name="Earlier" Text="‹" Style="{StaticResource DateStep}" Clicked="ChangeDay" AutomationId="PreviousHealthDay"
+                            SemanticProperties.Description="Previous day" />
+                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
+                        <Label x:Name="DayLabel" AutomationId="ConnectedDay" FontSize="17" FontAttributes="Bold" HorizontalTextAlignment="Center" />
+                        <Label Text="Last 28 days" FontSize="12" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" />
+                    </VerticalStackLayout>
+                    <Button Grid.Column="2" x:Name="Later" Text="›" Style="{StaticResource DateStep}" Clicked="ChangeDay" AutomationId="NextHealthDay"
+                            SemanticProperties.Description="Next day" />
+                </Grid>
+                <Border Style="{StaticResource ConnectCard}" Padding="12,7">
+                    <VerticalStackLayout Spacing="6">
+                        <Grid ColumnDefinitions="2*,3*" ColumnSpacing="8">
+                            <VerticalStackLayout Spacing="1" VerticalOptions="Center">
+                                <Label Text="Data source" FontAttributes="Bold" FontSize="15" />
+                                <Label x:Name="SourceCount" Style="{StaticResource Caption}" FontSize="12" />
+                            </VerticalStackLayout>
+                            <Button x:Name="SourceButton" Grid.Column="1" AutomationId="ChooseHealthSource"
+                                    BackgroundColor="{DynamicResource AccentSurface}" TextColor="{DynamicResource Accent}"
+                                    Padding="8,4" FontSize="15" LineBreakMode="TailTruncation" Clicked="SourceClicked" />
+                        </Grid>
+                        <VerticalStackLayout x:Name="SourcePicker" IsVisible="False" Spacing="8" Padding="0,4,0,6">
+                            <Label Text="Sources for all screens" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <VerticalStackLayout x:Name="SourceOptions" Spacing="7" />
+                            <Label x:Name="SourceNote" Style="{StaticResource Caption}" FontSize="13" />
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <VerticalStackLayout VerticalOptions="Center" Spacing="2">
+                        <Label Text="Refresh when I open the app" FontAttributes="Bold" FontSize="15" />
+                        <Label Text="Show readings on Dashboard, Health and Progress" Style="{StaticResource Caption}" FontSize="13" />
+                    </VerticalStackLayout>
+                    <Switch x:Name="Auto" Grid.Column="1" OnColor="{DynamicResource WaterAccent}" AutomationId="AutomaticHealthRefresh"
+                            SemanticProperties.Description="Automatically refresh and show connected readings" Toggled="AutoChanged" />
+                </Grid>
+                <Button Text="Sync now" x:Name="Sync" Clicked="SyncClicked" AutomationId="ReadHealthDay" />
+            </VerticalStackLayout>
+            <Button x:Name="Workouts" Text="Review workouts" IsVisible="False" Style="{StaticResource SecondaryButton}" Clicked="WorkoutsClicked" />
+            <Label x:Name="Status" AutomationId="HealthSyncStatus" Style="{StaticResource Caption}" IsVisible="False" />
+            <Border Style="{StaticResource ConnectCard}" x:Name="ReadingsCard" IsVisible="False" Padding="12,4">
+                <VerticalStackLayout x:Name="Readings">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="local:HealthResultRow">
+                            <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9" Padding="0,10,0,0">
+                                <local:GlyphView Symbol="{Binding Icon}" WidthRequest="22" HeightRequest="22" Tint="{DynamicResource WaterAccent}" VerticalOptions="Center" />
+                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                    <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="15" />
+                                    <Label Text="{Binding Detail}" FontSize="13" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                                <Label Grid.Column="2" Text="{Binding Amount}" FontSize="18" FontAttributes="Bold" VerticalOptions="Center" HorizontalTextAlignment="End" />
+                                <BoxView Grid.Row="1" Grid.ColumnSpan="3" HeightRequest="1" Margin="0,10,0,0" Color="{DynamicResource Divider}" IsVisible="{Binding Divider}" />
+                            </Grid>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </Border>
+            <Border x:Name="ImportPanel" IsVisible="False" Style="{StaticResource ConnectCard}" BackgroundColor="{DynamicResource AccentSurface}" StrokeThickness="0">
+                <VerticalStackLayout Spacing="6">
+                    <Label x:Name="WeightStatus" AutomationId="ConnectedWeightStatus" FontAttributes="Bold" />
+                    <Button x:Name="SaveWeight" Text="Save weight as check-in" AutomationId="ImportConnectedWeight" Clicked="SaveWeightClicked" />
+                </VerticalStackLayout>
+            </Border>
+            <Label x:Name="Explanation" Style="{StaticResource Caption}" IsVisible="False" />
+            <Border x:Name="Help" Style="{StaticResource ConnectCard}">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Missing a reading?" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <Label Text="Sync your watch or scale in its app, such as Garmin Connect or Samsung Health. Allow that app to write the measurement to Health Connect." Style="{StaticResource Caption}" />
+                    <Label Text="In Health Connect, check Data and access for entries on this date. Use Manage here to allow reading that type, then choose All sources and tap Sync now." Style="{StaticResource Caption}" />
+                    <Label Text="If activity or sleep entries exist but totals are missing, check Data sources and priority in Health Connect. Make sure the app contributes to that category." Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Border>
+            <Button Text="How your data is used" Style="{StaticResource SecondaryButton}" Clicked="PrivacyClicked" AutomationId="HealthPrivacy" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

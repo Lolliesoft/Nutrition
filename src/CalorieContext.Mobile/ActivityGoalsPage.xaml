@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.ActivityGoalsPage" Title="Activity &amp; sleep goals" SafeAreaEdges="All">
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="16,12,16,20" Spacing="12">
+                <Label Text="Daily goals" FontSize="22" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                <Label Text="Leave any goal blank to track without a target. These goals apply to your Health Connect readings." Style="{StaticResource Caption}" />
+                <Border BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16" Padding="12,6">
+                    <VerticalStackLayout Spacing="6">
+                        <Grid ColumnDefinitions="Auto,1.5*,*" ColumnSpacing="10">
+                            <local:GlyphView Symbol="Steps" WidthRequest="22" HeightRequest="22" Tint="{DynamicResource WaterAccent}" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="Steps" VerticalOptions="Center" FontAttributes="Bold" />
+                            <Entry x:Name="Steps" AutomationId="GoalSteps" Grid.Column="2" Keyboard="Numeric" ReturnType="Next"
+                                   Placeholder="Optional" SemanticProperties.Description="Daily steps" MaxLength="10" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,1.5*,*" ColumnSpacing="10">
+                            <local:GlyphView Symbol="Trends" WidthRequest="22" HeightRequest="22" Tint="{DynamicResource WaterAccent}" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="Distance (km)" VerticalOptions="Center" FontAttributes="Bold" />
+                            <Entry x:Name="Distance" AutomationId="GoalDistance" Grid.Column="2" Keyboard="Numeric" ReturnType="Next"
+                                   Placeholder="Optional" SemanticProperties.Description="Daily distance in kilometres" MaxLength="10" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,1.5*,*" ColumnSpacing="10">
+                            <local:GlyphView Symbol="Flame" WidthRequest="22" HeightRequest="22" Tint="{DynamicResource WaterAccent}" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="Active calories (kcal)" VerticalOptions="Center" FontAttributes="Bold" />
+                            <Entry x:Name="Energy" AutomationId="GoalEnergy" Grid.Column="2" Keyboard="Numeric" ReturnType="Next"
+                                   Placeholder="Optional" SemanticProperties.Description="Daily active calories in kcal" MaxLength="10" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*,0.6*,0.6*" ColumnSpacing="10">
+                            <local:GlyphView Symbol="Moon" WidthRequest="22" HeightRequest="22" Tint="{DynamicResource WaterAccent}" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="Sleep" FontAttributes="Bold" VerticalOptions="Center" />
+                            <Entry x:Name="Hours" Grid.Column="2" AutomationId="GoalHours" Keyboard="Numeric" ReturnType="Next" Placeholder="hr" SemanticProperties.Description="Sleep hours" MaxLength="2" />
+                            <Entry x:Name="Minutes" Grid.Column="3" AutomationId="GoalMinutes" Keyboard="Numeric" Placeholder="min" SemanticProperties.Description="Sleep minutes" MaxLength="2" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+                <Border BackgroundColor="{DynamicResource WaterSurface}" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="14,8,14,14">
+                    <VerticalStackLayout Spacing="7">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <Label Text="Adjust today’s calorie budget" FontSize="16" FontAttributes="Bold" VerticalOptions="Center" />
+                            <Switch x:Name="Adjust" AutomationId="AdjustDailyBudget" Grid.Column="1" Toggled="AdjustmentChanged"
+                                    OnColor="{DynamicResource WaterAccent}" SemanticProperties.Description="Adjust today’s calorie budget" />
+                        </Grid>
+                        <Label Text="Optional. Your calorie target may already include typical activity. Keep this off if you are unsure how much it covers." Style="{StaticResource Caption}" />
+                        <VerticalStackLayout x:Name="Rule" IsVisible="False" Spacing="6">
+                            <Label Text="Activity already included (kcal)" FontAttributes="Bold" />
+                            <Entry x:Name="Included" AutomationId="IncludedActivity" Keyboard="Numeric" ReturnType="Next" Placeholder="Required" SemanticProperties.Description="Activity calories already included" />
+                            <Label Text="Maximum extra per day (kcal)" FontAttributes="Bold" />
+                            <Entry x:Name="Cap" AutomationId="MaximumCredit" Keyboard="Numeric" Placeholder="Required" SemanticProperties.Description="Maximum extra calories" />
+                            <Label Text="Only active calories above the included amount count, up to your maximum. Steps and logged workouts add nothing extra." />
+                            <Label Text="Requires a calorie target and automatic Health Connect refresh. Only today’s Dashboard changes. Profile targets, macros, plans and reports stay the same." Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="1" Spacing="6" Padding="16,4,16,10">
+            <Label x:Name="Error" IsVisible="False" TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
+            <Button x:Name="Save" Text="Save goals" AutomationId="SaveActivityGoals" Clicked="SaveClicked" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

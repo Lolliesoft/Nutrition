@@ -1,0 +1,383 @@
+using Microsoft.Data.Sqlite;
+
+namespace CalorieContext.Mobile;
+
+internal sealed record HealthResultRow(string Name, string Detail, string Amount, AppGlyph Icon, bool Divider)
+{
+    internal static HealthResultRow Create(HealthRead read, WeightUnit unit)
+    {
+        var metric = read.Info.Metric;
+        string detail = read.State switch
+        {
+            HealthReadState.NoPermission => "Access off",
+            HealthReadState.Empty when metric is HealthMeasure.Steps or HealthMeasure.Distance or HealthMeasure.ActiveEnergy or HealthMeasure.Sleep
+                => "No total · Check source priority",
+            HealthReadState.Empty => "No reading shared for this day",
+            HealthReadState.Failed => "Couldn’t read · Retry sync",
+            _ => read.Value!.Measured is { } whenRead
+                ? $"{read.Value.Sources} · {whenRead.LocalDateTime:t}" : read.Value.Sources
+        };
+        var icon = metric switch
+        {
+            HealthMeasure.Steps => AppGlyph.Steps,
+            HealthMeasure.Distance => AppGlyph.Trends,
+            HealthMeasure.ActiveEnergy => AppGlyph.Flame,
+            HealthMeasure.HeartRate => AppGlyph.Pulse,
+            HealthMeasure.Sleep => AppGlyph.Moon,
+            HealthMeasure.Weight => AppGlyph.Scale,
+            HealthMeasure.BodyFat => AppGlyph.Target,
+            _ => AppGlyph.Health
+        };
+        return new(read.Info.Name, detail, read.Value?.Format(metric, unit) ?? "—", icon, metric != HealthMeasure.BodyFat);
+    }
+}
+
+public partial class HealthConnectPage : ContentPage
+{
+    private readonly DiaryStore diary;
+    private readonly ConnectedHealth connection;
+    private DateOnly day;
+    private IHealthDataProvider Provider => connection.Provider;
+    private (HealthRead Row, WeightCheckIn Weight)? preview;
+    private bool requesting;
+    private bool visible;
+    private CancellationTokenSource? pending;
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
+    internal HealthConnectPage(DiaryStore diary, DateOnly selected, ConnectedHealth connection)
+    {
+        this.diary = diary;
+        this.connection = connection;
+        day = selected;
+        InitializeComponent();
+        Title = Provider.Name;
+    }
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        visible = true;
+        if (Window != null)
+        {
+            Window.Resumed += Resumed;
+            Window.Stopped += Stopped;
+        }
+        RefreshOnOpen();
+    }
+
+    protected override void OnDisappearing()
+    {
+        visible = false;
+        if (Window != null)
+        {
+            Window.Resumed -= Resumed;
+            Window.Stopped -= Stopped;
+        }
+        Clear();
+        base.OnDisappearing();
+    }
+
+    private void Stopped(object? sender, EventArgs args)
+    {
+        visible = false;
+        Clear();
+    }
+
+    private void Resumed(object? sender, EventArgs args)
+    {
+        visible = true;
+        if (!requesting) RefreshOnOpen();
+    }
+
+    private async void RefreshOnOpen()
+    {
+        if (connection.AutoRefresh) await SyncAsync();
+        else UpdateAccess();
+    }
+
+    private void AutoChanged(object? sender, ToggledEventArgs e)
+    {
+        if (!visible || e.Value == connection.AutoRefresh) return;
+        connection.AutoRefresh = e.Value;
+        RefreshOnOpen();
+    }
+
+    private void Clear()
+    {
+        pending?.Cancel();
+        pending = null;
+        preview = null;
+        ImportPanel.IsVisible = false;
+        WeightStatus.Text = null;
+        Status.Text = null;
+        SourcePicker.IsVisible = false;
+        SourceOptions.Clear();
+        SourceCount.Text = SourceNote.Text = null;
+        BindableLayout.SetItemsSource(Readings, null);
+        ReadingsCard.IsVisible = Explanation.IsVisible = Status.IsVisible = false;
+    }
+
+    private bool UpdateAccess()
+    {
+        Clear();
+        bool supported = Provider.Available;
+        int count = supported ? HealthMeasureInfo.All.Count(Provider.Allowed) : 0;
+        AccessTitle.Text = !supported ? "Unavailable" : count == 0 ? "Choose access" : "Read access enabled";
+        AccessSummary.Text = !supported ? Provider.UnavailableMessage
+            : count == 0 ? "Read-only access on this phone" : $"{count} of {HealthMeasureInfo.All.Length} types allowed";
+        Intro.IsVisible = supported && count == 0;
+        Controls.IsVisible = count > 0;
+        Workouts.IsVisible = supported;
+        Manage.IsVisible = Help.IsVisible = supported;
+        if (count == 0) return false;
+        var today = Today;
+        Auto.IsToggled = connection.AutoRefresh;
+        if (!HealthConnectSummary.InRange(day, today)) day = today;
+        DayLabel.Text = day == today ? $"Today · {day:MMM d}" : day.ToString("ddd, MMM d");
+        Earlier.IsEnabled = day > today.AddDays(1 - HealthConnectSummary.HistoryDays);
+        Later.IsEnabled = day < today;
+        Earlier.Opacity = Earlier.IsEnabled ? 1 : 0.4;
+        Later.Opacity = Later.IsEnabled ? 1 : 0.4;
+        UpdateSourceButton();
+        SourceButton.IsEnabled = true;
+        SourceCount.Text = "Sync to find apps";
+        Sync.Text = "Sync now";
+        Sync.IsEnabled = true;
+        ShowStatus("Tap Sync now to find sources and read this day.");
+        return true;
+    }
+
+    private void UpdateSourceButton()
+    {
+        var source = connection.Source;
+        SourceButton.Text = $"{source}  {(SourcePicker.IsVisible ? "▴" : "▾")}";
+        SemanticProperties.SetDescription(SourceButton, $"Data source, {source}, {(SourcePicker.IsVisible ? "collapse" : "expand")}");
+    }
+
+    private void ShowSources(HealthSources sources)
+    {
+        var options = sources.Options;
+        int count = options.Length;
+        SourceCount.Text = $"{count} {(count == 1 ? "source" : "sources")} found";
+        if (sources.Incomplete) SourceCount.Text += " · Partial";
+        SourceOptions.Clear();
+        AddChoice(null, HealthSources.All, "Use Health Connect totals and the latest measurements.");
+        foreach (var option in options)
+        {
+            string name = option.Source.Name;
+            if (options.Count(o => o.Source.Name == name) > 1 || name == HealthSources.All)
+                name += $" ({Array.IndexOf(options, option) + 1})";
+            AddChoice(option.Source.Id, name, string.Join(" · ", option.Types.Select(i => i.Name)));
+        }
+        if (connection.SourceId is { } selected && options.All(o => o.Source.Id != selected))
+            AddChoice(selected, connection.Source, sources.Incomplete ? "Saved choice · Search incomplete" : "Saved choice · No recent readings found");
+        SourceNote.Text = sources.Incomplete
+            ? "Some sources may be missing. Choose All sources, open a day with a reading from that app and sync again."
+            : "Based on shared readings from the last 28 days. Sync your fitness app first if a source is missing.";
+
+        void AddChoice(string? id, string title, string detail)
+        {
+            bool selected = id == connection.SourceId;
+            var button = new Button
+            {
+                Text = selected ? $"✓  {title}" : title, FontSize = 15, LineBreakMode = LineBreakMode.CharacterWrap,
+                Padding = new Thickness(8, 5), MinimumHeightRequest = 48
+            };
+            button.SetDynamicResource(BackgroundColorProperty, selected ? "Accent" : "AccentSurface");
+            button.SetDynamicResource(Button.TextColorProperty, selected ? "AccentText" : "Accent");
+            SemanticProperties.SetDescription(button, selected ? $"{title}, selected" : title);
+            button.Clicked += async (_, _) =>
+            {
+                if (!visible || pending != null) return;
+                SourcePicker.IsVisible = false;
+                if (id == connection.SourceId) { UpdateSourceButton(); return; }
+                connection.Select(id);
+                await SyncAsync();
+            };
+            SourceOptions.Add(button);
+            SourceOptions.Add(new Label { Text = detail, FontSize = 13, Style = (Style)Application.Current!.Resources["Caption"] });
+        }
+    }
+
+    private async void WorkoutsClicked(object? sender, EventArgs e)
+    {
+        if (visible && Navigation.NavigationStack.LastOrDefault() == this)
+            await Navigation.PushAsync(new WorkoutPage(diary, connection, day));
+    }
+
+    private void ShowStatus(string text)
+    {
+        Status.Text = text;
+        Status.IsVisible = true;
+    }
+
+    private async void ConnectClicked(object? sender, EventArgs e)
+    {
+        if (requesting) return;
+        requesting = true;
+        Connect.IsEnabled = Manage.IsEnabled = false;
+        try { await Provider.RequestAsync(); }
+        catch (Exception error) when (error is PermissionException or IOException or InvalidOperationException)
+        {
+            if (visible) ShowStatus("Open Manage to choose CalorieContext permissions in Health Connect.");
+            return;
+        }
+        finally
+        {
+            requesting = false;
+            Connect.IsEnabled = Manage.IsEnabled = true;
+        }
+        if (!visible) return;
+        if (UpdateAccess()) await SyncAsync();
+        else ShowStatus("Nothing shared yet. Tap Manage to allow Steps or another measurement.");
+    }
+
+    private void ManageClicked(object? sender, EventArgs e)
+    {
+        if (!Provider.Manage())
+            ShowStatus("Open Health Connect in Android Settings and select CalorieContext to change access.");
+    }
+
+    private async void PrivacyClicked(object? sender, EventArgs e) =>
+        await DisplayAlertAsync($"{Provider.Name} privacy", Provider.Privacy, "Close");
+
+    private async void ChangeDay(object? sender, EventArgs e)
+    {
+        day = day.AddDays(sender == Earlier ? -1 : 1);
+        await SyncAsync();
+    }
+
+    private async void SourceClicked(object? sender, EventArgs e)
+    {
+        if (pending != null) return;
+        if (SourceOptions.Count == 0) await SyncAsync();
+        if (!visible || SourceOptions.Count == 0) return;
+        SourcePicker.IsVisible = !SourcePicker.IsVisible;
+        UpdateSourceButton();
+    }
+
+    private async void SyncClicked(object? sender, EventArgs e) => await SyncAsync();
+
+    private async Task SyncAsync()
+    {
+        if (!visible || !UpdateAccess()) return;
+        using var request = new CancellationTokenSource();
+        pending = request;
+        Sync.IsEnabled = SourceButton.IsEnabled = false;
+        SourceCount.Text = "Finding sources…";
+        Sync.Text = "Syncing…";
+        ShowStatus("Reading the selected day from Health Connect…");
+        try
+        {
+            var date = day;
+            var rows = await connection.ReadAsync(date, HealthMeasureInfo.All, request.Token, force: true);
+            var today = Today;
+            var zone = TimeZoneInfo.Local;
+            var range = new HealthDay(HealthDay.For(today.AddDays(1 - HealthConnectSummary.HistoryDays), zone).Start,
+                HealthDay.For(today, zone).End);
+            var sources = await HealthSources.DiscoverAsync(range, rows, Provider.Allowed, Provider.FindSourcesAsync, request.Token);
+            var unit = WeightUnit.Kilograms;
+            WeightCheckIn? existing = null;
+            var row = rows.FirstOrDefault(r => r.Info == HealthMeasureInfo.Weight && r.Value != null);
+            if (row != null)
+                (unit, existing) = await Task.Run(() =>
+                    (diary.ReadBodyProfile().Unit, diary.ReadCheckInDay(date).Weight), request.Token);
+            if (request.IsCancellationRequested || !visible) return;
+            if (rows.All(r => r.State == HealthReadState.NoPermission) ||
+                rows.Any(r => (r.State != HealthReadState.NoPermission) != Provider.Allowed(r.Info)))
+            {
+                UpdateAccess();
+                return;
+            }
+            ShowSources(sources);
+            BindableLayout.SetItemsSource(Readings, rows.Select(row => HealthResultRow.Create(row, unit)).ToArray());
+            if (row != null && HealthConnectSummary.WeightFor(row, date, TimeZoneInfo.Local, unit) is { } weight)
+            {
+                preview = (row, weight);
+                ImportPanel.IsVisible = true;
+                SaveWeight.IsEnabled = SaveWeight.IsVisible = existing == null;
+                WeightStatus.Text = existing != null
+                    ? $"{date:MMM d} · Already checked in at {existing.Format(unit)}. Your entry is unchanged."
+                    : $"{date:MMM d} · {weight.Format(unit)} from {row.Value!.Sources}";
+            }
+            ReadingsCard.IsVisible = Explanation.IsVisible = true;
+            Explanation.Text = "Totals use your phone’s local day. Overnight sleep can span two dates. Only weights and workouts you confirm become check-ins.";
+            int values = rows.Count(r => r.Value != null);
+            int failed = rows.Count(r => r.State == HealthReadState.Failed);
+            string status = rows.All(r => r.State is HealthReadState.Failed or HealthReadState.NoPermission)
+                ? "Refresh unsuccessful"
+                : $"Updated {connection.LastRefresh:t} · {values} {(values == 1 ? "measurement" : "measurements")}";
+            if (failed > 0) status += "\nSome readings couldn’t load. Check access and try syncing again.";
+            else if (values == 0)
+                status += connection.SourceId != null
+                    ? $"\nNo readings from {connection.Source} for this day. Try All sources or a different day."
+                    : "\nNo readings for this day. Sync your fitness app or try a previous day.";
+            ShowStatus(status);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception error) when (error is SqliteException or IOException or InvalidDataException)
+        {
+            if (!request.IsCancellationRequested)
+            {
+                SourceCount.Text = "Try again";
+                ShowStatus("Couldn’t read the day. Check Health Connect access and try again.");
+            }
+        }
+        finally
+        {
+            if (pending == request)
+            {
+                pending = null;
+                Sync.IsEnabled = SourceButton.IsEnabled = true;
+                Sync.Text = "Sync now";
+            }
+        }
+    }
+
+    private async void SaveWeightClicked(object? sender, EventArgs e)
+    {
+        if (!visible || pending != null || preview is not { } choice) return;
+        var (row, weight) = choice;
+        using var request = new CancellationTokenSource();
+        pending = request;
+        SaveWeight.IsEnabled = false;
+        try
+        {
+            var value = row.Value!;
+            var prompt = $"{weight.Format(weight.Unit)} · {weight.Day:D} at {value.Measured!.Value.LocalDateTime:t}\n{value.Sources}\n\nThis adds a weight check-in to your diary, including backups and Windows transfers. Your targets stay the same.";
+            if (!await DisplayAlertAsync("Save this weight?", prompt, "Save check-in", "Cancel")
+                || request.IsCancellationRequested) return;
+
+            var current = (await connection.ReadAsync(weight.Day, [HealthMeasureInfo.Weight], request.Token, force: true)).SingleOrDefault();
+            if (request.IsCancellationRequested) return;
+            if (current == null || !HealthConnectSummary.SameWeight(row, current) ||
+                HealthConnectSummary.WeightFor(current, weight.Day, TimeZoneInfo.Local, weight.Unit) != weight)
+            {
+                UpdateAccess();
+                ShowStatus("The reading or access changed. Sync again to review your weight. Nothing was saved.");
+                return;
+            }
+
+            bool saved = await Task.Run(() => diary.TryImportWeight(weight), request.Token);
+            if (request.IsCancellationRequested) return;
+            SaveWeight.IsVisible = false;
+            preview = null;
+            WeightStatus.Text = saved ? $"Saved {weight.Format(weight.Unit)} to check-ins · {weight.Day:MMM d}"
+                : $"A check-in already exists for {weight.Day:MMM d}. Your entry is unchanged.";
+            SemanticScreenReader.Default.Announce(WeightStatus.Text);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception error) when (error is SqliteException or IOException or InvalidDataException)
+        {
+            if (!request.IsCancellationRequested) WeightStatus.Text = "Couldn’t save the check-in. Sync again and retry.";
+        }
+        finally
+        {
+            if (pending == request)
+            {
+                pending = null;
+                SaveWeight.IsEnabled = true;
+            }
+        }
+    }
+}

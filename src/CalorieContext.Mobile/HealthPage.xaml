@@ -37,13 +37,45 @@
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
                             <VerticalStackLayout VerticalOptions="Center">
                                 <Label Text="Biometrics" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
-                                <Label Text="Latest in 7 days" Style="{StaticResource Caption}" FontSize="13" />
+                                <Label Text="Saved readings · last 7 days" Style="{StaticResource Caption}" FontSize="13" />
                             </VerticalStackLayout>
                             <Button Grid.Column="1" Text="+ Reading" AutomationId="AddBiometric" Clicked="AddReadingClicked" Padding="10,0" FontSize="15" />
                         </Grid>
                         <VerticalStackLayout x:Name="Readings" />
                         <Button Text="All measurements  ›" AutomationId="AllMeasurements" Clicked="AllClicked" Style="{StaticResource SecondaryButton}" />
+                        <Border x:Name="ConnectedVitals" IsVisible="False" BackgroundColor="{DynamicResource WaterSurface}" Padding="10,8"
+                                StrokeThickness="0" StrokeShape="RoundRectangle 12" Margin="0,0,0,8">
+                            <VerticalStackLayout Spacing="5">
+                                <Label x:Name="ConnectedDate" TextColor="{DynamicResource WaterAccent}" FontAttributes="Bold" FontSize="14" />
+                                <VerticalStackLayout x:Name="Vitals" Spacing="8">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="local:HealthResultRow">
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                                <local:GlyphView Symbol="{Binding Icon}" WidthRequest="20" HeightRequest="20"
+                                                                 Tint="{DynamicResource WaterAccent}" VerticalOptions="Center" />
+                                                <VerticalStackLayout Grid.Column="1">
+                                                    <Label Text="{Binding Name}" FontSize="15" />
+                                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="12" />
+                                                </VerticalStackLayout>
+                                                <Label Grid.Column="2" Text="{Binding Amount}" FontSize="16" FontAttributes="Bold" VerticalOptions="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
                     </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource HealthCard}" Padding="12,9" BackgroundColor="{DynamicResource WaterSurface}" StrokeThickness="0">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
+                        <local:GlyphView Symbol="Pulse" WidthRequest="24" HeightRequest="24" Tint="{DynamicResource WaterAccent}" VerticalOptions="Center" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Text="Health Connect" FontSize="18" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label Text="Activity and vitals from your apps" Style="{StaticResource Caption}" FontSize="13" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="2" Text="Open" AutomationId="OpenHealthConnect" Clicked="HealthConnectClicked"
+                                Style="{StaticResource SecondaryButton}" Padding="6,0" SemanticProperties.Description="Open Health Connect" />
+                    </Grid>
                 </Border>
                 <Label x:Name="Status" Text="Loading health summary…" Style="{StaticResource Caption}" />
                 <Border Style="{StaticResource HealthCard}">

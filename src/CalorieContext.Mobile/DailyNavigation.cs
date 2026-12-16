@@ -12,6 +12,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
 
     internal static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
     internal DateOnly Day => location.Day(Today);
+    internal ConnectedHealth Connection { get; } = HealthPlatform.CreateConnection();
 
     internal Window CreateWindow()
     {
@@ -21,7 +22,11 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         Preferences.Default.Set(WelcomeKey, welcome);
         SetRoot(welcome ? new WelcomePage(diary, SelectDay, MarkComplete, FinishWelcome) : CreatePage(location.Tab));
         window.Resumed += ResumeVisibleDay;
-        window.Stopped += (_, _) => (navigation?.CurrentPage as DiaryPage)?.CancelSharedDiaryCheck();
+        window.Stopped += (_, _) =>
+        {
+            Connection.Forget();
+            (navigation?.CurrentPage as DiaryPage)?.CancelSharedDiaryCheck();
+        };
         return window;
 
         void MarkComplete() => Preferences.Default.Set(WelcomeKey, false);

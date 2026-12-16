@@ -13,6 +13,9 @@
                 <Button Text="Choose calorie targets" AutomationId="ChooseCalorieTargets" Clicked="ChooseTargetsClicked"
                         Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"
                         LineBreakMode="WordWrap" />
+                <Button Text="Activity &amp; sleep goals" AutomationId="EditActivityGoals" Clicked="ActivityGoalsClicked"
+                        Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource WaterSurface}"
+                        TextColor="{DynamicResource WaterAccent}" LineBreakMode="WordWrap" />
                 <Button Text="Target history" AutomationId="TargetHistory" Clicked="HistoryClicked" Style="{StaticResource SecondaryButton}" />
                 <local:PersonalGoalsView x:Name="PersonalSummary" EditRequested="SetUpProfileClicked" />
                 <local:BodyProfileSummary x:Name="BodySummary" EditRequested="EditBodyClicked" />

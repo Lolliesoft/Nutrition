@@ -46,6 +46,9 @@ public partial class ProfilePage : ContentPage
     private async void SetUpProfileClicked(object? sender, EventArgs e) =>
         await OpenEditorAsync(() => new ProfileSetupPage(diary, diary.ReadProfileSettings()));
 
+    private async void ActivityGoalsClicked(object? sender, EventArgs e) =>
+        await OpenEditorAsync(() => new ActivityGoalsPage(diary, diary.ReadActivityGoals()));
+
     private async void HistoryClicked(object? sender, EventArgs e) =>
         await OpenEditorAsync(() => new TargetHistoryPage(diary));
 

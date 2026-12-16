@@ -2,6 +2,8 @@ using System.Globalization;
 
 namespace CalorieContext.Mobile;
 
+internal readonly record struct DailyBar(DateOnly Date, double? Amount, TrendCoverage Coverage);
+
 internal sealed class DailyIntakeChart(Func<double, string> formatValue) : IDrawable
 {
     private static readonly Color LightInk = Color.FromArgb("#261C28");
@@ -15,7 +17,9 @@ internal sealed class DailyIntakeChart(Func<double, string> formatValue) : IDraw
     private static readonly Color LightAverage = Color.FromArgb("#285F68");
     private static readonly Color DarkAverage = Color.FromArgb("#A8DDE3");
 
-    internal IReadOnlyList<DailyNutrientTotal> Days { get; set; } = [];
+    internal IReadOnlyList<DailyBar> Days { get; set; } = [];
+    internal void SetNutrition(IEnumerable<DailyNutrientTotal> days) =>
+        Days = days.Select(day => new DailyBar(day.Date, day.Logged.Subtotal, day.Coverage)).ToArray();
     internal double? Reference { get; set; }
     internal double? Average { get; set; }
 
@@ -33,7 +37,7 @@ internal sealed class DailyIntakeChart(Func<double, string> formatValue) : IDraw
         float baseline = dirtyRect.Bottom - 37;
         float plotHeight = baseline - dirtyRect.Top - 18;
         float slot = dirtyRect.Width / Days.Count;
-        double peak = Math.Max(1, Days.Max(day => day.Logged.Subtotal.GetValueOrDefault()));
+        double peak = Math.Max(1, Days.Max(day => day.Amount.GetValueOrDefault()));
         double scale = Math.Max(peak, Reference.GetValueOrDefault());
         canvas.Antialias = true;
         canvas.FontColor = ink;
@@ -42,11 +46,14 @@ internal sealed class DailyIntakeChart(Func<double, string> formatValue) : IDraw
         canvas.StrokeColor = guide;
         canvas.DrawLine(dirtyRect.Left, baseline, dirtyRect.Right, baseline);
 
-        if (Reference is double target)
-            DrawGuide(canvas, dirtyRect, baseline - (float)(target / scale) * plotHeight, reference, [4, 4]);
-        if (Average is double average)
-            DrawGuide(canvas, dirtyRect, baseline - (float)(average / scale) * plotHeight,
-                dark ? DarkAverage : LightAverage, [1.5f, 3]);
+        float GuideY(double? value) => value.HasValue
+            ? baseline - (float)(value.Value / scale) * plotHeight : float.NegativeInfinity;
+        var targetY = GuideY(Reference);
+        var averageY = GuideY(Average);
+        if (Reference.HasValue)
+            DrawGuide(canvas, dirtyRect, targetY, reference, [4, 4]);
+        if (Average.HasValue)
+            DrawGuide(canvas, dirtyRect, averageY, dark ? DarkAverage : LightAverage, [1.5f, 3]);
 
         var culture = CultureInfo.CurrentCulture;
         for (int index = 0; index < Days.Count; index++)
@@ -56,13 +63,19 @@ internal sealed class DailyIntakeChart(Func<double, string> formatValue) : IDraw
             var coverage = day.Coverage;
             if (coverage is TrendCoverage.Complete or TrendCoverage.Partial)
             {
-                double amount = day.Logged.KnownTotal;
+                double amount = day.Amount.GetValueOrDefault();
                 bool partial = coverage == TrendCoverage.Partial;
                 float height = (float)(amount / scale) * plotHeight;
                 DrawBar(canvas, x, slot, baseline, height, amount, partial, partial ? reference : sage);
                 string text = formatValue(amount);
                 if (canvas.GetStringSize(text, Microsoft.Maui.Graphics.Font.Default, labelSize).Width <= slot)
-                    DrawLabel(canvas, text, x, baseline - height - 17, slot);
+                {
+                    // Work upwards so clearing the lower guide cannot put text through the higher one.
+                    float y = baseline - height - 17;
+                    y = AboveGuide(y, Math.Max(targetY, averageY));
+                    y = AboveGuide(y, Math.Min(targetY, averageY));
+                    DrawLabel(canvas, text, x, y, slot);
+                }
             }
             else if (coverage == TrendCoverage.Unavailable)
                 DrawLabel(canvas, "?", x, baseline - 17, slot);
@@ -71,6 +84,9 @@ internal sealed class DailyIntakeChart(Func<double, string> formatValue) : IDraw
             DrawLabel(canvas, day.Date.ToString("%d", culture), x, baseline + 18, slot);
         }
     }
+
+    private static float AboveGuide(float top, float guide) =>
+        guide >= top && guide < top + 17 ? guide - 17 : top;
 
     private static void DrawGuide(ICanvas canvas, RectF bounds, float y, Color color, float[] pattern)
     {

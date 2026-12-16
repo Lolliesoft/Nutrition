@@ -9,6 +9,7 @@ public partial class DiaryPage : ContentPage
     private readonly DiaryStore diary;
     private readonly FoodCatalog catalog;
     private readonly DailyNavigation mainNavigation;
+    private readonly ConnectedPanel activity;
     private readonly SharedDiaryUpdateCheck sharedDiaryCheck;
     private SharedDiaryNotice sharedDiaryNotice;
     private bool opening;
@@ -29,6 +30,7 @@ public partial class DiaryPage : ContentPage
         this.diary = diary;
         this.catalog = catalog;
         this.mainNavigation = mainNavigation;
+        activity = new(this, mainNavigation.Connection, ClearActivity, LoadActivityAsync);
         sharedDiaryCheck = new(token => AndroidSharedDiaryFolder.CheckForUpdates(diary, token), ShowSharedDiaryNotice);
         Progress.ProfileRequested += ProfileClicked;
         Progress.WaterRequested += WaterClicked;
@@ -95,10 +97,59 @@ public partial class DiaryPage : ContentPage
         finally { opening = false; }
     }
 
+    private void ClearActivity()
+    {
+        ConnectedActivity.IsVisible = false;
+        StepCount.Text = DistanceTotal.Text = ActiveTotal.Text = SleepTotal.Text = null;
+        Progress.SetExtra(null);
+        SemanticProperties.SetDescription(ActivityDetails, $"Open {mainNavigation.Connection.Provider.Name}");
+    }
+
+    private async Task LoadActivityAsync(CancellationToken token)
+    {
+        var connection = mainNavigation.Connection;
+        var selected = mainNavigation.Day;
+        var types = HealthMeasureInfo.Dashboard;
+        if (!types.Any(connection.Provider.Allowed)) return;
+        var goals = await Task.Run(diary.ReadActivityGoals, token);
+        var rows = await connection.ReadAsync(selected, types, token);
+        if (token.IsCancellationRequested || selected != mainNavigation.Day || !rows.Any(row => row.Value != null)) return;
+        var origin = connection.SourceId != null ? connection.Source : $"{connection.Provider.Name} · {connection.Source}";
+        ActivityOrigin.Text = connection.LastRefresh is { } whenRead ? $"{origin} · {whenRead:t}" : origin;
+        var details = new List<string> { ActivityOrigin.Text };
+        Show(HealthMeasure.Steps, StepCountTile, StepCount, StepCountBar);
+        Show(HealthMeasure.Distance, DistanceTotalTile, DistanceTotal, DistanceTotalBar);
+        Show(HealthMeasure.ActiveEnergy, ActiveTotalTile, ActiveTotal, ActiveTotalBar);
+        Show(HealthMeasure.Sleep, SleepTotalTile, SleepTotal, SleepTotalBar);
+        var active = rows.FirstOrDefault(r => r.Info.Metric == HealthMeasure.ActiveEnergy);
+        Progress.SetExtra(goals.Allowance?.Extra(active, selected, DailyNavigation.Today));
+        SemanticProperties.SetDescription(ActivityDetails, string.Join(". ", details));
+        ConnectedActivity.IsVisible = true;
+
+        void Show(HealthMeasure metric, VerticalStackLayout tile, Label label, ProgressBar bar)
+        {
+            var row = rows.Single(r => r.Info.Metric == metric);
+            var goal = goals.Goal(metric);
+            tile.IsVisible = row.State != HealthReadState.NoPermission;
+            if (!tile.IsVisible) return;
+            var amount = row.Value?.Number;
+            string Format(double value) => ActivityGoals.Format(metric, value);
+            label.Text = amount.HasValue ? Format(amount.Value) : "—";
+            if (goal.HasValue) label.Text += $" / {Format(goal.Value)}";
+            bar.IsVisible = goal.HasValue && amount.HasValue;
+            bar.Progress = bar.IsVisible ? Math.Clamp(amount!.Value / goal!.Value, 0, 1) : 0;
+            details.Add($"{row.Info.Name} {label.Text}");
+        }
+    }
+
+    private async void ActivityDetailsClicked(object? sender, EventArgs e) =>
+        await OpenDiaryPageAsync(() => new HealthConnectPage(diary, day, mainNavigation.Connection));
+
     internal async Task RefreshSelectedDayAsync()
     {
         var selected = mainNavigation.Day;
         var today = DailyNavigation.Today;
+        if (day != selected) activity.Refresh();
         ShowDate(selected, today);
         int request = ++refreshVersion;
         if (displayedDay != selected)

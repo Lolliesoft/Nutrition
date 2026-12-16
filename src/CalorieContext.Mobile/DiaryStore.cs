@@ -46,7 +46,8 @@ internal sealed partial class DiaryStore(string databasePath)
     private const long LeftoverPlanSchemaVersion = 34;
     private const long MealUndoSchemaVersion = 35;
     private const long BiometricsSchemaVersion = 36;
-    private const long SchemaVersion = BiometricsSchemaVersion;
+    private const long WorkoutSchemaVersion = 37;
+    private const long SchemaVersion = WorkoutSchemaVersion;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
@@ -1045,6 +1046,8 @@ internal sealed partial class DiaryStore(string databasePath)
             CreateMealUndo(command);
         if (version < BiometricsSchemaVersion)
             CreateBiometrics(command);
+        if (version < WorkoutSchemaVersion)
+            CreateWorkoutLinks(command);
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();
@@ -1118,5 +1121,6 @@ internal sealed partial class DiaryStore(string databasePath)
 [JsonSerializable(typeof(RecipeMatches))]
 [JsonSerializable(typeof(PersonalGoals))]
 [JsonSerializable(typeof(DashboardSettings))]
+[JsonSerializable(typeof(ActivityGoals))]
 [JsonSerializable(typeof(AdditionalDiaryNutrients))]
 internal sealed partial class DiaryJsonContext : JsonSerializerContext;

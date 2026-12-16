@@ -1,0 +1,182 @@
+namespace CalorieContext.Mobile;
+
+internal enum HealthMeasure { Steps, Distance, ActiveEnergy, HeartRate, Sleep, Weight, BodyFat }
+
+internal sealed record HealthMeasureInfo(HealthMeasure Metric, string Name)
+{
+    internal static readonly HealthMeasureInfo[] All =
+    [
+        new(HealthMeasure.Steps, "Steps"),
+        new(HealthMeasure.Distance, "Distance"),
+        new(HealthMeasure.ActiveEnergy, "Active calories"),
+        new(HealthMeasure.HeartRate, "Avg. heart rate"),
+        new(HealthMeasure.Sleep, "Sleep"),
+        new(HealthMeasure.Weight, "Latest weight"),
+        new(HealthMeasure.BodyFat, "Latest body fat")
+    ];
+
+    internal static readonly HealthMeasureInfo[] Activity = All.Where(i =>
+        i.Metric is HealthMeasure.Steps or HealthMeasure.Distance or HealthMeasure.ActiveEnergy).ToArray();
+    internal static readonly HealthMeasureInfo[] Biometrics = All.Except(Activity).ToArray();
+    internal static readonly HealthMeasureInfo[] Dashboard = [.. Activity, All.Single(i => i.Metric == HealthMeasure.Sleep)];
+    internal static readonly HealthMeasureInfo[] ChartTypes = [.. Dashboard, All.Single(i => i.Metric == HealthMeasure.HeartRate)];
+    internal static readonly HealthMeasureInfo Weight = All.Single(i => i.Metric == HealthMeasure.Weight);
+}
+
+internal readonly record struct HealthDay(DateTimeOffset Start, DateTimeOffset End)
+{
+    // Resolve both midnights separately. Days can have 23 or 25 hours.
+    internal static HealthDay For(DateOnly date, TimeZoneInfo zone)
+    {
+        DateTimeOffset Midnight(DateOnly day)
+        {
+            var time = day.ToDateTime(TimeOnly.MinValue);
+            while (zone.IsInvalidTime(time)) time = time.AddMinutes(1);
+            return new(time, zone.IsAmbiguousTime(time) ? zone.GetAmbiguousTimeOffsets(time).Max() : zone.GetUtcOffset(time));
+        }
+        return new(Midnight(date), Midnight(date.AddDays(1)));
+    }
+}
+
+// The provider owns the records. Only an explicitly confirmed weight becomes a check-in.
+internal sealed record HealthValue(double Number, HealthSource[] Origins, DateTimeOffset? Measured = null)
+{
+    internal string Sources => string.Join(" · ", Origins.Select(o => o.Name).Distinct().Order().DefaultIfEmpty("Source unavailable"));
+
+    // Providers supply metres, small calories, milliseconds and grams.
+    internal string Format(HealthMeasure metric, WeightUnit unit) => metric switch
+    {
+        HealthMeasure.Steps => $"{Number:N0}",
+        HealthMeasure.Distance => Number < 1000 ? $"{Number:N0} m" : $"{Number / 1000:N2} km",
+        HealthMeasure.ActiveEnergy => $"{Number / 1000:N0} kcal",
+        HealthMeasure.HeartRate => $"{Number:N0} bpm",
+        HealthMeasure.Sleep => Duration(TimeSpan.FromMilliseconds(Number)),
+        HealthMeasure.Weight => new WeightCheckIn(default, Number / 1000, WeightUnit.Kilograms).Format(unit),
+        HealthMeasure.BodyFat => $"{Number:0.##}%",
+        _ => throw new ArgumentOutOfRangeException(nameof(metric))
+    };
+
+    internal static string Duration(TimeSpan time)
+    {
+        int minutes = (int)Math.Round(time.TotalMinutes);
+        return minutes == 0 && time > TimeSpan.Zero ? "<1 min" : $"{minutes / 60} h {minutes % 60:00} min";
+    }
+}
+
+internal enum HealthReadState { NoPermission, Empty, Available, Failed }
+
+internal sealed record HealthRead(HealthMeasureInfo Info, HealthReadState State, HealthValue? Value = null);
+
+internal sealed record ConnectedDay(DateOnly Date, HealthRead? Reading)
+{
+    internal string Detail => Reading switch
+    {
+        { State: HealthReadState.Available, Value: { } value } =>
+            $"{value.Format(Reading.Info.Metric, WeightUnit.Kilograms)} · {value.Sources}",
+        { State: HealthReadState.Failed } => "Reading unavailable",
+        { State: HealthReadState.NoPermission } => "Access off",
+        null => "Outside the connected date range",
+        _ => "No reading"
+    };
+}
+
+internal sealed record ConnectedSeries(HealthMeasure Metric, ConnectedDay[] Days)
+{
+    internal int Count => Days.Count(d => d.Reading?.Value != null);
+    internal double? Average => Days.Average(d => d.Reading?.Value?.Number);
+    internal string Unit => Metric switch
+    {
+        HealthMeasure.Steps => "steps",
+        HealthMeasure.Distance => Days.Any(d => d.Reading?.Value?.Number >= 1000) ? "km" : "m",
+        HealthMeasure.ActiveEnergy => "kcal",
+        HealthMeasure.HeartRate => "bpm",
+        HealthMeasure.Sleep => "h",
+        _ => throw new ArgumentOutOfRangeException(nameof(Metric))
+    };
+    internal double? Display(double? number) => Metric == HealthMeasure.Sleep ? number / 3600000 :
+        Unit is "km" or "kcal" ? number / 1000 : number;
+
+    internal string GoalSummary(ActivityGoals goals)
+    {
+        if (goals.Goal(Metric) is not double goal) return "";
+        int met = Days.Count(d => d.Reading?.Value?.Number >= goal);
+        string target = ActivityGoals.Format(Metric, goal);
+        return Count == 0 ? $"Daily goal {target}" : $"Goal {target} · Met {met} of {Count} days";
+    }
+
+    internal static async Task<ConnectedSeries> LoadAsync(DateOnly end, DateOnly today, HealthMeasureInfo info,
+        Func<DateOnly, HealthMeasureInfo[], CancellationToken, Task<HealthRead[]>> read, CancellationToken token)
+    {
+        var days = new ConnectedDay[DiaryWeek.DaysInWeek];
+        for (int i = 0; i < days.Length; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            var date = DiaryWeek.FirstDay(end).AddDays(i);
+            var item = HealthConnectSummary.InRange(date, today)
+                ? (await read(date, [info], token)).SingleOrDefault() : null;
+            days[i] = new(date, item);
+        }
+        token.ThrowIfCancellationRequested();
+        return new(info.Metric, days);
+    }
+}
+
+internal static class HealthConnectSummary
+{
+    internal const int HistoryDays = 28;
+    internal static bool InRange(DateOnly date, DateOnly today) =>
+        today.DayNumber - date.DayNumber is >= 0 and < HistoryDays;
+
+    internal static WeightCheckIn? WeightFor(HealthRead row, DateOnly date, TimeZoneInfo zone, WeightUnit unit)
+    {
+        if (row is not { State: HealthReadState.Available, Info.Metric: HealthMeasure.Weight,
+                Value: { Measured: { } time, Origins: [var source] } value } || string.IsNullOrWhiteSpace(source.Id))
+            return null;
+        var window = HealthDay.For(date, zone);
+        if (time < window.Start || time >= window.End) return null;
+        var kg = new WeightCheckIn(date, value.Number / 1000, WeightUnit.Kilograms);
+        double amount = kg.AmountIn(unit);
+        return WeightCheckIn.IsValidAmount(amount, unit) ? new(date, amount, unit) : null;
+    }
+
+    internal static bool SameWeight(HealthRead original, HealthRead current) =>
+        original is { Info.Metric: HealthMeasure.Weight, State: HealthReadState.Available, Value: { } before } &&
+        current is { Info.Metric: HealthMeasure.Weight, State: HealthReadState.Available, Value: { } after } &&
+        before.Number == after.Number && before.Measured == after.Measured &&
+        before.Origins.Select(o => o.Id).SequenceEqual(after.Origins.Select(o => o.Id));
+
+    internal static async Task<HealthRead[]> ReadAsync(HealthDay day, string? sourceId,
+        Func<HealthMeasureInfo, bool> allowed,
+        Func<HealthMeasure, HealthDay, string?, CancellationToken, Task<HealthValue?>> read,
+        CancellationToken token, IReadOnlyList<HealthMeasureInfo>? metrics = null)
+    {
+        var results = new List<HealthRead>();
+        foreach (var info in metrics ?? HealthMeasureInfo.All)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!allowed(info))
+            {
+                results.Add(new(info, HealthReadState.NoPermission));
+                continue;
+            }
+
+            try
+            {
+                var value = await read(info.Metric, day, sourceId, token).ConfigureAwait(false);
+                // A filtered reading must be attributable to the selected source alone.
+                if (value is not null && (!double.IsFinite(value.Number) || value.Number < 0 ||
+                    sourceId != null && (value.Origins.Length == 0 || value.Origins.Any(o => o.Id != sourceId))))
+                    results.Add(new(info, HealthReadState.Failed));
+                else
+                    results.Add(new(info, value is null ? HealthReadState.Empty : HealthReadState.Available, value));
+            }
+            catch (Exception error) when (error is IOException or TimeoutException)
+            {
+                results.Add(new(info, HealthReadState.Failed));
+            }
+        }
+        token.ThrowIfCancellationRequested();
+        // Access may have changed while the requests were in flight.
+        return results.Select(row => allowed(row.Info) ? row : new HealthRead(row.Info, HealthReadState.NoPermission)).ToArray();
+    }
+}

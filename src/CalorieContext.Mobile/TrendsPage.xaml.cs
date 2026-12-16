@@ -25,6 +25,7 @@ public partial class TrendsPage : ContentPage
         anchor = mainNavigation.Day;
         end = DiaryWeek.ClampEnd(anchor);
         InitializeComponent();
+        ConnectedWeek.Attach(this, mainNavigation.Connection, diary);
         Nutrients.SelectNutrient(nutrient);
         Nutrients.EndDateRequested += NutrientEndDateRequested;
         Nutrients.DiaryRequested += OpenDayAsync;
@@ -69,6 +70,7 @@ public partial class TrendsPage : ContentPage
     {
         Chart.Invalidate();
         WeightChart.Invalidate();
+        ConnectedWeek.RefreshColors();
         Nutrients.RefreshChartColors();
     }
 
@@ -95,6 +97,7 @@ public partial class TrendsPage : ContentPage
     private void ShowMode(bool showNutrients)
     {
         showingNutrients = Nutrients.IsVisible = showNutrients;
+        if (showNutrients) ConnectedWeek.SelectWeek(null);
         OverviewRange.IsVisible = OverviewScroll.IsVisible = !showNutrients;
         StyleModeButton(OverviewMode, !showNutrients);
         StyleModeButton(NutrientMode, showNutrients);
@@ -156,7 +159,7 @@ public partial class TrendsPage : ContentPage
         {
             var report = await Task.Run(() => diary.ReadWeeklyReport(selectedEnd));
             if (request == loadVersion)
-                await Navigation.PushAsync(new WeeklyReportPage(report));
+                await Navigation.PushAsync(new WeeklyReportPage(report, diary, mainNavigation.Connection));
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
@@ -176,6 +179,7 @@ public partial class TrendsPage : ContentPage
             return;
         int request = ++loadVersion;
         end = requestedEnd;
+        ConnectedWeek.SelectWeek(end);
         WeekRange.Text = DiaryWeek.FormatRange(end);
         PreviousWeek.IsEnabled = end > DiaryWeek.FirstWeekEnd;
         NextWeek.IsEnabled = end < DateOnly.MaxValue;
@@ -242,7 +246,7 @@ public partial class TrendsPage : ContentPage
             SemanticProperties.SetDescription(dayButtons[index], $"{day.Date:D}. {description}. Open diary.");
         }
 
-        drawable.Days = chartDays;
+        drawable.SetNutrition(chartDays);
         drawable.Reference = week.CalorieTarget;
         drawable.Average = week.Calories.Amount;
         CalorieCard.IsVisible = true;

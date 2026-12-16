@@ -6,6 +6,38 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.103–v0.7.106
+
+These changes ship together in v0.7.106 (version code 107). An existing v0.7.102 installation can be updated in place using an APK signed with the same key.
+
+- **v0.7.103 · Activity and sleep goals.** In **Profile**, set any combination of daily steps, distance in kilometres, active calories and hours and minutes of sleep. Blank fields leave the measurement without a goal. The Dashboard shows progress for available readings. The weekly report shows average steps, total distance, total active calories, average sleep and goal days. Each figure includes its data coverage. Sharing the activity summary in a weekly PDF requires switching it on for that report.
+- **v0.7.104 · Workout review.** Open **Health → Health Connect → Review workouts**. Allow optional exercise access to review completed sessions from connected fitness apps. Check for manual entries before saving. A confirmed session becomes a regular activity check-in on its local start date with its activity type and elapsed minutes. No route, title, exercise calories or heart-rate samples are copied. The same source record or a session overlapping at least 80% of the longer interval is skipped, including after Android restore. Deleting the saved activity removes that duplicate check.
+- **v0.7.105 · Optional calorie allowance.** Off by default. In the activity goals editor, enter the kcal already covered by your daily target and the maximum extra kcal. With a calorie target, automatic refresh and a connected active calorie reading, today's Dashboard adds whole active kcal above the included amount, up to that cap. It counts neither steps nor workout check-ins separately. Removing access or disabling automatic refresh returns the display to the base target. Saved targets, historical days, macro goals and plans stay unchanged.
+- **v0.7.106 · Health and nutrition.** Open **Progress → Overview → Activity, sleep & heart rate**. Select a reading and tap **Compare with nutrition**. Calories, protein, carbs and fat are paired by local date with the selected measurement. Each column scales to its own maximum. A day needs a reading and at least one logged food with complete data for that nutrient across all entries. These averages describe the matching days. They cannot establish cause and effect.
+
+### Health Connect
+
+On Android 14 or later, open **Health → Health Connect → Open** and tap **Connect & sync**. Choose the types CalorieContext may read. One permission, such as Steps, is enough to start. Use **Manage** to change or withdraw access in Android.
+
+Allow your fitness app, such as Garmin Connect or Samsung Health, to share the measurements you want with Health Connect. Sync the watch or scale in that app first. CalorieContext reads the records shared on this phone. You never need to enter a watch model.
+
+**Data source** starts at **All sources** on new setups. Upgrades keep a previous All sources or Garmin choice. If an older installation already has access and was using the implicit Garmin default, it stays on Garmin. Tap the source name to see which apps supplied each type, then select one to filter Dashboard, Health and Progress. The filter stays selected even on days with no readings.
+
+**All sources** uses [Android’s aggregate results](https://developer.android.com/health-and-fitness/health-connect/aggregate-data), including its priority rules for overlapping activity and sleep. Weight and body fat each show the latest shared reading on that date. The picker looks for permitted records from the last 28 days, including earlier readings hidden by the latest one. It checks up to 400 recent records per type plus the displayed measurements. A partial list is marked. If an app is missing, check **Health Connect → Data and access** for an entry from that app, switch to **All sources**, open the date of the entry and tap **Sync now**. A package name can appear if Android cannot return an app label.
+
+If Android shows activity or sleep records but the total is missing, check [Data sources and priority](https://support.google.com/android/answer/12990553?hl=en) in Health Connect. Make sure your app contributes to that category.
+
+**Refresh when I open the app** is on by default after you grant access. Readings refresh in the foreground when you return to CalorieContext. While you switch tabs, readings can be reused for up to one minute. **Sync now** reads the day again immediately. Turn off automatic refresh to hide the connected cards and read on demand in Health Connect.
+
+Use the arrows in Health Connect to browse the last 28 days. Dates follow the phone’s local calendar. Overnight sleep can span two dates. Missing readings, measured zeroes, disabled access and failed requests are distinguished in the detailed view.
+
+- **Dashboard** shows steps, distance, active calories and sleep for the selected day. Tap the card for details. The time shown is when CalorieContext last refreshed readings from Health Connect.
+- **Health → Biometrics** shows connected average heart rate, sleep, latest weight and body fat for that date alongside your regular readings. Each connected row identifies the reporting app.
+- **Progress → Overview → Activity, sleep & heart rate** follows the selected week. Choose a permitted measurement and tap a day for its source and value. The average gives equal weight to each day with a reading, including measured zeroes. Missing days are excluded.
+- **Health Connect → Save weight as check-in** lets you review and confirm the latest weight on that date. CalorieContext verifies the reading again and skips dates with an existing check-in. A saved weight updates weight history and can establish a goal baseline. It leaves calorie and macro targets unchanged.
+
+CalorieContext never writes to Health Connect or requests background access. Live readings are temporary. Confirmed weights and activities are regular check-ins included in Android backups and supported Windows diary transfers. Android backups also include activity goals, the allowance setting, and the interval and hashed reference for each imported workout. Health Connect permissions stay on the device. Manage saved copies in **Check-ins**. Revoking permission stops further reads and leaves saved check-ins intact. Manual biometrics remain available on older Android versions.
+
 ## Android v0.7.97–v0.7.99
 
 ### Plan my day

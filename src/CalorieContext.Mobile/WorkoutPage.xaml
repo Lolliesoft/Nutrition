@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.WorkoutPage" Title="Review workouts" SafeAreaEdges="All">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,12,16,24" Spacing="12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Label Text="Health Connect" FontAttributes="Bold" FontSize="20" VerticalOptions="Center" />
+                <Button Grid.Column="1" Text="Manage" Style="{StaticResource SecondaryButton}" Clicked="ManageClicked" />
+            </Grid>
+            <Label Text="Save a completed workout as an activity check-in. Only its type and elapsed minutes appear in your diary. Calories stay separate." Style="{StaticResource Caption}" />
+            <Button x:Name="Allow" Text="Allow exercise access" Clicked="RequestClicked" AutomationId="ReadExercisePermission" />
+            <VerticalStackLayout x:Name="Controls" Spacing="10" IsVisible="False">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Button x:Name="Earlier" Text="‹" Style="{StaticResource DateStep}" Clicked="DayClicked" SemanticProperties.Description="Previous day" />
+                    <Label Grid.Column="1" x:Name="DayLabel" FontAttributes="Bold" HorizontalTextAlignment="Center" VerticalOptions="Center" FontSize="17" />
+                    <Button Grid.Column="2" x:Name="Later" Text="›" Style="{StaticResource DateStep}" Clicked="DayClicked" SemanticProperties.Description="Next day" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <Button x:Name="SourceFilter" Clicked="FilterClicked" Style="{StaticResource SecondaryButton}" />
+                    <Button Grid.Column="1" Text="Refresh" Clicked="RefreshClicked" x:Name="Refresh" />
+                </Grid>
+            </VerticalStackLayout>
+            <Label x:Name="Status" Style="{StaticResource Caption}" AutomationId="WorkoutStatus" />
+            <VerticalStackLayout x:Name="List" Spacing="10">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="local:WorkoutRow">
+                        <Border BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16" Padding="14">
+                            <VerticalStackLayout Spacing="6">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="18" />
+                                    <Label Grid.Column="1" Text="{Binding Duration}" FontAttributes="Bold" FontSize="18" />
+                                </Grid>
+                                <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                <Label Text="Already imported or overlapping" IsVisible="{Binding Saved}" FontAttributes="Bold" TextColor="{DynamicResource WaterAccent}" />
+                                <Button Text="Add to check-ins" IsVisible="{Binding CanAdd}" Clicked="AddClicked" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Label Text="Sessions appear on their start date. Check for manual entries before adding. Matching imports and sessions with at least 80% overlap are skipped. Edit or remove saved activities in Check-ins." Style="{StaticResource Caption}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

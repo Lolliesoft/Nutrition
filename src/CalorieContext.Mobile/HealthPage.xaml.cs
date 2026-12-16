@@ -30,6 +30,7 @@ public partial class HealthPage : ContentPage
 {
     private readonly DiaryStore diary;
     private readonly DailyNavigation mainNavigation;
+    private readonly ConnectedPanel connected;
     private HealthOverview? snapshot;
     private int loadVersion;
     private bool opening;
@@ -39,6 +40,7 @@ public partial class HealthPage : ContentPage
         this.diary = diary;
         this.mainNavigation = mainNavigation;
         InitializeComponent();
+        connected = new(this, mainNavigation.Connection, ClearVitals, LoadVitalsAsync);
     }
 
     protected override async void OnAppearing()
@@ -53,9 +55,34 @@ public partial class HealthPage : ContentPage
         base.OnDisappearing();
     }
 
+    private void ClearVitals()
+    {
+        ConnectedVitals.IsVisible = false;
+        BindableLayout.SetItemsSource(Vitals, null);
+    }
+
+    private async Task LoadVitalsAsync(CancellationToken token)
+    {
+        var day = mainNavigation.Day;
+        var types = HealthMeasureInfo.Biometrics;
+        var provider = mainNavigation.Connection.Provider;
+        if (!types.Any(provider.Allowed)) return;
+        var rows = await mainNavigation.Connection.ReadAsync(day, types, token);
+        if (!rows.Any(row => row.Value != null)) return;
+        var unit = rows.Any(row => row.Info == HealthMeasureInfo.Weight && row.Value != null)
+            ? await Task.Run(() => diary.ReadBodyProfile().Unit, token) : WeightUnit.Kilograms;
+        if (token.IsCancellationRequested || day != mainNavigation.Day) return;
+        var readings = rows.Where(row => row.Value != null && provider.Allowed(row.Info))
+            .Select(row => HealthResultRow.Create(row, unit)).ToArray();
+        ConnectedDate.Text = $"{provider.Name} · {day:MMM d}";
+        BindableLayout.SetItemsSource(Vitals, readings);
+        ConnectedVitals.IsVisible = readings.Length > 0;
+    }
+
     internal async Task RefreshSelectedDayAsync()
     {
         var day = mainNavigation.Day;
+        connected.Refresh();
         DateButton.Text = $"{day:ddd, MMM d, yyyy}  ▾";
         SemanticProperties.SetDescription(DateButton, $"Choose health date, {day:D}");
         int request = ++loadVersion;
@@ -108,6 +135,9 @@ public partial class HealthPage : ContentPage
 
     private async void AllClicked(object? sender, EventArgs e) =>
         await OpenAsync(() => new MeasurementsPage(diary, mainNavigation.Day));
+
+    private async void HealthConnectClicked(object? sender, EventArgs e) =>
+        await OpenAsync(() => new HealthConnectPage(diary, mainNavigation.Day, mainNavigation.Connection));
 
     private async void ProfileClicked(object? sender, EventArgs e) => await OpenAsync(() => new ProfilePage(diary));
 

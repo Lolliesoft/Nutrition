@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.ConnectedWeekView">
+    <Border Padding="14" StrokeShape="RoundRectangle 18" Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+        <VerticalStackLayout Spacing="6">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <local:GlyphView Symbol="Pulse" WidthRequest="22" HeightRequest="22" Tint="{DynamicResource WaterAccent}" VerticalOptions="Center" />
+                <Label Grid.Column="1" Text="Activity, sleep &amp; heart rate" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+            </Grid>
+            <Label x:Name="SourceLabel" Style="{StaticResource Caption}" FontSize="13" />
+            <Picker x:Name="Metric" Title="Measurement" AutomationId="ConnectedMetric" SelectedIndexChanged="MetricChanged"
+                    FontAttributes="Bold" FontSize="16" MinimumHeightRequest="46" />
+            <Label x:Name="Average" FontSize="18" FontAttributes="Bold" AutomationId="ConnectedAverage" />
+            <Label x:Name="GoalNote" IsVisible="False" TextColor="{DynamicResource WaterAccent}" FontSize="14" />
+            <Grid x:Name="Plot" ColumnDefinitions="*,*,*,*,*,*,*" HeightRequest="162">
+                <GraphicsView x:Name="Chart" Grid.ColumnSpan="7" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
+            </Grid>
+            <Label x:Name="Selection" FontAttributes="Bold" TextColor="{DynamicResource WaterAccent}" FontSize="14" AutomationId="ConnectedDayValue" />
+            <Label x:Name="Note" Style="{StaticResource Caption}" FontSize="13" />
+            <Button x:Name="CompareButton" Text="Compare with nutrition" AutomationId="CompareWithNutrition"
+                    BackgroundColor="{DynamicResource AccentSurface}" TextColor="{DynamicResource Accent}"
+                    LineBreakMode="WordWrap" Clicked="CompareClicked" />
+            <VerticalStackLayout x:Name="Comparison" IsVisible="False" Spacing="8">
+                <Picker x:Name="NutritionMetric" AutomationId="ComparedFood" Title="Nutrition" SelectedIndexChanged="FoodChanged" />
+                <Label x:Name="PairedSummary" FontAttributes="Bold" FontSize="15" />
+                <Grid x:Name="PairTitles" ColumnDefinitions="56,*,*" ColumnSpacing="10">
+                    <Label Text="Day" Style="{StaticResource Caption}" />
+                    <Label Grid.Column="1" x:Name="ComparedReading" TextColor="{DynamicResource WaterAccent}" FontAttributes="Bold" FontSize="14" />
+                    <Label Grid.Column="2" x:Name="ComparedNutrition" TextColor="{DynamicResource Accent}" FontAttributes="Bold" FontSize="14" />
+                </Grid>
+                <VerticalStackLayout x:Name="PairRows" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="local:HealthNutritionDay">
+                            <Grid ColumnDefinitions="56,*,*" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="2">
+                                <Label Text="{Binding Label}" FontSize="13" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="{Binding Reading}" FontSize="14" />
+                                <Label Grid.Column="2" Text="{Binding Food}" FontSize="14" />
+                                <ProgressBar Grid.Row="1" Grid.Column="1" HeightRequest="5" Progress="{Binding HealthFraction}" ProgressColor="{DynamicResource WaterAccent}" />
+                                <ProgressBar Grid.Row="1" Grid.Column="2" HeightRequest="5" Progress="{Binding FoodFraction}" ProgressColor="{DynamicResource Accent}" />
+                            </Grid>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+                <Label x:Name="GroupMeans" FontSize="14" />
+                <Label Text="Only dates with a reading and a known amount for every food logged are included. Each column has its own scale. These comparisons don’t establish cause and effect." Style="{StaticResource Caption}" FontSize="13" />
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </Border>
+</ContentView>

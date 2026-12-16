@@ -1,0 +1,114 @@
+using System.Globalization;
+
+namespace CalorieContext.Mobile;
+
+// Goal inputs use the units displayed in Profile. Convert once for comparisons against provider values.
+internal sealed record ActivityGoals(int? Steps = null, double? Kilometres = null, int? ActiveKcal = null,
+    int? SleepMinutes = null, ActivityAllowance? Allowance = null)
+{
+    internal bool IsValid => Steps is null or (> 0 and <= 1_000_000) &&
+        Kilometres is null or (>= 0.01 and <= 1000) && ActiveKcal is null or (> 0 and <= 100_000) &&
+        SleepMinutes is null or (> 0 and <= 1440) && Allowance is not { IsValid: false };
+
+    internal double? Goal(HealthMeasure metric) => metric switch
+    {
+        HealthMeasure.Steps => Steps,
+        HealthMeasure.Distance => Kilometres * 1000,
+        HealthMeasure.ActiveEnergy => ActiveKcal * 1000d,
+        HealthMeasure.Sleep => SleepMinutes * 60000d,
+        _ => null
+    };
+
+    internal static string Format(HealthMeasure metric, double value) => metric switch
+    {
+        HealthMeasure.Sleep => HealthValue.Duration(TimeSpan.FromMilliseconds(value)),
+        HealthMeasure.Distance => $"{value / 1000:0.##} km",
+        HealthMeasure.ActiveEnergy => $"{value / 1000:N0} kcal",
+        HealthMeasure.HeartRate => $"{value:N0} bpm",
+        _ => $"{value:N0}"
+    };
+
+    internal static bool TryRead(string? steps, string? km, string? energy, string? hours, string? minutes,
+        bool adjust, string? included, string? cap, out ActivityGoals goals, out string error)
+    {
+        goals = new();
+        error = "";
+        static int? Whole(string? input) => string.IsNullOrWhiteSpace(input) ? null :
+            int.TryParse(input.Trim(), NumberStyles.None, CultureInfo.CurrentCulture, out int i) ? i : -1;
+        var distance = string.IsNullOrWhiteSpace(km) ? (double?)null :
+            double.TryParse(km.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.CurrentCulture, out var d) ||
+            double.TryParse(km.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out d) ? d : -1;
+        var s = Whole(steps);
+        var a = Whole(energy);
+        var h = Whole(hours);
+        var m = Whole(minutes);
+        int? duration = h == null && m == null ? null : h is < 0 or > 24 || m is < 0 or > 59 ? -1 :
+            60 * (h ?? 0) + (m ?? 0);
+        var rule = adjust ? new ActivityAllowance(Whole(included) ?? -1, Whole(cap) ?? -1) : null;
+        goals = new(s, distance, a, duration, rule);
+        if (s is < 1 or > 1_000_000) error = "Enter a whole step goal from 1 to 1,000,000.";
+        else if (distance.HasValue && distance is not (>= 0.01 and <= 1000)) error = "Enter a distance from 0.01 to 1,000 km.";
+        else if (a is < 1 or > 100_000) error = "Enter a whole active calorie goal from 1 to 100,000.";
+        else if (duration is < 1 or > 1440) error = "Enter up to 24 hours of sleep, with 0 to 59 minutes.";
+        else if (rule is { IsValid: false }) error = "Enter whole kcal for activity already included (0–100,000) and the maximum extra (1–100,000).";
+        return error.Length == 0 && goals.IsValid;
+    }
+}
+
+// Use one aggregate only. Workouts, manual check-ins, steps and distance never contribute another credit.
+internal sealed record ActivityAllowance(int IncludedKcal, int MaxExtraKcal)
+{
+    internal bool IsValid => IncludedKcal is >= 0 and <= 100_000 && MaxExtraKcal is > 0 and <= 100_000;
+
+    internal int? Extra(HealthRead? active, DateOnly date, DateOnly today)
+    {
+        if (date != today || !IsValid ||
+            active is not { State: HealthReadState.Available, Info.Metric: HealthMeasure.ActiveEnergy, Value.Number: var amount }
+            || !double.IsFinite(amount) || amount < 0) return null;
+        return (int)Math.Clamp(Math.Floor(amount / 1000) - IncludedKcal, 0, MaxExtraKcal);
+    }
+
+    internal static DiaryDaySummary Apply(DiaryDaySummary day, int? extra) =>
+        day.Calories.HasTarget && extra is > 0
+            ? day with { Calories = day.Calories with { Target = day.Calories.Target + extra } }
+            : day;
+}
+
+internal sealed record ActivityReportRow(string Name, string Value, string Coverage, string Goal);
+
+internal sealed record ActivityWeek(DateOnly End, IReadOnlyList<ConnectedSeries> Series, ActivityGoals Goals)
+{
+    internal static async Task<ActivityWeek> LoadAsync(DateOnly end, DateOnly today, ActivityGoals goals,
+        HealthMeasureInfo[] types, Func<DateOnly, HealthMeasureInfo[], CancellationToken, Task<HealthRead[]>> read,
+        CancellationToken token)
+    {
+        var dates = Enumerable.Range(0, DiaryWeek.DaysInWeek).Select(i => DiaryWeek.FirstDay(end).AddDays(i)).ToArray();
+        var rows = new Dictionary<DateOnly, HealthRead[]>();
+        foreach (var date in dates)
+        {
+            token.ThrowIfCancellationRequested();
+            if (HealthConnectSummary.InRange(date, today)) rows[date] = await read(date, types, token);
+        }
+        token.ThrowIfCancellationRequested();
+        return new(end, types.Select(t => new ConnectedSeries(t.Metric, dates.Select(date =>
+            new ConnectedDay(date, rows.GetValueOrDefault(date)?.FirstOrDefault(x => x.Info == t))).ToArray())).ToArray(), goals);
+    }
+
+    internal ActivityReportRow[] Report() => Series.Select(series =>
+    {
+        var metric = series.Metric;
+        string name = metric switch
+        {
+            HealthMeasure.Steps => "Average steps",
+            HealthMeasure.Distance => "Total distance",
+            HealthMeasure.Sleep => "Average sleep",
+            HealthMeasure.ActiveEnergy => "Total active calories",
+            _ => "Average heart rate"
+        };
+        double? value = series.Average;
+        if (value.HasValue && metric is HealthMeasure.ActiveEnergy or HealthMeasure.Distance)
+            value = series.Days.Sum(d => d.Reading?.Value?.Number);
+        return new ActivityReportRow(name, value.HasValue ? ActivityGoals.Format(metric, value.Value) : "—",
+            $"{series.Count} / 7 days", series.GoalSummary(Goals));
+    }).ToArray();
+}

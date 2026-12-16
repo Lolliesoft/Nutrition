@@ -183,6 +183,20 @@ internal sealed partial class DiaryStore
         _ => throw new InvalidDataException("The diary contains an unreadable weight unit.")
     };
 
+    // Check and insert in one immediate transaction. Like other imports, this can set a
+    // missing goal baseline, but never recalculates the user's calorie or macro plan.
+    internal bool TryImportWeight(WeightCheckIn weight)
+    {
+        if (!WeightCheckIn.IsValidAmount(weight.Amount, weight.Unit))
+            throw new ArgumentOutOfRangeException(nameof(weight));
+        using var db = Open();
+        using var transaction = db.BeginTransaction(deferred: false);
+        if (ReadWeights(db, transaction, weight.Day, weight.Day).Count != 0) return false;
+        WriteWeightWithGoalBaseline(db, transaction, weight);
+        transaction.Commit();
+        return true;
+    }
+
     internal TargetProposal? SaveWeight(WeightCheckIn weight)
     {
         if (!WeightCheckIn.IsValidAmount(weight.Amount, weight.Unit))

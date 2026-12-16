@@ -12,6 +12,14 @@ public partial class DiaryProgressView : ContentView
     internal event EventHandler<bool>? NutritionModeChanged;
     internal event EventHandler<PlanReview?>? ReviewChanged;
     internal bool Projected => showProjection;
+    private int? extraKcal;
+
+    internal void SetExtra(int? extra)
+    {
+        if (extraKcal == extra) return;
+        extraKcal = extra;
+        if (overview != null) RefreshMode();
+    }
 
     public DiaryProgressView()
     {
@@ -39,7 +47,11 @@ public partial class DiaryProgressView : ContentView
         SetSelected(ConsumedButton, !showProjection);
         SetSelected(ProjectedButton, showProjection);
         var selected = showProjection ? overview?.Projection ?? overview?.Food : overview?.Food;
+        var original = selected?.Calories.Target;
+        if (selected != null) selected = ActivityAllowance.Apply(selected, extraKcal);
         Show(selected, showProjection);
+        if (selected?.Calories.HasTarget == true && extraKcal is int extra)
+            CaloriesTarget.Text = $"{original:N0} base + {extra:N0} active = {selected.Calories.Target:N0} kcal";
         FocusSummary.Text = overview is null || selected is null ? null :
             TargetComparison.FocusText(overview.Dashboard.Focus, selected, overview.Water, showProjection);
         FocusStrip.IsVisible = FocusSummary.Text is not null;
