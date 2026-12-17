@@ -156,6 +156,25 @@ public partial class ShoppingListPage : ContentPage
 
     private async void AddClicked(object? sender, EventArgs e) => await OpenEditorAsync(null);
 
+    private async void ReviewStockClicked(object? sender, EventArgs e)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            var stock = await Task.Run(diary.ReadPantry);
+            var review = new GroceryReview(week, DailyNavigation.Today, stock, items.ToArray());
+            filter = ShoppingState.ToBuy;
+            Query.Text = "";
+            await Navigation.PushAsync(new GroceryReviewPage(diary, review));
+        }
+        catch (Exception ex) when (ex is InvalidDataException or SqliteException)
+        {
+            await DisplayAlertAsync("Pantry review", "Couldn’t load stock. Try again.", "OK");
+        }
+        finally { busy = false; }
+    }
+
     private async void PantryClicked(object? sender, EventArgs e)
     {
         if (busy)

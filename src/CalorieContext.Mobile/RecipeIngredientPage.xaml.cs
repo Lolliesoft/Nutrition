@@ -12,7 +12,7 @@ public partial class RecipeIngredientPage : ContentPage
     private bool closing;
 
     internal RecipeIngredientPage(RecipeIngredient original, Action<RecipeIngredient?> select, bool editing = false, Page? pickerPage = null,
-        ImportedLine? importedLine = null, CatalogFood? catalogFood = null)
+        ImportedLine? importedLine = null, CatalogFood? catalogFood = null, bool scanPicker = false)
     {
         this.original = original;
         this.select = select;
@@ -42,6 +42,12 @@ public partial class RecipeIngredientPage : ContentPage
         {
             Title = "Edit ingredient";
             SaveButton.Text = "Save ingredient";
+        }
+        if (scanPicker)
+        {
+            Title = editing ? "Edit portion" : "Food portion";
+            SaveButton.Text = editing ? "Save portion" : "Add to meal";
+            RemoveButton.Text = "Remove";
         }
     }
 
@@ -103,7 +109,13 @@ public partial class RecipeIngredientPage : ContentPage
             return;
 
         closing = true;
-        select(ingredient);
+        try { select(ingredient); }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or InvalidDataException)
+        {
+            await DisplayAlertAsync("Couldn’t update the list", "Reopen the list and try again.", "OK");
+            closing = false;
+            return;
+        }
         if (pickerIndex > 0)
             for (int index = stack.Length - 2; index >= pickerIndex; index--)
                 Navigation.RemovePage(stack[index]);

@@ -6,6 +6,58 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.123–v0.7.127
+
+The cumulative Android test build is **v0.7.127** (version code 128). It keeps the five main tabs and the offline October 2026 USDA catalog.
+
+### v0.7.123 · Meal Builder
+
+Open **Foods → Meal Builder** or **+ → Meal Builder**. Choose a date and meal, then use **Find foods**. Tap **+** to include the listed portion, tap its checkmark to remove it, or tap the food name to adjust the amount first. Mix recent foods, favorites, custom foods, catalog results, barcodes, manual portions and saved meals. The selection shows calories, macros, tracked nutrients and a count of any Advisor alerts. Review the group before logging, planning, saving a reusable meal or creating a recipe.
+
+Open **Saved meals → a meal → Edit or reuse** to edit portions, rename, duplicate or create a recipe. Updating a saved meal preserves earlier diary entries. **Resume meal** on the Dashboard reopens unfinished work, including the selected date and saved meal being edited. The diary and planner each have one unfinished list shared with barcode scanning. **Clear** discards only the open list.
+
+### v0.7.124 · Personal food search
+
+**Foods → Recent → For you** ranks foods logged on distinct days in the last 30 days through the selected date or today, whichever is earlier. The selected meal takes priority, followed by favorites, frequency and recency. Ranking runs locally on up to 2,000 entries. Problem Foods are excluded from suggestions and remain available in regular searches. **Latest** restores chronological results. Personal searches also recognize variants such as café/cafe and yogurt/yogourt.
+
+### v0.7.125 · Pantry barcodes
+
+In **Settings → Pantry → Scan to stock**, use the camera or type a code. Pick a package or use the barcode alone. Confirm the amount and unit, then update the total on an existing batch or add a separate batch with its own location and date. Pantry search accepts names or barcodes. Stock changes leave the food diary untouched. Android backups include barcodes and the most recent cooking record. Older pantry backups restore with blank barcode fields.
+
+### v0.7.126 · Shopping list review
+
+Open the week's **Shopping list → Review stock**. Check the rows to apply and edit purchase amounts before updating. A single matching planned item can move to **Have** or use the difference as its purchase quantity. Low stock can suggest a separate purchase, initially twice the low level less stock on hand, or one unit when the level is zero. The review combines compatible quantities by name and unit, converts g/kg and mL/L, and skips past-date batches. Quantities already edited, purchased or ambiguous stay untouched. Applying suggestions leaves planned portions and pantry quantities intact.
+
+### v0.7.127 · Meal impact
+
+Open **Meal impact & Health Advisor** in Meal Builder to compare the day before and after the proposed meal. In **Health → Review meal impact**, select a logged meal to compare the rest of the day with the full day. Check saved targets, active Advisor checks, the largest known meal contributor and any missing data. An asterisk marks a partial total. In **Progress → Nutrients → Nutrition insights**, choose any day contributing to a pattern to open its diary.
+
+## Android v0.7.122
+
+Build a reusable meal from a scan list. Open **Foods → Barcode lookup → Scan several**, add the first package, then tap **Review**. Use **Find food** for USDA foods, Favorites and Custom Foods, or **Manual** to enter one portion. The manual option keeps the food with this list. For a repeated scan of the same label, increase the existing amount by one serving or add a separate portion. Different editions of a label stay separate.
+
+| In Review | What happens |
+| --- | --- |
+| **Save as meal** | Name the group and keep the individual portions in Saved meals. |
+| **Create recipe** | Adjust the ingredients, yield and optional cooked weight, then save the recipe with nutrition per serving. |
+| **Add to diary** | Confirm the date, meal and Health Advisor checks before logging the group. |
+| **Add to meal plan** | Check the projected day, then save the group as planned foods. |
+
+Saving to either library leaves consumed and planned totals unchanged. Completing an action clears only the list you used. If you leave before saving, **Resume scans** on the Dashboard opens your unfinished list with its original date and meal. A diary list and a planner list can be in progress at the same time.
+
+Android backups now include unfinished scan lists and remembered barcode choices. Restoring replaces those lists and choices. Older backups have none. Scan undo stays on the device and expires on restore.
+
+## Android v0.7.121
+
+Open **Foods → Barcode lookup → Scan several**. Use the camera or type a barcode. The camera pauses on each match. Check the label and tap **Add 1 serving** or **Edit portion**. After adding a portion, point the camera at the next package. Use **Scan again** to repeat the same code. Nothing enters your diary or meal plan until you review the list and confirm.
+
+- **Pause** saves your place. Each change is also saved automatically on this device. Reopen Barcode lookup and tap **Resume** after an interruption, or **Discard** to start over. The diary and meal plan draft each have their own list and keep their original date and meal.
+- After you log a product, the next lookup highlights the last matching label and offers its previous portion. You can change the amount or forget that barcode’s choices. Check the serving and ingredients against the package.
+- **Undo last batch** removes the last confirmed group for that destination after asking for confirmation. Editing, replacing or deleting a member ends that option for the whole group. Other entries stay in place.
+- Backups created with v0.7.121 include confirmed diary entries, drafts and saved labels. Upgrade to v0.7.122 before exporting if you want to transfer unfinished scans and barcode choices too.
+
+Offline USDA Branded search reuses recent searches while you type. When a result set is too broad to keep in memory, a longer search reads the catalog again so it can find products beyond the first page.
+
 ## Android v0.7.115–v0.7.120
 
 The v0.7.120 Android build (version code 121) includes all six updates and uses the same offline USDA snapshot as v0.7.114.
@@ -34,7 +86,7 @@ Barcode lookup checks saved labels and the offline catalog first. **Automatic on
 
 In **Barcode lookup**, choose **Scan several**. Scan or type each barcode, open **Choose portion** and tap **Add to scan list**. You can add another serving of a repeated barcode after confirming. **Review** lets you edit portions, remove items, select a meal and see totals and Health Advisor checks. **Scan more** returns to the list of barcode actions.
 
-Confirm once to add the entire list to the diary or to a meal plan draft, depending on where you started. A changed diary or changed checks require a fresh review. Unconfirmed portions stay in memory and are lost if the app process ends. Explicitly saved labels remain in Foods. Android backups include confirmed diary entries, drafts and saved labels.
+Confirm once to add the entire list to the diary or to a meal plan draft, depending on where you started. A changed diary or changed checks require a fresh review. In v0.7.120, unconfirmed portions stay in memory and are lost if the app process ends. Explicitly saved labels remain in Foods. Android backups include confirmed diary entries, drafts and saved labels.
 
 ## Android v0.7.112–v0.7.114
 

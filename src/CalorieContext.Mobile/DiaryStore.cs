@@ -48,7 +48,9 @@ internal sealed partial class DiaryStore(string databasePath)
     private const long BiometricsSchemaVersion = 36;
     private const long WorkoutSchemaVersion = 37;
     private const long WorkoutDetailsSchemaVersion = 38;
-    private const long SchemaVersion = WorkoutDetailsSchemaVersion;
+    private const long ScanListsSchemaVersion = 39;
+    private const long PantryBarcodeSchemaVersion = 40;
+    private const long SchemaVersion = PantryBarcodeSchemaVersion;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
@@ -861,6 +863,11 @@ internal sealed partial class DiaryStore(string databasePath)
     {
         command.Parameters.AddWithValue("$day", DayKey(entry.Day));
         command.Parameters.AddWithValue("$meal", entry.Meal);
+        BindFood(command, entry);
+    }
+
+    private static void BindFood(SqliteCommand command, DiaryEntry entry)
+    {
         command.Parameters.AddWithValue("$name", entry.Name);
         command.Parameters.AddWithValue("$grams", (object?)entry.Grams ?? DBNull.Value);
         command.Parameters.AddWithValue("$food", (object?)entry.FoodId ?? DBNull.Value);
@@ -1051,6 +1058,10 @@ internal sealed partial class DiaryStore(string databasePath)
             CreateWorkoutLinks(command);
         if (version < WorkoutDetailsSchemaVersion)
             CreateWorkoutDetails(command);
+        if (version < ScanListsSchemaVersion)
+            EnsureScanStorage(command);
+        if (version < PantryBarcodeSchemaVersion)
+            AddPantryBarcodes(command);
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();
@@ -1114,6 +1125,7 @@ internal sealed partial class DiaryStore(string databasePath)
 
 [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(NutritionDetails))]
+[JsonSerializable(typeof(PendingLabel[]))]
 [JsonSerializable(typeof(AdvisorCareSettings))]
 [JsonSerializable(typeof(BodyProfile))]
 [JsonSerializable(typeof(DayPlan))]

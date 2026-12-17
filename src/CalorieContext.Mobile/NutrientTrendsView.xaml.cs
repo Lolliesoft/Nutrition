@@ -50,9 +50,14 @@ public partial class NutrientTrendsView : ContentView
 
     private void InsightsClicked(object? sender, EventArgs e) => ShowInsights(!Insights.IsVisible);
 
-    private void ReviewInsightClicked(object? sender, EventArgs e)
+    private async void ReviewInsightClicked(object? sender, EventArgs e)
     {
-        if (sender is Button { BindingContext: IntakePattern pattern }) DiaryRequested?.Invoke(pattern.Dates[^1]);
+        if (sender is not Button { BindingContext: IntakePattern pattern } || Window?.Page is not { } page) return;
+        var dates = pattern.Dates.Reverse().ToArray();
+        var labels = dates.Select(d => d.ToString("ddd, MMM d, yyyy")).ToArray();
+        var choice = await page.DisplayActionSheetAsync(pattern.Title, "Cancel", null, labels);
+        int index = Array.IndexOf(labels, choice);
+        if (index >= 0) DiaryRequested?.Invoke(dates[index]);
     }
 
     private async void ShowInsights(bool open)

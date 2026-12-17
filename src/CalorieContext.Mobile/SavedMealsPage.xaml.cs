@@ -5,16 +5,18 @@ namespace CalorieContext.Mobile;
 public partial class SavedMealsPage : ContentPage
 {
     private readonly DiaryStore diary;
+    private readonly FoodCatalog catalog;
     private readonly DateOnly day;
     private readonly string? preferredMeal;
     private readonly EntryDestination destination;
     private int loadVersion;
     private bool opening;
 
-    internal SavedMealsPage(DiaryStore diary, DateOnly day, string? preferredMeal = null,
+    internal SavedMealsPage(DiaryStore diary, FoodCatalog catalog, DateOnly day, string? preferredMeal = null,
         EntryDestination destination = EntryDestination.Diary)
     {
         this.diary = diary;
+        this.catalog = catalog;
         this.day = day;
         this.preferredMeal = preferredMeal;
         this.destination = destination;
@@ -60,7 +62,7 @@ public partial class SavedMealsPage : ContentPage
         Meals.SelectedItem = null;
         try
         {
-            await Navigation.PushAsync(new SavedMealPage(diary, day, meal, preferredMeal, destination));
+            await Navigation.PushAsync(new SavedMealPage(diary, catalog, day, meal, preferredMeal, destination));
         }
         finally
         {

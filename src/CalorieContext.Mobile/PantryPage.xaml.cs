@@ -4,6 +4,8 @@ namespace CalorieContext.Mobile;
 
 internal sealed record PantryRow(PantryItem Item, DateOnly Today)
 {
+    public bool HasBarcode => Item.Barcode != null;
+    public string? Barcode => Item.Barcode;
     public string Quantity => Item.Display(Item.Amount);
     public bool InStock => Item.Amount > 0;
     public string? Notice => Item.Notice(Today);
@@ -69,7 +71,10 @@ public partial class PantryPage : ContentPage
     private void ShowItems()
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
-        var visible = items.Where(item => item.Name.Contains(Query.Text?.Trim() ?? "", StringComparison.CurrentCultureIgnoreCase))
+        var query = Query.Text?.Trim() ?? "";
+        var barcode = CalorieContext.Core.GlobalTradeItemNumber.Normalize(query) ?? query;
+        var visible = items.Where(item => item.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+            || item.Barcode?.Contains(barcode, StringComparison.Ordinal) == true)
             .ToArray();
         int low = visible.Count(item => item.IsLow);
         int dated = visible.Count(item => item.IsDated(today));
@@ -164,6 +169,17 @@ public partial class PantryPage : ContentPage
         busy = true;
         Query.Unfocus();
         try { await Navigation.PushAsync(new PantryRecipesPage(diary, catalog, day)); }
+        finally { busy = false; }
+    }
+
+    private async void ScanClicked(object? sender, EventArgs e)
+    {
+        if (busy) return;
+        busy = true;
+        Query.Text = "";
+        feedback = null;
+        filter = PantryFilter.All;
+        try { await Navigation.PushAsync(new BarcodePage(diary, catalog, day, null, EntryDestination.Diary, pantry: true)); }
         finally { busy = false; }
     }
 

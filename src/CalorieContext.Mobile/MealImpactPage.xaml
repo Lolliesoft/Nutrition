@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.MealImpactPage" Title="Meal impact">
+    <Grid Padding="16,8,16,10" RowDefinitions="Auto,Auto,*" RowSpacing="6">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Label x:Name="Day" FontAttributes="Bold" VerticalOptions="Center" FontSize="17" />
+            <Picker x:Name="Meal" Grid.Column="1" AutomationId="ImpactMeal" SelectedIndexChanged="MealChanged"
+                    SemanticProperties.Description="Select a meal to compare" />
+        </Grid>
+        <Label x:Name="Basis" Grid.Row="1" Style="{StaticResource Caption}" />
+        <ScrollView x:Name="Scroll" Grid.Row="2">
+            <VerticalStackLayout Spacing="9">
+                <Border StrokeThickness="0" BackgroundColor="{DynamicResource AccentSurface}" Padding="14,10" StrokeShape="RoundRectangle 16">
+                    <VerticalStackLayout Spacing="5">
+                        <Label Text="Health Advisor" FontSize="17" FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
+                        <Label x:Name="Report" FontSize="14" />
+                        <Button x:Name="Expand" Padding="6,0" Style="{StaticResource SecondaryButton}" Clicked="ExpandClicked" />
+                    </VerticalStackLayout>
+                </Border>
+                <Label Text="* Partial total. A dash means no amount was reported." Style="{StaticResource Caption}" FontSize="13" />
+                <VerticalStackLayout x:Name="Breakdown" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="local:ImpactLine">
+                            <Border Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}"
+                                    StrokeShape="RoundRectangle 16" Padding="14,11">
+                                <VerticalStackLayout Spacing="4">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                        <Label Text="{Binding Metric}" FontSize="17" FontAttributes="Bold" />
+                                        <Label Grid.Column="1" Text="{Binding Added}" FontSize="14" TextColor="{DynamicResource Accent}" />
+                                    </Grid>
+                                    <Label Text="{Binding Change}" FontSize="19" FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
+                                    <Label Text="{Binding Comparison}" IsVisible="{Binding HasReference}" FontSize="14" />
+                                    <Label Text="{Binding TopFood}" IsVisible="{Binding HasContributor}" Style="{StaticResource Caption}" FontSize="13" />
+                                    <Label Text="{Binding Coverage}" IsVisible="{Binding HasGaps}" FontSize="13" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

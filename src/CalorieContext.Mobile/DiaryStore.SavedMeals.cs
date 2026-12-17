@@ -10,6 +10,16 @@ internal sealed record SavedMeal(long Id, string Name, string SourceMeal, int Fo
     public string FoodCountText => FoodCount == 1 ? "1 food" : $"{FoodCount:N0} foods";
 }
 
+internal sealed record MealEdit(long Id, string Name, string SourceMeal, string Signature)
+{
+    internal static MealEdit Capture(SavedMeal saved, IEnumerable<ScanPortion> portions)
+    {
+        var data = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(portions.Select(PendingLabel.From).ToArray(),
+            DiaryJsonContext.Default.PendingLabelArray);
+        return new(saved.Id, saved.Name, saved.SourceMeal, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data)));
+    }
+}
+
 internal sealed partial class DiaryStore
 {
     private static void CreateSavedMealTables(SqliteCommand command)
@@ -56,14 +66,12 @@ internal sealed partial class DiaryStore
         return meals;
     }
 
-    internal void SaveMeal(DateOnly day, string meal, string name)
+    private static long InsertSavedMeal(SqliteConnection db, SqliteTransaction transaction, string meal, string name)
     {
         name = name.Trim();
         if (name.Length == 0 || name.Length > SavedMeal.MaxNameLength)
             throw new ArgumentException($"Enter a meal name of 1 to {SavedMeal.MaxNameLength} characters.", nameof(name));
 
-        using var db = Open();
-        using var transaction = db.BeginTransaction();
         using var add = db.CreateCommand();
         add.Transaction = transaction;
         add.CommandText = """
@@ -74,6 +82,73 @@ internal sealed partial class DiaryStore
         add.Parameters.AddWithValue("$meal", meal);
         if (add.ExecuteScalar() is not long id)
             throw new InvalidOperationException("A saved meal already has that name.");
+        return id;
+    }
+
+    internal ScanPortion[] SavedPortions(SavedMeal saved, DateOnly day)
+    {
+        var portions = AsPortions(ReadSavedMealEntries(saved, day));
+        if (portions.Length == 0) throw new InvalidDataException("The saved meal was removed.");
+        return portions;
+    }
+
+    private static ScanPortion[] AsPortions(IEnumerable<DiaryEntry> entries) =>
+        entries.Select(e => new ScanPortion(ScanPortion.Ingredient(e))).ToArray();
+
+    internal void SaveScannedMeal(ScanReview review, string name, MealEdit? editing = null)
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        using var snapshot = db.CreateCommand();
+        snapshot.Transaction = transaction;
+        if (review.Entries.Length == 0 || !FinishScanList(snapshot, review))
+            throw new InvalidDataException("This scan list changed. Reopen barcode lookup.");
+        long id;
+        if (editing == null)
+            id = InsertSavedMeal(db, transaction, review.Meal, name);
+        else
+        {
+            name = name.Trim();
+            if (name.Length is < 1 or > SavedMeal.MaxNameLength) throw new InvalidOperationException("Enter a valid meal name.");
+            id = editing.Id;
+            var items = AsPortions(ReadSavedMealEntries(db, transaction, id, review.Meal, review.Day));
+            var original = new SavedMeal(id, editing.Name, editing.SourceMeal, items.Length);
+            if (MealEdit.Capture(original, items) != editing)
+                throw new InvalidOperationException("The original meal changed. Save a copy instead.");
+            snapshot.CommandText = """
+                UPDATE OR IGNORE saved_meals SET name=$name,source_meal=$meal
+                WHERE id=$id AND name=$old COLLATE BINARY AND source_meal=$source;
+                """;
+            snapshot.Parameters.AddWithValue("$id", id);
+            snapshot.Parameters.AddWithValue("$name", name);
+            snapshot.Parameters.AddWithValue("$old", editing.Name);
+            snapshot.Parameters.AddWithValue("$source", editing.SourceMeal);
+            snapshot.Parameters.AddWithValue("$meal", review.Meal);
+            if (snapshot.ExecuteNonQuery() != 1)
+                throw new InvalidOperationException("That name is in use or the original meal changed. Try saving a copy.");
+            snapshot.CommandText = "DELETE FROM saved_meal_items WHERE meal_id=$id;";
+            snapshot.ExecuteNonQuery();
+        }
+        snapshot.CommandText = $"""
+            INSERT INTO saved_meal_items (meal_id, position, {FoodColumns})
+            VALUES ($id, $position, $name, $grams, $food, $calories, $protein, $carbs, $fat, $serving, $quantity, $details);
+            """;
+        for (int i = 0; i < review.Entries.Length; i++)
+        {
+            snapshot.Parameters.Clear();
+            snapshot.Parameters.AddWithValue("$id", id);
+            snapshot.Parameters.AddWithValue("$position", i + 1);
+            BindFood(snapshot, review.Entries[i]);
+            snapshot.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
+
+    internal void SaveMeal(DateOnly day, string meal, string name)
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        long id = InsertSavedMeal(db, transaction, meal, name);
 
         using var snapshot = db.CreateCommand();
         snapshot.Transaction = transaction;

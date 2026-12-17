@@ -49,6 +49,29 @@ internal static class MobileLabelScanChecks
             .Length == versions.Length - 2, "Deduplicate online and saved label results");
         Console.WriteLine("Android label search, version filters, unit-aware comparison and barcode privacy passed.");
 
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        var initial = catalog.Search("wesson");
+        var cold = timer.Elapsed.TotalMilliseconds;
+        Check(initial.Length > 0 && catalog.CanReuse("Wesson vegetable oil") && !catalog.CanReuse("vegetable oil"),
+            "A complete name match can narrow, but never widen");
+        timer.Restart();
+        var refined = catalog.Search("Wesson vegetable oil");
+        var warm = timer.Elapsed.TotalMilliseconds;
+        var direct = new BrandedCatalog(Path.Combine(AppContext.BaseDirectory, BrandedCatalog.FileName)).Search("Wesson vegetable oil");
+        Check(refined.Length == direct.Length && direct.Length > 0 && refined.Zip(direct).All(pair =>
+            pair.First.Name == pair.Second.Name && pair.First.Brand == pair.Second.Brand && pair.First.Rank == pair.Second.Rank
+            && pair.First.Labels.SequenceEqual(pair.Second.Labels)), "Narrowing preserves group order and every edition");
+        Check(ReferenceEquals(initial, catalog.Search("WESSON")), "Recent exact search reused");
+        using (var cancelled = new CancellationTokenSource())
+        {
+            cancelled.Cancel();
+            try { catalog.Search("wesson", cancelled.Token); throw new Exception("Cancelled cache read"); }
+            catch (OperationCanceledException) { }
+        }
+        Check(catalog.Search("oil").Length == BrandedCatalog.MaxResults && !catalog.CanReuse("oil extra"),
+            "A broad search cannot refine a truncated list");
+        Console.WriteLine($"Android offline search refinement passed · cold {cold:F1} ms · refinement {warm:F1} ms.");
+
         var directory = Directory.CreateTempSubdirectory("cc-scans-");
         try
         {
@@ -103,11 +126,167 @@ internal static class MobileLabelScanChecks
                 && restored.ReadBarcodeProducts(upc).Count == 2 && restored.ReadProducts().Contains(chips)
                 && restored.ReadProducts().Contains(oil), "Backup keeps label versions, measurements, portions and drafts");
             Console.WriteLine("Android multi-scan meal review, changed checks, atomic logging, draft and restore passed.");
+
+            var queue = new ScanMeal(tomorrow, "Lunch", EntryDestination.Diary);
+            var draft = new ScanMeal(day, "Dinner", EntryDestination.Draft);
+            var grams = new ScanPortion(manual, 25, PortionUnit.Grams);
+            store.UpdateScans(queue, [first, grams]);
+            store.UpdateScans(draft, [grams]);
+            var reopened = new DiaryStore(path);
+            var resumed = reopened.ReadScanner(EntryDestination.Diary).Pending!;
+            Check(resumed.Day == tomorrow && resumed.Meal == "Lunch" && resumed.Items.SequenceEqual(queue.Items)
+                && resumed.Entries().SequenceEqual(queue.Entries()) && reopened.ReadDay(tomorrow).Count == 0,
+                "Restart recovers exact portions, label details and units without logging");
+            var stale = reopened.ReviewScans(resumed.Entries(), resumed.Destination) with { ScanToken = resumed.Token };
+            reopened.UpdateScans(resumed, [grams, first with { Amount = 2 }], "Snacks");
+            Check(!store.TrySaveScans(stale), "A stale review cannot consume a newer list");
+            try { store.UpdateScans(queue, []); throw new Exception("Stale discard succeeded"); }
+            catch (InvalidDataException) { }
+            var ready = reopened.ReviewScans(resumed.Entries(), resumed.Destination) with { ScanToken = resumed.Token };
+            Check(reopened.TrySaveScans(ready, out var receipt) && receipt != null && !reopened.TrySaveScans(ready)
+                && store.ReadScanner(resumed.Destination) == (null, receipt)
+                && store.ReadScanner(draft.Destination).Pending!.Items.Single() == grams, "Atomic queue save with separate draft");
+            Check(store.ReadScanDefaults(upc)[0] is { Amount: 2, Unit: PortionUnit.Servings } selected
+                && selected.Matches(oil) && !selected.Matches(old) && !selected.Matches(oil with { Serving = "changed" })
+                && store.ReadScanDefaults(manual.Key)[0] is { Amount: 25, Unit: PortionUnit.Grams },
+                "Only the matching label and serving reuse an amount");
+            reopened.SaveBarcode(old.ForDiary(tomorrow, "Snacks", 0.5), EntryDestination.Diary);
+            var history = store.ReadScanDefaults(upc);
+            Check(history.Length == 2 && history[0].Matches(old) && history[1].Matches(oil), "Last selected edition leads");
+            Check(store.TryUndoScans(receipt!) && !store.TryUndoScans(receipt!)
+                && store.ReadDay(tomorrow).Single().Quantity == 0.5, "Undo affects only unchanged batch IDs");
+            store.ForgetScans(upc);
+            Check(store.ReadScanDefaults(upc).Length == 0 && store.ReadScanDefaults(manual.Key).Length == 1,
+                "Forget only this barcode");
+            reopened.UpdateScans(draft, []);
+            Check(store.ReadScanner(draft.Destination).Pending == null, "Discard removes persisted list");
+            var existingDraftCount = store.ReadMealPlan(day).Draft.Count;
+            Check(store.TrySaveScans(store.ReviewScans(list.Entries(), EntryDestination.Draft), out var draftUndo)
+                && store.TryUndoScans(draftUndo!) && store.ReadMealPlan(day).Draft.Count == existingDraftCount, "Undo planned scans");
+            Check(store.TrySaveScans(store.ReviewScans(list.Entries(), EntryDestination.Diary), out var locked), "Add second batch");
+            var changed = store.ReadDay(day).MaxBy(e => e.Id)!;
+            store.Save(changed with { Meal = "Lunch" });
+            Check(!store.TryUndoScans(locked!) && store.ReadScanner(EntryDestination.Diary).Undo == null,
+                "Editing a member invalidates undo for the whole group");
+            Console.WriteLine("Android scan recovery, last labels, units, guarded undo and discard passed.");
+            Check(first.IncreaseServing(oil)?.Amount == 2.5 && grams.IncreaseServing(manual)?.Amount == 55
+                && first.IncreaseServing(old) == null && first.IncreaseServing(oil with { Serving = "Changed" }) == null,
+                "Increase the same label by one serving, including weighed portions, without combining other editions");
+            var mixed = new ScanMeal(day, "Breakfast", EntryDestination.Diary);
+            var oats = new ScanPortion(new RecipeIngredient("Oats", 50, null, 1, new(150, 3.5, 26, 3)));
+            var honey = new ScanPortion(new RecipeIngredient("Honey", 1, "1 tsp", null, new(20, null, 5, null)));
+            var myMilk = new CustomFood(Guid.NewGuid().ToString("N"), "My milk", "1 cup", new(100, 8, 10, 3));
+            var milk = new ScanPortion(myMilk.ForRecipe().ForPortion(0.5, PortionUnit.Servings)!);
+            store.UpdateScans(mixed, [grams, oats, honey, milk]);
+            store.UpdateScans(draft, [first]);
+            var overview = store.ReadDailyOverview(tomorrow, day);
+            Check(overview.ScanReminders.Length == 2 && overview.ScanReminders[0].Meal == "Breakfast",
+                "Dashboard shows unfinished lists independently of the displayed date");
+            var before = store.ReadDay(day);
+            var beforePlan = store.ReadMealPlan(day).Draft;
+            var beforeRestore = store.ReviewScans(mixed.Entries(), mixed.Destination) with { ScanToken = mixed.Token };
+            var previous = store.ReadScanDefaults(manual.Key);
+            Check(previous.Length != 0, "Portions recorded before backup");
+            using var localBackup = new MemoryStream();
+            store.ExportBackup(localBackup, directory.FullName, DateTimeOffset.UtcNow);
+            localBackup.Position = 0;
+            using var preparedLocal = DiaryStore.PrepareAndroidBackup(localBackup, directory.FullName);
+            using var recovery = new MemoryStream();
+            store.RestoreAndroidBackup(preparedLocal, directory.FullName, archive => archive.CopyTo(recovery));
+            var afterRestore = store.ReadScanner(EntryDestination.Diary);
+            var restoredList = afterRestore.Pending!;
+            Check(preparedLocal.Summary.ScanLists == 2 && preparedLocal.Summary.BarcodeChoices >= 1
+                && restoredList.Items.SequenceEqual(mixed.Items) && restoredList.Entries().SequenceEqual(mixed.Entries())
+                && store.ReadScanner(EntryDestination.Draft).Pending!.Items.Single() == first
+                && afterRestore.Undo == null && store.ReadScanDefaults(manual.Key).SequenceEqual(previous)
+                && !store.TrySaveScans(beforeRestore), "Recover both queues and defaults, invalidate old reviews and undo");
+            ScanReview Review(ScanMeal source, EntryDestination? target = null) =>
+                store.ReviewScans(source.Entries(), target ?? source.Destination) with { ScanToken = source.Token, Origin = source.Destination };
+            var reviewed = Review(restoredList);
+            Check(reviewed.Total.Calories == 370 && reviewed.Total.Protein == null, "Mixed foods retain partial nutrition");
+            store.SaveScannedMeal(reviewed, "Breakfast bowl");
+            Check(store.ReadScanner(EntryDestination.Diary).Pending == null
+                && store.ReadSavedMealEntries(store.ReadSavedMeals().Single(), day).SequenceEqual(mixed.Entries()),
+                "Save exact mixed portions and sources without logging");
+            try { store.SaveScannedMeal(reviewed, "Stale"); throw new Exception("Stale save succeeded"); }
+            catch (InvalidDataException) { }
+            var freshList = new ScanMeal(day, "Breakfast", EntryDestination.Diary);
+            store.UpdateScans(freshList, [.. mixed.Items]);
+            var forRecipe = Review(freshList);
+            try { store.SaveScannedMeal(forRecipe, "BREAKFAST BOWL"); throw new Exception("Duplicate name succeeded"); }
+            catch (InvalidOperationException) { }
+            Check(store.ReadScanner(EntryDestination.Diary).Pending!.Token == freshList.Token, "Duplicate name retains list");
+            var recipe = new Recipe(Guid.NewGuid().ToString("N"), "Oat cups", 2, null, forRecipe.Ingredients);
+            store.SaveRecipe(recipe, editing: false, scans: forRecipe);
+            var savedRecipe = store.ReadRecipes().Single();
+            Check(savedRecipe.EnergyPerServing == "185 kcal per serving" && savedRecipe.Ingredients.SequenceEqual(recipe.Ingredients)
+                && store.ReadScanner(EntryDestination.Diary).Pending == null && store.ReadDay(day).SequenceEqual(before)
+                && store.ReadMealPlan(day).Draft.SequenceEqual(beforePlan), "Recipes and saved meals leave both destinations unchanged");
+            try { store.SaveRecipe(recipe with { Id = Guid.NewGuid().ToString("N") }, false, scans: forRecipe); throw new Exception("Stale recipe saved"); }
+            catch (InvalidDataException) { }
+            var toPlan = new ScanMeal(day, "Lunch", EntryDestination.Diary);
+            store.UpdateScans(toPlan, [oats, milk]);
+            Check(store.TrySaveScans(Review(toPlan, EntryDestination.Draft), out var plannedBatch)
+                && store.ReadScanner(EntryDestination.Diary).Pending == null
+                && store.ReadScanner(EntryDestination.Draft).Pending!.Items.Single() == first
+                && store.ReadDay(day).SequenceEqual(before) && store.ReadMealPlan(day).Draft.Count == beforePlan.Count + 2
+                && store.TryUndoScans(plannedBatch!), "Changing destination preserves the other unfinished list and targets undo");
+            var fromPlan = store.ReadScanner(EntryDestination.Draft).Pending!;
+            Check(store.TrySaveScans(Review(fromPlan, EntryDestination.Diary), out var loggedBatch)
+                && store.ReadDailyOverview(day, day).ScanReminders.Length == 0 && store.TryUndoScans(loggedBatch!),
+                "Move plan scans to the diary without leaving reminders");
+            Console.WriteLine("Android scan lists passed for mixed portions, duplicate labels, saved meals, recipes, destinations and backup.");
+
+            using var libraryBackup = new MemoryStream();
+            store.ExportBackup(libraryBackup, directory.FullName, DateTimeOffset.UtcNow);
+            libraryBackup.Position = 0;
+            using var library = DiaryStore.PrepareAndroidBackup(libraryBackup, directory.FullName);
+            var second = new DiaryStore(Path.Combine(directory.FullName, "second.db"));
+            second.RestoreAndroidBackup(library, directory.FullName, saveRecovery: null);
+            Check(second.ReadSavedMealEntries(second.ReadSavedMeals().Single(), day).SequenceEqual(mixed.Entries())
+                && second.ReadRecipes().Single().Ingredients.SequenceEqual(recipe.Ingredients),
+                "Saved meals and recipes made from scans survive backup");
+            using var olderRecovery = new MemoryStream();
+            second.UpdateScans(new ScanMeal(day, "Dinner", EntryDestination.Diary), [oats]);
+            using var older = AlterBackup(preparedLocal, directory.FullName,
+                "DROP TABLE scan_pending; DROP TABLE scan_defaults; DROP TABLE scan_undo; PRAGMA user_version=38;");
+            second.RestoreAndroidBackup(older, directory.FullName, stream => stream.CopyTo(olderRecovery));
+            Check(second.ReadScanner(EntryDestination.Diary) == (null, null)
+                && second.ReadScanDefaults(manual.Key).Length == 0 && second.ReadDay(day).SequenceEqual(before),
+                "Backups from v0.7.121 still restore without scan tables");
+            foreach (var invalid in new[] { "UPDATE scan_pending SET items='[]';", "UPDATE scan_defaults SET amount=-1;" })
+            {
+                try
+                {
+                    using var malformed = AlterBackup(preparedLocal, directory.FullName, invalid);
+                    throw new Exception("Invalid scan data passed backup preview");
+                }
+                catch (InvalidDataException) { }
+            }
+            Console.WriteLine("Android scan backups passed for libraries, schema 38 compatibility and invalid list and portion rejection.");
         }
         finally
         {
             SqliteConnection.ClearAllPools();
             directory.Delete(true);
         }
+    }
+
+    internal static PreparedAndroidBackup AlterBackup(PreparedAndroidBackup source, string directory, string sql)
+    {
+        string path = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".sqlite");
+        File.Copy(source.DatabasePath, path);
+        using (var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString()))
+        {
+            db.Open();
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = sql;
+            cmd.ExecuteNonQuery();
+        }
+        using var file = File.OpenRead(path);
+        using var archive = new MemoryStream();
+        CalorieContext.Core.DiaryBackupArchive.WriteAndroid(file, archive, DateTimeOffset.UtcNow);
+        archive.Position = 0;
+        return DiaryStore.PrepareAndroidBackup(archive, directory);
     }
 }

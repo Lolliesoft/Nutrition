@@ -16,6 +16,18 @@ internal sealed record BarcodeMatch(SavedProduct? Product, UsdaBrandedResult? Us
     public bool CanEdit => Product?.Source == ProductSource.MyLabels;
     public bool CanReview => Product?.Source == ProductSource.OpenFoodFacts || Usda is not null;
     public bool CanLog => Product is not null && !NeedsSave;
+    internal ScanDefaults? Previous { get; init; }
+    internal bool Preferred { get; init; }
+    public string? Memory => Previous == null ? null : (Preferred ? "Last used · " : "Last portion · ") + Previous.Description;
+    public bool HasMemory => Memory != null;
+    public bool Quick { get; init; }
+    public string QuickText => "Add " + (Previous?.Description ?? "1 serving");
+    internal bool Pantry { get; init; }
+    public string PortionAction => Pantry ? "Stock item" : Quick ? "Edit portion" : "Choose portion";
+    public bool EditInRow => CanEdit && !Quick;
+    public bool ReviewInRow => CanReview && !Quick;
+    public bool EditBelow => CanEdit && Quick;
+    public bool ReviewBelow => CanReview && Quick;
     public string ReviewText => NeedsSave ? "Review match" : "View label";
     internal string? Barcode => Product?.Barcode ?? Usda?.Barcode;
 }
@@ -39,12 +51,27 @@ public partial class BarcodePage : ContentPage
     private bool opening;
     private const string AutomaticKey = "automatic_barcode_online";
     private ScanMeal? scans;
+    private ScanMeal? pending;
+    private ScanUndo? lastUndo;
+    private ScanDefaults[] defaults = [];
+    private bool continuous;
+    private string? lastCode;
     private bool discarding;
 
-    internal BarcodePage(DiaryStore diary, DateOnly day, string? meal, EntryDestination destination,
-        Func<SavedProduct, RecipeIngredientPage>? ingredientPage = null)
+    private readonly FoodCatalog catalog;
+    private bool resumeOnce;
+    private readonly bool fromBuilder;
+    private readonly bool pantry;
+
+    internal BarcodePage(DiaryStore diary, FoodCatalog catalog, DateOnly day, string? meal, EntryDestination destination,
+        Func<SavedProduct, RecipeIngredientPage>? ingredientPage = null, bool resume = false, ScanMeal? builder = null, bool pantry = false)
     {
         this.diary = diary;
+        this.catalog = catalog;
+        this.pantry = pantry;
+        fromBuilder = builder != null;
+        scans = builder;
+        resumeOnce = resume;
         this.day = day;
         this.meal = meal;
         this.destination = destination;
@@ -57,7 +84,14 @@ public partial class BarcodePage : ContentPage
             RefreshPrivacy();
         };
         RefreshPrivacy();
-        Multiple.IsVisible = ingredientPage is null;
+        Multiple.IsVisible = ingredientPage is null && !pantry;
+        if (pantry)
+        {
+            Title = "Scan to stock";
+            DiaryContext.Text = "Scan a package or enter its number to find a batch or add a new one.";
+            NewLabelButton.Text = "Use barcode without a label";
+            return;
+        }
         if (ingredientPage is not null)
         {
             Title = "Ingredient barcode";
@@ -65,9 +99,7 @@ public partial class BarcodePage : ContentPage
             NewLabelButton.Text = "Scan or enter Nutrition Facts";
             return;
         }
-        DiaryContext.Text = meal is null ? day.ToString("D") : $"{meal} · {day:D}";
-        if (destination == EntryDestination.Draft)
-            DiaryContext.Text = $"Draft for {DiaryContext.Text}";
+        RefreshScans();
     }
 
     private bool IsTopPage => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);
@@ -85,13 +117,32 @@ public partial class BarcodePage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (!pantry && scans == null && ingredientPage == null)
+        {
+            try
+            {
+                (pending, lastUndo) = diary.ReadScanner(destination);
+                if (resumeOnce)
+                {
+                    scans = pending;
+                    pending = null;
+                    resumeOnce = false;
+                }
+            }
+            catch (Exception ex) when (ex is SqliteException or InvalidDataException)
+            {
+                ShowStatus("Couldn't load unfinished scans. Try reopening Barcode lookup.");
+            }
+        }
         RefreshScans();
+        if (continuous && scans != null) StartContinuous();
         if (resolvedBarcode is string barcode)
             await ReloadAsync(barcode);
     }
 
     protected override void OnDisappearing()
     {
+        DetachCamera();
         if (lookup is not null)
         {
             CancelLookup();
@@ -126,11 +177,13 @@ public partial class BarcodePage : ContentPage
         ShowStatus("Checking saved labels…");
         try
         {
-            var products = await Task.Run(() => diary.ReadBarcodeProducts(barcode), request.Token);
+            var products = await Task.Run(() => (Labels: diary.ReadBarcodeProducts(barcode),
+                Defaults: !pantry && ingredientPage == null ? diary.ReadScanDefaults(barcode) : Array.Empty<ScanDefaults>()), request.Token);
             if (!IsCurrent(barcode) || request.IsCancellationRequested)
                 return;
 
-            saved = products;
+            saved = products.Labels;
+            defaults = products.Defaults;
             offline = keepLocal;
             ShowResults();
 
@@ -152,7 +205,7 @@ public partial class BarcodePage : ContentPage
                 }
                 if (!BarcodeLookup.UseNetwork(searchOnline, Automatic.IsToggled, HasMatches))
                 {
-                    ShowStatus(saved.Count > 0 ? "Saved labels first · Check the serving against your package."
+                    ShowStatus(saved.Count > 0 ? "Check the serving against your package."
                         : offline.Length > 0 ? "Offline USDA match · Check the date and serving against your package."
                         : available ? "No offline match. Enter the package label or search online once."
                         : "Offline catalog unavailable. Try again or search online once.");
@@ -229,11 +282,15 @@ public partial class BarcodePage : ContentPage
         _ => "USDA Branded could not be reached. Try again later."
     };
 
-    private async void ScanClicked(object? sender, EventArgs e) => await BeginScanAsync();
-
-    internal async Task BeginScanAsync()
+    private async void ScanClicked(object? sender, EventArgs e)
     {
-        if (opening || !IsTopPage)
+        if (continuous) StopContinuous();
+        else await BeginScanAsync(false);
+    }
+
+    internal async Task BeginScanAsync(bool automatic = true)
+    {
+        if (opening || !IsTopPage || selecting || automatic && pending != null)
             return;
         BarcodeInput.Unfocus();
         if (!ZXing.Net.Maui.BarcodeScanning.IsSupported)
@@ -254,7 +311,14 @@ public partial class BarcodePage : ContentPage
                 return;
             }
 
-            await Navigation.PushAsync(new BarcodeCameraPage(UseScanAsync));
+            if (scans != null)
+            {
+                continuous = true;
+                lastCode = null;
+                BarcodeInput.Text = "";
+                StartContinuous();
+            }
+            else await Navigation.PushAsync(new BarcodeCameraPage(UseScanAsync));
         }
         catch (FeatureNotSupportedException)
         {
@@ -291,7 +355,10 @@ public partial class BarcodePage : ContentPage
     private async void NewLabelClicked(object? sender, EventArgs e)
     {
         if (resolvedBarcode is string barcode && IsCurrent(barcode))
-            await OpenLabelAsync(barcode, null);
+        {
+            if (pantry) await StockAsync(barcode, null);
+            else await OpenLabelAsync(barcode, null);
+        }
     }
 
     private async void EditLabelClicked(object? sender, EventArgs e)
@@ -346,88 +413,128 @@ public partial class BarcodePage : ContentPage
     }
 
     private async void LogClicked(object? sender, EventArgs e)
+        => await SelectMatchAsync(sender, false);
+
+    private async void QuickClicked(object? sender, EventArgs e)
+        => await SelectMatchAsync(sender, true);
+
+    private async Task SelectMatchAsync(object? sender, bool quick)
     {
         if (sender is not Button { CommandParameter: BarcodeMatch { CanLog: true, Product: { } product, Barcode: string barcode } match } button
-            || !IsCurrent(barcode)) return;
+            || !IsCurrent(barcode) || selecting || (quick && scans == null)) return;
+        selecting = true;
         button.IsEnabled = false;
+        var active = scans;
+        int version = barcodeVersion;
         try
         {
             if (match.Offline is { } label)
                 product = await Task.Run(async () => (await DeviceBranded.OpenAsync()).Load(label));
-            if (IsCurrent(barcode)) await ChoosePortionAsync(product);
+            if (!IsCurrent(barcode) || version != barcodeVersion || scans != active) return;
+            if (quick && active != null)
+            {
+                if (!await ConfirmRepeatAsync(active, product) || active != scans || !IsCurrent(barcode)) return;
+                var last = PreviousFor(product);
+                AddScan(active, new(product, last?.Amount ?? 1, last?.Unit ?? PortionUnit.Servings));
+            }
+            else await ChoosePortionAsync(product);
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or SqliteException)
         {
-            if (IsCurrent(barcode)) ShowStatus("The USDA label could not load. Please try again.");
+            if (IsCurrent(barcode)) ShowStatus("The portion could not be loaded or saved. Please try again.");
         }
-        finally { button.IsEnabled = true; }
+        finally { button.IsEnabled = true; selecting = false; }
+    }
+
+    private bool selecting;
+    private ScanDefaults? PreviousFor(SavedProduct product) => defaults.FirstOrDefault(item => item.Matches(product));
+
+    private async Task<bool> ConfirmRepeatAsync(ScanMeal list, SavedProduct product)
+    {
+        if (!list.Contains(product)) return true;
+        int index = list.Items.FindLastIndex(item => item.Product == product);
+        if (index < 0 || list.Items[index].IncreaseServing(product) is not { } increased)
+            return await DisplayAlertAsync("Barcode already in this meal",
+                "Check the label and serving size. You can edit the existing portion in Review.", "Add separately", "Cancel");
+
+        const string increase = "Increase by 1 serving", separate = "Add separately";
+        string? choice = await DisplayActionSheetAsync($"{product.Name} · {list.Items[index].Entry(list.Day, list.Meal).PortionDescription}",
+            "Cancel", null, increase, separate);
+        if (scans != list || !IsTopPage) return false;
+        if (choice == separate) return true;
+        if (choice == increase)
+        {
+            var items = list.Items.ToArray();
+            items[index] = increased;
+            diary.UpdateScans(list, items);
+            ResetAfterScan(increased);
+        }
+        return false;
+    }
+
+    private void AddScan(ScanMeal list, ScanPortion item)
+    {
+        diary.UpdateScans(list, [.. list.Items, item]);
+        ResetAfterScan(item);
+    }
+
+    private void ResetAfterScan(ScanPortion item)
+    {
+        lastCode = item.Barcode;
+        BarcodeInput.Text = "";
+        RefreshScans();
+        if (continuous && IsTopPage) StartContinuous();
+        _ = Body.ScrollToAsync(0, 0, false);
     }
 
     private async Task ChoosePortionAsync(SavedProduct product)
     {
+        if (pantry)
+        {
+            if (resolvedBarcode is string code) await StockAsync(code, product.Name);
+            return;
+        }
         if (scans is not { } list)
         {
             await OpenAsync(() => ingredientPage is { } create
-                ? create(product) : new EntryPage(diary, day, meal: meal, product: product, destination: destination));
+                ? create(product) : new EntryPage(diary, day, meal: meal, product: product, destination: destination,
+                    fromScanner: true, previousScan: PreviousFor(product)));
             return;
         }
-        if (list.Contains(product) && !await DisplayAlertAsync("Barcode already in this meal",
-            "You can edit the existing portion in Review or add another portion.", "Add another", "Cancel")) return;
-        await OpenAsync(() => new EntryPage(diary, day, meal: list.Meal, product: product, destination: destination,
-            scans: list, scanPortion: portion =>
-            {
-                list.Items.Add(portion);
-                BarcodeInput.Text = "";
-                RefreshScans();
-            }));
+        if (!await ConfirmRepeatAsync(list, product)) return;
+        await OpenAsync(() => new EntryPage(diary, list.Day, meal: list.Meal, product: product, destination: destination,
+            scans: list, previousScan: PreviousFor(product), scanPortion: portion => AddScan(list, portion)));
     }
 
-    private async void MultipleClicked(object? sender, EventArgs e)
+    private async Task StockAsync(string barcode, string? name)
     {
-        if (scans == null)
-        {
-            scans = new(day, meal, destination);
-            RefreshScans();
-        }
-        else if (scans.Items.Count == 0)
-        {
-            scans = null;
-            RefreshScans();
-        }
-        else await OpenAsync(() => new ScanMealPage(diary, scans));
-    }
-
-    private void RefreshScans()
-    {
-        int count = scans?.Items.Count ?? 0;
-        NavigationPage.SetHasBackButton(this, count == 0);
-        Multiple.Text = scans == null ? "Scan several" : count == 0 ? "Single scan" : $"Review ({count})";
-        ScanStatus.IsVisible = scans != null;
-        DiscardScans.IsVisible = count > 0;
-        ScanSummary.Text = count == 0 ? "Choose each portion, then review the meal before saving."
-            : $"{scans!.Meal} · {Nutrition.FormatCalories(Nutrition.Total(scans.Entries()).Calories)} · Unsaved. Scan or enter the next code.";
-    }
-
-    protected override bool OnBackButtonPressed()
-    {
-        if (scans?.Items.Count is not > 0) return base.OnBackButtonPressed();
-        DiscardClicked(this, EventArgs.Empty);
-        return true;
-    }
-
-    private async void DiscardClicked(object? sender, EventArgs e)
-    {
-        if (discarding) return;
-        discarding = true;
+        if (opening) return;
+        opening = true;
         try
         {
-            if (await DisplayAlertAsync("Discard the scan list?", "No portions will be added.", "Discard", "Keep scanning"))
+            var batches = (await Task.Run(diary.ReadPantry)).Where(p => p.Barcode == barcode).ToArray();
+            if (!IsCurrent(barcode)) return;
+            PantryItem? selected = null;
+            if (batches.Length > 0)
             {
-                scans = null;
-                RefreshScans();
+                const string add = "Add a separate batch";
+                var choices = batches.Select((p, i) => $"{i + 1}. {p.Name} · {p.Location} · {p.Display(p.Amount)}"
+                    + (p.BestBefore.HasValue ? $" · {p.BestBefore:MMM d}" : "")).ToArray();
+                var choice = await DisplayActionSheetAsync("Update stock or add a batch", "Cancel", null, [.. choices, add]);
+                int index = Array.IndexOf(choices, choice);
+                if (index < 0 && choice != add) return;
+                if (index >= 0) selected = batches[index];
+                name ??= batches[0].Name;
             }
+            if (!IsCurrent(barcode)) return;
+            await Navigation.PushAsync(new PantryItemPage(diary, MealPlanWeek.Containing(day), selected, barcode: barcode, packageName: name));
+            Navigation.RemovePage(this);
         }
-        finally { discarding = false; }
+        catch (Exception ex) when (ex is SqliteException or InvalidDataException)
+        {
+            ShowStatus("Couldn’t load pantry batches. Try again.");
+        }
+        finally { opening = false; }
     }
 
     private async Task ReloadAsync(string barcode)
@@ -484,6 +591,7 @@ public partial class BarcodePage : ContentPage
         resolvedBarcode = null;
         saved = [];
         offline = [];
+        defaults = [];
         showAllLabels = false;
         openFoodFactsMatch = null;
         usdaMatches = [];
@@ -501,7 +609,11 @@ public partial class BarcodePage : ContentPage
     {
         var matches = saved.Select(product => new BarcodeMatch(product)).ToList();
         var versions = BarcodeLookup.OtherLabels(offline, saved, usdaMatches);
-        int initial = saved.Count == 0 ? 1 : 0;
+        var preferred = defaults.FirstOrDefault();
+        var preferredOffline = versions.FirstOrDefault(v => preferred?.Matches(v.Product) == true);
+        if (preferredOffline != null)
+            versions = [preferredOffline, .. versions.Where(v => v != preferredOffline)];
+        int initial = saved.Count == 0 || preferredOffline != null ? 1 : 0;
         VersionsButton.IsVisible = versions.Length > initial;
         VersionsButton.Text = showAllLabels ? "Hide other offline labels  ▴"
             : saved.Count == 0 ? $"Show all {versions.Length} offline labels  ▾" : $"Other offline labels ({versions.Length})  ▾";
@@ -511,8 +623,19 @@ public partial class BarcodePage : ContentPage
             matches.Add(new BarcodeMatch(openFoodFactsMatch, NeedsSave: true));
         matches.AddRange(usdaMatches.Where(match => !saved.Any(product => product.Provenance.FdcId == match.FdcId))
             .Select(match => new BarcodeMatch(null, match, NeedsSave: true)));
-        BindableLayout.SetItemsSource(Matches, matches);
-        NewLabelButton.IsVisible = resolvedBarcode is not null && !saved.Any(product => product.Source == ProductSource.MyLabels);
+        var rows = matches.Select(hit => hit.Product is not { } product ? hit : hit with
+        {
+            Pantry = pantry,
+            Previous = PreviousFor(product),
+            Preferred = preferred?.Matches(product) == true,
+            Quick = scans != null && hit.CanLog
+        }).OrderByDescending(hit => hit.Preferred).ToArray();
+        BindableLayout.SetItemsSource(Matches, rows);
+        Forget.IsVisible = defaults.Length != 0;
+        UndoButton.IsVisible = lastUndo != null && scans == null && resolvedBarcode == null;
+        if (continuous && resolvedBarcode != null && lookup == null)
+            CameraHint.Text = HasMatches ? "Check the label or skip this code." : "No match. Try another code.";
+        NewLabelButton.IsVisible = resolvedBarcode is not null && (pantry || !saved.Any(product => product.Source == ProductSource.MyLabels));
         SearchOnlineButton.IsVisible = resolvedBarcode is not null && lookup is null;
     }
 

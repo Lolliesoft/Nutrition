@@ -5,7 +5,19 @@ namespace CalorieContext.Mobile;
 internal sealed partial class DiaryStore
 {
     private const string PantryTable = "pantry_items";
-    private const string PantryColumns = "id, name, amount, unit, location, low_at, best_before";
+    private const string LegacyPantryColumns = "id, name, amount, unit, location, low_at, best_before";
+    private const string PantryColumns = LegacyPantryColumns + ", barcode";
+
+    private static void AddPantryBarcodes(SqliteCommand command)
+    {
+        foreach (var table in new[] { PantryTable, PantryCookTable })
+        {
+            command.CommandText = $"SELECT 1 FROM pragma_table_info('{table}') WHERE name='barcode';";
+            if (command.ExecuteScalar() != null) continue;
+            command.CommandText = $"ALTER TABLE {table} ADD COLUMN barcode TEXT;";
+            command.ExecuteNonQuery();
+        }
+    }
 
     private static void CreatePantryTable(SqliteCommand command)
     {
@@ -30,9 +42,10 @@ internal sealed partial class DiaryStore
         return ReadPantry(command);
     }
 
-    private static List<PantryItem> ReadPantry(SqliteCommand command)
+    private static List<PantryItem> ReadPantry(SqliteCommand command, bool barcodes = true)
     {
-        command.CommandText = $"SELECT {PantryColumns} FROM main.{PantryTable} ORDER BY location, name COLLATE NOCASE, best_before, id;";
+        var columns = barcodes ? PantryColumns : LegacyPantryColumns + ", NULL";
+        command.CommandText = $"SELECT {columns} FROM main.{PantryTable} ORDER BY location, name COLLATE NOCASE, best_before, id;";
         var items = new List<PantryItem>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
         using var rows = command.ExecuteReader();
@@ -51,10 +64,11 @@ internal sealed partial class DiaryStore
         if (row.GetValue(0) is not string id || row.GetValue(1) is not string name ||
             row.GetValue(2) is not (double or long) || row.GetValue(3) is not string unit ||
             row.GetValue(4) is not (long and >= 0L and <= 3L) ||
-            row.GetValue(5) is not (DBNull or double or long) || row.GetValue(6) is not (DBNull or string))
+            row.GetValue(5) is not (DBNull or double or long) || row.GetValue(6) is not (DBNull or string)
+            || row.GetValue(7) is not (DBNull or string))
             throw new InvalidDataException("A pantry entry is unreadable.");
         var item = new PantryItem(id, name, row.GetDouble(2), unit, (PantryLocation)row.GetInt32(4),
-            Amount(row, 5), row.IsDBNull(6) ? null : ReadDayKey(row.GetString(6)));
+            Amount(row, 5), row.IsDBNull(6) ? null : ReadDayKey(row.GetString(6)), row.IsDBNull(7) ? null : row.GetString(7));
         return item.IsValid ? item : throw new InvalidDataException("A pantry entry contains invalid details.");
     }
 
@@ -94,10 +108,12 @@ internal sealed partial class DiaryStore
         {
             command.CommandText = $"""
                 INSERT INTO {PantryTable} ({PantryColumns})
-                VALUES ($id, $name, $amount, $unit, $location, $low, $date)
+                VALUES ($id, $name, $amount, $unit, $location, $low, $date, $code)
                 ON CONFLICT(id) DO UPDATE SET name = excluded.name, amount = excluded.amount,
-                    unit = excluded.unit, location = excluded.location, low_at = excluded.low_at, best_before = excluded.best_before;
+                    unit = excluded.unit, location = excluded.location, low_at = excluded.low_at, best_before = excluded.best_before,
+                    barcode = excluded.barcode;
                 """;
+            command.Parameters.AddWithValue("$code", (object?)replacement.Barcode ?? DBNull.Value);
             command.Parameters.AddWithValue("$name", replacement.Name);
             command.Parameters.AddWithValue("$amount", replacement.Amount);
             command.Parameters.AddWithValue("$unit", replacement.Unit);

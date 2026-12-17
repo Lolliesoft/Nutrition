@@ -230,11 +230,16 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
 
     private async Task OpenQuickChoiceAsync(ContentPage from, DateOnly day, QuickAddAction choice)
     {
+        if (choice == QuickAddAction.BuildMeal)
+        {
+            await ScanMealPage.OpenAsync(from, diary, catalog, day);
+            return;
+        }
         ContentPage? page = choice switch
         {
             QuickAddAction.Breakfast or QuickAddAction.Lunch or QuickAddAction.Dinner or QuickAddAction.Snacks =>
                 new FoodSearchPage(diary, catalog, day, choice.ToString()),
-            QuickAddAction.Barcode => new BarcodePage(diary, day, null, EntryDestination.Diary),
+            QuickAddAction.Barcode => new BarcodePage(diary, catalog, day, null, EntryDestination.Diary),
             QuickAddAction.Water => new WaterPage(diary, day),
             QuickAddAction.CheckIn => new CheckInPage(diary, day),
             QuickAddAction.Biometric => new BiometricEditorPage(diary, day),

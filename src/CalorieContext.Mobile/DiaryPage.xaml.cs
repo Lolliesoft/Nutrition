@@ -218,8 +218,31 @@ public partial class DiaryPage : ContentPage
         ShowDiary(summary, status);
     }
 
+    private ScanReminder[] scanReminders = [];
+
+    private async void ResumeScansClicked(object? sender, EventArgs e)
+    {
+        var reminders = scanReminders;
+        if (opening || reminders.Length == 0) return;
+        var selected = reminders[0];
+        if (reminders.Length > 1)
+        {
+            string? choice = await DisplayActionSheetAsync("Resume meal", "Cancel", null,
+                reminders.Select(item => item.Description).ToArray());
+            selected = reminders.FirstOrDefault(item => item.Description == choice);
+            if (selected == null) return;
+        }
+        opening = true;
+        try { await ScanMealPage.OpenAsync(this, diary, catalog, selected.Day, selected.Meal, selected.Destination, resume: true); }
+        finally { opening = false; }
+    }
+
     private void ShowDiary(DailyOverview? summary, string? status)
     {
+        scanReminders = summary?.ScanReminders ?? [];
+        ResumeScans.IsVisible = scanReminders.Length != 0;
+        ResumeScans.Text = scanReminders.Length == 1 ? $"Resume meal · {scanReminders[0].Description}"
+            : $"Resume meal · {scanReminders.Length} unfinished lists";
         DiaryStatus.Text = status;
         DiaryStatus.IsVisible = status is not null;
         if (summary is not null)
@@ -662,7 +685,7 @@ public partial class DiaryPage : ContentPage
                 "Meal planner" => new MealPlanWeekPage(diary, catalog, day, mainNavigation.SelectDay),
                 "Pantry" => new PantryPage(diary, catalog, day),
                 "Copy day" => new CopyDayPage(diary, day),
-                "Saved Meals" => new SavedMealsPage(diary, day),
+                "Saved Meals" => new SavedMealsPage(diary, catalog, day),
                 "Intermittent fasting" => new FastingPage(diary),
                 "USDA search" => new UsdaApiKeyPage(),
                 _ => null
@@ -696,7 +719,7 @@ public partial class DiaryPage : ContentPage
 
             await Task.Run(() => diary.SaveMeal(selectedDay, meal, name));
             if (ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
-                await Navigation.PushAsync(new SavedMealsPage(diary, selectedDay));
+                await Navigation.PushAsync(new SavedMealsPage(diary, catalog, selectedDay));
         }
         catch (InvalidOperationException error)
         {

@@ -2,12 +2,15 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:CalorieContext.Mobile"
-             x:Class="CalorieContext.Mobile.ScanMealPage" Title="Review scanned meal">
+             x:Class="CalorieContext.Mobile.ScanMealPage" Title="Meal Builder">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem x:Name="ClearAction" Text="Clear" AutomationId="ClearMeal" Clicked="ClearClicked" />
+    </ContentPage.ToolbarItems>
     <Grid Padding="16,10,16,12" RowDefinitions="*,Auto,Auto" RowSpacing="6">
         <ScrollView x:Name="Contents">
             <VerticalStackLayout Spacing="10">
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                    <Label x:Name="ScanDay" VerticalOptions="Center" FontAttributes="Bold" />
+                    <DatePicker x:Name="ScanDay" AutomationId="BuilderDay" Format="ddd, MMM d, yyyy" SemanticProperties.Description="Meal date" />
                     <Picker x:Name="Meal" Grid.Column="1" AutomationId="ScanMealPicker"
                             SelectedIndexChanged="MealChanged" SemanticProperties.Description="Meal for these foods" />
                 </Grid>
@@ -19,10 +22,21 @@
                                    AutomationId="ScanMealEnergy" />
                         </Grid>
                         <Label x:Name="Macros" FontSize="14" />
+                        <Label x:Name="Extras" FontSize="13" IsVisible="False" />
                         <Label x:Name="Projection" Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
                 </Border>
-                <Button x:Name="Check" AutomationId="CheckScannedMeal" IsVisible="False" Style="{StaticResource SecondaryButton}" Clicked="ChecksClicked" />
+                <Button x:Name="Check" AutomationId="CheckScannedMeal" IsVisible="False" Style="{StaticResource SecondaryButton}" Padding="4,0" FontSize="15" Clicked="ChecksClicked" />
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="6">
+                    <Button Grid.Column="1" Text="Scan barcode" Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" FontSize="14" Padding="2,0"
+                            AutomationId="ContinueScanning" Clicked="MoreClicked" />
+                    <Button Text="Find foods" FontSize="14" Padding="2,0"
+                            AutomationId="FindScanFood" Clicked="FindClicked" />
+                    <Button Grid.Row="1" Text="Saved meals" Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" FontSize="14" Padding="2,0"
+                            AutomationId="BuilderSavedMeals" Clicked="SavedClicked" />
+                    <Button Grid.Row="1" Grid.Column="1" Text="Enter manually" Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" FontSize="14" Padding="2,0"
+                            AutomationId="ManualScanFood" Clicked="ManualClicked" SemanticProperties.Description="Enter food manually" />
+                </Grid>
                 <VerticalStackLayout x:Name="Items" Spacing="8">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="local:ScanPortion">
@@ -45,13 +59,19 @@
                         </DataTemplate>
                     </BindableLayout.ItemTemplate>
                 </VerticalStackLayout>
-                <Label Text="A dash means at least one label is missing that value." Style="{StaticResource Caption}" />
+                <Label Text="A dash means at least one food is missing that value." Style="{StaticResource Caption}" />
             </VerticalStackLayout>
         </ScrollView>
         <Label x:Name="Status" Grid.Row="1" AutomationId="ScanMealStatus" Style="{StaticResource Caption}" IsVisible="False" />
-        <Grid Grid.Row="2" ColumnDefinitions="*,1.35*" ColumnSpacing="6">
-            <Button x:Name="More" Text="Scan more" Style="{StaticResource SecondaryButton}" AutomationId="ContinueScanning" Clicked="MoreClicked" Padding="4,0" />
-            <Button x:Name="Save" Grid.Column="1" Text="Add to diary" AutomationId="SaveScannedMeal" IsEnabled="False" Clicked="SaveClicked" Padding="4,0" />
+        <Grid x:Name="Actions" Grid.Row="2" RowDefinitions="Auto,Auto" ColumnDefinitions="*,*" ColumnSpacing="6" RowSpacing="6" IsEnabled="False">
+            <Button x:Name="KeepMeal" Text="Save as meal" Style="{StaticResource SecondaryButton}" FontSize="15" AutomationId="SaveScansToMeals"
+                    Clicked="SaveMealClicked" Padding="3,0" />
+            <Button Grid.Column="1" Text="Create recipe" Style="{StaticResource SecondaryButton}" FontSize="15" AutomationId="RecipeFromScans"
+                    Clicked="RecipeClicked" Padding="3,0" />
+            <Button x:Name="Alternate" Grid.Row="1" Text="Add to meal plan" Style="{StaticResource SecondaryButton}" FontSize="15"
+                    AutomationId="AlternateScanDestination" Clicked="SaveClicked" Padding="3,0" />
+            <Button x:Name="Save" Grid.Column="1" Grid.Row="1" Text="Add to diary" FontSize="15"
+                    AutomationId="SaveScannedMeal" Clicked="SaveClicked" Padding="3,0" />
         </Grid>
     </Grid>
 </ContentPage>

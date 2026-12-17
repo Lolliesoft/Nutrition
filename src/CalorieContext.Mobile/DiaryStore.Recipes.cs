@@ -106,7 +106,7 @@ internal sealed partial class DiaryStore
     }
 
     internal void SaveRecipe(Recipe recipe, bool editing, RecipeImportDraft? import = null,
-        RecipePhoto? photo = null, bool removePhoto = false)
+        RecipePhoto? photo = null, bool removePhoto = false, ScanReview? scans = null)
     {
         if (!recipe.IsValid)
             throw new ArgumentException("A recipe needs a name, servings greater than zero, and at least one ingredient.", nameof(recipe));
@@ -114,6 +114,8 @@ internal sealed partial class DiaryStore
         using var transaction = db.BeginTransaction();
         using var command = db.CreateCommand();
         command.Transaction = transaction;
+        if (scans != null && (editing || !FinishScanList(command, scans)))
+            throw new InvalidDataException("This scan list changed. Reopen barcode lookup.");
         command.CommandText = editing
             ? $"UPDATE {RecipeTable} SET name = $name, servings = $servings, cooked_grams = $weight WHERE id = $id;"
             : $"INSERT INTO {RecipeTable} ({RecipeColumns}) VALUES ($id, $name, $servings, $weight);";

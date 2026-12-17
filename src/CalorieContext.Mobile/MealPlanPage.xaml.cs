@@ -117,7 +117,7 @@ public partial class MealPlanPage : ContentPage
         await OpenPageAsync(() => new FoodSearchPage(diary, catalog, day, destination: EntryDestination.Draft));
 
     private async void SavedMealsClicked(object? sender, EventArgs e) =>
-        await OpenPageAsync(() => new SavedMealsPage(diary, day, destination: EntryDestination.Draft));
+        await OpenPageAsync(() => new SavedMealsPage(diary, catalog, day, destination: EntryDestination.Draft));
 
     private async void LeftoversClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new LeftoversPage(diary, day, destination: EntryDestination.Draft, selectDay: SelectWeekAndDay));

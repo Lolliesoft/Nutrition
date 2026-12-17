@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:zxing="clr-namespace:ZXing.Net.Maui.Controls;assembly=ZXing.Net.MAUI.Controls"
+             x:Class="CalorieContext.Mobile.BarcodeFrame">
+    <Border StrokeThickness="0" StrokeShape="RoundRectangle 16" BackgroundColor="#171219">
+        <Grid>
+            <zxing:CameraBarcodeReaderView x:Name="Reader" IsDetecting="False" AutomationId="BarcodeCameraView"
+                                           BarcodesDetected="BarcodesDetected" />
+            <Grid HeightRequest="106" Margin="26,0" VerticalOptions="Center" InputTransparent="True"
+                  AutomationProperties.IsInAccessibleTree="False">
+                <Border Stroke="#F8F4FF" StrokeThickness="2" StrokeShape="RoundRectangle 12" />
+                <BoxView x:Name="ScanLine" HeightRequest="2" VerticalOptions="Start" Margin="9,0"
+                         Color="#FF4D61" TranslationY="52" />
+            </Grid>
+        </Grid>
+    </Border>
+</ContentView>

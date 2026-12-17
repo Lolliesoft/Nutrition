@@ -15,9 +15,11 @@
     </ContentPage.Resources>
     <Grid Padding="16,12" RowDefinitions="Auto,*,Auto" RowSpacing="10">
         <VerticalStackLayout Spacing="10">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                 <Label x:Name="Range" FontAttributes="Bold" FontSize="18" VerticalOptions="Center" AutomationId="ShoppingWeek" />
-                <Button Grid.Column="1" Text="Pantry" Style="{StaticResource SecondaryButton}" Padding="10,0" FontSize="15"
+                <Button Grid.Column="1" Text="Review stock" AutomationId="ReviewPantryStock"
+                        Style="{StaticResource SecondaryButton}" FontSize="14" Padding="8,0" Clicked="ReviewStockClicked" />
+                <Button Grid.Column="2" Text="Pantry" Style="{StaticResource SecondaryButton}" Padding="10,0" FontSize="15"
                         AutomationId="OpenPantry" Clicked="PantryClicked" />
             </Grid>
             <Border x:Name="Summary" IsVisible="False" StrokeThickness="0" StrokeShape="RoundRectangle 16"

@@ -87,7 +87,7 @@ public partial class HealthPage : ContentPage
         SemanticProperties.SetDescription(DateButton, $"Choose health date, {day:D}");
         int request = ++loadVersion;
         snapshot = null;
-        AdvisorButton.IsEnabled = Contributors.IsEnabled = false;
+        ImpactButton.IsVisible = AdvisorButton.IsEnabled = Contributors.IsEnabled = false;
         SourceNote.Text = null;
         SummaryCard.IsVisible = HistoryCard.IsVisible = BiometricCard.IsVisible = false;
         ShowStatus("Loading health summary…");
@@ -113,7 +113,7 @@ public partial class HealthPage : ContentPage
             BindableLayout.SetItemsSource(History, health.History);
             EmptyHistory.IsVisible = health.History.Count == 0;
             AdvisorButton.IsEnabled = true;
-            Contributors.IsEnabled = health.FoodCount > 0;
+            ImpactButton.IsVisible = Contributors.IsEnabled = health.FoodCount > 0;
             SourceNote.Text = Contributors.IsEnabled
                 ? "See which portions contributed most and which foods lack data."
                 : "Log food on this date to see its contributions.";
@@ -145,6 +145,22 @@ public partial class HealthPage : ContentPage
 
     private async void HealthRecordsClicked(object? sender, EventArgs e) =>
         await OpenAsync(() => new HealthRecordsPage(diary, mainNavigation.Day));
+
+    private async void ImpactClicked(object? sender, EventArgs e)
+    {
+        if (opening) return;
+        var day = mainNavigation.Day;
+        try
+        {
+            var meals = await Task.Run(() => diary.ReadMealImpacts(day));
+            if (meals.Length != 0 && mainNavigation.Day == day && Navigation.NavigationStack.LastOrDefault() == this)
+                await OpenAsync(() => new MealImpactPage(meals, preview: false));
+        }
+        catch (Exception ex) when (ex is SqliteException or InvalidDataException)
+        {
+            ShowStatus("Couldn’t read meal details. Choose the date again to retry.");
+        }
+    }
 
     private async void AdvisorClicked(object? sender, EventArgs e)
     {

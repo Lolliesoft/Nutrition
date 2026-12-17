@@ -310,6 +310,7 @@ MobileRecipeBookChecks.Run();
 MobileSmartPlanChecks.Run();
 MobileWeekCatalogChecks.Run();
 MobileLabelScanChecks.Run();
+MobileMealBuilderChecks.Run();
 MobileBiometricChecks.Run();
 await MobileHealthConnectChecks.RunAsync();
 MobileDiaryChecks.Run();

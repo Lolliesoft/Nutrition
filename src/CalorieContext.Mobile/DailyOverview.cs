@@ -29,6 +29,7 @@ internal sealed record DailyOverview(DiaryDaySummary Food, WaterDay Water, Diary
     string? Note, IReadOnlyList<MedicationLog> Medications)
 {
     internal DiaryDaySummary? Projection { get; init; }
+    internal ScanReminder[] ScanReminders { get; init; } = [];
     internal bool CanProject => Projection != null;
     internal string? PlannedEnergy { get; init; }
     internal MealLogUndo? Undo { get; init; }

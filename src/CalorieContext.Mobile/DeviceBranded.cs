@@ -7,6 +7,7 @@ internal static class DeviceBranded
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static BrandedCatalog? catalog;
+    internal static bool CanReuse(string query) => Volatile.Read(ref catalog)?.CanReuse(query) == true;
 
     // The release APK exposes the asset as an uncompressed file range. The
     // cache fallback also supports fast deployment and compressed split APKs.
@@ -82,7 +83,7 @@ public partial class FoodSearchPage
             else
             {
                 ShowResults(other ?? [], "Searching offline labels…");
-                if (!search.IsCode) await Task.Delay(360, token);
+                if (!search.IsCode && !DeviceBranded.CanReuse(query)) await Task.Delay(360, token);
                 matches = await Task.Run(async () => search.Find(await DeviceBranded.OpenAsync(token), token), token);
                 if (request != searchVersion || token.IsCancellationRequested) return;
                 lastSearch = (query, matches);
@@ -136,7 +137,11 @@ public partial class FoodSearchPage
                         await Navigation.PopAsync();
                         ToggleComparisonFood(new FoodSearchResult(product));
                     }
-                    else await OpenResultAsync(new FoodSearchResult(product));
+                    else
+                    {
+                        if (builder != null) await Navigation.PopAsync();
+                        await OpenResultAsync(new FoodSearchResult(product));
+                    }
                 }, comparing ? "Select" : "Open"));
                 return;
             }

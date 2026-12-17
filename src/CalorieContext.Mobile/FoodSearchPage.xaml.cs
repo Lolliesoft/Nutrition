@@ -14,6 +14,7 @@ public partial class FoodSearchPage : ContentPage
     private readonly EntryDestination destination;
     private readonly DailyNavigation? mainNavigation;
     private readonly Action<RecipeIngredient>? ingredientSelected;
+    private readonly bool scanPicker;
     private readonly ImportedLine? importedLine;
     private IReadOnlyList<DiaryEntry> recentFoods = [];
     private IReadOnlyList<SavedProduct> savedProducts = [];
@@ -22,6 +23,8 @@ public partial class FoodSearchPage : ContentPage
     private readonly HashSet<FoodFavorite> pendingFavorites = [];
     private int favoriteVersion;
     private bool recentUnavailable;
+    private bool personalized;
+    private FoodSuggestion[] suggestions = [];
     private bool initialized;
     private FoodScope scope;
     private int searchVersion;
@@ -32,7 +35,7 @@ public partial class FoodSearchPage : ContentPage
 
     internal FoodSearchPage(DiaryStore diary, FoodCatalog catalog, DateOnly day, string? meal = null,
         EntryDestination destination = EntryDestination.Diary, DailyNavigation? mainNavigation = null,
-        Action<RecipeIngredient>? ingredientSelected = null, ImportedLine? importedLine = null)
+        Action<RecipeIngredient>? ingredientSelected = null, ImportedLine? importedLine = null, bool scanPicker = false, ScanMeal? builder = null)
     {
         this.diary = diary;
         this.catalog = catalog;
@@ -40,15 +43,25 @@ public partial class FoodSearchPage : ContentPage
         this.meal = meal;
         this.destination = destination;
         this.mainNavigation = mainNavigation;
-        this.ingredientSelected = ingredientSelected;
+        this.builder = builder;
+        this.ingredientSelected = builder == null ? ingredientSelected : AddPortion;
+        this.scanPicker = builder != null || scanPicker;
         this.importedLine = importedLine;
         InitializeComponent();
         FoodSourcePicker.ItemsSource = new[] { "All sources" }.Concat(Sources.Select(source => source.Label()))
             .Append(UsdaBrandedClient.SourceOption).Append(BrandedCatalog.SourceOption).Append("Saved labels").ToArray();
         FoodSourcePicker.SelectedIndex = 0;
-        if (ingredientSelected is not null)
+        if (builder != null)
         {
-            Title = "Choose ingredient";
+            Title = "Choose foods";
+            ToolbarItems.Remove(RecipesAction);
+            ToolbarItems.Remove(ProblemFoodsAction);
+            FoodActions.IsVisible = false;
+            BuilderTray.IsVisible = true;
+        }
+        else if (ingredientSelected is not null)
+        {
+            Title = scanPicker ? "Add food to scan list" : "Choose ingredient";
             if (importedLine is not null)
             {
                 SearchBox.Text = importedLine.Query;
@@ -94,15 +107,22 @@ public partial class FoodSearchPage : ContentPage
         base.OnAppearing();
         ShowLoggingContext();
         int request = ++appearanceVersion;
+        RefreshBuilder();
         int favoriteRequest = favoriteVersion;
+        var through = Day < DailyNavigation.Today ? Day : DailyNavigation.Today;
         try
         {
-            var (recent, products, custom, starred) = await Task.Run(() =>
-                (ingredientSelected is null ? diary.ReadRecentFoods() : Array.Empty<DiaryEntry>(),
-                    diary.ReadProducts(), diary.ReadCustomFoods(), diary.ReadFoodFavorites()));
+            var (recent, products, custom, starred, ranked) = await Task.Run(() =>
+            {
+                var stars = diary.ReadFoodFavorites();
+                var history = ingredientSelected is null || builder != null ? diary.ReadRecentFoods() : Array.Empty<DiaryEntry>();
+                var rankedFoods = history.Count == 0 || !personalized ? [] : diary.ReadSuggestions(through, meal, stars);
+                return (history, diary.ReadProducts(), diary.ReadCustomFoods(), stars, rankedFoods);
+            });
             if (request != appearanceVersion)
                 return;
             recentFoods = recent;
+            suggestions = ranked;
             savedProducts = products;
             customFoods = custom;
             if (favoriteRequest == favoriteVersion)
@@ -114,6 +134,7 @@ public partial class FoodSearchPage : ContentPage
             if (request != appearanceVersion)
                 return;
             recentFoods = [];
+            suggestions = [];
             savedProducts = [];
             customFoods = [];
             favorites = new HashSet<FoodFavorite>();
@@ -139,6 +160,28 @@ public partial class FoodSearchPage : ContentPage
     {
         if (initialized)
             await RefreshResultsAsync();
+    }
+
+    private async void RecentOrderClicked(object? sender, EventArgs e)
+    {
+        personalized = sender == ForYou;
+        if (personalized)
+        {
+            int request = ++appearanceVersion;
+            var through = Day < DailyNavigation.Today ? Day : DailyNavigation.Today;
+            try
+            {
+                var ranked = await Task.Run(() => diary.ReadSuggestions(through, meal, favorites));
+                if (request != appearanceVersion) return;
+                suggestions = ranked;
+            }
+            catch (Exception ex) when (ex is SqliteException or InvalidDataException)
+            {
+                personalized = false;
+                await DisplayAlertAsync("For you", "Couldn’t read your diary. Try again.", "OK");
+            }
+        }
+        await RefreshResultsAsync();
     }
 
     private async void RecentClicked(object? sender, EventArgs e) => await ChangeScopeAsync(FoodScope.Recent);
@@ -209,6 +252,7 @@ public partial class FoodSearchPage : ContentPage
         var query = Query;
         RefreshUsdaControls();
         RefreshComparisonControls();
+        RecentOrder.IsVisible = scope == FoodScope.Recent;
         if (UsesOffline)
         {
             await SearchPackAsync(query, request);
@@ -222,6 +266,16 @@ public partial class FoodSearchPage : ContentPage
         if (scope == FoodScope.Recent)
         {
             var words = FoodCatalog.SearchWords(query);
+            ByDate.Style = (Style)Resources[personalized ? "FoodScope" : "SelectedFoodScope"];
+            ForYou.Style = (Style)Resources[personalized ? "SelectedFoodScope" : "FoodScope"];
+            if (personalized)
+            {
+                var picks = suggestions.Where(p => FoodCatalog.MatchesWords($"{p.Food.Name} {p.Food.Nutrition.Details.ProductSource?.Brand}", words))
+                    .Take(30).Select(p => new FoodSearchResult(p.Food) { Source = $"{p.Reason} · {p.Food.SourceName ?? "Manual"}" }).ToArray();
+                ShowResults(picks, picks.Length == 0 ? "No suggestions yet. Try Latest or All."
+                    : $"Last 30 days{(meal == null ? "" : $" · {meal} first")} · Problem Foods excluded");
+                return;
+            }
             var results = recentFoods.Where(entry => FoodCatalog.MatchesWords($"{entry.Name} {entry.Nutrition.Details.ProductSource?.Brand}", words))
                 .Select(entry => new FoodSearchResult(entry)).ToArray();
             string empty = recentUnavailable ? "Recent foods could not load."
@@ -316,6 +370,8 @@ public partial class FoodSearchPage : ContentPage
                 };
             }
             result.FavoriteKey = key;
+            result.BuilderChoice = builder != null && result.AsIngredient() != null;
+            result.MarkBuilderChoice(IsSelected(result));
             result.IsComparisonChoice = comparing && (result.Offline != null || result.AsChoice() != null);
             result.SetCompared(key != null && comparisonFoods.Any(food => food.Key == key));
             result.SetFavorite(key is { } favorite && favorites.Contains(favorite));
@@ -398,7 +454,7 @@ public partial class FoodSearchPage : ContentPage
     {
         if (selected is not null)
             ingredientSelected?.Invoke(selected);
-    }, pickerPage: this, importedLine: importedLine, catalogFood: catalogFood);
+    }, pickerPage: builder == null ? this : null, importedLine: importedLine, catalogFood: catalogFood, scanPicker: scanPicker);
 
     private async void RecipesClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new RecipeLibraryPage(diary, catalog, Day, meal, destination));
@@ -412,11 +468,11 @@ public partial class FoodSearchPage : ContentPage
         await OpenPageAsync(() => new EntryPage(diary, Day, customEditor: true));
 
     private async void SavedMealsClicked(object? sender, EventArgs e) =>
-        await OpenPageAsync(() => new SavedMealsPage(diary, Day, meal, destination));
+        await OpenPageAsync(() => new SavedMealsPage(diary, catalog, Day, meal, destination));
 
     private async void BarcodeClicked(object? sender, EventArgs e) =>
-        await OpenPageAsync(() => new BarcodePage(diary, Day, meal, destination,
-            ingredientSelected is null ? null : product => CreateIngredientPage(product.ForRecipe())));
+        await OpenPageAsync(() => new BarcodePage(diary, catalog, Day, meal, destination,
+            ingredientSelected is null || builder != null ? null : product => CreateIngredientPage(product.ForRecipe()), builder: builder));
 
     private Task OpenEntryAsync(CatalogFood? food, DiaryEntry? recent = null, SavedProduct? product = null, CustomFood? custom = null) =>
         OpenPageAsync(() => new EntryPage(diary, Day, food, recent: recent, meal: meal, product: product, destination: destination, custom: custom));
@@ -450,7 +506,18 @@ internal sealed record FoodSearchResult(string Name, string Portion, string Ener
         hit.Labels.Count > 1 ? $"{hit.Labels.Count} labels · choose version" : "Review label", "",
         WithBrand(hit.Brand, BrandedCatalog.SourceOption), null, null, null, null) => Offline = hit;
     internal FoodFavorite? FavoriteKey { get; set; }
-    public bool CanFavorite => FavoriteKey.HasValue && !IsComparisonChoice;
+    public bool CanFavorite => FavoriteKey.HasValue && !IsComparisonChoice && !BuilderChoice;
+    public bool BuilderChoice { get; internal set; }
+    private bool selectedForMeal;
+    public string BuilderMark => selectedForMeal ? "✓" : "+";
+    public string BuilderDescription => selectedForMeal ? $"Remove {Name}, {Portion}" : $"Add {Name}, {Portion}";
+    internal void MarkBuilderChoice(bool selected)
+    {
+        if (selected == selectedForMeal) return;
+        selectedForMeal = selected;
+        PropertyChanged?.Invoke(this, new(nameof(BuilderMark)));
+        PropertyChanged?.Invoke(this, new(nameof(BuilderDescription)));
+    }
     public bool IsFavorite { get; private set; }
     public string FavoriteStar => IsFavorite ? "★" : "☆";
     public string FavoriteDescription => IsFavorite ? $"Remove {Name} from Favorites" : $"Add {Name} to Favorites";
@@ -504,6 +571,7 @@ internal sealed record FoodSearchResult(string Name, string Portion, string Ener
             return new(food.Name, 100, null, food.Id, food.Per100Grams);
         if (Product is { } product)
             return product.ForRecipe();
+        if (Recent != null) return ScanPortion.Ingredient(Recent);
         return Custom?.ForRecipe();
     }
 }

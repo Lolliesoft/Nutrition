@@ -1,6 +1,6 @@
 namespace CalorieContext.Mobile;
 
-internal enum QuickAddAction { Breakfast, Lunch, Dinner, Snacks, Water, Barcode, CheckIn, Biometric }
+internal enum QuickAddAction { Breakfast, Lunch, Dinner, Snacks, Water, Barcode, CheckIn, Biometric, BuildMeal }
 
 internal sealed class QuickAddPage : ContentPage
 {
@@ -35,6 +35,7 @@ internal sealed class QuickAddPage : ContentPage
         actions.Add(Row(QuickAddAction.Lunch, "Lunch", AppGlyph.Lunch));
         actions.Add(Row(QuickAddAction.Dinner, "Dinner", AppGlyph.Dinner));
         actions.Add(Row(QuickAddAction.Snacks, "Snacks", AppGlyph.Food));
+        actions.Add(Row(QuickAddAction.BuildMeal, "Meal Builder", AppGlyph.Recipes));
         actions.Add(Row(QuickAddAction.Water, "Log water", AppGlyph.Water));
         actions.Add(Row(QuickAddAction.Barcode, "Scan barcode", AppGlyph.Barcode));
         actions.Add(Row(QuickAddAction.CheckIn, "Add check-in", AppGlyph.CheckIn));

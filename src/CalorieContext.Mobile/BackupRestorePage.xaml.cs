@@ -125,6 +125,8 @@ public partial class BackupRestorePage : ContentPage
             ("Last cook available to undo", summary.HasPantryCook ? "Yes" : "No"),
             ("Plan templates", summary.PlanTemplates.ToString("N0")),
             ("Barcode labels", summary.Products.ToString("N0")),
+            ("Unfinished scan lists", summary.ScanLists.ToString("N0")),
+            ("Remembered barcode portions", summary.BarcodeChoices.ToString("N0")),
             ("Open Food Facts labels", summary.OpenFoodFactsLabels.ToString("N0")),
             ("USDA Branded products", summary.BrandedProducts.ToString("N0")),
             ("Weight check-ins", summary.Weights.ToString("N0")),

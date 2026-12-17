@@ -4,20 +4,38 @@
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.BarcodePage"
              Title="Barcode lookup">
-    <ScrollView>
+    <ScrollView x:Name="Body">
         <VerticalStackLayout Padding="20,16,20,18" Spacing="14">
             <Label x:Name="DiaryContext" Style="{StaticResource Caption}" />
+            <Border x:Name="PendingCard" StrokeThickness="0" BackgroundColor="{DynamicResource AccentSurface}"
+                    StrokeShape="RoundRectangle 16" Padding="14,11" IsVisible="False">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Unfinished scan list" FontAttributes="Bold" FontSize="17" />
+                    <Label x:Name="PendingText" AutomationId="PendingScans" Style="{StaticResource Caption}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                        <Button Text="Resume" AutomationId="ResumeScans" Clicked="ResumeClicked" />
+                        <Button Grid.Column="1" Text="Discard" Clicked="DiscardClicked" AutomationId="DiscardPending"
+                                Style="{StaticResource SecondaryButton}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                <Button Text="Scan with camera" AutomationId="ScanBarcode" Clicked="ScanClicked" FontSize="14" Padding="9,0" />
+                <Button x:Name="CameraButton" Text="Scan with camera" AutomationId="ScanBarcode" Clicked="ScanClicked" FontSize="14" Padding="9,0" />
                 <Button Grid.Column="1" x:Name="Multiple" Text="Scan several" AutomationId="ScanSeveral" Clicked="MultipleClicked"
                         Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" Padding="12,0" FontSize="14" />
             </Grid>
             <Grid x:Name="ScanStatus" ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="False">
                 <Label x:Name="ScanSummary" AutomationId="ScanSummary" Style="{StaticResource Caption}" VerticalOptions="Center" />
-                <Button x:Name="DiscardScans" Grid.Column="1" Style="{StaticResource SecondaryButton}" Text="Discard" Padding="6,0"
-                        Clicked="DiscardClicked" AutomationId="DiscardScans" />
+                <Button x:Name="PauseScans" Grid.Column="1" Style="{StaticResource SecondaryButton}" Text="Pause" Padding="6,0"
+                        Clicked="PauseClicked" AutomationId="PauseScans" />
             </Grid>
-            <VerticalStackLayout Spacing="4">
+            <ContentView x:Name="CameraHost" IsVisible="False" HeightRequest="200" />
+            <Grid x:Name="ContinuousControls" IsVisible="False" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <Label x:Name="CameraHint" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                <Button x:Name="NextCode" Grid.Column="1" Style="{StaticResource SecondaryButton}" Clicked="NextCodeClicked"
+                        Text="Next code" AutomationId="NextBarcode" Padding="6,0" />
+            </Grid>
+            <VerticalStackLayout x:Name="NumberPanel" Spacing="4">
                 <Label Text="Barcode number" Style="{StaticResource Caption}" />
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <Entry x:Name="BarcodeInput" AutomationId="BarcodeNumber" Keyboard="Numeric" MaxLength="32"
@@ -36,6 +54,8 @@
                         <Border StrokeShape="RoundRectangle 16" Padding="14"
                                 Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
                             <VerticalStackLayout Spacing="5">
+                                <Label Text="{Binding Memory}" IsVisible="{Binding HasMemory}" FontSize="13" FontAttributes="Bold"
+                                       TextColor="{DynamicResource Accent}" AutomationId="BarcodeMemory" />
                                 <Label Text="{Binding Source}" AutomationId="BarcodeProductSource"
                                        FontSize="13" TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
                                 <Label Text="{Binding Name}" AutomationId="BarcodeProductName" FontSize="19"
@@ -46,15 +66,21 @@
                                 <Label Text="{Binding ManufacturingBadge}" IsVisible="{Binding HasCanadianManufacturing}"
                                        AutomationId="BarcodeManufacturingCountry" Style="{StaticResource Caption}" />
                                 <Grid ColumnDefinitions="*,*" ColumnSpacing="6" Margin="0,4,0,0">
+                                    <Button Text="{Binding QuickText}" AutomationId="QueuePortion" Clicked="QuickClicked"
+                                            IsVisible="{Binding Quick}" CommandParameter="{Binding .}" FontSize="14" Padding="5,0" />
                                     <Button Text="Edit label" AutomationId="EditProductLabel" Clicked="EditLabelClicked"
-                                            IsVisible="{Binding CanEdit}" CommandParameter="{Binding .}"
+                                            IsVisible="{Binding EditInRow}" CommandParameter="{Binding .}"
                                             Style="{StaticResource SecondaryButton}" FontSize="14" Padding="6,0" />
                                     <Button Text="{Binding ReviewText}" AutomationId="ReviewBarcodeLabel" Clicked="ReviewClicked"
-                                            IsVisible="{Binding CanReview}" CommandParameter="{Binding .}"
+                                            IsVisible="{Binding ReviewInRow}" CommandParameter="{Binding .}"
                                             Style="{StaticResource SecondaryButton}" FontSize="14" Padding="6,0" />
-                                    <Button Grid.Column="1" Text="Choose portion" AutomationId="ChooseProductPortion" Clicked="LogClicked"
+                                    <Button Grid.Column="1" Text="{Binding PortionAction}" AutomationId="ChooseProductPortion" Clicked="LogClicked"
                                             IsVisible="{Binding CanLog}" CommandParameter="{Binding .}" FontSize="14" Padding="6,0" />
                                 </Grid>
+                                <Button Text="Edit label" IsVisible="{Binding EditBelow}" Clicked="EditLabelClicked"
+                                        CommandParameter="{Binding .}" Style="{StaticResource SecondaryButton}" />
+                                <Button Text="View label" IsVisible="{Binding ReviewBelow}" Clicked="ReviewClicked"
+                                        CommandParameter="{Binding .}" Style="{StaticResource SecondaryButton}" />
                             </VerticalStackLayout>
                         </Border>
                     </DataTemplate>
@@ -64,6 +90,10 @@
                     Clicked="NewLabelClicked" Style="{StaticResource SecondaryButton}" IsVisible="False" />
             <Button x:Name="SearchOnlineButton" Text="Search online" AutomationId="SearchBarcodeOnline"
                     Clicked="OnlineClicked" Style="{StaticResource SecondaryButton}" IsVisible="False" />
+            <Button x:Name="Forget" Text="Forget label and portions for this code" IsVisible="False" FontSize="14"
+                    AutomationId="ForgetScanDefaults" Clicked="ForgetClicked" Style="{StaticResource SecondaryButton}" />
+            <Button x:Name="UndoButton" IsVisible="False" Style="{StaticResource SecondaryButton}" FontSize="14"
+                    BackgroundColor="{DynamicResource AccentSurface}" Padding="8,6" AutomationId="UndoScans" Clicked="UndoClicked" />
             <Border Padding="14,8,12,12" StrokeShape="RoundRectangle 14" StrokeThickness="0" BackgroundColor="{DynamicResource AccentSurface}">
                 <VerticalStackLayout Spacing="2">
                     <Grid ColumnDefinitions="*,Auto">

@@ -6,6 +6,7 @@ namespace CalorieContext.Mobile;
 public partial class SavedMealPage : ContentPage
 {
     private readonly DiaryStore diary;
+    private readonly FoodCatalog catalog;
     private readonly DateOnly day;
     private readonly SavedMeal saved;
     private readonly string preferredMeal;
@@ -16,9 +17,10 @@ public partial class SavedMealPage : ContentPage
     private bool working;
     private bool loaded;
 
-    internal SavedMealPage(DiaryStore diary, DateOnly day, SavedMeal saved, string? preferredMeal, EntryDestination destination)
+    internal SavedMealPage(DiaryStore diary, FoodCatalog catalog, DateOnly day, SavedMeal saved, string? preferredMeal, EntryDestination destination)
     {
         this.diary = diary;
+        this.catalog = catalog;
         this.day = day;
         this.saved = saved;
         this.preferredMeal = preferredMeal ?? saved.SourceMeal;
@@ -31,6 +33,20 @@ public partial class SavedMealPage : ContentPage
             DiaryDate.Text = $"Draft for {DiaryDate.Text}";
             AddButton.Text = "Add meal to draft";
         }
+    }
+
+    private async void EditClicked(object? sender, EventArgs e)
+    {
+        if (working) return;
+        working = true;
+        try
+        {
+            string? choice = await DisplayActionSheetAsync(saved.Name, "Cancel", null, "Edit meal", "Duplicate and rename", "Create recipe");
+            if (choice is not ("Edit meal" or "Duplicate and rename" or "Create recipe")) return;
+            await ScanMealPage.OpenAsync(this, diary, catalog, day, saved.SourceMeal, destination,
+                saved: saved, edit: choice == "Edit meal", recipe: choice == "Create recipe", duplicate: choice == "Duplicate and rename");
+        }
+        finally { working = false; }
     }
 
     private bool IsTopPage => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);

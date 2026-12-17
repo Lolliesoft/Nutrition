@@ -21,7 +21,7 @@
         <VerticalStackLayout Spacing="8">
             <Border Padding="5,0" StrokeShape="RoundRectangle 14" Stroke="{DynamicResource CardStroke}"
                     BackgroundColor="{DynamicResource CardSurface}">
-                <SearchBar x:Name="Query" Placeholder="Find a pantry item" BackgroundColor="Transparent"
+                <SearchBar x:Name="Query" Placeholder="Name or barcode" BackgroundColor="Transparent"
                            AutomationId="SearchPantry" TextChanged="SearchChanged" />
             </Border>
             <Grid ColumnDefinitions="*,1.2*,1.2*" ColumnSpacing="5">
@@ -32,8 +32,11 @@
                 <Button x:Name="DateButton" Grid.Column="2" Text="Dates" Style="{StaticResource PantryFilter}"
                         AutomationId="PantryDates" Clicked="FilterClicked" />
             </Grid>
-            <Button Text="Use soon &amp; reminders" Style="{StaticResource PantryAction}" AutomationId="PantryUseSoon"
+            <Grid ColumnDefinitions="*,1.4*" ColumnSpacing="5">
+                <Button Text="Scan to stock" AutomationId="ScanPantry" Style="{StaticResource PantryAction}" Clicked="ScanClicked" />
+                <Button Grid.Column="1" Text="Use soon &amp; reminders" Style="{StaticResource PantryAction}" AutomationId="PantryUseSoon"
                     BackgroundColor="{DynamicResource AccentSurface}" Clicked="ReviewDatesClicked" />
+            </Grid>
             <Label x:Name="Summary" Text="Loading pantry…" Style="{StaticResource Caption}" AutomationId="PantrySummary" />
             <Button x:Name="LastCook" Text="Last cook · View &amp; undo" AutomationId="LastPantryCook" IsVisible="False"
                     Style="{StaticResource PantryAction}" BackgroundColor="{DynamicResource AccentSurface}"
@@ -65,6 +68,7 @@
                                            FontSize="15" AutomationId="PantryQuantity" />
                                 </Border>
                             </Grid>
+                            <Label Text="{Binding Barcode}" IsVisible="{Binding HasBarcode}" Style="{StaticResource Caption}" Margin="3,0" />
                             <Label Text="{Binding Notice}" IsVisible="{Binding HasNotice}" Style="{StaticResource Caption}"
                                    Margin="3,0,3,2" AutomationId="PantryNotice">
                                 <Label.Triggers>

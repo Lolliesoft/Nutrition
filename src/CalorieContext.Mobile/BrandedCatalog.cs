@@ -27,6 +27,24 @@ internal sealed class BrandedCatalog
     internal int Count { get; }
     private readonly string path;
     private readonly List<Block> blocks = [];
+    private sealed record Candidate(string Text, int Block, int Row);
+    private sealed record RecentSearch(string Phrase, string[] Words, BrandedHit[] Results, Candidate[]? Candidates);
+    private readonly List<RecentSearch> recent = [];
+
+    // Ranking limits the display to 40 groups. Refine only a complete set of
+    // matching rows, never those 40, or a more specific search can lose foods.
+    private RecentSearch? Reusable(string phrase, string[] words)
+    {
+        lock (recent)
+        {
+            return recent.FirstOrDefault(search => search.Phrase.Equals(phrase, StringComparison.OrdinalIgnoreCase))
+                ?? recent.FirstOrDefault(search => search.Candidates != null && search.Words.All(previous =>
+                    words.Any(word => word.Contains(previous, StringComparison.OrdinalIgnoreCase))));
+        }
+    }
+
+    internal bool CanReuse(string query) => Reusable(query.Trim(), query.Split((char[]?)null,
+        StringSplitOptions.RemoveEmptyEntries)) != null;
     private sealed record Block(int Count, long First, long Last, Chunk Names, Chunk Facts, Chunk Ingredients);
     private readonly record struct Chunk(long Offset, int Raw, int Packed)
     {
@@ -79,60 +97,90 @@ internal sealed class BrandedCatalog
             .Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(w => w.Length).ToArray();
         if (words.Length == 0) return [];
         string phrase = query.Trim();
+        token.ThrowIfCancellationRequested();
+        var prior = Reusable(phrase, words);
+        if (prior != null && prior.Phrase.Equals(phrase, StringComparison.OrdinalIgnoreCase)) return prior.Results;
+        List<Candidate>? candidates = [];
+        int characters = 0;
         var hits = new Dictionary<string, BrandedHit>(StringComparer.OrdinalIgnoreCase);
-        using var input = File.OpenRead(path);
-        byte[] packed = [], buffer = [];
-        char[] chars = [];
         int worst = int.MaxValue;
-        for (int index = 0; index < blocks.Count; index++)
+
+        void Consider(ReadOnlySpan<char> line, int block, int row)
         {
-            token.ThrowIfCancellationRequested();
-            var chunk = blocks[index].Names;
-            chunk.Unpack(input, ref packed, ref buffer);
-            if (chars.Length < chunk.Raw) chars = new char[chunk.Raw];
-            int length = Encoding.UTF8.GetChars(buffer, 0, chunk.Raw, chars, 0);
-            ReadOnlySpan<char> remaining = chars.AsSpan(0, length);
-            int row = 0;
-            while (!remaining.IsEmpty)
+            for (int w = 1; w < words.Length; w++)
+                if (!line.Contains(words[w], StringComparison.OrdinalIgnoreCase)) return;
+            int split = line.IndexOf('\t');
+            if (split < 0) throw new InvalidDataException();
+            var name = line[..split];
+            int rank = name.Equals(phrase, StringComparison.OrdinalIgnoreCase) ? 0
+                : name.StartsWith(phrase, StringComparison.OrdinalIgnoreCase) ? 1
+                : name.Contains(phrase, StringComparison.OrdinalIgnoreCase) ? 2
+                : line[(split + 1)..].StartsWith(phrase, StringComparison.OrdinalIgnoreCase) ? 3 : 4;
+            int score = rank * 1000 + Math.Min(name.Length, 999);
+            if (candidates != null && (candidates.Count >= 4096 || (characters += line.Length) > 192_000))
+                candidates = null;
+            if (score > worst && candidates == null) return;
+            string key = line.ToString();
+            candidates?.Add(new(key, block, row));
+            if (score > worst) return;
+            if (!hits.TryGetValue(key, out var hit))
             {
-                int found = remaining.IndexOf(words[0], StringComparison.OrdinalIgnoreCase);
-                if (found < 0) break;
-                int start = remaining[..found].LastIndexOf('\n') + 1;
-                row += remaining[..start].Count('\n');
-                int end = found + remaining[found..].IndexOf('\n');
-                if (end < found) throw new InvalidDataException();
-                var line = remaining[start..end];
-                int current = row++;
-                remaining = remaining[(end + 1)..];
-                bool matches = true;
-                for (int w = 1; w < words.Length; w++)
-                    if (!line.Contains(words[w], StringComparison.OrdinalIgnoreCase)) { matches = false; break; }
-                if (!matches) continue;
-                int split = line.IndexOf('\t');
-                if (split < 0) throw new InvalidDataException();
-                var name = line[..split];
-                int rank = name.Equals(phrase, StringComparison.OrdinalIgnoreCase) ? 0
-                    : name.StartsWith(phrase, StringComparison.OrdinalIgnoreCase) ? 1
-                    : name.Contains(phrase, StringComparison.OrdinalIgnoreCase) ? 2
-                    : line[(split + 1)..].StartsWith(phrase, StringComparison.OrdinalIgnoreCase) ? 3 : 4;
-                int score = rank * 1000 + Math.Min(name.Length, 999);
-                if (score > worst) continue;
-                string key = line.ToString();
-                if (!hits.TryGetValue(key, out var hit))
+                if (score >= worst) return;
+                hit = new(key[..split], key[(split + 1)..], score);
+                hits.Add(key, hit);
+                if (hits.Count > MaxResults)
                 {
-                    if (score >= worst) continue;
-                    hit = new(key[..split], key[(split + 1)..], score);
-                    hits.Add(key, hit);
-                    if (hits.Count > MaxResults)
-                    {
-                        hits.Remove(hits.MaxBy(x => x.Value.Rank).Key);
-                        worst = hits.Values.Max(x => x.Rank);
-                    }
+                    hits.Remove(hits.MaxBy(x => x.Value.Rank).Key);
+                    worst = hits.Values.Max(x => x.Rank);
                 }
-                hit.Labels.Add((index, current));
+            }
+            hit.Labels.Add((block, row));
+        }
+
+        if (prior?.Candidates is { } rows)
+        {
+            foreach (var match in rows)
+            {
+                token.ThrowIfCancellationRequested();
+                if (match.Text.Contains(words[0], StringComparison.OrdinalIgnoreCase))
+                    Consider(match.Text, match.Block, match.Row);
             }
         }
-        return hits.Values.OrderBy(h => h.Rank).ThenBy(h => h.Name).ThenBy(h => h.Brand).ToArray();
+        else
+        {
+            using var input = File.OpenRead(path);
+            byte[] packed = [], buffer = [];
+            char[] chars = [];
+            for (int index = 0; index < blocks.Count; index++)
+            {
+                token.ThrowIfCancellationRequested();
+                var chunk = blocks[index].Names;
+                chunk.Unpack(input, ref packed, ref buffer);
+                if (chars.Length < chunk.Raw) chars = new char[chunk.Raw];
+                int length = Encoding.UTF8.GetChars(buffer, 0, chunk.Raw, chars, 0);
+                ReadOnlySpan<char> remaining = chars.AsSpan(0, length);
+                int row = 0;
+                while (!remaining.IsEmpty)
+                {
+                    int found = remaining.IndexOf(words[0], StringComparison.OrdinalIgnoreCase);
+                    if (found < 0) break;
+                    int start = remaining[..found].LastIndexOf('\n') + 1;
+                    row += remaining[..start].Count('\n');
+                    int end = found + remaining[found..].IndexOf('\n');
+                    if (end < found) throw new InvalidDataException();
+                    Consider(remaining[start..end], index, row++);
+                    remaining = remaining[(end + 1)..];
+                }
+            }
+        }
+        token.ThrowIfCancellationRequested();
+        var results = hits.Values.OrderBy(h => h.Rank).ThenBy(h => h.Name).ThenBy(h => h.Brand).ToArray();
+        lock (recent)
+        {
+            recent.Insert(0, new(phrase, words, results, candidates?.ToArray()));
+            if (recent.Count > 4) recent.RemoveAt(recent.Count - 1);
+        }
+        return results;
     }
 
     internal BrandedVersion[] Versions(BrandedHit hit, CancellationToken token = default) =>
@@ -166,6 +214,7 @@ internal sealed class BrandedCatalog
             for (int i = 0; i < block.Count; i++)
             {
                 code += facts.Read7BitEncodedInt64();
+                if (gtin.HasValue && code > gtin.Value) break;
                 int delta = facts.Read7BitEncodedInt();
                 id += (delta >> 1) ^ -(delta & 1);
                 bool take = targets?.Contains(i) ?? (gtin.HasValue ? code == gtin : id == fdcId);
@@ -177,8 +226,13 @@ internal sealed class BrandedCatalog
                 else SkipText(facts);
                 int count = facts.ReadByte();
                 if (count > values.Length) throw new InvalidDataException();
+                if (!take)
+                {
+                    for (int n = 0; n < count; n++)
+                        if (facts.Read7BitEncodedInt() == 1) facts.ReadDouble();
+                    continue;
+                }
                 for (int n = 0; n < count; n++) values[n] = Number(facts);
-                if (!take) continue;
                 Array.Clear(values, count, values.Length - count);
                 string name, brand;
                 if (hit != null) (name, brand) = (hit.Name, hit.Brand);

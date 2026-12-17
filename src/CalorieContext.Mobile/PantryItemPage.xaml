@@ -12,6 +12,11 @@
                     <Entry x:Name="ItemName" AutomationId="PantryItemName" Placeholder="e.g. Rolled oats"
                            MaxLength="160" SemanticProperties.Description="Item name" ReturnType="Next" />
                 </VerticalStackLayout>
+                <VerticalStackLayout>
+                    <Label Text="Barcode" FontAttributes="Bold" />
+                    <Entry x:Name="Barcode" AutomationId="PantryBarcode" Placeholder="Optional UPC, EAN or GTIN"
+                           Keyboard="Numeric" MaxLength="32" SemanticProperties.Description="Package barcode" />
+                </VerticalStackLayout>
                 <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16">
                     <Label Text="On hand" FontAttributes="Bold" />
                     <Label Grid.Column="1" Text="Unit" FontAttributes="Bold" />

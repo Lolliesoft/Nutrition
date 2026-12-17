@@ -11,6 +11,7 @@ public partial class EntryPage : ContentPage
     private readonly CatalogFood? food;
     private readonly SavedProduct? product;
     private readonly Action<ScanPortion>? scanPortion;
+    private readonly bool fromScanner;
     private readonly DiaryEntry[]? pendingScans;
     private readonly CustomFood? custom;
     private Recipe? recipe;
@@ -53,13 +54,16 @@ public partial class EntryPage : ContentPage
         DiaryEntry? recent = null, string? meal = null, SavedProduct? product = null, EntryDestination destination = EntryDestination.Diary,
         CustomFood? custom = null, bool customEditor = false, Recipe? recipe = null, FoodCatalog? recipeCatalog = null,
         double? initialCatalogGrams = null, double initialRecipeServings = 1, double initialLabelServings = 1,
-        Action<ScanPortion>? scanPortion = null, ScanMeal? scans = null, ScanPortion? editingScan = null)
+        Action<ScanPortion>? scanPortion = null, ScanMeal? scans = null, ScanPortion? editingScan = null,
+        bool fromScanner = false, ScanDefaults? previousScan = null)
     {
         this.diary = diary;
         this.day = day;
         this.food = food;
         this.product = product;
         this.scanPortion = scanPortion;
+        this.fromScanner = fromScanner;
+        if (product == null || previousScan?.Matches(product) != true || editingScan != null) previousScan = null;
         pendingScans = scans?.Entries(editingScan);
         this.custom = custom;
         this.recipe = recipe;
@@ -78,6 +82,7 @@ public partial class EntryPage : ContentPage
         portionUnit = recordedLibraryPortion && ServingMeasurements.PositiveAmount(source!.Grams) is not null
             ? PortionUnit.Grams : PortionUnit.Servings;
         if (editingScan != null) portionUnit = editingScan.Unit;
+        else if (previousScan != null) portionUnit = previousScan.Unit;
         bool savedGrams = (Planning ? source : recent)?.Grams is double grams && double.IsFinite(grams) && grams > 0;
         savedServing = (Planning || recent?.Nutrition.Details is { CustomFoodId: not null } or { RecipeId: not null }
             || source?.Nutrition.Details.ProductSource?.Source == ProductSource.UsdaBranded)
@@ -153,6 +158,11 @@ public partial class EntryPage : ContentPage
                 Grid.SetColumnSpan(SaveButton, 1);
             }
             SaveButton.Text = "Save custom food";
+            if (scanPortion != null)
+            {
+                Title = "Enter food";
+                SaveButton.Text = "Add to meal";
+            }
         }
         else
         {
@@ -174,15 +184,16 @@ public partial class EntryPage : ContentPage
             ConfigurePortionOptions();
             ConfigurePortionInput();
             generatedPortionAmount = editingScan != null ? editingScan.Amount
+                : previousScan != null ? previousScan.Amount
                 : recipe is not null ? initialRecipeServings
                 : custom != null || product != null ? initialLabelServings
                 : UsesServings ? ServingAmount : source?.Grams ?? initialCatalogGrams ?? 100;
             if (scanPortion != null)
             {
                 Title = "Scanned portion";
-                SaveButton.Text = editingScan == null ? "Add to scan list" : "Update portion";
+                SaveButton.Text = editingScan == null ? "Add to meal" : "Update portion";
                 MealPicker.IsEnabled = false;
-                ProjectionCaption.Text = "With scan list";
+                ProjectionCaption.Text = "With this meal";
             }
             SetAmount(Portion, generatedPortionAmount);
             Portion.TextChanged += (_, _) => UpdateMeasuredPortion();
@@ -819,6 +830,10 @@ public partial class EntryPage : ContentPage
                     scanPortion(new(product, amount, portionUnit));
                     await Navigation.PopAsync();
                 }
+                catch (Exception ex) when (ex is SqliteException or InvalidDataException)
+                {
+                    ShowError("Couldn’t update this meal. Reopen Meal Builder and try again.");
+                }
                 finally { saving = false; }
                 return;
             }
@@ -897,9 +912,17 @@ public partial class EntryPage : ContentPage
         saving = true;
         try
         {
+            if (scanPortion != null && libraryItem != null)
+            {
+                scanPortion(new ScanPortion(new RecipeIngredient(libraryItem.Name, 1, libraryItem.Serving, null, libraryItem.PerServing)));
+                await Navigation.PopAsync();
+                return;
+            }
             if (libraryItem is not null)
                 diary.SaveCustomFood(libraryItem, editing: customEditor && custom is not null,
                     entry: customEditor ? null : entry, destination: destination);
+            else if (fromScanner && product != null)
+                diary.SaveBarcode(entry, destination);
             else
                 diary.Save(entry, destination);
             if (customEditor)
@@ -911,7 +934,8 @@ public partial class EntryPage : ContentPage
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
-            ShowError(customEditor ? "The custom food could not be saved. Try again."
+            ShowError(scanPortion != null ? "Couldn’t update the meal. Reopen it and try again."
+                : customEditor ? "The custom food could not be saved. Try again."
                 : Planning ? "The draft food could not be saved. Try again." : "The entry could not be saved. Try again.");
         }
         finally

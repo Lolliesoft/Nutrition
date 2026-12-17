@@ -26,8 +26,10 @@ public partial class RecipeEditorPage : ContentPage
 
     public bool CanEditIngredients => scaleSource is null;
 
+    private readonly ScanReview? scans;
+
     internal RecipeEditorPage(DiaryStore diary, FoodCatalog catalog, Recipe? original = null, Page? detailsPage = null,
-        bool scaling = false, RecipeImportDraft? imported = null)
+        bool scaling = false, RecipeImportDraft? imported = null, ScanReview? scans = null)
     {
         this.diary = diary;
         this.catalog = catalog;
@@ -35,8 +37,9 @@ public partial class RecipeEditorPage : ContentPage
         scaleSource = scaling ? original ?? throw new ArgumentNullException(nameof(original)) : null;
         this.detailsPage = detailsPage;
         import = imported;
+        this.scans = scans;
         reference = original?.Reference ?? imported?.Source;
-        ingredients = new(this.original?.Ingredients ?? imported?.Edited ??
+        ingredients = new(this.original?.Ingredients ?? scans?.Ingredients ?? imported?.Edited ??
             imported?.Lines.Where(row => !row.Skipped).Select(row => row.Confirmed!).ToArray() ?? []);
         batch = Recipe.Total(ingredients);
         InitializeComponent();
@@ -49,6 +52,11 @@ public partial class RecipeEditorPage : ContentPage
         photo = imported?.Photo;
         DisplayDetails();
         BindableLayout.SetItemsSource(IngredientRows, ingredients);
+        if (scans != null)
+        {
+            Title = "Create recipe";
+            Servings.Text = "1";
+        }
         if (imported is not null)
         {
             Title = "Review recipe";
@@ -352,7 +360,7 @@ public partial class RecipeEditorPage : ContentPage
         var image = original is null || photoChanged ? photo : null;
         bool removePhoto = photoChanged && image is null;
         await WriteAsync(() => diary.SaveRecipe(recipe, editing: original is not null, import: import,
-            photo: image, removePhoto: removePhoto), "The recipe could not be saved. Try again.");
+            photo: image, removePhoto: removePhoto, scans: scans), "The recipe could not be saved. Try again.");
     }
 
     private async void DraftClicked(object? sender, EventArgs e)
@@ -388,6 +396,12 @@ public partial class RecipeEditorPage : ContentPage
             await Task.Run(write);
             if (!ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
                 return;
+            if (scans != null)
+            {
+                await DisplayAlertAsync("Recipe saved", "Find it in Recipes. No foods were logged.", "Done");
+                await Navigation.PopToRootAsync();
+                return;
+            }
             if (detailsPage is not null)
                 Navigation.RemovePage(detailsPage);
             await Navigation.PopAsync();

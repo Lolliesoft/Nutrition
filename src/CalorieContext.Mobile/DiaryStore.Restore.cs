@@ -15,7 +15,7 @@ internal sealed record AndroidBackupSummary(DateTimeOffset CreatedAt, DateOnly? 
     bool HasPersonalGoals = false, int PlanCount = 0, WaterUnit Unit = default, MacroSplit? Split = null,
     TargetAdjustmentMode? Adjustment = null, bool HasTargetUpdate = false,
     int RecipeDrafts = 0, int RecipeMatches = 0, bool RememberMatches = false, int RecipePhotos = 0, int RecipeFavorites = 0,
-    int BiometricReadings = 0)
+    int BiometricReadings = 0, int ScanLists = 0, int BarcodeChoices = 0)
 {
     internal DateOnly? LatestDiaryDay => new[] { LastDay, LastWaterDay, LastJournalDay }.Max();
 }
@@ -94,11 +94,14 @@ internal sealed partial class DiaryStore
         (BiometricsTable, "id, " + BiometricFields),
         (BiometricPins, "position, metric"),
         (WorkoutLinks, "activity_id, workout_key, start_ms, end_ms"),
-        (WorkoutDetailsTable, WorkoutDetailsFields)
+        (WorkoutDetailsTable, WorkoutDetailsFields),
+        ("scan_pending", "destination, token, day, meal, items"),
+        ("scan_defaults", "sequence, barcode, source, product, serving, amount, unit")
     ];
 
     private static IEnumerable<(string Name, string Columns)> BackupSourceTables(long version) =>
         BackupTables.Where(table => (table.Name != WaterTable || version >= WaterSchemaVersion)
+            && (table.Name is not ("scan_pending" or "scan_defaults") || version >= ScanListsSchemaVersion)
             && (table.Name is not (BiometricsTable or BiometricPins) || version >= BiometricsSchemaVersion)
             && (table.Name != WorkoutLinks || version >= WorkoutSchemaVersion)
             && (table.Name != WorkoutDetailsTable || version >= WorkoutDetailsSchemaVersion)
@@ -132,6 +135,8 @@ internal sealed partial class DiaryStore
             "saved_meals" when version < SavedMealTransferSchemaVersion => ("saved_meals", SavedMealSyncStorage.BaseColumns),
             ActivityTable when version < ActivityTransferSchemaVersion => (ActivityTable, HistoricActivityColumns),
             CustomFoodTable when version < CustomFoodTransferSchemaVersion => (CustomFoodTable, CustomFoodValueColumns),
+            PantryTable when version < PantryBarcodeSchemaVersion => (PantryTable, LegacyPantryColumns),
+            PantryCookTable when version < PantryBarcodeSchemaVersion => (PantryCookTable, LegacyPantryColumns + CookFields),
             ShoppingTable when version < ShoppingEditsSchemaVersion => (ShoppingTable, LegacyShoppingColumns),
             FastingTable when version < DatedFastSchemaVersion => (FastingTable, LegacyFastingColumns),
             LabResultsTable when version < WindowsHealthImportSchemaVersion => (LabResultsTable, LegacyLabResultColumns),
@@ -204,6 +209,7 @@ internal sealed partial class DiaryStore
             command.ExecuteNonQuery();
         }
         ValidateBackupRecords(command);
+        var scans = version >= ScanListsSchemaVersion ? ValidateScanBackup(command) : default;
         if (version >= WorkoutSchemaVersion) ValidateWorkoutLinks(command);
         if (version >= WorkoutDetailsSchemaVersion) ValidateWorkoutDetails(command);
         if (version >= MealDraftTransferSchemaVersion)
@@ -250,12 +256,12 @@ internal sealed partial class DiaryStore
         var matches = ReadRecipeMatches(source);
         long shoppingLists = version >= ShoppingListSchemaVersion
             ? ReadBackupShoppingLists(command, version >= ShoppingEditsSchemaVersion) : 0;
-        var pantry = version >= PantrySchemaVersion ? ReadPantry(command) : [];
+        var pantry = version >= PantrySchemaVersion ? ReadPantry(command, version >= PantryBarcodeSchemaVersion) : [];
         var leftovers = version >= LeftoverSchemaVersion
             ? ReadLeftovers(command, includePlans: version >= LeftoverPlanSchemaVersion) : [];
         bool hasMealUndo = version >= MealUndoSchemaVersion && ValidateMealLog(command).Entries.Count > 0;
         var lastCook = version >= PantryCookSchemaVersion
-            ? ReadLastCook(command, version >= LeftoverSchemaVersion, version >= LeftoverPlanSchemaVersion) : null;
+            ? ReadLastCook(command, version >= LeftoverSchemaVersion, version >= LeftoverPlanSchemaVersion, version >= PantryBarcodeSchemaVersion) : null;
         if (lastCook is not null && !lastCook.MatchesStock(pantry))
             throw new InvalidDataException("The last cook does not match the pantry in this backup.");
         int planTemplates = version >= PlanTemplateSchemaVersion ? ReadPlanTemplates(command).Length : 0;
@@ -291,7 +297,8 @@ internal sealed partial class DiaryStore
             shoppingLists, pantry.Count, planTemplates, lastCook is { UndoBlocked: false }, leftovers.Count,
             leftovers.Sum(batch => batch.PlanCount), hasMealUndo, personalGoals != default, history, unit, currentPlan.Split,
             mode ?? (personalGoals.UseEstimates ? TargetAdjustmentMode.Ask : null), notice is not null,
-            recipeDrafts, matches.Foods.Count, matches.Remember, photos, book.Count(r => r.Info.Favorite), biometrics));
+            recipeDrafts, matches.Foods.Count, matches.Remember, photos, book.Count(r => r.Info.Favorite), biometrics,
+            scans.Lists, scans.Choices));
     }
 
     private static (long Notes, long Saved, long Logs, DateOnly? LastDay) ReadBackupJournal(SqliteCommand command, bool hasNoteClears)
@@ -542,6 +549,7 @@ internal sealed partial class DiaryStore
             throw new InvalidDataException("Save a recovery copy of the current diary before restoring.");
         }
 
+        ClearScanUndo(command);
         foreach (var (table, _) in BackupTables.Reverse())
         {
             command.CommandText = $"DELETE FROM main.{table};";
@@ -573,6 +581,9 @@ internal sealed partial class DiaryStore
             command.CommandText = $"INSERT INTO main.{table} ({columns}) SELECT {columns} FROM backup.{table};";
             command.ExecuteNonQuery();
         }
+        // A review opened before restore must not be able to consume a restored list.
+        command.CommandText = "UPDATE main.scan_pending SET token=lower(hex(randomblob(16)));";
+        command.ExecuteNonQuery();
         transaction.Commit();
     }
 }

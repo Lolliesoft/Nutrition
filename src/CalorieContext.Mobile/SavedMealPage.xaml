@@ -5,6 +5,7 @@
              x:Class="CalorieContext.Mobile.SavedMealPage"
              Title="Saved meal">
     <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Edit or reuse" AutomationId="EditSavedMeal" Clicked="EditClicked" />
         <ToolbarItem Text="Remove saved meal" Order="Secondary" Clicked="RemoveClicked" />
     </ContentPage.ToolbarItems>
     <Grid RowDefinitions="*,Auto">

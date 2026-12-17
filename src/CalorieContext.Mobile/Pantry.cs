@@ -1,3 +1,4 @@
+using CalorieContext.Core;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -7,12 +8,13 @@ internal enum PantryLocation { Cupboard, Fridge, Freezer, Other }
 internal enum PantryFilter { All, Low, Dated }
 
 internal sealed record PantryItem(string Id, string Name, double Amount, string Unit, PantryLocation Location,
-    double? LowAt = null, DateOnly? BestBefore = null)
+    double? LowAt = null, DateOnly? BestBefore = null, string? Barcode = null)
 {
     internal bool IsValid => (Guid.TryParseExact(Id, "N", out _) ||
             (Id.Length == 64 && Id.All(char.IsAsciiHexDigitUpper)))
         && !string.IsNullOrWhiteSpace(Name) && !Name.Any(char.IsControl)
         && !string.IsNullOrWhiteSpace(Unit) && !Unit.Any(char.IsControl)
+        && (Barcode == null || GlobalTradeItemNumber.Normalize(Barcode) == Barcode)
         && Enum.IsDefined(Location) && Amount >= 0 && double.IsFinite(Amount)
         && (LowAt is null || LowAt >= 0 && double.IsFinite(LowAt.Value));
 

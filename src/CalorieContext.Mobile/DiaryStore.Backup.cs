@@ -43,6 +43,7 @@ internal sealed partial class DiaryStore
             throw new IOException("The backup could not be prepared as a standalone diary file.");
 
         // Rewrite the copy so that freed pages do not carry deleted records into the archive.
+        ClearScanUndo(command);
         command.CommandText = "VACUUM;";
         command.ExecuteNonQuery();
         command.CommandText = "PRAGMA quick_check(1);";

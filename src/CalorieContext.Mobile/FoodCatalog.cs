@@ -138,8 +138,17 @@ internal sealed class FoodCatalog(Func<string, Task<Stream>> openAsset)
     internal static string[] SearchWords(string query) =>
         query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
-    internal static bool MatchesWords(string name, IEnumerable<string> words) =>
-        words.All(word => name.Contains(word, StringComparison.OrdinalIgnoreCase));
+    internal static bool MatchesWords(string name, IEnumerable<string> words)
+    {
+        // Preserve substring searches and also accept the same accents, spelling
+        // variants and reordered terms as the catalog in personal food lists.
+        if (words.All(word => name.Contains(word, StringComparison.OrdinalIgnoreCase))) return true;
+        var query = CatalogWords(string.Join(" ", words));
+        if (query.Length == 0) return false;
+        var candidates = CatalogWords(name);
+        return query.All(q => candidates.Any(c => c.StartsWith(q, StringComparison.Ordinal)
+            || c == AlternateFoodWord(q)));
+    }
 
     private static async Task<CatalogData> LoadAsync(Func<string, Task<Stream>> open)
     {

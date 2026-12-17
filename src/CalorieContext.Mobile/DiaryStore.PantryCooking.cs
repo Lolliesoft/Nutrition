@@ -5,7 +5,8 @@ namespace CalorieContext.Mobile;
 internal sealed partial class DiaryStore
 {
     private const string PantryCookTable = "pantry_last_cook";
-    private const string PantryCookColumns = PantryColumns + ", remaining, cook_id, recipe_name, servings, day";
+    private const string CookFields = ", remaining, cook_id, recipe_name, servings, day";
+    private const string PantryCookColumns = PantryColumns + CookFields;
 
     private static void CreatePantryCookTable(SqliteCommand command)
     {
@@ -38,9 +39,10 @@ internal sealed partial class DiaryStore
         return (ReadPantry(command), ReadLastCook(command));
     }
 
-    private static PantryCookReceipt? ReadLastCook(SqliteCommand command, bool includeLeftovers = true, bool includePlans = true)
+    private static PantryCookReceipt? ReadLastCook(SqliteCommand command, bool includeLeftovers = true, bool includePlans = true, bool barcodes = true)
     {
-        command.CommandText = $"SELECT {PantryCookColumns} FROM main.{PantryCookTable} ORDER BY name COLLATE NOCASE, best_before, id;";
+        var columns = barcodes ? PantryCookColumns : LegacyPantryColumns + ", NULL" + CookFields;
+        command.CommandText = $"SELECT {columns} FROM main.{PantryCookTable} ORDER BY name COLLATE NOCASE, best_before, id;";
         using var reader = command.ExecuteReader();
         var uses = new List<PantryUse>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -48,13 +50,13 @@ internal sealed partial class DiaryStore
         while (reader.Read())
         {
             var item = ReadPantryItem(reader);
-            if (!ids.Add(item.Id) || reader.GetValue(7) is not (long or double)
-                || reader.GetValue(8) is not string id || !Guid.TryParseExact(id, "N", out _)
-                || reader.GetValue(9) is not string name || string.IsNullOrWhiteSpace(name) || name.Length > Recipe.MaxNameLength
-                || reader.GetValue(10) is not (double or long) || ServingMeasurements.PositiveAmount(reader.GetDouble(10)) is not double servings
-                || reader.GetValue(11) is not string day)
+            if (!ids.Add(item.Id) || reader.GetValue(8) is not (long or double)
+                || reader.GetValue(9) is not string id || !Guid.TryParseExact(id, "N", out _)
+                || reader.GetValue(10) is not string name || string.IsNullOrWhiteSpace(name) || name.Length > Recipe.MaxNameLength
+                || reader.GetValue(11) is not (double or long) || ServingMeasurements.PositiveAmount(reader.GetDouble(11)) is not double servings
+                || reader.GetValue(12) is not string day)
                 throw new InvalidDataException("The pantry contains an unreadable cooking record.");
-            double remaining = reader.GetDouble(7);
+            double remaining = reader.GetDouble(8);
             var date = ReadDayKey(day);
             header ??= (id, name, servings, date);
             if (header.Value != (id, name, servings, date) || item.BestBefore < date

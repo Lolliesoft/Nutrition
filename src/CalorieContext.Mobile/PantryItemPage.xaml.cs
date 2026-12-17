@@ -12,14 +12,15 @@ public partial class PantryItemPage : ContentPage
     private readonly PantryItem initial;
     private bool saving;
 
-    internal PantryItemPage(DiaryStore diary, MealPlanWeek week, PantryItem? original = null, ShoppingItem? source = null)
+    internal PantryItemPage(DiaryStore diary, MealPlanWeek week, PantryItem? original = null, ShoppingItem? source = null,
+        string? barcode = null, string? packageName = null)
     {
         this.diary = diary;
         this.week = week;
         this.original = original;
         this.source = source;
         initial = original ?? (source is null
-            ? new PantryItem(Guid.NewGuid().ToString("N"), "", 1, "each", PantryLocation.Cupboard)
+            ? new PantryItem(Guid.NewGuid().ToString("N"), packageName ?? "", 1, "each", PantryLocation.Cupboard, Barcode: barcode)
             : PantryItem.FromShopping(week, source));
         InitializeComponent();
         if (original is not null)
@@ -31,6 +32,13 @@ public partial class PantryItemPage : ContentPage
         if (source is not null)
         {
             SourceNote.Text = $"Shopping list · {week.DateRange}. This adds a separate batch to your pantry.";
+            SourceNote.IsVisible = true;
+        }
+        Barcode.Text = initial.Barcode;
+        if (barcode != null)
+        {
+            SourceNote.Text = original == null ? "New batch · Confirm the number of packages or enter the total quantity and unit."
+                : "Existing batch · Enter the new total on hand, including the stock already here.";
             SourceNote.IsVisible = true;
         }
         ItemName.MaxLength = Math.Max(ItemName.MaxLength, initial.Name.Length);
@@ -80,11 +88,17 @@ public partial class PantryItemPage : ContentPage
                 : "Enter a positive amount to stock. The optional low stock level must be zero or more.", "OK");
             return;
         }
+        string? barcode = CalorieContext.Core.GlobalTradeItemNumber.Normalize(Barcode.Text);
+        if (!string.IsNullOrWhiteSpace(Barcode.Text) && barcode == null)
+        {
+            await DisplayAlertAsync("Check barcode", "Use the full UPC, EAN or GTIN, or leave the barcode blank.", "OK");
+            return;
+        }
         DateOnly? date = HasDate.IsToggled && BestBefore.Date is DateTime chosen ? DateOnly.FromDateTime(chosen) : null;
         await SaveAsync(initial with
         {
             Name = name, Amount = amount, Unit = unit, Location = (PantryLocation)Place.SelectedIndex,
-            LowAt = low, BestBefore = date
+            LowAt = low, BestBefore = date, Barcode = barcode
         });
     }
 

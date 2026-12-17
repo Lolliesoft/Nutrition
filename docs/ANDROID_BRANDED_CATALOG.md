@@ -32,17 +32,23 @@ Get-FileHash -Algorithm SHA256 publish/branded-work/usda-branded.ccb
 
 Before replacing the shipped resource, verify row counts, units, record dates and the decoded values. Update `BrandedCatalog.Digest`, release labels, counts and test fixtures with the new edition. Rebuild the signed APK, check its byte size and confirm the ZIP entry `assets/usda-branded.ccb` is stored uncompressed. The file already uses Brotli. The normal release build seeks directly into the APK, without copying the catalog to the diary. A compressed or split deployment can use an on-demand, checksum-verified copy in the disposable app cache.
 
-## Packaging the v0.7.120 test APK
+## Packaging the v0.7.127 test APK
 
-The standard dual-architecture Release build can exceed 100,000,000 bytes by a small amount. The distributed v0.7.120 test APK uses an additional compression step before signing. With 7-Zip and Android SDK Build Tools on the path, run the following from the repository root after publishing. Choose a fresh output path.
+The standard dual-architecture Release build can exceed 100,000,000 bytes by a small amount. The distributed v0.7.127 test APK uses an additional compression step before signing. With 7-Zip and Android SDK Build Tools on the path, run the following from the repository root after publishing. Choose a fresh output path.
 
 ```powershell
-python tools/compact_android_apk.py src/CalorieContext.Mobile/bin/Release/net10.0-android/com.lolliesoft.caloriecontext.apk publish/compact-unsigned.apk
+python tools/compact_android_apk.py src/CalorieContext.Mobile/bin/Release/net10.0-android/com.lolliesoft.caloriecontext.apk publish/compact-unsigned.apk --native
 ```
 
 Use the unsigned APK as input. The script recompresses the existing compressed DEX files using Deflate, runs `zipalign -P 16 4`, and checks every entry's name, storage method and uncompressed bytes. Use `--seven-zip` and `--zipalign` for explicit executable paths. Sign the aligned output with the existing Android test key using `apksigner`. Verify the signature and certificate against the previous test release, run `zipalign -c -P 16 4`, and check the signed file size and catalog checksum before distribution. The test APK includes both arm64-v8a and x86_64.
 
-Check for `META-INF/NOTICE.txt` and `assets/third-party-notices.txt` before packaging. An incremental Android publish during this iteration omitted Java library metadata, including the first notice. The delivered APK restores those entries from the complete v0.7.120 build with byte-identical DEX files. All restored entries also matched v0.7.114. For new releases, use a clean build if these files are missing.
+The optional `--native` flag also recompresses already-deflated native libraries of at least 512 KiB compressed size. It leaves stored files, including the offline catalog, untouched.
+
+Check for `META-INF/NOTICE.txt` and `assets/third-party-notices.txt` before packaging. Incremental builds during v0.7.120 and v0.7.122 omitted Java library metadata, including the first notice. Use a clean build if these files are missing.
+
+The final v0.7.122 publish produced all 1,601 unsigned entries directly, including both notices. All three DEX files matched v0.7.121 byte for byte.
+
+The v0.7.127 incremental output had 1,222 unsigned entries. For this test package the three DEX files matched v0.7.122 byte for byte. The 379 missing dependency files were identical in v0.7.121 and v0.7.122. Restoring those verified files to a separate unsigned copy preserved all the current build's original entries. The copy went through the same compression, alignment and signing process. Use a clean publish to reproduce from source without previous APKs.
 
 ## CCB2 layout
 

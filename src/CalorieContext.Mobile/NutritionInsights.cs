@@ -5,7 +5,7 @@ internal sealed record IntakePattern(string Name, bool Above, int Count, int Com
 {
     public string Title => $"{Name} · {(Above ? "above" : "below")} on {Count} of {Compared} days";
     public bool HasExample => Example != null;
-    public string OpenDate => $"Review {Dates[^1]:ddd, MMM d}  ›";
+    public string OpenDate => $"Review {Dates.Length} matching days  ›";
 }
 
 internal sealed record NutritionInsights(DateOnly Start, DateOnly End, int Logged, int Eligible, IntakePattern[] Patterns)

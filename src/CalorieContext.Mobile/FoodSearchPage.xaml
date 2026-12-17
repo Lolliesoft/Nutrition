@@ -73,6 +73,11 @@
                 <Button Grid.Column="1" Text="API key" AutomationId="OpenUsdaApiKey" Clicked="UsdaSettingsClicked"
                         SemanticProperties.Description="USDA API key settings" Style="{StaticResource SecondaryButton}" />
             </Grid>
+            <Grid x:Name="RecentOrder" ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="False">
+                <Button x:Name="ByDate" Text="Latest" Style="{StaticResource FoodScope}" Clicked="RecentOrderClicked" />
+                <Button x:Name="ForYou" Text="For you" AutomationId="FoodSuggestions" Grid.Column="1"
+                        Style="{StaticResource FoodScope}" Clicked="RecentOrderClicked" />
+            </Grid>
             <Label x:Name="SearchStatus" Text="Loading foods…" AutomationId="FoodSearchStatus" Style="{StaticResource Caption}" />
         </VerticalStackLayout>
         <CollectionView Grid.Row="3" x:Name="Results" SelectionMode="None" ItemsUpdatingScrollMode="KeepScrollOffset">
@@ -96,6 +101,10 @@
                                        FontSize="12" TextColor="{DynamicResource Accent}" LineBreakMode="WordWrap" />
                             </Grid>
                             <Grid Grid.Column="1" VerticalOptions="Center">
+                                <Button AutomationId="ToggleBuilderFood" Text="{Binding BuilderMark}"
+                                        IsVisible="{Binding BuilderChoice}" CommandParameter="{Binding .}" Clicked="ToggleBuilderClicked"
+                                        SemanticProperties.Description="{Binding BuilderDescription}" Style="{StaticResource FoodScope}"
+                                        WidthRequest="48" MinimumHeightRequest="48" MinimumWidthRequest="0" Padding="0" FontSize="23" />
                                 <Button AutomationId="ToggleResultFavorite" Text="{Binding FavoriteStar}"
                                         IsVisible="{Binding CanFavorite}" CommandParameter="{Binding .}" Clicked="FavoriteClicked"
                                         SemanticProperties.Description="{Binding FavoriteDescription}" Style="{StaticResource SecondaryButton}"
@@ -111,10 +120,16 @@
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
-        <Grid x:Name="FoodActions" Grid.Row="4" ColumnDefinitions="*,1.2*" ColumnSpacing="8">
+        <VerticalStackLayout x:Name="BuilderTray" IsVisible="False" Grid.Row="4" Spacing="3">
+            <Label x:Name="BuilderMacros" FontSize="13" HorizontalTextAlignment="Center" />
+            <Label x:Name="BuilderExtras" FontSize="13" HorizontalTextAlignment="Center" />
+            <Button x:Name="BuilderReview" AutomationId="BuilderReview" Clicked="ReviewClicked" Text="Back to meal" />
+        </VerticalStackLayout>
+        <Grid x:Name="FoodActions" Grid.Row="4" ColumnDefinitions="*,1.2*" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+            <Button Text="Meal Builder" AutomationId="BuildMeal" Grid.Row="1" Grid.ColumnSpan="2" Clicked="BuildMealClicked" />
             <Button Text="Saved meals" AutomationId="SearchSavedMeals" Clicked="SavedMealsClicked"
                     Style="{StaticResource SecondaryButton}" FontSize="14" Padding="6,0" />
-            <Button x:Name="ManualButton" Grid.Column="1" Text="Enter food manually" AutomationId="ManualFood" Clicked="ManualFoodClicked"
+            <Button x:Name="ManualButton" Grid.Column="1" Text="Enter food manually" Style="{StaticResource SecondaryButton}" AutomationId="ManualFood" Clicked="ManualFoodClicked"
                     FontSize="14" Padding="6,0" />
             <Button x:Name="CreateCustomButton" Grid.Column="1" Text="Create custom food" AutomationId="CreateCustomFood"
                     Clicked="CreateCustomClicked" FontSize="14" Padding="6,0" IsVisible="False" />

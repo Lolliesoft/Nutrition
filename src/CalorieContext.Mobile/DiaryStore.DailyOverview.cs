@@ -50,6 +50,7 @@ internal sealed partial class DiaryStore
             TargetUpdate = ReadNotice(db, transaction),
             FirstName = ReadPersonalGoals(db, transaction).FirstName,
             Dashboard = display,
+            ScanReminders = ReadScanReminders(command),
             YesterdayMeals = yesterday,
             ConsumedReview = consumed,
             ProjectedReview = projected,
