@@ -31,6 +31,7 @@ public partial class DiaryPage : ContentPage
         this.catalog = catalog;
         this.mainNavigation = mainNavigation;
         activity = new(this, mainNavigation.Connection, ClearActivity, LoadActivityAsync);
+        _ = new ConnectedPanel(this, mainNavigation.Connection, ClearWorkouts, DiscoverWorkoutsAsync);
         sharedDiaryCheck = new(token => AndroidSharedDiaryFolder.CheckForUpdates(diary, token), ShowSharedDiaryNotice);
         Progress.ProfileRequested += ProfileClicked;
         Progress.WaterRequested += WaterClicked;
@@ -97,6 +98,37 @@ public partial class DiaryPage : ContentPage
         finally { opening = false; }
     }
 
+    private int newWorkouts;
+    private void ClearWorkouts()
+    {
+        newWorkouts = 0;
+        WorkoutBadge.IsVisible = false;
+        SemanticProperties.SetDescription(WorkoutsShortcut, "Workouts");
+    }
+
+    private async Task DiscoverWorkoutsAsync(CancellationToken token)
+    {
+        var connection = mainNavigation.Connection;
+        if (!connection.DiscoverWorkouts || !connection.Provider.CanReadWorkouts) return;
+        var today = DailyNavigation.Today;
+        var source = connection.SourceId;
+        var zone = TimeZoneInfo.Local;
+        var window = WorkoutReview.Window(today, 7, today, zone);
+        try
+        {
+            var batch = await connection.Provider.ReadWorkoutsAsync(window, token);
+            var sessions = batch.Completed(window, DateTimeOffset.Now, source);
+            var count = await Task.Run(() => WorkoutReview.DistinctNew(WorkoutReview.Review(sessions, diary, zone)).Count(), token);
+            if (token.IsCancellationRequested || !connection.Provider.CanReadWorkouts || source != connection.SourceId ||
+                !connection.AutoRefresh || !connection.DiscoverWorkouts || count == 0) return;
+            newWorkouts = count;
+            WorkoutCount.Text = (count > 99 ? "99" : count.ToString()) + (count > 99 || batch.Incomplete ? "+" : "");
+            WorkoutBadge.IsVisible = true;
+            SemanticProperties.SetDescription(WorkoutsShortcut, $"Workouts, {count} new in the last seven days");
+        }
+        catch (TimeoutException) { ClearWorkouts(); }
+    }
+
     private void ClearActivity()
     {
         ConnectedActivity.IsVisible = false;
@@ -141,6 +173,9 @@ public partial class DiaryPage : ContentPage
             details.Add($"{row.Info.Name} {label.Text}");
         }
     }
+
+    private async void DashboardWorkoutsClicked(object? sender, EventArgs e) =>
+        await OpenDiaryPageAsync(() => new WorkoutHistoryPage(diary, mainNavigation.Connection, day, newWorkouts));
 
     private async void ActivityDetailsClicked(object? sender, EventArgs e) =>
         await OpenDiaryPageAsync(() => new HealthConnectPage(diary, day, mainNavigation.Connection));

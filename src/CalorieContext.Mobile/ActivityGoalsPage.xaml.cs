@@ -15,6 +15,9 @@ public partial class ActivityGoalsPage : ContentPage
         Energy.Text = goals.ActiveKcal?.ToString();
         Hours.Text = (goals.SleepMinutes / 60)?.ToString();
         Minutes.Text = (goals.SleepMinutes % 60)?.ToString();
+        WeeklyMinutes.Text = goals.Weekly?.Minutes?.ToString();
+        WeeklySessions.Text = goals.Weekly?.Sessions?.ToString();
+        WeeklyRunning.Text = goals.Weekly?.RunningKm?.ToString();
         Included.Text = goals.Allowance?.IncludedKcal.ToString();
         Cap.Text = goals.Allowance?.MaxExtraKcal.ToString();
         Adjust.IsToggled = Rule.IsVisible = goals.Allowance != null;
@@ -26,7 +29,8 @@ public partial class ActivityGoalsPage : ContentPage
     {
         if (!Save.IsEnabled) return;
         if (!ActivityGoals.TryRead(Steps.Text, Distance.Text, Energy.Text, Hours.Text, Minutes.Text,
-            Adjust.IsToggled, Included.Text, Cap.Text, out var goals, out var message))
+            Adjust.IsToggled, Included.Text, Cap.Text, out var goals, out var message) ||
+            !WeeklyWorkoutGoals.TryRead(WeeklyMinutes.Text, WeeklySessions.Text, WeeklyRunning.Text, out var weekly, out message))
         {
             Error.Text = message;
             Error.IsVisible = true;
@@ -36,7 +40,7 @@ public partial class ActivityGoalsPage : ContentPage
         Save.IsEnabled = false;
         try
         {
-            await Task.Run(() => diary.SaveActivityGoals(goals));
+            await Task.Run(() => diary.SaveActivityGoals(goals with { Weekly = weekly }));
             if (Navigation.NavigationStack.LastOrDefault() == this) await Navigation.PopAsync();
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)

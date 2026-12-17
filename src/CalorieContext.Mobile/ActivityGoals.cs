@@ -4,11 +4,11 @@ namespace CalorieContext.Mobile;
 
 // Goal inputs use the units displayed in Profile. Convert once for comparisons against provider values.
 internal sealed record ActivityGoals(int? Steps = null, double? Kilometres = null, int? ActiveKcal = null,
-    int? SleepMinutes = null, ActivityAllowance? Allowance = null)
+    int? SleepMinutes = null, ActivityAllowance? Allowance = null, WeeklyWorkoutGoals? Weekly = null)
 {
     internal bool IsValid => Steps is null or (> 0 and <= 1_000_000) &&
         Kilometres is null or (>= 0.01 and <= 1000) && ActiveKcal is null or (> 0 and <= 100_000) &&
-        SleepMinutes is null or (> 0 and <= 1440) && Allowance is not { IsValid: false };
+        SleepMinutes is null or (> 0 and <= 1440) && Allowance is not { IsValid: false } && Weekly is not { IsValid: false };
 
     internal double? Goal(HealthMeasure metric) => metric switch
     {
@@ -24,7 +24,7 @@ internal sealed record ActivityGoals(int? Steps = null, double? Kilometres = nul
         HealthMeasure.Sleep => HealthValue.Duration(TimeSpan.FromMilliseconds(value)),
         HealthMeasure.Distance => $"{value / 1000:0.##} km",
         HealthMeasure.ActiveEnergy => $"{value / 1000:N0} kcal",
-        HealthMeasure.HeartRate => $"{value:N0} bpm",
+        HealthMeasure.HeartRate or HealthMeasure.RestingHeartRate => $"{value:N0} bpm",
         _ => $"{value:N0}"
     };
 

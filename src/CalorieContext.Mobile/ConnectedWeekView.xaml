@@ -19,6 +19,7 @@
             </Grid>
             <Label x:Name="Selection" FontAttributes="Bold" TextColor="{DynamicResource WaterAccent}" FontSize="14" AutomationId="ConnectedDayValue" />
             <Label x:Name="Note" Style="{StaticResource Caption}" FontSize="13" />
+            <Button x:Name="SleepReport" Text="Sleep insights" IsVisible="False" Clicked="SleepClicked" Style="{StaticResource SecondaryButton}" />
             <Button x:Name="CompareButton" Text="Compare with nutrition" AutomationId="CompareWithNutrition"
                     BackgroundColor="{DynamicResource AccentSurface}" TextColor="{DynamicResource Accent}"
                     LineBreakMode="WordWrap" Clicked="CompareClicked" />

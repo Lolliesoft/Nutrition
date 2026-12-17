@@ -47,7 +47,8 @@ internal sealed partial class DiaryStore(string databasePath)
     private const long MealUndoSchemaVersion = 35;
     private const long BiometricsSchemaVersion = 36;
     private const long WorkoutSchemaVersion = 37;
-    private const long SchemaVersion = WorkoutSchemaVersion;
+    private const long WorkoutDetailsSchemaVersion = 38;
+    private const long SchemaVersion = WorkoutDetailsSchemaVersion;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
@@ -1048,6 +1049,8 @@ internal sealed partial class DiaryStore(string databasePath)
             CreateBiometrics(command);
         if (version < WorkoutSchemaVersion)
             CreateWorkoutLinks(command);
+        if (version < WorkoutDetailsSchemaVersion)
+            CreateWorkoutDetails(command);
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();

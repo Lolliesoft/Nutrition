@@ -121,6 +121,8 @@ public partial class App : Application
         Resources["WaterSurface"] = Mix(page, Color.FromArgb("#398994"), isDark ? 0.23f : 0.10f);
         Resources["WaterAccent"] = Color.FromArgb(isDark ? "#A8DDE3" : "#285F68");
         Resources["HealthInfo"] = Color.FromArgb(isDark ? "#9ACFFF" : "#125CA6");
+        Resources["InactiveTab"] = Color.FromArgb(isDark ? "#36373D" : "#EDEDF0");
+        Resources["InactiveTabText"] = Color.FromArgb(isDark ? "#B4B5BC" : "#666770");
         Resources["HealthAlert"] = Color.FromArgb(isDark ? "#FFABB9" : "#AD263A");
         Resources["CardStroke"] = new SolidColorBrush(Mix(card, accent, isDark ? 0.27f : 0.18f));
         Resources["Divider"] = Mix(card, accent, isDark ? 0.22f : 0.11f);

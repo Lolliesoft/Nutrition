@@ -2,7 +2,7 @@ using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
-// One per navigation window. Only the two preferences persist, never the readings.
+// One per navigation window. Only preferences persist, never the readings.
 // This runs on the UI context. Native requests are asynchronous.
 internal sealed class ConnectedHealth
 {
@@ -33,6 +33,12 @@ internal sealed class ConnectedHealth
     {
         get => Preferences.Default.Get(AutoKey, true);
         set { Preferences.Default.Set(AutoKey, value); Forget(); }
+    }
+
+    internal bool DiscoverWorkouts
+    {
+        get => Preferences.Default.Get("discover_connected_workouts", true);
+        set => Preferences.Default.Set("discover_connected_workouts", value);
     }
 
     internal DateTime? LastRefresh { get; private set; }

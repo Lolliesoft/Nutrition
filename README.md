@@ -6,6 +6,49 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.108–v0.7.111
+
+The v0.7.111 APK (version code 112) includes all four updates. Existing diaries, imported workout links, and daily goals carry forward.
+
+### v0.7.108 · Find and save workouts
+
+- **Dashboard → Workouts** shows a badge for newly shared, completed workouts in the last seven days. It uses your source selection and requires exercise read access and automatic refresh. Turn off **Find new workouts on Dashboard** in **Review workouts** to keep checking manually. This switch and Health Connect access stay on the phone.
+- **Review workouts** opens on the selected day. Choose **7 days**, **14 days** or **28 days** to start with a range ending today. The arrows move through the last 28 days. Sessions belong to the local date they began. A partial list is marked.
+- Check individual rows or use **Select new**. Review the names, times, dates and sources on the list, then tap **Save selected** and confirm. The app rechecks the sessions before saving the batch. If one is no longer available, overlaps an import or now matches a manual entry, the batch is rolled back. Select new and the badge count only one of substantially overlapping recordings. Choose a specific source or select one recording yourself if you prefer another version.
+- Existing imports, entries needing a manual match and older sessions offering **Add details** stay out of bulk selection. Review these individually. Imported activity never adds a second calorie allowance.
+- **Profile → Activity & sleep goals** or **Workouts → Weekly goals** lets you set minutes, workouts and running kilometres independently. **Week** uses the seven days ending on the displayed date. All logged activities count for minutes and sessions. Only running sessions with known distances contribute kilometres. Weekly goals and saved workouts are included in Android backup and restore.
+
+### v0.7.109 · Workout insights
+
+Open **Workouts → Insights** and select 7, 28 or 90 days, an activity and a measure. Tap or drag the chart, or use its arrows to inspect a date. The seven-day comparison always uses the seven days ending on the displayed end date and the seven days before that. It omits percentage changes for missing distances or a zero baseline. Personal bests use all saved history for the chosen activity through that date. These views work offline.
+
+### v0.7.110 · Optional vital signs
+
+In **Health → Health Connect**, tap **Choose vital signs** to request read access to resting heart rate, blood pressure and blood glucose separately from the original measurements. Each type can be allowed independently. The latest reading for each type includes its source and time. Blood pressure uses a paired reading in mmHg and glucose uses mmol/L. Resting heart rate is distinct from average heart rate and can also be charted in Progress.
+
+Only readings shared by a compatible app appear. Neither the manual biometric log nor Android backups receive copies of these readings. You can change access through **Manage**.
+
+### v0.7.111 · Sleep insights
+
+Open **Sleep insights** from **Health Connect** or the connected chart under **Progress**. Select a 7-, 14- or 28-day window. The window ends on the selected date and is limited to the last 28 wake dates. Each date uses the longest completed sleep session ending on that local date, less recorded awake stages. Session length is used when awake stages are unavailable. Extra naps, duplicate sessions and absent nights are never added to the average. The Dashboard continues to show the calendar-day total from Health Connect.
+
+Switch between duration, bedtime and wake time. Consistency uses the average clock-time change across consecutive recorded nights, taking the shorter interval across midnight. **Food before sleep** pairs a complete logged nutrition value with the session ending the following day. Each bar column has its own scale. Comparisons describe logged patterns and cannot establish cause and effect.
+
+## Android v0.7.107
+
+### Dashboard totals
+
+Tap **ⓘ** beside **Consumed** and **Projected** to see the difference. Consumed uses foods logged for the selected date. Projected adds that date’s remaining planned foods. The button is gray and disabled when there is no remaining plan, including after logging, moving or skipping the final planned item. The Dashboard then returns to Consumed. Adding a planned food enables Projected even if its calories are unknown.
+
+### Workout history
+
+Open **Dashboard → Workouts** beside Recipes and Meal plan. Choose **Week** for the seven days ending on the selected date, or **Month** for the calendar month. Browse with the arrows. The bars show each activity type’s share of logged minutes. Saved check-ins remain available offline. Tap a session for its source, time, details and a link to the day’s check-ins.
+
+- **Review workouts** checks completed sessions in Health Connect. Review and confirm individual sessions before saving. CalorieContext uses existing read permissions for the same source and exact workout interval. Distance, active calories and average heart rate depend on the app sharing those readings. Pace uses elapsed time per kilometre, including pauses. A dash means no usable value was available.
+- **Review possible match** appears for a diary entry of the same type on the same date within 10% of the duration or two minutes, whichever is greater. Linking preserves your original name and minutes. Choose a separate activity only if both sessions happened. The existing duplicate and overlap checks still apply.
+- **Add details** can fill in an older imported session when Health Connect still has that exact record and interval. Older entries without source details are labeled Health Connect. Unlinked diary entries are labeled Manual / diary.
+- Confirmed readings stay with the workout in the Android diary and backup. The existing Windows activity transfer format stays unchanged. Deleting a check-in removes the linked details. Workout readings never add a second calorie allowance.
+
 ## Android v0.7.103–v0.7.106
 
 These changes ship together in v0.7.106 (version code 107). An existing v0.7.102 installation can be updated in place using an APK signed with the same key.

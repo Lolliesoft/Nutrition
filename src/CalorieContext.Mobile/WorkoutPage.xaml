@@ -3,15 +3,28 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.WorkoutPage" Title="Review workouts" SafeAreaEdges="All">
+    <Grid RowDefinitions="*,Auto">
     <ScrollView>
         <VerticalStackLayout Padding="16,12,16,24" Spacing="12">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <Label Text="Health Connect" FontAttributes="Bold" FontSize="20" VerticalOptions="Center" />
                 <Button Grid.Column="1" Text="Manage" Style="{StaticResource SecondaryButton}" Clicked="ManageClicked" />
             </Grid>
-            <Label Text="Save a completed workout as an activity check-in. Only its type and elapsed minutes appear in your diary. Calories stay separate." Style="{StaticResource Caption}" />
+            <Label Text="Review completed sessions before saving. Distance, active calories and average heart rate use readings shared by the same app during the workout." Style="{StaticResource Caption}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <Label Text="Find new workouts on Dashboard" VerticalOptions="Center" FontAttributes="Bold" />
+                <Switch Grid.Column="1" x:Name="Discover" OnColor="{DynamicResource WaterAccent}" Toggled="DiscoveryChanged"
+                        SemanticProperties.Description="Check for new workouts when Dashboard opens" />
+            </Grid>
+            <Label Text="Checks the last seven days with exercise access and automatic refresh on." Style="{StaticResource Caption}" />
             <Button x:Name="Allow" Text="Allow exercise access" Clicked="RequestClicked" AutomationId="ReadExercisePermission" />
             <VerticalStackLayout x:Name="Controls" Spacing="10" IsVisible="False">
+                <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="5">
+                    <Button x:Name="Range1" Grid.Column="0" Text="Day" Clicked="RangeClicked" Padding="1,0" MinimumWidthRequest="0" FontSize="14" />
+                    <Button x:Name="Range7" Grid.Column="1" Text="7 days" Clicked="RangeClicked" Padding="1,0" MinimumWidthRequest="0" FontSize="14" />
+                    <Button x:Name="Range14" Grid.Column="2" Text="14 days" Clicked="RangeClicked" Padding="1,0" MinimumWidthRequest="0" FontSize="14" />
+                    <Button x:Name="Range28" Grid.Column="3" Text="28 days" Clicked="RangeClicked" Padding="1,0" MinimumWidthRequest="0" FontSize="14" />
+                </Grid>
                 <Grid ColumnDefinitions="Auto,*,Auto">
                     <Button x:Name="Earlier" Text="‹" Style="{StaticResource DateStep}" Clicked="DayClicked" SemanticProperties.Description="Previous day" />
                     <Label Grid.Column="1" x:Name="DayLabel" FontAttributes="Bold" HorizontalTextAlignment="Center" VerticalOptions="Center" FontSize="17" />
@@ -33,14 +46,25 @@
                                     <Label Grid.Column="1" Text="{Binding Duration}" FontAttributes="Bold" FontSize="18" />
                                 </Grid>
                                 <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
-                                <Label Text="Already imported or overlapping" IsVisible="{Binding Saved}" FontAttributes="Bold" TextColor="{DynamicResource WaterAccent}" />
-                                <Button Text="Add to check-ins" IsVisible="{Binding CanAdd}" Clicked="AddClicked" />
+                                <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding BulkEligible}">
+                                    <CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" Color="{DynamicResource Accent}" SemanticProperties.Description="{Binding SelectLabel}" />
+                                    <Label Grid.Column="1" Text="Include in selection" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                                </Grid>
+                                <Label Text="{Binding Note}" IsVisible="{Binding HasNote}" FontAttributes="Bold" TextColor="{DynamicResource WaterAccent}" />
+                                <Button Text="{Binding Action}" IsVisible="{Binding CanAdd}" Clicked="AddClicked" />
                             </VerticalStackLayout>
                         </Border>
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
-            <Label Text="Sessions appear on their start date. Check for manual entries before adding. Matching imports and sessions with at least 80% overlap are skipped. Edit or remove saved activities in Check-ins." Style="{StaticResource Caption}" />
+            <Label Text="Sessions appear on their start date. Link a similar check-in to keep your entry. Matching imports and sessions with at least 80% overlap are skipped. Edit or remove saved activities in Check-ins." Style="{StaticResource Caption}" />
         </VerticalStackLayout>
     </ScrollView>
+    <Border Grid.Row="1" x:Name="SelectionBar" IsVisible="False" StrokeThickness="0" BackgroundColor="{DynamicResource CardSurface}" Padding="12,8">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+            <Button x:Name="SelectNew" Style="{StaticResource SecondaryButton}" Clicked="SelectNewClicked" Text="Select new" Padding="8,0" FontSize="14" />
+            <Button x:Name="SaveSelected" Grid.Column="1" Text="Save selected" FontSize="15" IsEnabled="False" Clicked="SaveSelectedClicked" />
+        </Grid>
+    </Border>
+    </Grid>
 </ContentPage>

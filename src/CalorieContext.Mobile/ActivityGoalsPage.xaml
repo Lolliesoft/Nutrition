@@ -36,6 +36,20 @@
                         </Grid>
                     </VerticalStackLayout>
                 </Border>
+                <Border BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16" Padding="14">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Weekly workout goals" FontSize="18" FontAttributes="Bold" />
+                        <Label Text="Use saved activities over seven days. Leave any goal blank to turn it off." Style="{StaticResource Caption}" />
+                        <Grid ColumnDefinitions="1.6*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto,Auto">
+                            <Label Text="Exercise (min)" VerticalOptions="Center" />
+                            <Entry Grid.Column="1" x:Name="WeeklyMinutes" Keyboard="Numeric" ReturnType="Next" Placeholder="Optional" SemanticProperties.Description="Weekly exercise minutes" />
+                            <Label Grid.Row="1" Text="Workouts" VerticalOptions="Center" />
+                            <Entry Grid.Row="1" Grid.Column="1" x:Name="WeeklySessions" Keyboard="Numeric" ReturnType="Next" Placeholder="Optional" SemanticProperties.Description="Weekly workout count" />
+                            <Label Grid.Row="2" Text="Running (km)" VerticalOptions="Center" />
+                            <Entry Grid.Row="2" Grid.Column="1" x:Name="WeeklyRunning" Keyboard="Numeric" Placeholder="Optional" SemanticProperties.Description="Weekly running kilometres" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
                 <Border BackgroundColor="{DynamicResource WaterSurface}" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="14,8,14,14">
                     <VerticalStackLayout Spacing="7">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">

@@ -20,11 +20,18 @@
             Stroke="{DynamicResource CardStroke}"
             BackgroundColor="{DynamicResource CardSurface}">
         <VerticalStackLayout Spacing="7">
-            <Grid x:Name="DayModes" ColumnDefinitions="*,*" ColumnSpacing="5" IsVisible="False">
+            <Grid x:Name="DayModes" ColumnDefinitions="*,*,44" ColumnSpacing="5" IsVisible="False">
                 <Button x:Name="ConsumedButton" Text="Consumed" AutomationId="DashboardConsumed" FontSize="13" MinimumWidthRequest="0"
                         MinimumHeightRequest="44" Padding="2,0" Clicked="ConsumedClicked" />
                 <Button Grid.Column="1" x:Name="ProjectedButton" Text="Projected" AutomationId="DashboardProjected" FontSize="13"
-                        MinimumWidthRequest="0" MinimumHeightRequest="44" Padding="2,0" Clicked="ProjectedClicked" />
+                        MinimumWidthRequest="0" MinimumHeightRequest="44" Padding="2,0" Clicked="ProjectedClicked" IsEnabled="False" />
+                <Grid Grid.Column="2" WidthRequest="44" HeightRequest="44">
+                    <Button Style="{StaticResource SecondaryButton}" Clicked="ExplainModesClicked" Padding="0"
+                            MinimumWidthRequest="0" MinimumHeightRequest="44" AutomationId="DashboardModesInfo"
+                            SemanticProperties.Description="About Consumed and Projected" />
+                    <local:GlyphView Symbol="Information" Tint="{DynamicResource HealthInfo}" InputTransparent="True"
+                                     WidthRequest="21" HeightRequest="21" HorizontalOptions="Center" VerticalOptions="Center" />
+                </Grid>
             </Grid>
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                 <VerticalStackLayout VerticalOptions="Center" Spacing="3">

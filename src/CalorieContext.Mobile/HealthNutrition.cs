@@ -28,7 +28,7 @@ internal sealed record HealthFoodComparison(string Summary, string Groups, Healt
             if (nutrition is { EntryCount: > 0, IsComplete: true, Subtotal: double amount })
                 pairs.Add((date.Date, health, amount));
         }
-        if (pairs.Count == 0) return new("No matching days this week.", "", []);
+        if (pairs.Count == 0) return new("No matching days in this period.", "", []);
         string Health(double n) => ActivityGoals.Format(series.Metric, n);
         string Food(double n) => food == ComparisonFood.Calories ? $"{n:N0} kcal" : $"{n:0.#} g";
         string summary = pairs.Count == 1 ? "1 matching day" : $"{pairs.Count} matching days";

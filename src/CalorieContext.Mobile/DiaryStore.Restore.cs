@@ -93,13 +93,15 @@ internal sealed partial class DiaryStore
         (HealthDocumentsTable, HealthDocumentColumns),
         (BiometricsTable, "id, " + BiometricFields),
         (BiometricPins, "position, metric"),
-        (WorkoutLinks, "activity_id, workout_key, start_ms, end_ms")
+        (WorkoutLinks, "activity_id, workout_key, start_ms, end_ms"),
+        (WorkoutDetailsTable, WorkoutDetailsFields)
     ];
 
     private static IEnumerable<(string Name, string Columns)> BackupSourceTables(long version) =>
         BackupTables.Where(table => (table.Name != WaterTable || version >= WaterSchemaVersion)
             && (table.Name is not (BiometricsTable or BiometricPins) || version >= BiometricsSchemaVersion)
             && (table.Name != WorkoutLinks || version >= WorkoutSchemaVersion)
+            && (table.Name != WorkoutDetailsTable || version >= WorkoutDetailsSchemaVersion)
             && (table.Name != ShoppingTable || version >= ShoppingListSchemaVersion)
             && (table.Name != PantryTable || version >= PantrySchemaVersion)
             && (table.Name != PantryCookTable || version >= PantryCookSchemaVersion)
@@ -203,6 +205,7 @@ internal sealed partial class DiaryStore
         }
         ValidateBackupRecords(command);
         if (version >= WorkoutSchemaVersion) ValidateWorkoutLinks(command);
+        if (version >= WorkoutDetailsSchemaVersion) ValidateWorkoutDetails(command);
         if (version >= MealDraftTransferSchemaVersion)
             MealDraftSyncStorage.ValidateBackup(command);
         if (version >= SavedMealTransferSchemaVersion)

@@ -40,12 +40,35 @@ public partial class DiaryProgressView : ContentView
     }
 
     private void ConsumedClicked(object? sender, EventArgs e) { showProjection = false; RefreshMode(); }
-    private void ProjectedClicked(object? sender, EventArgs e) { showProjection = true; RefreshMode(); }
+    private void ProjectedClicked(object? sender, EventArgs e)
+    {
+        if (overview?.CanProject != true) return;
+        showProjection = true;
+        RefreshMode();
+    }
+
+    private async void ExplainModesClicked(object? sender, EventArgs e)
+    {
+        if (Window?.Page is not { } page) return;
+        const string body = "Consumed shows the calories, macros and nutrients in foods you’ve logged for the selected day.\n\n" +
+            "Projected adds the remaining foods in that day’s meal plan. It lets you preview your totals without logging anything.";
+        await page.DisplayAlertAsync("Consumed and Projected", body + (overview?.CanProject == true
+            ? "\n\nWhen you log a planned meal, it moves to Consumed and counts only once."
+            : "\n\nProjected is gray because there are no meals left to log from your plan. Add a meal in Meal plan to enable it."), "Got it");
+    }
 
     private void RefreshMode()
     {
+        ProjectedButton.IsEnabled = overview?.CanProject == true;
+        showProjection &= ProjectedButton.IsEnabled;
         SetSelected(ConsumedButton, !showProjection);
         SetSelected(ProjectedButton, showProjection);
+        if (!ProjectedButton.IsEnabled)
+        {
+            ProjectedButton.SetDynamicResource(BackgroundColorProperty, "InactiveTab");
+            ProjectedButton.SetDynamicResource(Button.TextColorProperty, "InactiveTabText");
+            SemanticProperties.SetDescription(ProjectedButton, "Projected, no remaining planned foods");
+        }
         var selected = showProjection ? overview?.Projection ?? overview?.Food : overview?.Food;
         var original = selected?.Calories.Target;
         if (selected != null) selected = ActivityAllowance.Apply(selected, extraKcal);
@@ -58,10 +81,10 @@ public partial class DiaryProgressView : ContentView
         CaloriesRemaining.FontSize = 17;
         CaloriesTotal.FontSize = CaloriesTotal.Text.Length > 10 ? 21 : 27;
         var planned = overview?.PlannedEnergy;
-        PlanNote.IsVisible = planned is not null || showProjection;
+        PlanNote.IsVisible = planned is not null;
         PlanNote.Text = planned is not null
             ? $"{(showProjection ? "Includes" : "+")} {planned} planned"
-            : "No remaining plans";
+            : null;
         ReviewChanged?.Invoke(this, showProjection ? overview?.ProjectedReview : overview?.ConsumedReview);
     }
 

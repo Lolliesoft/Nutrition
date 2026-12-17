@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.WorkoutInsightsPage" Title="Workout insights" SafeAreaEdges="All">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,12,16,24" Spacing="12">
+            <Label x:Name="Dates" HorizontalTextAlignment="Center" FontAttributes="Bold" FontSize="17" />
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                <Button Text="7 days" x:Name="Week" Clicked="PeriodClicked" FontSize="14" Padding="2,0" />
+                <Button Text="28 days" Grid.Column="1" x:Name="Month" Clicked="PeriodClicked" FontSize="14" Padding="2,0" />
+                <Button Text="90 days" Grid.Column="2" x:Name="Quarter" Clicked="PeriodClicked" FontSize="14" Padding="2,0" />
+            </Grid>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                <Picker x:Name="Category" Title="Activity" AutomationId="WorkoutCategory" SelectedIndexChanged="FilterChanged" />
+                <Picker x:Name="MetricPicker" Title="Measure" Grid.Column="1" SelectedIndexChanged="FilterChanged" />
+            </Grid>
+            <Label x:Name="Status" Style="{StaticResource Caption}" Text="Reading saved workouts…" />
+            <VerticalStackLayout x:Name="Report" Spacing="12" IsVisible="False">
+                <Border BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16" Padding="13">
+                    <VerticalStackLayout Spacing="8">
+                        <Label x:Name="Total" FontSize="24" FontAttributes="Bold" />
+                    <GraphicsView x:Name="Plot" HeightRequest="165" SemanticProperties.Description="Tap or drag across the chart to inspect a day" />
+                    <Grid ColumnDefinitions="48,*,48" ColumnSpacing="6">
+                        <Button x:Name="PreviousPoint" Style="{StaticResource DateStep}" Text="‹" SemanticProperties.Description="Previous reading" />
+                        <Label x:Name="FocusValue" Grid.Column="1" HorizontalTextAlignment="Center" VerticalOptions="Center" FontAttributes="Bold" FontSize="15" />
+                        <Button x:Name="NextPoint" Grid.Column="2" Style="{StaticResource DateStep}" Text="›" SemanticProperties.Description="Next reading" />
+                    </Grid>
+                        <Label Text="Tap or drag to inspect daily totals." Style="{StaticResource Caption}" />
+                        <Label x:Name="Coverage" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border BackgroundColor="{DynamicResource WaterSurface}" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="15">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Last 7 days vs. previous week" FontSize="17" TextColor="{DynamicResource WaterAccent}" FontAttributes="Bold" />
+                        <Label x:Name="Compare" LineHeight="1.25" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16" Padding="15">
+                    <VerticalStackLayout Spacing="9">
+                        <Label Text="Personal bests" FontSize="18" FontAttributes="Bold" />
+                        <Label x:Name="RecordNote" Style="{StaticResource Caption}" />
+                        <Label x:Name="Longest" />
+                        <Label x:Name="Farthest" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -353,22 +353,35 @@
                 </VerticalStackLayout>
             </CollectionView.Footer>
         </CollectionView>
-        <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="6" Padding="0,0,0,3">
+        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" ColumnSpacing="5" Padding="0,0,0,3">
             <Grid>
                 <Button AutomationId="DashboardRecipes" Style="{StaticResource DashboardShortcut}" Clicked="DashboardRecipesClicked"
                         SemanticProperties.Description="Recipes" />
-                <HorizontalStackLayout Spacing="6" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
+                <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
                     <local:GlyphView Symbol="Recipes" Style="{StaticResource DashboardShortcutGlyph}" />
-                    <Label Text="Recipes" TextColor="{DynamicResource Accent}" FontSize="14" FontAttributes="Bold" VerticalOptions="Center" />
+                    <Label Text="Recipes" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
                 </HorizontalStackLayout>
             </Grid>
             <Grid Grid.Column="1">
                 <Button AutomationId="DashboardMealPlan" Style="{StaticResource DashboardShortcut}" Clicked="DashboardPlanClicked"
                         SemanticProperties.Description="Meal plan" />
-                <HorizontalStackLayout Spacing="6" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
+                <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
                     <local:GlyphView Symbol="Streak" Style="{StaticResource DashboardShortcutGlyph}" />
-                    <Label Text="Meal plan" TextColor="{DynamicResource Accent}" FontSize="14" FontAttributes="Bold" VerticalOptions="Center" />
+                    <Label Text="Meal plan" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
                 </HorizontalStackLayout>
+            </Grid>
+            <Grid Grid.Column="2">
+                <Button x:Name="WorkoutsShortcut" AutomationId="DashboardWorkouts" Style="{StaticResource DashboardShortcut}" Clicked="DashboardWorkoutsClicked"
+                        SemanticProperties.Description="Workouts" />
+                <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
+                    <local:GlyphView Symbol="Steps" Style="{StaticResource DashboardShortcutGlyph}" />
+                    <Label Text="Workouts" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <Border x:Name="WorkoutBadge" InputTransparent="True" HorizontalOptions="End" VerticalOptions="Start"
+                        BackgroundColor="{DynamicResource Accent}" IsVisible="False" StrokeThickness="0"
+                        StrokeShape="RoundRectangle 10" MinimumWidthRequest="18" Padding="4,1" Margin="0,-4,-2,0">
+                    <Label x:Name="WorkoutCount" HorizontalTextAlignment="Center" TextColor="{DynamicResource AccentText}" FontAttributes="Bold" FontSize="11" />
+                </Border>
             </Grid>
         </Grid>
     </Grid>

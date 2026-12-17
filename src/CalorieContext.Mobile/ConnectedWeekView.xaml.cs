@@ -32,8 +32,21 @@ public partial class ConnectedWeekView : ContentView
         }
     }
 
-    internal void Attach(Page owner, ConnectedHealth connection, DiaryStore diary) =>
+    private Func<SleepInsightsPage>? sleepPage;
+
+    internal void Attach(Page owner, ConnectedHealth connection, DiaryStore diary)
+    {
+        sleepPage = () => new SleepInsightsPage(diary, connection, end ?? DailyNavigation.Today);
         panel = new(owner, connection, Clear, token => LoadAsync(connection, diary, token));
+    }
+
+    private async void SleepClicked(object? sender, EventArgs e)
+    {
+        if (sleepPage == null || !SleepReport.IsEnabled) return;
+        SleepReport.IsEnabled = false;
+        try { await Navigation.PushAsync(sleepPage()); }
+        finally { SleepReport.IsEnabled = true; }
+    }
 
     internal void SelectWeek(DateOnly? last)
     {
@@ -76,6 +89,7 @@ public partial class ConnectedWeekView : ContentView
     {
         if (end is not { } last) return;
         var today = DailyNavigation.Today;
+        SleepReport.IsVisible = connection.Provider.Allowed(HealthMeasureInfo.Sleep);
         choices = HealthMeasureInfo.ChartTypes.Where(connection.Provider.Allowed).ToArray();
         if (choices.Length == 0 || DiaryWeek.FirstDay(last) > today)
         {

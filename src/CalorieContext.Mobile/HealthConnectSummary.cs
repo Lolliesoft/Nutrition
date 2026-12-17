@@ -1,6 +1,6 @@
 namespace CalorieContext.Mobile;
 
-internal enum HealthMeasure { Steps, Distance, ActiveEnergy, HeartRate, Sleep, Weight, BodyFat }
+internal enum HealthMeasure { Steps, Distance, ActiveEnergy, HeartRate, Sleep, Weight, BodyFat, RestingHeartRate, BloodPressure, BloodGlucose }
 
 internal sealed record HealthMeasureInfo(HealthMeasure Metric, string Name)
 {
@@ -12,14 +12,21 @@ internal sealed record HealthMeasureInfo(HealthMeasure Metric, string Name)
         new(HealthMeasure.HeartRate, "Avg. heart rate"),
         new(HealthMeasure.Sleep, "Sleep"),
         new(HealthMeasure.Weight, "Latest weight"),
-        new(HealthMeasure.BodyFat, "Latest body fat")
+        new(HealthMeasure.BodyFat, "Latest body fat"),
+        new(HealthMeasure.RestingHeartRate, "Resting heart rate"),
+        new(HealthMeasure.BloodPressure, "Blood pressure"),
+        new(HealthMeasure.BloodGlucose, "Blood glucose")
     ];
 
+    internal static readonly HealthMeasureInfo[] Vitals = All.Where(i => i.Metric is
+        HealthMeasure.RestingHeartRate or HealthMeasure.BloodPressure or HealthMeasure.BloodGlucose).ToArray();
+    internal static readonly HealthMeasureInfo[] Base = All.Except(Vitals).ToArray();
     internal static readonly HealthMeasureInfo[] Activity = All.Where(i =>
         i.Metric is HealthMeasure.Steps or HealthMeasure.Distance or HealthMeasure.ActiveEnergy).ToArray();
     internal static readonly HealthMeasureInfo[] Biometrics = All.Except(Activity).ToArray();
     internal static readonly HealthMeasureInfo[] Dashboard = [.. Activity, All.Single(i => i.Metric == HealthMeasure.Sleep)];
-    internal static readonly HealthMeasureInfo[] ChartTypes = [.. Dashboard, All.Single(i => i.Metric == HealthMeasure.HeartRate)];
+    internal static readonly HealthMeasureInfo[] ChartTypes = [.. Dashboard, All.Single(i => i.Metric == HealthMeasure.HeartRate), All.Single(i => i.Metric == HealthMeasure.RestingHeartRate)];
+    internal static readonly HealthMeasureInfo Sleep = All.Single(i => i.Metric == HealthMeasure.Sleep);
     internal static readonly HealthMeasureInfo Weight = All.Single(i => i.Metric == HealthMeasure.Weight);
 }
 
@@ -38,8 +45,8 @@ internal readonly record struct HealthDay(DateTimeOffset Start, DateTimeOffset E
     }
 }
 
-// The provider owns the records. Only an explicitly confirmed weight becomes a check-in.
-internal sealed record HealthValue(double Number, HealthSource[] Origins, DateTimeOffset? Measured = null)
+// The provider owns the records. Weights and workouts require explicit confirmation before they become check-ins.
+internal sealed record HealthValue(double Number, HealthSource[] Origins, DateTimeOffset? Measured = null, double? Diastolic = null)
 {
     internal string Sources => string.Join(" · ", Origins.Select(o => o.Name).Distinct().Order().DefaultIfEmpty("Source unavailable"));
 
@@ -49,7 +56,9 @@ internal sealed record HealthValue(double Number, HealthSource[] Origins, DateTi
         HealthMeasure.Steps => $"{Number:N0}",
         HealthMeasure.Distance => Number < 1000 ? $"{Number:N0} m" : $"{Number / 1000:N2} km",
         HealthMeasure.ActiveEnergy => $"{Number / 1000:N0} kcal",
-        HealthMeasure.HeartRate => $"{Number:N0} bpm",
+        HealthMeasure.HeartRate or HealthMeasure.RestingHeartRate => $"{Number:N0} bpm",
+        HealthMeasure.BloodPressure => Diastolic == null ? "—" : $"{Number:0.#}/{Diastolic:0.#} mmHg",
+        HealthMeasure.BloodGlucose => $"{Number:0.##} mmol/L",
         HealthMeasure.Sleep => Duration(TimeSpan.FromMilliseconds(Number)),
         HealthMeasure.Weight => new WeightCheckIn(default, Number / 1000, WeightUnit.Kilograms).Format(unit),
         HealthMeasure.BodyFat => $"{Number:0.##}%",
@@ -89,7 +98,7 @@ internal sealed record ConnectedSeries(HealthMeasure Metric, ConnectedDay[] Days
         HealthMeasure.Steps => "steps",
         HealthMeasure.Distance => Days.Any(d => d.Reading?.Value?.Number >= 1000) ? "km" : "m",
         HealthMeasure.ActiveEnergy => "kcal",
-        HealthMeasure.HeartRate => "bpm",
+        HealthMeasure.HeartRate or HealthMeasure.RestingHeartRate => "bpm",
         HealthMeasure.Sleep => "h",
         _ => throw new ArgumentOutOfRangeException(nameof(Metric))
     };
@@ -165,6 +174,9 @@ internal static class HealthConnectSummary
                 var value = await read(info.Metric, day, sourceId, token).ConfigureAwait(false);
                 // A filtered reading must be attributable to the selected source alone.
                 if (value is not null && (!double.IsFinite(value.Number) || value.Number < 0 ||
+                    info.Metric == HealthMeasure.BloodPressure && (value.Diastolic is not double lower || !double.IsFinite(lower) || lower < 0) ||
+                    HealthMeasureInfo.Vitals.Contains(info) && (value.Measured is not { } time || time < day.Start ||
+                        time >= day.End || value.Origins.Length != 1 || string.IsNullOrWhiteSpace(value.Origins[0].Id)) ||
                     sourceId != null && (value.Origins.Length == 0 || value.Origins.Any(o => o.Id != sourceId))))
                     results.Add(new(info, HealthReadState.Failed));
                 else

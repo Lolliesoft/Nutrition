@@ -22,13 +22,13 @@ internal sealed record HealthResultRow(string Name, string Detail, string Amount
             HealthMeasure.Steps => AppGlyph.Steps,
             HealthMeasure.Distance => AppGlyph.Trends,
             HealthMeasure.ActiveEnergy => AppGlyph.Flame,
-            HealthMeasure.HeartRate => AppGlyph.Pulse,
+            HealthMeasure.HeartRate or HealthMeasure.RestingHeartRate or HealthMeasure.BloodPressure => AppGlyph.Pulse,
             HealthMeasure.Sleep => AppGlyph.Moon,
             HealthMeasure.Weight => AppGlyph.Scale,
             HealthMeasure.BodyFat => AppGlyph.Target,
             _ => AppGlyph.Health
         };
-        return new(read.Info.Name, detail, read.Value?.Format(metric, unit) ?? "—", icon, metric != HealthMeasure.BodyFat);
+        return new(read.Info.Name, detail, read.Value?.Format(metric, unit) ?? "—", icon, metric != HealthMeasure.BloodGlucose);
     }
 }
 
@@ -127,7 +127,8 @@ public partial class HealthConnectPage : ContentPage
             : count == 0 ? "Read-only access on this phone" : $"{count} of {HealthMeasureInfo.All.Length} types allowed";
         Intro.IsVisible = supported && count == 0;
         Controls.IsVisible = count > 0;
-        Workouts.IsVisible = supported;
+        MoreViews.IsVisible = supported;
+        VitalOffer.IsVisible = supported && !HealthMeasureInfo.Vitals.All(Provider.Allowed);
         Manage.IsVisible = Help.IsVisible = supported;
         if (count == 0) return false;
         var today = Today;
@@ -199,6 +200,12 @@ public partial class HealthConnectPage : ContentPage
         }
     }
 
+    private async void SleepClicked(object? sender, EventArgs e)
+    {
+        if (visible && Navigation.NavigationStack.LastOrDefault() == this)
+            await Navigation.PushAsync(new SleepInsightsPage(diary, connection, HealthConnectSummary.InRange(day, Today) ? day : Today));
+    }
+
     private async void WorkoutsClicked(object? sender, EventArgs e)
     {
         if (visible && Navigation.NavigationStack.LastOrDefault() == this)
@@ -215,8 +222,13 @@ public partial class HealthConnectPage : ContentPage
     {
         if (requesting) return;
         requesting = true;
-        Connect.IsEnabled = Manage.IsEnabled = false;
-        try { await Provider.RequestAsync(); }
+        VitalsAccess.IsEnabled = Connect.IsEnabled = Manage.IsEnabled = false;
+        bool vitals = sender == VitalsAccess;
+        try
+        {
+            if (vitals) await Provider.RequestVitalsAsync();
+            else await Provider.RequestAsync();
+        }
         catch (Exception error) when (error is PermissionException or IOException or InvalidOperationException)
         {
             if (visible) ShowStatus("Open Manage to choose CalorieContext permissions in Health Connect.");
@@ -225,11 +237,13 @@ public partial class HealthConnectPage : ContentPage
         finally
         {
             requesting = false;
-            Connect.IsEnabled = Manage.IsEnabled = true;
+            VitalsAccess.IsEnabled = Connect.IsEnabled = Manage.IsEnabled = true;
         }
         if (!visible) return;
         if (UpdateAccess()) await SyncAsync();
-        else ShowStatus("Nothing shared yet. Tap Manage to allow Steps or another measurement.");
+        else ShowStatus("Nothing shared yet. Tap Manage to allow readings.");
+        if (visible && vitals && !HealthMeasureInfo.Vitals.Any(Provider.Allowed))
+            ShowStatus("Vital sign access is off. Tap Manage to change permissions.");
     }
 
     private void ManageClicked(object? sender, EventArgs e)

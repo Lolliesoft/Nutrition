@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.SleepInsightsPage" Title="Sleep insights" SafeAreaEdges="All">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,12,16,24" Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+                <VerticalStackLayout Spacing="3" VerticalOptions="Center">
+                    <Label x:Name="Dates" FontAttributes="Bold" FontSize="17" />
+                    <Label x:Name="SourceLabel" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+                <Button Grid.Column="1" Text="Refresh" Clicked="RefreshClicked" Style="{StaticResource SecondaryButton}" />
+            </Grid>
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
+                <Button x:Name="Week" Text="7 days" FontSize="14" Padding="3,0" Clicked="PeriodClicked" />
+                <Button x:Name="Fortnight" Grid.Column="1" Text="14 days" FontSize="14" Padding="3,0" Clicked="PeriodClicked" />
+                <Button x:Name="Month" Grid.Column="2" Text="28 days" FontSize="14" Padding="3,0" Clicked="PeriodClicked" />
+            </Grid>
+            <Label x:Name="Status" Style="{StaticResource Caption}" />
+            <Button Text="Manage sleep access" x:Name="Manage" IsVisible="False" Clicked="ManageClicked" />
+            <VerticalStackLayout x:Name="Report" IsVisible="False" Spacing="12">
+                <Border BackgroundColor="{DynamicResource WaterSurface}" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="15">
+                    <VerticalStackLayout Spacing="5">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <local:GlyphView Symbol="Moon" Tint="{DynamicResource WaterAccent}" WidthRequest="23" HeightRequest="23" />
+                            <Label Grid.Column="1" Text="Average sleep" TextColor="{DynamicResource WaterAccent}" FontSize="18" FontAttributes="Bold" />
+                        </Grid>
+                        <Label x:Name="Average" FontSize="29" FontAttributes="Bold" AutomationId="AverageSleep" />
+                        <Label x:Name="Goal" FontAttributes="Bold" IsVisible="False" />
+                        <Label Text="Consistency" Margin="0,8,0,0" FontAttributes="Bold" FontSize="16" />
+                        <Label x:Name="Variation" />
+                        <Label Text="Average change in each time between consecutive recorded nights. Smaller changes mean more consistent times." Style="{StaticResource Caption}" FontSize="13" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16" Padding="13">
+                    <VerticalStackLayout Spacing="8">
+                        <Picker x:Name="Metric" Title="Trend" FontAttributes="Bold" SelectedIndexChanged="MetricChanged" />
+                    <GraphicsView x:Name="Plot" HeightRequest="165" SemanticProperties.Description="Tap or drag across the chart to inspect a day" />
+                    <Grid ColumnDefinitions="48,*,48" ColumnSpacing="6">
+                        <Button x:Name="PreviousPoint" Style="{StaticResource DateStep}" Text="‹" SemanticProperties.Description="Previous reading" />
+                        <Label x:Name="FocusValue" Grid.Column="1" HorizontalTextAlignment="Center" VerticalOptions="Center" FontAttributes="Bold" FontSize="15" />
+                        <Button x:Name="NextPoint" Grid.Column="2" Style="{StaticResource DateStep}" Text="›" SemanticProperties.Description="Next reading" />
+                    </Grid>
+                        <Label x:Name="NightDetails" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16" Padding="14">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Food before sleep" FontSize="18" FontAttributes="Bold" />
+                        <Label Text="Compare the food logged on each date with sleep ending the following day." Style="{StaticResource Caption}" />
+                        <Picker x:Name="Food" Title="Nutrition" SelectedIndexChanged="FoodChanged" />
+                        <Label x:Name="PairSummary" FontAttributes="Bold" />
+                        <Label x:Name="Groups" Style="{StaticResource Caption}" />
+                        <Grid x:Name="PairTitles" ColumnDefinitions="56,*,*" ColumnSpacing="10">
+                            <Label Text="Food day" FontSize="13" />
+                            <Label Grid.Column="1" Text="Sleep" TextColor="{DynamicResource WaterAccent}" FontAttributes="Bold" FontSize="14" />
+                            <Label x:Name="FoodTitle" Grid.Column="2" TextColor="{DynamicResource Accent}" FontAttributes="Bold" FontSize="14" />
+                        </Grid>
+                <VerticalStackLayout x:Name="PairRows" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="local:HealthNutritionDay">
+                            <Grid ColumnDefinitions="56,*,*" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="2">
+                                <Label Text="{Binding Label}" FontSize="13" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="{Binding Reading}" FontSize="14" />
+                                <Label Grid.Column="2" Text="{Binding Food}" FontSize="14" />
+                                <ProgressBar Grid.Row="1" Grid.Column="1" HeightRequest="5" Progress="{Binding HealthFraction}" ProgressColor="{DynamicResource WaterAccent}" />
+                                <ProgressBar Grid.Row="1" Grid.Column="2" HeightRequest="5" Progress="{Binding FoodFraction}" ProgressColor="{DynamicResource Accent}" />
+                            </Grid>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+                        <Label Text="Only days with a known value for every logged food are paired. The bars use separate scales. These comparisons don’t show cause and effect." Style="{StaticResource Caption}" FontSize="13" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+            <Label Text="Each point uses the longest completed session ending on that local date, minus any recorded awake stages. Missing nights stay blank. Daily Health Connect totals can include naps or split a night at midnight." Style="{StaticResource Caption}" FontSize="13" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

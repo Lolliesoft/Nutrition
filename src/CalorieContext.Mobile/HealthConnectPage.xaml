@@ -72,7 +72,17 @@
                 </Grid>
                 <Button Text="Sync now" x:Name="Sync" Clicked="SyncClicked" AutomationId="ReadHealthDay" />
             </VerticalStackLayout>
-            <Button x:Name="Workouts" Text="Review workouts" IsVisible="False" Style="{StaticResource SecondaryButton}" Clicked="WorkoutsClicked" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="6" x:Name="MoreViews" IsVisible="False">
+                <Button x:Name="Workouts" Text="Review workouts" FontSize="14" Padding="3,0" Style="{StaticResource SecondaryButton}" Clicked="WorkoutsClicked" />
+                <Button Grid.Column="1" Text="Sleep insights" FontSize="14" Padding="3,0" Style="{StaticResource SecondaryButton}" Clicked="SleepClicked" AutomationId="SleepInsights" />
+            </Grid>
+            <Border x:Name="VitalOffer" Style="{StaticResource ConnectCard}" IsVisible="False">
+                <VerticalStackLayout Spacing="5">
+                    <Label Text="Optional vital signs" FontSize="16" FontAttributes="Bold" />
+                    <Label Text="Show the latest resting heart rate, blood pressure and blood glucose for the selected date. Choose which to share. Readings stay out of your diary and backups." Style="{StaticResource Caption}" />
+                    <Button x:Name="VitalsAccess" Text="Choose vital signs" Style="{StaticResource SecondaryButton}" Clicked="ConnectClicked" AutomationId="ConnectVitals" />
+                </VerticalStackLayout>
+            </Border>
             <Label x:Name="Status" AutomationId="HealthSyncStatus" Style="{StaticResource Caption}" IsVisible="False" />
             <Border Style="{StaticResource ConnectCard}" x:Name="ReadingsCard" IsVisible="False" Padding="12,4">
                 <VerticalStackLayout x:Name="Readings">

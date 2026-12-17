@@ -28,7 +28,7 @@ internal static partial class MobileMealPlanChecks
             && db.ReadKitchenDates(day).Single().Batch?.Reserved == 3,
             "Use only unreserved servings in ideas, retain reservations in date review and exclude past dates.");
         Require(before.Streak?.Current == 0 && before.Food.Calories.Logged.EntryCount == 0 &&
-            before.Projection?.Calories.Logged.Subtotal == 600 && Batch() is { Remaining: 4, Reserved: 3 },
+            before.CanProject && before.Projection?.Calories.Logged.Subtotal == 600 && Batch() is { Remaining: 4, Reserved: 3 },
             "A plan never adds calories or a streak to the consumed view.");
         Require(db.CountKitchenReminders(day, 0) == 0 && db.CountKitchenReminders(day, 1) == 1,
             "Count a dated batch once, even when two meals reserve it.");
@@ -71,7 +71,8 @@ internal static partial class MobileMealPlanChecks
             "Restore an undo action only on the day it belongs to.");
         await CheckUndoAsync(folder, copyPath, day, after.Undo!, lunch, dinner, apple);
         Require(db.TryMovePlannedMeal(dinner, tomorrow, "Breakfast") && Batch().Reserved == 2 &&
-            db.FinishPlannedMeal(day, "Pre-run", Foods("Pre-run"), false) == 1 && Dashboard().Projection is null,
+            db.FinishPlannedMeal(day, "Pre-run", Foods("Pre-run"), false) == 1 && Dashboard() is { CanProject: false, Projection: null }
+            && db.ReadDailyOverview(tomorrow, day).CanProject,
             "Move and skip affect only the selected meal.");
         var moved = db.ReadMealPlan(tomorrow).Draft;
         Require(db.TryPlanLeftovers(Batch(), 1, PortionUnit.Servings, tomorrow, "Lunch")

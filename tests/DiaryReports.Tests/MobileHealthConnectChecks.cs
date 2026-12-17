@@ -104,7 +104,7 @@ internal static class MobileHealthConnectChecks
         var partial = await HealthConnectSummary.ReadAsync(spring, Garmin.Id,
             i => i.Metric != HealthMeasure.BodyFat, Read, default);
         HealthRead Result(HealthMeasure metric) => partial.Single(row => row.Info.Metric == metric);
-        Check(!seen.Contains(HealthMeasure.BodyFat) && seen.Count == 6 && seen.Distinct().Count() == seen.Count,
+        Check(!seen.Contains(HealthMeasure.BodyFat) && seen.Count == HealthMeasureInfo.All.Length - 1 && seen.Distinct().Count() == seen.Count,
             "only permitted types requested once");
         Check(Result(HealthMeasure.Steps).Value is { Number: 0, Sources: "Garmin Connect" }
             && Result(HealthMeasure.Distance).State == HealthReadState.Empty &&
@@ -133,7 +133,7 @@ internal static class MobileHealthConnectChecks
             throw new InvalidOperationException("Cancelled reads must not complete.");
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
-        Check(seen.Count == 6, "cancel before provider call");
+        Check(seen.Count == HealthMeasureInfo.All.Length - 1, "cancel before provider call");
         var missingOrigin = await HealthConnectSummary.ReadAsync(spring, Garmin.Id, _ => true,
             (_, _, _, _) => Task.FromResult<HealthValue?>(new(812, [])), default, HealthMeasureInfo.Activity);
         Check(missingOrigin.All(item => item.State == HealthReadState.Failed && item.Value == null),

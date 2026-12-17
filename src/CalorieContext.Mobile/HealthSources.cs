@@ -12,6 +12,9 @@ internal interface IHealthDataProvider
     bool Available { get; }
     bool Allowed(HealthMeasureInfo info);
     Task RequestAsync();
+    Task RequestVitalsAsync() => Task.CompletedTask;
+    Task<SleepBatch> ReadNightsAsync(HealthDay window, string? sourceId, CancellationToken token) =>
+        throw new IOException("Sleep sessions are unavailable.");
     bool CanReadWorkouts { get; }
     Task RequestWorkoutsAsync();
     Task<WorkoutBatch> ReadWorkoutsAsync(HealthDay day, CancellationToken token);

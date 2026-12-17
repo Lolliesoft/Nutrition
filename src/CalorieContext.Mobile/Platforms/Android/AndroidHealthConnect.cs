@@ -75,6 +75,9 @@ internal sealed partial class AndroidHealthConnect : IHealthDataProvider
         HealthMeasure.Sleep => "SLEEP",
         HealthMeasure.Weight => "WEIGHT",
         HealthMeasure.BodyFat => "BODY_FAT",
+        HealthMeasure.RestingHeartRate => "RESTING_HEART_RATE",
+        HealthMeasure.BloodPressure => "BLOOD_PRESSURE",
+        HealthMeasure.BloodGlucose => "BLOOD_GLUCOSE",
         _ => throw new ArgumentOutOfRangeException(nameof(metric))
     });
 
@@ -95,16 +98,19 @@ internal sealed partial class AndroidHealthConnect : IHealthDataProvider
     public bool Allowed(HealthMeasureInfo info) => OperatingSystem.IsAndroidVersionAtLeast(34)
         && AndroidApp.Context.CheckSelfPermission(PermissionName(info.Metric)) == Permission.Granted;
 
-    public async Task RequestAsync()
+    public Task RequestAsync() => RequestTypesAsync(HealthMeasureInfo.Base);
+    public Task RequestVitalsAsync() => RequestTypesAsync(HealthMeasureInfo.Vitals);
+
+    private static async Task RequestTypesAsync(HealthMeasureInfo[] types)
     {
-        try { await new ReadPermissions().RequestAsync(); }
+        try { await new ReadPermissions(types).RequestAsync(); }
         catch (Java.Lang.Exception error) { throw new IOException("Unable to request Health Connect access.", error); }
     }
 
-    private sealed class ReadPermissions : Permissions.BasePlatformPermission
+    private sealed class ReadPermissions(HealthMeasureInfo[] types) : Permissions.BasePlatformPermission
     {
         public override (string androidPermission, bool isRuntime)[] RequiredPermissions =>
-            HealthMeasureInfo.All.Select(info => (PermissionName(info.Metric), true)).ToArray();
+            types.Select(info => (PermissionName(info.Metric), true)).ToArray();
     }
 
     public bool Manage()
@@ -163,6 +169,9 @@ internal sealed partial class AndroidHealthConnect : IHealthDataProvider
                 HealthMeasure.Sleep => typeof(SleepSessionRecord),
                 HealthMeasure.Weight => typeof(WeightRecord),
                 HealthMeasure.BodyFat => typeof(BodyFatRecord),
+                HealthMeasure.RestingHeartRate => typeof(RestingHeartRateRecord),
+                HealthMeasure.BloodPressure => typeof(BloodPressureRecord),
+                HealthMeasure.BloodGlucose => typeof(BloodGlucoseRecord),
                 _ => throw new ArgumentOutOfRangeException(nameof(metric))
             });
             // Only inspect metadata. Bound work for dense heart-rate or step streams and report partial results.
@@ -205,6 +214,10 @@ internal sealed partial class AndroidHealthConnect : IHealthDataProvider
         using var source = package == null ? null : new DataOrigin.Builder().SetPackageName(package).Build();
         return metric switch
         {
+            HealthMeasure.RestingHeartRate => await Latest<RestingHeartRateRecord>(r => r.BeatsPerMinute),
+            HealthMeasure.BloodPressure => await Latest<BloodPressureRecord>(r => r.Systolic.InMillimetersOfMercury,
+                r => r.Diastolic.InMillimetersOfMercury),
+            HealthMeasure.BloodGlucose => await Latest<BloodGlucoseRecord>(r => r.Level.InMillimolesPerLiter),
             HealthMeasure.Weight => await Latest<WeightRecord>(r => r.Weight.InGrams),
             HealthMeasure.BodyFat => await Latest<BodyFatRecord>(r => r.Percentage.Value),
             HealthMeasure.Steps => await Aggregate(StepsRecord.StepsCountTotal),
@@ -236,7 +249,7 @@ internal sealed partial class AndroidHealthConnect : IHealthDataProvider
             return new(number, origins);
         }
 
-        async Task<HealthValue?> Latest<T>(Func<T, double> value) where T : InstantRecord
+        async Task<HealthValue?> Latest<T>(Func<T, double> value, Func<T, double>? diastolic = null) where T : InstantRecord
         {
             using var builder = new ReadRecordsRequestUsingFilters.Builder(Java.Lang.Class.FromType(typeof(T)));
             builder.SetTimeRangeFilter(window).SetAscending(false).SetPageSize(1);
@@ -246,7 +259,7 @@ internal sealed partial class AndroidHealthConnect : IHealthDataProvider
             if (response.Records.Count == 0) return null;
             using var record = ((JObject)response.Records[0]!).JavaCast<T>()!;
             return new(value(record), [Resolve(record.Metadata.DataOrigin.PackageName)],
-                DateTimeOffset.FromUnixTimeMilliseconds(record.Time.ToEpochMilli()));
+                DateTimeOffset.FromUnixTimeMilliseconds(record.Time.ToEpochMilli()), diastolic?.Invoke(record));
         }
     }
 

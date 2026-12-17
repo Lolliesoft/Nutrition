@@ -164,6 +164,7 @@ internal sealed class DatedValueChart(bool connect = false) : IDrawable
             : plot.Left + plot.Width * (day.DayNumber - first.DayNumber) / span;
     }
 
-    private static string FormatAxis(double amount) => amount.ToString(Math.Abs(amount) is >= 100000 or (> 0 and < 0.01)
+    internal Func<double, string>? CustomAxis { get; set; }
+    private string FormatAxis(double amount) => CustomAxis?.Invoke(amount) ?? amount.ToString(Math.Abs(amount) is >= 100000 or (> 0 and < 0.01)
         ? "0.##E+0" : "0.##", CultureInfo.CurrentCulture);
 }
