@@ -25,6 +25,10 @@ internal static class MobileFoodCatalogChecks
         await CheckSearchRankingAsync(catalog);
         var surveyMatches = await catalog.SearchAsync("apple raw", CatalogSource.UsdaFndds);
         var canadaMatches = await catalog.SearchAsync("Granny Smith raw", CatalogSource.CanadianNutrientFile);
+        var canadianSpelling = await catalog.SearchAsync("frozen yogourt", CatalogSource.CanadianNutrientFile);
+        var alternative = await catalog.SearchAsync("frozen yogurt", CatalogSource.CanadianNutrientFile);
+        Require(canadianSpelling.Count > 0 && canadianSpelling.Select(food => food.Id).SequenceEqual(alternative.Select(food => food.Id)),
+            "Canadian and US spellings find the same CNF results in the same order.");
         var foundationMatches = await catalog.SearchAsync("broccoli raw", CatalogSource.UsdaFoundation);
         var survey = surveyMatches.Single(food => food.Id == 2709215);
         var canadian = canadaMatches.Single(food => food.Id == CatalogSources.CanadianIdBase + 7215);

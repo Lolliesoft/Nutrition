@@ -42,6 +42,10 @@
     <Compile Include="../../src/CalorieContext.Mobile/DatedReading.cs" Link="Mobile/DatedReading.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryDaySummary.cs" Link="Mobile/DiaryDaySummary.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryEntry.cs" Link="Mobile/DiaryEntry.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/BrandedCatalog.cs" Link="Mobile/BrandedCatalog.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/ProductSelection.cs" Link="Mobile/ProductSelection.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/ScanMeal.cs" Link="Mobile/ScanMeal.cs" />
+    <Content Include="../../src/CalorieContext.Mobile/Resources/Raw/usda-branded.ccb" Link="usda-branded.ccb" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../src/CalorieContext.Mobile/FoodCatalog.cs" Link="Mobile/FoodCatalog.cs" />
     <None Include="../../src/CalorieContext.Mobile/Resources/Raw/usda-*.tsv;../../src/CalorieContext.Mobile/Resources/Raw/health-canada-cnf*.tsv"
           TargetPath="CatalogData/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
@@ -106,6 +110,8 @@
     <Compile Include="../../src/CalorieContext.Mobile/Recipe.cs" Link="Mobile/Recipe.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/RecipeBook.cs" Link="Mobile/RecipeBook.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/RecipeSuggestions.cs" Link="Mobile/RecipeSuggestions.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/SmartWeek.cs" Link="Mobile/SmartWeek.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/NutritionInsights.cs" Link="Mobile/NutritionInsights.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/SmartMealPlan.cs" Link="Mobile/SmartMealPlan.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.RecipeBook.cs" Link="Mobile/DiaryStore.RecipeBook.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/ImportedRecipe.cs" Link="Mobile/ImportedRecipe.cs" />

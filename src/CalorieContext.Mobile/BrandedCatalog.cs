@@ -1,0 +1,270 @@
+using System.Globalization;
+using System.IO.Compression;
+using System.Text;
+using CalorieContext.Core;
+
+namespace CalorieContext.Mobile;
+
+// CCB2 stores separately compressed names, nutrition and ingredients. A text
+// search needs only the first column. Barcode ranges also cross block boundaries.
+internal sealed record BrandedHit(string Name, string Brand, int Rank)
+{
+    internal List<(int Block, int Row)> Labels { get; } = [];
+}
+
+internal sealed record BrandedVersion(int Block, int Row, SavedProduct Product)
+{
+    internal string Description => $"{Product.Provenance.Edition} · {Product.Serving} · {Product.Energy}"
+        + (Product.Barcode is { } code ? $" · {code}" : "") + $" · FDC {Product.Key}";
+}
+
+internal sealed class BrandedCatalog
+{
+    internal const string FileName = "usda-branded.ccb";
+    internal const string Digest = "71E7E21426300437E0A2550A96EDF9ABB4F75B230DD2558712EB6C81C3FA736B";
+    internal const string SourceOption = "USDA · Branded (offline)";
+    internal const int MaxResults = 40;
+    internal int Count { get; }
+    private readonly string path;
+    private readonly List<Block> blocks = [];
+    private sealed record Block(int Count, long First, long Last, Chunk Names, Chunk Facts, Chunk Ingredients);
+    private readonly record struct Chunk(long Offset, int Raw, int Packed)
+    {
+        internal static Chunk Read(BinaryReader input)
+        {
+            int raw = input.ReadInt32(), size = input.ReadInt32();
+            var stream = input.BaseStream;
+            if (raw is <= 0 or > 16777216 || size <= 0 || size > raw + 1024 || stream.Position + size > stream.Length)
+                throw new InvalidDataException("Invalid USDA data block.");
+            var chunk = new Chunk(stream.Position, raw, size);
+            stream.Position += size;
+            return chunk;
+        }
+
+        internal void Unpack(Stream input, ref byte[] packed, ref byte[] buffer)
+        {
+            if (packed.Length < Packed) packed = new byte[Packed];
+            if (buffer.Length < Raw) buffer = new byte[Raw];
+            input.Position = Offset;
+            input.ReadExactly(packed.AsSpan(0, Packed));
+            if (!BrotliDecoder.TryDecompress(packed.AsSpan(0, Packed), buffer, out int length) || length != Raw)
+                throw new InvalidDataException("Damaged USDA data block.");
+        }
+    }
+
+    internal BrandedCatalog(string file, long start = 0, long? length = null)
+    {
+        path = file;
+        using var input = new BinaryReader(File.OpenRead(path));
+        input.BaseStream.Position = start;
+        if (!input.ReadBytes(4).AsSpan().SequenceEqual("CCB2"u8))
+            throw new InvalidDataException("Unknown USDA catalog.");
+        int count;
+        while ((count = input.ReadInt32()) != 0)
+        {
+            long first = input.ReadInt64(), last = input.ReadInt64();
+            if (count is < 1 or > 16384 || first < 0 || first > last || blocks.Count > 0 && first < blocks[^1].Last)
+                throw new InvalidDataException("Invalid USDA barcode index.");
+            blocks.Add(new(count, first, last, Chunk.Read(input), Chunk.Read(input), Chunk.Read(input)));
+            Count += count;
+        }
+        if (Count == 0 || input.BaseStream.Position != (length.HasValue ? start + length : input.BaseStream.Length)) throw new InvalidDataException();
+    }
+
+    // Keep a bounded, ranked set of name + brand groups. This avoids creating
+    // millions of managed strings or expanding a database on the user's phone.
+    internal BrandedHit[] Search(string query, CancellationToken token = default)
+    {
+        var words = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(w => w.Length).ToArray();
+        if (words.Length == 0) return [];
+        string phrase = query.Trim();
+        var hits = new Dictionary<string, BrandedHit>(StringComparer.OrdinalIgnoreCase);
+        using var input = File.OpenRead(path);
+        byte[] packed = [], buffer = [];
+        char[] chars = [];
+        int worst = int.MaxValue;
+        for (int index = 0; index < blocks.Count; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            var chunk = blocks[index].Names;
+            chunk.Unpack(input, ref packed, ref buffer);
+            if (chars.Length < chunk.Raw) chars = new char[chunk.Raw];
+            int length = Encoding.UTF8.GetChars(buffer, 0, chunk.Raw, chars, 0);
+            ReadOnlySpan<char> remaining = chars.AsSpan(0, length);
+            int row = 0;
+            while (!remaining.IsEmpty)
+            {
+                int found = remaining.IndexOf(words[0], StringComparison.OrdinalIgnoreCase);
+                if (found < 0) break;
+                int start = remaining[..found].LastIndexOf('\n') + 1;
+                row += remaining[..start].Count('\n');
+                int end = found + remaining[found..].IndexOf('\n');
+                if (end < found) throw new InvalidDataException();
+                var line = remaining[start..end];
+                int current = row++;
+                remaining = remaining[(end + 1)..];
+                bool matches = true;
+                for (int w = 1; w < words.Length; w++)
+                    if (!line.Contains(words[w], StringComparison.OrdinalIgnoreCase)) { matches = false; break; }
+                if (!matches) continue;
+                int split = line.IndexOf('\t');
+                if (split < 0) throw new InvalidDataException();
+                var name = line[..split];
+                int rank = name.Equals(phrase, StringComparison.OrdinalIgnoreCase) ? 0
+                    : name.StartsWith(phrase, StringComparison.OrdinalIgnoreCase) ? 1
+                    : name.Contains(phrase, StringComparison.OrdinalIgnoreCase) ? 2
+                    : line[(split + 1)..].StartsWith(phrase, StringComparison.OrdinalIgnoreCase) ? 3 : 4;
+                int score = rank * 1000 + Math.Min(name.Length, 999);
+                if (score > worst) continue;
+                string key = line.ToString();
+                if (!hits.TryGetValue(key, out var hit))
+                {
+                    if (score >= worst) continue;
+                    hit = new(key[..split], key[(split + 1)..], score);
+                    hits.Add(key, hit);
+                    if (hits.Count > MaxResults)
+                    {
+                        hits.Remove(hits.MaxBy(x => x.Value.Rank).Key);
+                        worst = hits.Values.Max(x => x.Rank);
+                    }
+                }
+                hit.Labels.Add((index, current));
+            }
+        }
+        return hits.Values.OrderBy(h => h.Rank).ThenBy(h => h.Name).ThenBy(h => h.Brand).ToArray();
+    }
+
+    internal BrandedVersion[] Versions(BrandedHit hit, CancellationToken token = default) =>
+        Find(hit, null, null, token);
+
+    internal BrandedVersion[] Barcode(string input, CancellationToken token = default) =>
+        GlobalTradeItemNumber.Normalize(input) is string barcode
+            ? Find(null, long.Parse(barcode, CultureInfo.InvariantCulture), null, token) : [];
+
+    internal BrandedVersion? ById(int id, CancellationToken token = default) =>
+        id <= 0 ? null : Find(null, null, id, token).SingleOrDefault();
+
+    private BrandedVersion[] Find(BrandedHit? hit, long? gtin, int? fdcId, CancellationToken token)
+    {
+        var rows = hit?.Labels.ToLookup(p => p.Block, p => p.Row);
+        using var input = File.OpenRead(path);
+        var results = new List<BrandedVersion>();
+        byte[] packed = [], buffer = [];
+        var values = new double?[25];
+        for (int index = 0; index < blocks.Count; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            var block = blocks[index];
+            if (gtin < block.First || gtin > block.Last || rows?.Contains(index) == false) continue;
+            var targets = rows?[index].ToHashSet();
+            block.Facts.Unpack(input, ref packed, ref buffer);
+            using var facts = new BinaryReader(new MemoryStream(buffer, 0, block.Facts.Raw, writable: false));
+            string[]? names = null;
+            long code = 0;
+            int id = 0;
+            for (int i = 0; i < block.Count; i++)
+            {
+                code += facts.Read7BitEncodedInt64();
+                int delta = facts.Read7BitEncodedInt();
+                id += (delta >> 1) ^ -(delta & 1);
+                bool take = targets?.Contains(i) ?? (gtin.HasValue ? code == gtin : id == fdcId);
+                byte flags = facts.ReadByte();
+                double? size = Number(facts);
+                int date = facts.Read7BitEncodedInt();
+                string household = "";
+                if (take) household = facts.ReadString();
+                else SkipText(facts);
+                int count = facts.ReadByte();
+                if (count > values.Length) throw new InvalidDataException();
+                for (int n = 0; n < count; n++) values[n] = Number(facts);
+                if (!take) continue;
+                Array.Clear(values, count, values.Length - count);
+                string name, brand;
+                if (hit != null) (name, brand) = (hit.Name, hit.Brand);
+                else
+                {
+                    if (names == null)
+                    {
+                        byte[] text = [];
+                        block.Names.Unpack(input, ref packed, ref text);
+                        names = Encoding.UTF8.GetString(text).Split('\n');
+                    }
+                    string line = names[i];
+                    int tab = line.IndexOf('\t');
+                    name = line[..tab];
+                    brand = line[(tab + 1)..];
+                }
+                var product = Product(name, brand, id, code, flags, size, date, household, values);
+                results.Add(new(index, i, product));
+                if (fdcId.HasValue) return results.ToArray();
+            }
+        }
+        return results.OrderBy(v => v.Product.Provenance.Discontinued)
+            .ThenByDescending(v => v.Product.Provenance.Published)
+            .ThenByDescending(v => v.Product.Provenance.FdcId).ToArray();
+    }
+
+    private static double? Number(BinaryReader input) => input.Read7BitEncodedInt() switch
+    {
+        0 => null, 1 => input.ReadDouble(), int n => (n - 2) / 100d
+    };
+
+    private static void SkipText(BinaryReader input)
+    {
+        int length = input.Read7BitEncodedInt();
+        input.BaseStream.Position += length;
+    }
+
+    internal SavedProduct Load(BrandedVersion version)
+    {
+        using var input = File.OpenRead(path);
+        byte[] packed = [], buffer = [];
+        blocks[version.Block].Ingredients.Unpack(input, ref packed, ref buffer);
+        using var labels = new BinaryReader(new MemoryStream(buffer, writable: false));
+        for (int i = 0; i < version.Row; i++) SkipText(labels);
+        var nutrition = version.Product.Nutrition;
+        var details = nutrition.Details with { Ingredients = NutritionDetails.NormalizeIngredients(labels.ReadString()) };
+        return version.Product with { Nutrition = nutrition with { Details = details } };
+    }
+
+    private static SavedProduct Product(string name, string brand, int id, long code, byte flags,
+        double? size, int date, string household, double?[] values)
+    {
+        var unit = (flags & 3) switch { 1 => "g", 2 => "mL", _ => null };
+        bool measured = unit != null && size > 0;
+        string serving = measured ? FormattableString.Invariant($"{size:G} {unit}")
+            : unit == null ? "USDA reference amount (100 units)" : $"100 {unit}";
+        if (measured && household.Length > 0)
+        {
+            string amount = serving.Replace(" ", "");
+            string print = household.Replace(" ", "");
+            if (!print.Equals(amount, StringComparison.OrdinalIgnoreCase))
+                serving = print.Contains($"({amount})", StringComparison.OrdinalIgnoreCase) && household.Length <= 120
+                    ? household : $"{UsdaBrandedClient.Limit(household, 86)} ({serving})";
+        }
+        string? barcode = code == 0 ? null : GlobalTradeItemNumber.Normalize(code.ToString("D14", CultureInfo.InvariantCulture));
+        var source = new ProductProvenance(ProductSource.UsdaBranded, barcode)
+        {
+            FdcId = id, Brand = brand.Length == 0 ? null : UsdaBrandedClient.Limit(brand, 120),
+            ReportedServing = !measured && household.Length > 0 ? UsdaBrandedClient.Limit(household, 120) : null,
+            Published = date == 0 ? null : DateOnly.FromDayNumber(date),
+            Discontinued = (flags & 4) != 0, OfflineEdition = true,
+            MillilitresPerServing = unit == "mL" ? measured ? size : 100 : null
+        };
+        double scale = measured ? size!.Value / 100 : 1;
+        double? N(int i) => EnergyBalance.Known(values[i] * scale);
+        var nutrition = new Nutrition(N(0) ?? N(24) / 4.184, N(1), N(2), N(3))
+        {
+            Details = new NutritionDetails(N(4), N(5), N(6), N(7), N(8), N(9), N(10), N(11),
+                N(12), N(13), N(14), N(15), N(16), N(17), N(18))
+            {
+                VitaminC = N(19), VitaminB12 = N(20), TotalFolate = N(21), Copper = N(22), Manganese = N(23),
+                ProductSource = source,
+                ServingMeasurements = unit == "g" ? new(measured ? size : 100, null) : null
+            }
+        };
+        return new(id.ToString(CultureInfo.InvariantCulture), UsdaBrandedClient.Limit(name.Length == 0 ? $"FDC {id}" : name, 150),
+            serving, nutrition) { Source = ProductSource.UsdaBranded };
+    }
+}

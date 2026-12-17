@@ -7,7 +7,16 @@
     <ScrollView>
         <VerticalStackLayout Padding="20,16,20,18" Spacing="14">
             <Label x:Name="DiaryContext" Style="{StaticResource Caption}" />
-            <Button Text="Scan with camera" AutomationId="ScanBarcode" Clicked="ScanClicked" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <Button Text="Scan with camera" AutomationId="ScanBarcode" Clicked="ScanClicked" FontSize="14" Padding="9,0" />
+                <Button Grid.Column="1" x:Name="Multiple" Text="Scan several" AutomationId="ScanSeveral" Clicked="MultipleClicked"
+                        Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" Padding="12,0" FontSize="14" />
+            </Grid>
+            <Grid x:Name="ScanStatus" ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="False">
+                <Label x:Name="ScanSummary" AutomationId="ScanSummary" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                <Button x:Name="DiscardScans" Grid.Column="1" Style="{StaticResource SecondaryButton}" Text="Discard" Padding="6,0"
+                        Clicked="DiscardClicked" AutomationId="DiscardScans" />
+            </Grid>
             <VerticalStackLayout Spacing="4">
                 <Label Text="Barcode number" Style="{StaticResource Caption}" />
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -19,6 +28,8 @@
                 </Grid>
             </VerticalStackLayout>
             <Label x:Name="Status" AutomationId="BarcodeStatus" Style="{StaticResource Caption}" IsVisible="False" />
+            <Button x:Name="VersionsButton" IsVisible="False" Style="{StaticResource SecondaryButton}"
+                    AutomationId="BarcodeVersions" Clicked="VersionsClicked" />
             <VerticalStackLayout x:Name="Matches" Spacing="10">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="local:BarcodeMatch">
@@ -53,6 +64,16 @@
                     Clicked="NewLabelClicked" Style="{StaticResource SecondaryButton}" IsVisible="False" />
             <Button x:Name="SearchOnlineButton" Text="Search online" AutomationId="SearchBarcodeOnline"
                     Clicked="OnlineClicked" Style="{StaticResource SecondaryButton}" IsVisible="False" />
+            <Border Padding="14,8,12,12" StrokeShape="RoundRectangle 14" StrokeThickness="0" BackgroundColor="{DynamicResource AccentSurface}">
+                <VerticalStackLayout Spacing="2">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label FontAttributes="Bold" Text="Automatic online lookup" VerticalOptions="Center" FontSize="15" />
+                        <Switch x:Name="Automatic" Grid.Column="1" AutomationId="AutomaticBarcodeLookup" OnColor="{DynamicResource Accent}"
+                                SemanticProperties.Description="Look up unmatched barcodes online automatically" />
+                    </Grid>
+                    <Label x:Name="PrivacyHint" Style="{StaticResource Caption}" FontSize="13" />
+                </VerticalStackLayout>
+            </Border>
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

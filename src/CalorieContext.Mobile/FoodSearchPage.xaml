@@ -6,6 +6,7 @@
              Title="Foods">
     <ContentPage.ToolbarItems>
         <ToolbarItem x:Name="RecipesAction" Text="Recipes" AutomationId="OpenRecipes" Order="Primary" Clicked="RecipesClicked" />
+        <ToolbarItem x:Name="SavedLabelsAction" Text="Saved labels" AutomationId="OpenSavedLabels" Order="Secondary" Clicked="SavedLabelsClicked" />
         <ToolbarItem x:Name="ProblemFoodsAction" Text="Problem Foods" Order="Secondary" Clicked="ProblemFoodsClicked" />
     </ContentPage.ToolbarItems>
     <ContentPage.Resources>
@@ -45,18 +46,27 @@
                     Style="{StaticResource FoodScope}" Clicked="CustomClicked" />
         </Grid>
         <VerticalStackLayout Grid.Row="2" Spacing="4">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
                 <Picker x:Name="FoodSourcePicker" AutomationId="FoodSourceFilter" IsVisible="False" MinimumHeightRequest="44"
                         SelectedIndexChanged="SourceFilterChanged" SemanticProperties.Description="Food source" />
-                <Button x:Name="CompareModeButton" Grid.Column="1" Text="Compare" AutomationId="CompareFoodsMode"
+                <Button x:Name="BrandedShortcut" Grid.Column="1" Text="Branded" AutomationId="OfflineBranded"
+                        IsVisible="False" Style="{StaticResource FoodScope}" Padding="9,0" Clicked="BrandedClicked"
+                        SemanticProperties.Description="Search USDA Branded foods offline" />
+                <Button x:Name="CompareModeButton" Grid.Column="2" Text="Compare" AutomationId="CompareFoodsMode"
                         IsVisible="False" Style="{StaticResource FoodScope}" Padding="10,0" Clicked="CompareModeClicked"
                         SemanticProperties.Description="Select foods to compare" />
             </Grid>
-            <Grid x:Name="CompareControls" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="False">
+            <Grid x:Name="CompareControls" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" IsVisible="False">
                 <Label x:Name="CompareSelection" AutomationId="CompareFoodSelection" Style="{StaticResource Caption}"
                        VerticalOptions="Center" />
                 <Button x:Name="ReviewComparisonButton" Grid.Column="1" Text="View comparison" AutomationId="ReviewFoodComparison"
                         FontSize="14" Padding="10,0" Clicked="ReviewComparisonClicked" />
+                <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="6">
+                    <Button x:Name="RemoveFirst" Style="{StaticResource FoodScope}" AutomationId="RemoveCompareLeft"
+                            Clicked="RemoveChoiceClicked" Padding="6,0" LineBreakMode="TailTruncation" />
+                    <Button x:Name="RemoveSecond" Grid.Column="1" Style="{StaticResource FoodScope}" AutomationId="RemoveCompareRight"
+                            Clicked="RemoveChoiceClicked" Padding="6,0" LineBreakMode="TailTruncation" />
+                </Grid>
             </Grid>
             <Grid x:Name="UsdaSearchControls" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="False">
                 <Button x:Name="UsdaSearchButton" Text="Search USDA" AutomationId="SearchUsdaBranded" Clicked="OnlineSearchClicked" />
@@ -72,18 +82,18 @@
                             Stroke="{DynamicResource CardStroke}"
                             BackgroundColor="{DynamicResource CardSurface}">
                         <Grid ColumnDefinitions="*,Auto">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Padding="0,6">
+                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="3" Padding="0,6">
                                 <Grid.GestureRecognizers>
                                     <TapGestureRecognizer CommandParameter="{Binding .}" Tapped="FoodTapped" />
                                 </Grid.GestureRecognizers>
                                 <VerticalStackLayout Spacing="3">
                                     <Label Text="{Binding Name}" FontAttributes="Bold" />
                                     <Label Text="{Binding Portion}" Style="{StaticResource Caption}" />
-                                    <Label Text="{Binding Source}" AutomationId="FoodResultSource" FontSize="12"
-                                           TextColor="{DynamicResource Accent}" />
                                 </VerticalStackLayout>
                                 <Label Grid.Column="1" Text="{Binding Energy}" Style="{StaticResource Caption}"
                                        VerticalOptions="Center" HorizontalTextAlignment="End" MaximumWidthRequest="100" />
+                                <Label Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Source}" AutomationId="FoodResultSource"
+                                       FontSize="12" TextColor="{DynamicResource Accent}" LineBreakMode="WordWrap" />
                             </Grid>
                             <Grid Grid.Column="1" VerticalOptions="Center">
                                 <Button AutomationId="ToggleResultFavorite" Text="{Binding FavoriteStar}"

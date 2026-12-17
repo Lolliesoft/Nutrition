@@ -115,9 +115,22 @@ internal sealed class FoodCatalog(Func<string, Task<Stream>> openAsset)
         return normalized.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(FoodWord).ToArray();
     }
 
-    private static string FoodWord(string word) => word.Length > 3 && word.EndsWith('s')
+    private static string FoodWord(string word)
+    {
+        word = word switch
+        {
+            "yogourt" or "yogourts" => "yogurt",
+            "fibre" or "fibres" => "fiber",
+            "flavour" => "flavor",
+            "flavoured" => "flavored",
+            "savoury" => "savory",
+            "litre" or "litres" => "liter",
+            _ => word
+        };
+        return word.Length > 3 && word.EndsWith('s')
             && !word.EndsWith("ss", StringComparison.Ordinal) && !word.EndsWith("us", StringComparison.Ordinal)
             && !word.EndsWith("is", StringComparison.Ordinal) ? word[..^1] : word;
+    }
 
     private static string? AlternateFoodWord(string word) => word.Length > 4 && word.EndsWith("ie", StringComparison.Ordinal)
         ? word[..^2] + "y" : word.Length > 3 && word.EndsWith('y') ? word[..^1] + "ie" : null;

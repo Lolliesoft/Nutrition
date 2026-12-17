@@ -2,7 +2,7 @@ namespace CalorieContext.Mobile;
 
 public partial class FoodSearchPage
 {
-    private readonly List<CatalogFood> comparisonFoods = new(2);
+    private readonly List<FoodChoice> comparisonFoods = new(2);
     private bool comparing;
 
     private void RefreshComparisonControls()
@@ -25,6 +25,16 @@ public partial class FoodSearchPage
         CompareSelection.Text = comparisonFoods.Count == 0 ? "Select two foods."
             : $"{comparisonFoods.Count} of 2 selected";
         ReviewComparisonButton.IsEnabled = comparisonFoods.Count == 2;
+        SetChoice(RemoveFirst, 0);
+        SetChoice(RemoveSecond, 1);
+        void SetChoice(Button button, int index)
+        {
+            button.IsVisible = index < comparisonFoods.Count;
+            if (!button.IsVisible) return;
+            var food = comparisonFoods[index];
+            button.Text = "×  " + (food.Product?.Provenance.FdcId is int id ? $"FDC {id}" : food.Name);
+            SemanticProperties.SetDescription(button, $"Remove {food.Name}, {food.Source}");
+        }
     }
 
     private async void CompareModeClicked(object? sender, EventArgs e)
@@ -38,17 +48,29 @@ public partial class FoodSearchPage
         await RefreshResultsAsync();
     }
 
-    private void CompareFoodClicked(object? sender, EventArgs e)
+    private async void CompareFoodClicked(object? sender, EventArgs e)
     {
-        if (sender is Button { CommandParameter: FoodSearchResult result })
-            ToggleComparisonFood(result);
+        if (!comparing || sender is not Button { CommandParameter: FoodSearchResult result }) return;
+        if (result.Offline is { } group) await OpenPackedProductAsync(group);
+        else ToggleComparisonFood(result);
+    }
+
+    private void RemoveChoiceClicked(object? sender, EventArgs e)
+    {
+        int index = sender == RemoveFirst ? 0 : 1;
+        if (index >= comparisonFoods.Count) return;
+        var key = comparisonFoods[index].Key;
+        comparisonFoods.RemoveAt(index);
+        if (Results.ItemsSource is IEnumerable<FoodSearchResult> items)
+            foreach (var item in items.Where(item => item.FavoriteKey == key)) item.SetCompared(false);
+        UpdateComparisonSelection();
     }
 
     private void ToggleComparisonFood(FoodSearchResult result)
     {
-        if (!comparing || result is not { IsComparisonChoice: true, Catalog: { } choice })
+        if (!comparing || result.AsChoice() is not { } choice)
             return;
-        int index = comparisonFoods.FindIndex(food => food.Id == choice.Id);
+        int index = comparisonFoods.FindIndex(food => food.Key == choice.Key);
         if (index >= 0)
             comparisonFoods.RemoveAt(index);
         else if (comparisonFoods.Count < 2)

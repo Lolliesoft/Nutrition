@@ -308,6 +308,8 @@ await MobileNextChecks.RunAsync();
 await MobileRecipeImportChecks.RunAsync();
 MobileRecipeBookChecks.Run();
 MobileSmartPlanChecks.Run();
+MobileWeekCatalogChecks.Run();
+MobileLabelScanChecks.Run();
 MobileBiometricChecks.Run();
 await MobileHealthConnectChecks.RunAsync();
 MobileDiaryChecks.Run();

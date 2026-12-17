@@ -32,6 +32,26 @@
             <VerticalStackLayout Spacing="12">
                 <Label x:Name="Status" AutomationId="NutrientTrendStatus" Style="{StaticResource Caption}" />
                 <VerticalStackLayout x:Name="Results" Spacing="12" IsVisible="False">
+                    <Button x:Name="InsightsButton" Text="Nutrition insights  ▾" Clicked="InsightsClicked"
+                            Style="{StaticResource SecondaryButton}" AutomationId="NutritionInsights" />
+                    <VerticalStackLayout x:Name="Insights" Spacing="10" IsVisible="False">
+                        <Label x:Name="InsightRange" FontAttributes="Bold" FontSize="17" />
+                        <Label x:Name="InsightExplanation" Style="{StaticResource Caption}" />
+                        <VerticalStackLayout x:Name="Patterns" Spacing="10">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="local:IntakePattern">
+                                    <Border Style="{StaticResource NutrientCard}">
+                                        <VerticalStackLayout Spacing="7">
+                                            <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="17" />
+                                            <Label Text="{Binding Summary}" />
+                                            <Label Text="{Binding Example}" IsVisible="{Binding HasExample}" Style="{StaticResource Caption}" />
+                                            <Button Text="{Binding OpenDate}" Style="{StaticResource NutrientControl}" Clicked="ReviewInsightClicked" />
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
                     <Border Style="{StaticResource NutrientCard}">
                         <VerticalStackLayout Spacing="6">
                             <Picker x:Name="NutrientPicker" AutomationId="NutrientTrendPicker" FontSize="18"

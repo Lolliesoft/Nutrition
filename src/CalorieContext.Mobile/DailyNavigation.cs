@@ -20,7 +20,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         // Check before the first read creates an empty SQLite file. An upgrade already has a diary.
         bool welcome = Preferences.Default.Get(WelcomeKey, !diary.DatabaseExists);
         Preferences.Default.Set(WelcomeKey, welcome);
-        SetRoot(welcome ? new WelcomePage(diary, SelectDay, MarkComplete, FinishWelcome) : CreatePage(location.Tab));
+        SetRoot(welcome ? new WelcomePage(diary, SelectDay, RestoreCompleted, FinishWelcome) : CreatePage(location.Tab));
         window.Resumed += ResumeVisibleDay;
         window.Stopped += (_, _) =>
         {
@@ -35,6 +35,22 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
             MarkComplete();
             location = location with { Tab = DailyTab.Diary };
             SetRoot(CreatePage(DailyTab.Diary));
+        }
+        void RestoreCompleted()
+        {
+            MarkComplete();
+            if (navigation?.Navigation.NavigationStack.FirstOrDefault() is not WelcomePage start) return;
+            if (navigation.CurrentPage == start)
+            {
+                FinishWelcome();
+                return;
+            }
+            // Keep the result screen on top. Replacing the entire NavigationPage
+            // during Android's back transition can detach its current fragment.
+            location = location with { Tab = DailyTab.Diary };
+            Preferences.Default.Set(TabKey, DailyTab.Diary.ToString());
+            navigation.Navigation.InsertPageBefore(CreatePage(DailyTab.Diary), start);
+            navigation.Navigation.RemovePage(start);
         }
         void SetRoot(ContentPage root)
         {

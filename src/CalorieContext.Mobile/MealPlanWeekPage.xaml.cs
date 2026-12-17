@@ -163,6 +163,9 @@ public partial class MealPlanWeekPage : ContentPage
     private async void CalendarClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new DiaryCalendarPage(diary, focusedDate, SelectWeek, CalendarMode.Plan));
 
+    private async void SmartWeekClicked(object? sender, EventArgs e) =>
+        await OpenPageAsync(() => new SmartWeekPage(diary, catalog, week, focusedDate));
+
     private async void SmartDayClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new SmartPlanPage(diary, catalog, focusedDate));
 

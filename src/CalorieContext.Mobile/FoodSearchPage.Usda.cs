@@ -11,9 +11,11 @@ public partial class FoodSearchPage
     private void RefreshUsdaControls()
     {
         UsdaSearchControls.IsVisible = UsesUsdaOnline;
+        BrandedShortcut.IsVisible = scope == FoodScope.All && FoodSourcePicker.SelectedIndex == 0;
         UsdaSearchButton.IsEnabled = usdaRequest is null && Query.Length > 0;
         if (scope == FoodScope.All)
-            SearchBox.Placeholder = UsesUsdaOnline ? "Product or brand" : "Search all foods";
+            SearchBox.Placeholder = UsesOffline ? "Product, brand or FDC ID" : UsesUsdaOnline ? "Product or brand"
+                : FoodSourcePicker.SelectedIndex == Sources.Length + 3 ? "Search saved labels" : "Search all foods";
     }
 
     private void ShowUsdaSearch(string query)
@@ -28,6 +30,11 @@ public partial class FoodSearchPage
 
     private async void OnlineSearchClicked(object? sender, EventArgs e)
     {
+        if (!UsesUsdaOnline)
+        {
+            SearchBox.Unfocus();
+            return;
+        }
         if (Query.Length == 0)
             return;
         await LookupUsdaAsync("Searching USDA Branded Foods…", async (key, token) =>
@@ -97,6 +104,8 @@ public partial class FoodSearchPage
 
     private void CancelUsdaRequest()
     {
+        packRequest?.Cancel();
+        packRequest = null;
         var request = usdaRequest;
         usdaRequest = null;
         request?.Cancel();

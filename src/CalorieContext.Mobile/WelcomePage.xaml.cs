@@ -6,25 +6,19 @@ public partial class WelcomePage : ContentPage
 {
     private readonly DiaryStore diary;
     private readonly Action<DateOnly> selectDay;
-    private readonly Action markComplete;
+    private readonly Action restoreCompleted;
     private readonly Action finish;
-    private bool opening, restored;
+    private bool opening;
 
-    internal WelcomePage(DiaryStore diary, Action<DateOnly> selectDay, Action markComplete, Action finish)
+    internal WelcomePage(DiaryStore diary, Action<DateOnly> selectDay, Action restoreCompleted, Action finish)
     {
         this.diary = diary;
         this.selectDay = selectDay;
-        this.markComplete = markComplete;
+        this.restoreCompleted = restoreCompleted;
         this.finish = finish;
         InitializeComponent();
     }
 
-    protected override void OnAppearing()
-    {
-        base.OnAppearing();
-        // A completed import still has a result screen. Wait until the user leaves it.
-        if (restored) Dispatcher.Dispatch(finish);
-    }
 
     private async void StartClicked(object? sender, EventArgs e)
     {
@@ -50,18 +44,13 @@ public partial class WelcomePage : ContentPage
         {
             var choice = await DisplayActionSheetAsync("Restore a backup", "Cancel", null, "Android backup", "Windows backup");
             if (choice == "Android backup")
-                await Navigation.PushAsync(new BackupRestorePage(diary, selectDay) { RestoreCompleted = Restored });
+                await Navigation.PushAsync(new BackupRestorePage(diary, selectDay) { RestoreCompleted = restoreCompleted });
             else if (choice == "Windows backup")
-                await Navigation.PushAsync(new BackupImportPage(diary, selectDay) { ImportCompleted = Restored });
+                await Navigation.PushAsync(new BackupImportPage(diary, selectDay) { ImportCompleted = restoreCompleted });
         }
         finally { opening = false; }
     }
 
-    private void Restored()
-    {
-        restored = true;
-        markComplete();
-    }
 
     private void SkipClicked(object? sender, EventArgs e)
     {

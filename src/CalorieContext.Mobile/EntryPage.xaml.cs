@@ -10,6 +10,8 @@ public partial class EntryPage : ContentPage
     private readonly DateOnly day;
     private readonly CatalogFood? food;
     private readonly SavedProduct? product;
+    private readonly Action<ScanPortion>? scanPortion;
+    private readonly DiaryEntry[]? pendingScans;
     private readonly CustomFood? custom;
     private Recipe? recipe;
     private readonly FoodCatalog? recipeCatalog;
@@ -50,12 +52,15 @@ public partial class EntryPage : ContentPage
     internal EntryPage(DiaryStore diary, DateOnly day, CatalogFood? food = null, DiaryEntry? original = null,
         DiaryEntry? recent = null, string? meal = null, SavedProduct? product = null, EntryDestination destination = EntryDestination.Diary,
         CustomFood? custom = null, bool customEditor = false, Recipe? recipe = null, FoodCatalog? recipeCatalog = null,
-        double? initialCatalogGrams = null, double initialRecipeServings = 1)
+        double? initialCatalogGrams = null, double initialRecipeServings = 1, double initialLabelServings = 1,
+        Action<ScanPortion>? scanPortion = null, ScanMeal? scans = null, ScanPortion? editingScan = null)
     {
         this.diary = diary;
         this.day = day;
         this.food = food;
         this.product = product;
+        this.scanPortion = scanPortion;
+        pendingScans = scans?.Entries(editingScan);
         this.custom = custom;
         this.recipe = recipe;
         this.recipeCatalog = recipeCatalog;
@@ -65,13 +70,14 @@ public partial class EntryPage : ContentPage
         this.destination = destination;
         source = original ?? recent ?? (customEditor ? custom?.ForDiary(day, DiaryEntry.Meals[0], 1) : null);
         servingMeasurements = (custom?.PerServing.Details.ServingMeasurements
-            ?? (product is { Source: ProductSource.MyLabels } ? product.Nutrition.Details.ServingMeasurements : null)
+            ?? product?.Nutrition.Details.ServingMeasurements
             ?? source?.Nutrition.Details.ServingMeasurements).GetValueOrDefault();
         recordedLibraryPortion = !customEditor && custom is null && product is null && food is null && recipe is null
             && servingMeasurements.HasValues && source is { Serving.Length: > 0 }
             && (ServingMeasurements.PositiveAmount(source.Grams) is not null || ServingMeasurements.PositiveAmount(source.Quantity) is not null);
         portionUnit = recordedLibraryPortion && ServingMeasurements.PositiveAmount(source!.Grams) is not null
             ? PortionUnit.Grams : PortionUnit.Servings;
+        if (editingScan != null) portionUnit = editingScan.Unit;
         bool savedGrams = (Planning ? source : recent)?.Grams is double grams && double.IsFinite(grams) && grams > 0;
         savedServing = (Planning || recent?.Nutrition.Details is { CustomFoodId: not null } or { RecipeId: not null }
             || source?.Nutrition.Details.ProductSource?.Source == ProductSource.UsdaBranded)
@@ -105,8 +111,11 @@ public partial class EntryPage : ContentPage
         ProviderSource.IsVisible = providerUri is not null;
         if (provenance is { Source: ProductSource.UsdaBranded })
         {
-            ProductBrand.Text = provenance.Brand;
-            ProductBrand.IsVisible = provenance.Brand is not null;
+            ProductBrand.Text = provenance.OfflineEdition
+                ? string.Join(" · ", new[] { provenance.Brand, $"FDC {provenance.FdcId}", provenance.Barcode }.OfType<string>())
+                    + "\nOffline label · Check against your package."
+                : provenance.Brand;
+            ProductBrand.IsVisible = ProductBrand.Text is not null;
             PublishedServing.Text = provenance.ReportedServing is string serving ? $"Published serving · {serving}" : null;
             PublishedServing.IsVisible = PublishedServing.Text is not null;
             ProviderSource.Text = "Open USDA source";
@@ -164,8 +173,17 @@ public partial class EntryPage : ContentPage
                 : UsesServings ? "PortionServings" : "PortionGrams";
             ConfigurePortionOptions();
             ConfigurePortionInput();
-            generatedPortionAmount = recipe is not null ? initialRecipeServings
+            generatedPortionAmount = editingScan != null ? editingScan.Amount
+                : recipe is not null ? initialRecipeServings
+                : custom != null || product != null ? initialLabelServings
                 : UsesServings ? ServingAmount : source?.Grams ?? initialCatalogGrams ?? 100;
+            if (scanPortion != null)
+            {
+                Title = "Scanned portion";
+                SaveButton.Text = editingScan == null ? "Add to scan list" : "Update portion";
+                MealPicker.IsEnabled = false;
+                ProjectionCaption.Text = "With scan list";
+            }
             SetAmount(Portion, generatedPortionAmount);
             Portion.TextChanged += (_, _) => UpdateMeasuredPortion();
             UpdateMeasuredPortion();
@@ -250,6 +268,7 @@ public partial class EntryPage : ContentPage
             var state = diary.ReadFavoriteState(selection);
             isFavorite = state == true;
             FavoriteButton.IsVisible = state is not null;
+            ReviewBarcodeButton.IsVisible = state.HasValue && product?.Barcode is not null && scanPortion == null;
             ShowFavorite();
             if (product?.Source == ProductSource.UsdaBranded)
             {
@@ -456,6 +475,36 @@ public partial class EntryPage : ContentPage
         }
     }
 
+    private async void ReviewBarcodeClicked(object? sender, EventArgs e)
+    {
+        if (saving || product?.Barcode is not string code || !ReviewBarcodeButton.IsEnabled) return;
+        ReviewBarcodeButton.IsEnabled = false;
+        try
+        {
+            var (catalog, labels, saved) = await Task.Run(async () =>
+            {
+                var catalog = await DeviceBranded.OpenAsync();
+                return (catalog, catalog.Barcode(code).Where(v => v.Product.Favorite != product.Favorite).ToArray(),
+                    diary.ReadBarcodeProducts(code));
+            });
+            if (Navigation.NavigationStack.LastOrDefault() != this) return;
+            if (labels.Length == 0)
+            {
+                await DisplayAlertAsync("Offline labels", "No other USDA labels for this barcode in the October 2026 catalog.", "OK");
+                return;
+            }
+            var meal = MealPicker.SelectedItem as string;
+            await Navigation.PushAsync(new LabelBrowserPage(catalog, labels, saved, alternative =>
+                Navigation.PushAsync(new FoodComparisonPage(diary, day, meal, destination, new(product), new(alternative))),
+                "Compare", product));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or SqliteException)
+        {
+            await DisplayAlertAsync("Offline labels", "The saved or offline labels could not be read.", "OK");
+        }
+        finally { ReviewBarcodeButton.IsEnabled = true; }
+    }
+
     private void UpdateMeasuredPortion()
     {
         bool valid = TryReadPortion(out var amount);
@@ -526,6 +575,7 @@ public partial class EntryPage : ContentPage
         try
         {
             entries = diary.ReadEntryContext(day, destination, original?.Id);
+            if (pendingScans != null) entries = [.. entries, .. pendingScans];
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
@@ -759,6 +809,17 @@ public partial class EntryPage : ContentPage
             if (!TryReadPortion(out var amount))
             {
                 ShowError(PortionError);
+                return;
+            }
+            if (scanPortion != null && product != null)
+            {
+                saving = true;
+                try
+                {
+                    scanPortion(new(product, amount, portionUnit));
+                    await Navigation.PopAsync();
+                }
+                finally { saving = false; }
                 return;
             }
             if (recipe is not null)

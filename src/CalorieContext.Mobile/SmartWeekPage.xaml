@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.SmartWeekPage" Title="Plan my week">
+    <Grid RowDefinitions="*,Auto" Padding="16,8,16,12" RowSpacing="8">
+        <ScrollView>
+            <VerticalStackLayout Spacing="10">
+                <Label x:Name="Dates" FontSize="21" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                <Label x:Name="Status" Style="{StaticResource Caption}" />
+                <Button x:Name="Library" Text="Open my recipes" Clicked="LibraryClicked" IsVisible="False" />
+                <VerticalStackLayout x:Name="Plan" Spacing="10" IsVisible="False">
+                    <Border BackgroundColor="{DynamicResource AccentSurface}" Padding="12" StrokeThickness="0" StrokeShape="RoundRectangle 18">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Projected daily average" Style="{StaticResource Caption}" />
+                            <Label x:Name="Energy" FontSize="22" FontAttributes="Bold" />
+                            <Label x:Name="Macros" FontSize="14" />
+                            <Grid x:Name="Strip" ColumnSpacing="3" Margin="0,6,0,2" />
+                            <Label x:Name="DayTitle" FontAttributes="Bold" FontSize="17" />
+                            <Label x:Name="Detail" FontSize="14" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Week preview" Style="{StaticResource SecondaryButton}" Clicked="PreviewClicked" />
+                        <Button Grid.Column="1" Text="Regenerate" AutomationId="RegenerateWeek" Style="{StaticResource SecondaryButton}" Clicked="RegenerateClicked" />
+                    </Grid>
+                    <Label Text="Lock a meal or an empty slot to keep it when regenerating. Changing a recipe or serving locks it automatically." Style="{StaticResource Caption}" />
+                    <VerticalStackLayout x:Name="Rows" Spacing="8" />
+                    <Button x:Name="Advisor" Style="{StaticResource SecondaryButton}" Clicked="AdvisorClicked" />
+                    <Border Padding="14" Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}" StrokeShape="RoundRectangle 16">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Groceries for the week" FontSize="17" FontAttributes="Bold" />
+                            <Label x:Name="Shortages" FontSize="15" />
+                            <Label Text="Includes existing drafts. Refresh the shopping list after saving. Suggestions never use up pantry stock." Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Button Grid.Row="1" x:Name="Save" AutomationId="SaveWeekDraft" Clicked="SaveClicked" IsVisible="False" />
+    </Grid>
+</ContentPage>

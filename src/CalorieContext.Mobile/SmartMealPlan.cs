@@ -38,14 +38,16 @@ internal sealed record SmartMealPlan(DateOnly Day, MealPlan Existing, IReadOnlyL
         return new(entries, totals, supplies, review with { Alerts = problems.Concat(review.Alerts).ToArray() });
     }
 
-    internal MealChoice[] Suggest()
+    internal MealChoice[] Suggest(IReadOnlyDictionary<string, int>? uses = null,
+        IReadOnlySet<string>? skipped = null, IReadOnlyDictionary<string, string>? previous = null)
     {
-        var meals = OpenMeals;
+        var meals = OpenMeals.Where(m => skipped?.Contains(m) != true).ToArray();
         var choices = new List<MealChoice>();
         var projected = Existing.ProjectedEntries().ToList();
         var groceries = ShoppingList.Build(Existing.Draft, Recipes).ToList();
+        var alreadyPlanned = projected.Select(e => e.Nutrition.Details.RecipeId).OfType<string>().ToHashSet();
         var menu = Recipes.Where(r => !Marked.Contains(ProblemFood.RecipeKey(r.Id)))
-            .Select(r => (Recipe: r, Batch: r.BatchNutrition)).OrderBy(x => x.Recipe.Name, StringComparer.CurrentCultureIgnoreCase);
+            .Select(r => (Recipe: r, Batch: r.BatchNutrition)).OrderBy(x => x.Recipe.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         double shares = meals.Sum(Share);
         foreach (var meal in meals)
         {
@@ -57,10 +59,15 @@ internal sealed record SmartMealPlan(DateOnly Day, MealPlan Existing, IReadOnlyL
             double high = double.NegativeInfinity;
             foreach (var (recipe, batch) in menu)
             {
-                if (choices.Any(c => c.Recipe.Id == recipe.Id)) continue;
+                if (alreadyPlanned.Contains(recipe.Id) || choices.Any(c => c.Recipe.Id == recipe.Id)) continue;
                 bool category = meal.Equals(recipe.Info.Category, StringComparison.OrdinalIgnoreCase);
                 double preference = (category ? 3 : Meals.Contains(recipe.Info.Category) ? -2 : 0)
                     + (recipe.Info.Favorite ? 0.75 : 0);
+                if (uses != null)
+                {
+                    preference -= Math.Min(5, uses.GetValueOrDefault(recipe.Id) * 1.25);
+                    if (previous?.GetValueOrDefault(meal) == recipe.Id) preference -= 3;
+                }
                 foreach (var amount in Portions(before, batch, recipe.Servings, fraction))
                 {
                     var entry = recipe.ForPlannedMeal(Day, meal, batch, amount);
@@ -81,7 +88,13 @@ internal sealed record SmartMealPlan(DateOnly Day, MealPlan Existing, IReadOnlyL
                     {
                         var required = recipe.Ingredients.Select(i => ShoppingList.ForIngredient(i, amount / recipe.Servings));
                         var check = Stock.CheckItems(groceries.Concat(required));
-                        score += 2.0 * check.Count(c => c.Ready) / check.Length;
+                        if (check.Length > 0)
+                        {
+                            score += 2.0 * check.Count(c => c.Ready) / check.Length;
+                            if (uses != null && check.Any(c => c.UseSoon.HasValue && c.Ready &&
+                                recipe.Ingredients.Any(i => i.Name.Equals(c.Name, StringComparison.OrdinalIgnoreCase))))
+                                score += 1.5;
+                        }
                     }
                     if (score <= high) continue;
                     var ingredients = recipe.IngredientEntries(Day, meal, amount);

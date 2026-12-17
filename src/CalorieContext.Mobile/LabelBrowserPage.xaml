@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.LabelBrowserPage" Title="Package labels">
+    <Grid Padding="16,10" RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="6">
+        <VerticalStackLayout Spacing="3">
+            <Label x:Name="Heading" FontSize="19" FontAttributes="Bold" MaxLines="2" LineBreakMode="TailTruncation"
+                   SemanticProperties.HeadingLevel="Level1" />
+            <Label x:Name="Hint" Style="{StaticResource Caption}" />
+        </VerticalStackLayout>
+        <SearchBar x:Name="Filter" Grid.Row="1" AutomationId="LabelFilter" Placeholder="Barcode, date, serving or FDC ID"
+                   TextChanged="FilterChanged" SearchButtonPressed="EndSearch" />
+        <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="6">
+            <Button x:Name="Newest" Text="Latest per code" FontSize="14" Padding="4,0" AutomationId="LatestLabels" Clicked="ViewChanged" />
+            <Button x:Name="History" Grid.Column="1" Text="All labels" FontSize="14" Padding="4,0" AutomationId="AllLabels" Clicked="ViewChanged" />
+        </Grid>
+        <Label x:Name="Status" Grid.Row="3" Style="{StaticResource Caption}" AutomationId="LabelCount" />
+        <CollectionView Grid.Row="4" x:Name="Labels" SelectionMode="None">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:LabelEdition">
+                    <Border Padding="14,10" Margin="0,0,0,8" StrokeShape="RoundRectangle 16"
+                            Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                        <VerticalStackLayout Spacing="5">
+                            <Label Text="{Binding Heading}" FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
+                            <Label Text="{Binding Name}" FontSize="15" FontAttributes="Bold" />
+                            <Label Text="{Binding Portion}" />
+                            <Label Text="{Binding Macros}" Style="{StaticResource Caption}" FontSize="13" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <Label Text="{Binding Detail}" Style="{StaticResource Caption}" VerticalOptions="Center" FontSize="13" />
+                                <Button Grid.Column="1" Text="{Binding Action}" FontSize="14" Padding="12,0"
+                                        CommandParameter="{Binding .}" Clicked="ChooseClicked" AutomationId="PickLabelVersion" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

@@ -10,10 +10,16 @@ internal sealed record ProductProvenance(ProductSource Source, string? Barcode, 
 {
     public bool CanadianManufacturingListed { get; init; }
     public int? FdcId { get; init; }
+    public DateOnly? Published { get; init; }
+    public bool Discontinued { get; init; }
+    public bool OfflineEdition { get; init; }
+    public double? MillilitresPerServing { get; init; }
+    internal string Edition => (Published is { } date ? $"{date:MMM d, yyyy}" : "Offline")
+        + (Discontinued ? " · discontinued" : "");
     public string? Brand { get; init; }
     public string? ReportedServing { get; init; }
 
-    internal string Label => Describe(Source) + (Edited ? " · edited" : "");
+    internal string Label => Describe(Source) + (OfflineEdition ? " · " + Edition : "") + (Edited ? " · edited" : "");
 
     internal static string Describe(ProductSource source) => source switch
     {
@@ -29,7 +35,7 @@ internal sealed record SavedProduct(string Key, string Name, string Serving, Nut
     internal string? Barcode => Source == ProductSource.UsdaBranded ? Provenance.Barcode : Key;
     internal string? Brand => Source == ProductSource.UsdaBranded ? Provenance.Brand : null;
     internal FoodFavorite Favorite => FoodFavorite.ForProduct(Source, Key);
-    public string SourceName => ProductProvenance.Describe(Source);
+    public string SourceName => Provenance.Label;
     public string Energy => Nutrition.FormatCalories(Nutrition.Calories);
     public bool HasCanadianManufacturing => Source == ProductSource.OpenFoodFacts &&
         Nutrition.Details.ProductSource is { CanadianManufacturingListed: true };

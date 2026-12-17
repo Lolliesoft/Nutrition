@@ -45,6 +45,44 @@ public partial class NutrientTrendsView : ContentView
     }
 
     internal event EventHandler? EndDateRequested;
+    internal DiaryStore? Store { get; set; }
+    private int insightVersion;
+
+    private void InsightsClicked(object? sender, EventArgs e) => ShowInsights(!Insights.IsVisible);
+
+    private void ReviewInsightClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { BindingContext: IntakePattern pattern }) DiaryRequested?.Invoke(pattern.Dates[^1]);
+    }
+
+    private async void ShowInsights(bool open)
+    {
+        int version = ++insightVersion;
+        InsightsButton.Text = open ? "Nutrition insights  ▴" : "Nutrition insights  ▾";
+        Insights.IsVisible = open;
+        if (!open || report is not { } source || Store is not { } store) return;
+        int span = period;
+        InsightRange.Text = "Checking your diary…";
+        InsightExplanation.Text = "";
+        BindableLayout.SetItemsSource(Patterns, null);
+        try
+        {
+            var data = await Task.Run(() => store.ReadNutritionInsights(source.End, span));
+            if (version != insightVersion || report != source) return;
+            InsightRange.Text = $"{data.Start:MMM d} – {data.End:MMM d} · {data.Logged} days logged";
+            InsightExplanation.Text = data.Eligible == 0
+                ? "Set daily targets or Advisor limits and log at least two days with complete values to see patterns."
+                : (data.Patterns.Length == 0 ? "No repeated differences in this period. " : "")
+                + "Shown when at least two days and half the comparable days fall on the same side of your target. "
+                + "Uses logged foods, each day’s targets and current Advisor limits. Missing values are skipped. "
+                + "Examples are for comparison only.";
+            BindableLayout.SetItemsSource(Patterns, data.Patterns);
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException or InvalidDataException)
+        {
+            if (version == insightVersion) InsightRange.Text = "Insights unavailable. Reopen to retry.";
+        }
+    }
     internal event Action<DateOnly>? DiaryRequested;
 
     internal void SelectNutrient(AdvisorNutrient? nutrient) => selectedNutrient = nutrient;
@@ -116,6 +154,7 @@ public partial class NutrientTrendsView : ContentView
     private void ShowPeriod()
     {
         periodSeries = report!.ForPeriod(period);
+        if (Insights.IsVisible) ShowInsights(true);
         int loggedDays = periodSeries[0].Days.Count(day => day.Coverage != TrendCoverage.Unlogged);
         BindableLayout.SetItemsSource(Averages, periodSeries.Select(series => new NutrientAverageRow(series, loggedDays)).ToArray());
         EmptyDays.IsVisible = loggedDays == 0;

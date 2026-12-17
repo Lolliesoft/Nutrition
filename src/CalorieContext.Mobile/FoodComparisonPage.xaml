@@ -36,7 +36,7 @@
                 </Grid>
 
                 <VerticalStackLayout Spacing="3">
-                    <Label Text="Portion to log" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" />
+                    <Label Text="Selected portions" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <VerticalStackLayout Spacing="1">
                             <Label x:Name="LeftServing" AutomationId="CompareLeftServing" HorizontalTextAlignment="Center" />
@@ -52,7 +52,12 @@
                 </VerticalStackLayout>
 
                 <VerticalStackLayout Spacing="8">
-                    <Label Text="Nutrition per 100 g" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <Grid x:Name="BasisSelector" ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button x:Name="ByPortion" Text="Per portion" FontSize="14" Padding="4,0" AutomationId="ComparisonPortions" Clicked="BasisClicked" />
+                        <Button x:Name="ByAmount" Grid.Column="1" FontSize="14" Padding="4,0" AutomationId="ComparisonAmount" Clicked="BasisClicked" />
+                    </Grid>
+                    <Label x:Name="NutritionHeading" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <Label x:Name="ServingHint" Style="{StaticResource Caption}" />
                     <VerticalStackLayout x:Name="MacroRows" />
                     <VerticalStackLayout x:Name="TrackedSection" Spacing="4" IsVisible="False">
                         <Label Text="Tracked nutrients" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level3" />
@@ -62,6 +67,14 @@
                             Style="{StaticResource SecondaryButton}" Clicked="MoreNutrientsClicked" IsEnabled="False" />
                     <VerticalStackLayout x:Name="OtherRows" IsVisible="False" />
                     <Label Text="A dash marks an unavailable amount." Style="{StaticResource Caption}" />
+                    <Button x:Name="ShowIngredients" Text="Compare ingredients" Style="{StaticResource SecondaryButton}"
+                            AutomationId="CompareIngredients" Clicked="IngredientsClicked" IsVisible="False" />
+                    <VerticalStackLayout x:Name="IngredientPanel" Spacing="5" IsVisible="False">
+                        <Label x:Name="LeftIngredientHeading" FontAttributes="Bold" />
+                        <Label x:Name="LeftIngredients" Style="{StaticResource Caption}" />
+                        <Label x:Name="RightIngredientHeading" FontAttributes="Bold" />
+                        <Label x:Name="RightIngredients" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>

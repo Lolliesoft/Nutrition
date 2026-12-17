@@ -167,7 +167,8 @@ internal sealed class UsdaBrandedClient(HttpClient client)
         {
             FdcId = fdcId,
             Brand = result.Brand,
-            ReportedServing = useServing ? null : result.Serving
+            ReportedServing = useServing ? null : result.Serving,
+            MillilitresPerServing = unit == "mL" ? (hasMeasuredServing ? size : useServing ? null : 100) : null
         };
         var nutrition = new Nutrition(Nutrient(1008, "KCAL", "calories") ?? Standard(1062, "KJ") / 4.184,
             Nutrient(1003, "G", "protein"), Nutrient(1005, "G", "carbohydrates"), Nutrient(1004, "G", "fat"))
@@ -184,7 +185,9 @@ internal sealed class UsdaBrandedClient(HttpClient client)
                 Copper = Standard(1098, "MG"),
                 Manganese = Standard(1101, "MG"),
                 Ingredients = NutritionDetails.NormalizeIngredients(Text(food, "ingredients")),
-                ProductSource = provenance
+                ProductSource = provenance,
+                ServingMeasurements = unit == "g" && (hasMeasuredServing || !useServing)
+                    ? new(hasMeasuredServing ? size : 100, null) : null
             }
         };
         return new(fdcId.ToString(CultureInfo.InvariantCulture), result.Name, serving, nutrition) { Source = ProductSource.UsdaBranded };
@@ -225,5 +228,5 @@ internal sealed class UsdaBrandedClient(HttpClient client)
     private static double? Number(JsonElement value) => value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out double number)
         && double.IsFinite(number) && number >= 0 ? number : null;
 
-    private static string Limit(string value, int length) => value.Length <= length ? value : value[..length].TrimEnd();
+    internal static string Limit(string value, int length) => value.Length <= length ? value : value[..length].TrimEnd();
 }

@@ -44,7 +44,7 @@ public partial class FoodSearchPage : ContentPage
         this.importedLine = importedLine;
         InitializeComponent();
         FoodSourcePicker.ItemsSource = new[] { "All sources" }.Concat(Sources.Select(source => source.Label()))
-            .Append(UsdaBrandedClient.SourceOption).ToArray();
+            .Append(UsdaBrandedClient.SourceOption).Append(BrandedCatalog.SourceOption).Append("Saved labels").ToArray();
         FoodSourcePicker.SelectedIndex = 0;
         if (ingredientSelected is not null)
         {
@@ -149,6 +149,15 @@ public partial class FoodSearchPage : ContentPage
 
     private async void CustomClicked(object? sender, EventArgs e) => await ChangeScopeAsync(FoodScope.Custom);
 
+    private async void SavedLabelsClicked(object? sender, EventArgs e)
+    {
+        if (!initialized) return;
+        if (scope != FoodScope.All) SetScope(FoodScope.All);
+        if (FoodSourcePicker.SelectedIndex != Sources.Length + 3)
+            FoodSourcePicker.SelectedIndex = Sources.Length + 3;
+        else await RefreshResultsAsync();
+    }
+
     private async void SourceFilterChanged(object? sender, EventArgs e)
     {
         if (initialized && scope == FoodScope.All)
@@ -200,6 +209,11 @@ public partial class FoodSearchPage : ContentPage
         var query = Query;
         RefreshUsdaControls();
         RefreshComparisonControls();
+        if (UsesOffline)
+        {
+            await SearchPackAsync(query, request);
+            return;
+        }
         if (UsesUsdaOnline)
         {
             ShowUsdaSearch(query);
@@ -233,30 +247,45 @@ public partial class FoodSearchPage : ContentPage
             return;
         }
 
-        var packages = savedProducts.Where(product => FoodCatalog.MatchesWords($"{product.Name} {product.Brand}", searchWords)
-            && (!starred || favorites.Contains(product.Favorite)))
-            .Take(starred ? int.MaxValue : searchWords.Length == 0 ? 4 : 30).Select(product => new FoodSearchResult(product));
-        var local = selectedSource.HasValue || comparing ? []
-            : (starred ? custom : custom.Take(searchWords.Length == 0 ? 4 : 30)).Concat(packages).ToArray();
+        var search = new LabelSearch(query);
+        var packages = savedProducts.Where(product => search.Matches(product) && (!starred || favorites.Contains(product.Favorite)))
+            .Select(product => new FoodSearchResult(product));
+        if (scope == FoodScope.All && sourceIndex == Sources.Length + 3)
+        {
+            var labels = packages.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+            ShowResults(labels, labels.Length > 0 ? "Open a label to review other editions for its barcode."
+                : recentUnavailable ? "Saved labels could not load." : savedProducts.Count == 0
+                ? "Choose Save to Foods on a package label to keep a copy here." : "No saved labels match.");
+            return;
+        }
+        int limit = starred ? int.MaxValue : searchWords.Length == 0 ? 4 : 30;
+        var local = selectedSource.HasValue ? [] : custom.Take(limit).Concat(packages.Take(limit)).ToArray();
+        bool includeBranded = !starred && sourceIndex == 0 && search.IncludeInAll;
+        FoodSearchResult[] ordered;
         try
         {
             var matches = starred ? await catalog.GetByIdsAsync(FavoriteCatalogIds()) : await catalog.SearchAsync(query, selectedSource);
-            if (request == searchVersion)
-            {
-                var catalogMatches = starred ? matches.Where(food => FoodCatalog.MatchesWords(food.Name, searchWords)) : matches;
-                var results = local.Concat(catalogMatches.Select(food => new FoodSearchResult(food)));
-                var ordered = starred ? results.OrderBy(result => result.Name, StringComparer.CurrentCultureIgnoreCase).ToArray()
-                    : results.ToArray();
-                string empty = !starred ? "No foods match your search." : recentUnavailable ? "Favorites could not load."
-                    : FavoritesEmptyMessage();
-                ShowResults(ordered, ordered.Length == 0 ? empty : null);
-            }
+            if (request != searchVersion) return;
+            var catalogMatches = starred ? matches.Where(food => FoodCatalog.MatchesWords(food.Name, searchWords)) : matches;
+            var results = local.Concat(catalogMatches.Select(food => new FoodSearchResult(food)));
+            ordered = starred ? results.OrderBy(result => result.Name, StringComparer.CurrentCultureIgnoreCase).ToArray()
+                : results.ToArray();
         }
         catch (IOException)
         {
-            if (request == searchVersion)
+            if (request != searchVersion) return;
+            if (!includeBranded)
+            {
                 ShowResults(local, "The food catalogs could not load.");
+                return;
+            }
+            ordered = local;
         }
+        if (includeBranded)
+            await SearchPackAsync(query, request, ordered);
+        else
+            ShowResults(ordered, ordered.Length != 0 ? null : !starred ? "No foods match your search."
+                : recentUnavailable ? "Favorites could not load." : FavoritesEmptyMessage());
     }
 
     private HashSet<int> FavoriteCatalogIds()
@@ -287,8 +316,8 @@ public partial class FoodSearchPage : ContentPage
                 };
             }
             result.FavoriteKey = key;
-            result.IsComparisonChoice = comparing && result.Catalog is not null;
-            result.SetCompared(result.Catalog is { } choice && comparisonFoods.Any(food => food.Id == choice.Id));
+            result.IsComparisonChoice = comparing && (result.Offline != null || result.AsChoice() != null);
+            result.SetCompared(key != null && comparisonFoods.Any(food => food.Key == key));
             result.SetFavorite(key is { } favorite && favorites.Contains(favorite));
         }
         var items = new ObservableCollection<FoodSearchResult>(scope == FoodScope.Favorites
@@ -348,7 +377,9 @@ public partial class FoodSearchPage : ContentPage
     {
         if (e.Parameter is not FoodSearchResult result)
             return;
-        if (comparing)
+        if (result.Offline is { } group)
+            await OpenPackedProductAsync(group);
+        else if (comparing)
             ToggleComparisonFood(result);
         else if (result.Usda is { } branded)
             await OpenUsdaProductAsync(branded);
@@ -413,6 +444,11 @@ internal sealed record FoodSearchResult(string Name, string Portion, string Ener
 {
     public event PropertyChangedEventHandler? PropertyChanged;
     internal UsdaBrandedResult? Usda { get; init; }
+    internal BrandedHit? Offline { get; init; }
+
+    internal FoodSearchResult(BrandedHit hit) : this(hit.Name,
+        hit.Labels.Count > 1 ? $"{hit.Labels.Count} labels · choose version" : "Review label", "",
+        WithBrand(hit.Brand, BrandedCatalog.SourceOption), null, null, null, null) => Offline = hit;
     internal FoodFavorite? FavoriteKey { get; set; }
     public bool CanFavorite => FavoriteKey.HasValue && !IsComparisonChoice;
     public bool IsFavorite { get; private set; }
@@ -457,7 +493,10 @@ internal sealed record FoodSearchResult(string Name, string Portion, string Ener
     internal FoodSearchResult(CustomFood food) : this(food.Name, food.Serving,
         Nutrition.FormatCalories(food.PerServing.Calories), "Custom Foods", null, null, null, food) { }
 
-    private static string WithBrand(string? brand, string source) => brand is null ? source : $"{brand} · {source}";
+    private static string WithBrand(string? brand, string source) => string.IsNullOrWhiteSpace(brand) ? source : $"{brand} · {source}";
+
+    internal FoodChoice? AsChoice() => Catalog != null ? new(Catalog) : Custom != null ? new(Custom)
+        : Product != null ? new(Product) : null;
 
     internal RecipeIngredient? AsIngredient()
     {

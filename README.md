@@ -6,6 +6,58 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.115–v0.7.120
+
+The v0.7.120 Android build (version code 121) includes all six updates and uses the same offline USDA snapshot as v0.7.114.
+
+### v0.7.115 · Search all foods
+
+In **Foods → All**, select **All sources**. Type at least three letters or digits to include up to four groups from USDA Branded with your regular results. Tap **Branded** for up to 40 groups. You can also paste a complete barcode or an identifier such as **FDC 1105904**. A product search stays on the device until you request an online source.
+
+### v0.7.116 · Choose a package label
+
+For multiple matches, **Latest per code** shows one label for each barcode, giving priority to active products. **All labels** includes earlier editions. Filter by barcode, serving, publication date or FDC ID. Check the date, nutrients and serving against the package. A dash means a value was unavailable.
+
+### v0.7.117 · Compare portions
+
+Select **Compare** in All foods. Pick two catalog foods, custom foods, saved products or offline USDA labels, then tap **View comparison**. Use the × beside either choice to replace it. Choose servings independently, compare ingredients and inspect tracked nutrients. The **Per 100 g** or **Per 100 mL** view requires the same known unit on both sides. The portions you chose carry through to the logging or planning screen. Older saved labels may have only serving information.
+
+### v0.7.118 · Review saved labels
+
+Open **Foods → ⋮ → Saved labels** or select **Saved labels** in the source picker. Open a saved product with a barcode and tap **Compare offline labels**. Only other editions matching the exact barcode appear. To keep another USDA label, open its portion screen from the comparison and tap **Save to Foods**. Your original saved product, favorites and diary history stay intact.
+
+### v0.7.119 · Barcode privacy
+
+Barcode lookup checks saved labels and the offline catalog first. **Automatic online lookup** is off by default. Turn it on to send unmatched codes to Open Food Facts and to USDA if you added a key. **Search online** sends just the current code without changing this preference. The switch stays on the device. Online results keep local matches available.
+
+### v0.7.120 · Scan several foods
+
+In **Barcode lookup**, choose **Scan several**. Scan or type each barcode, open **Choose portion** and tap **Add to scan list**. You can add another serving of a repeated barcode after confirming. **Review** lets you edit portions, remove items, select a meal and see totals and Health Advisor checks. **Scan more** returns to the list of barcode actions.
+
+Confirm once to add the entire list to the diary or to a meal plan draft, depending on where you started. A changed diary or changed checks require a fresh review. Unconfirmed portions stay in memory and are lost if the app process ends. Explicitly saved labels remain in Foods. Android backups include confirmed diary entries, drafts and saved labels.
+
+## Android v0.7.112–v0.7.114
+
+The v0.7.114 APK (version code 115) includes all three updates. First-run restore now keeps the result screen on the same navigation stack while preparing the diary.
+
+### v0.7.112 · Plan my week
+
+Open **Dashboard → Meal plan → Plan my week**. Start with saved recipes. The planner leaves occupied meals alone, considers calorie and macro targets, checks marked foods and active Advisor rules, and favors variety. Suggestions for the current week begin today. You can also choose a recipe manually for another day.
+
+Select a day, change portions or choose **Leave open**. Edits lock that slot. **Regenerate** changes unlocked slots. **Week preview** shows what will be added. Groceries include existing draft meals and count the week's available pantry stock once. Review health checks before confirming. Saving appends to the draft and leaves pantry quantities and the consumed diary unchanged. Refresh the shopping list to see updated quantities.
+
+### v0.7.113 · Nutrition insights
+
+Open **Progress → Nutrients → Nutrition insights** and choose 7 or 30 days. A pattern needs at least two days on the same side of a target and at least half of the comparable days. Each nutrient uses its own complete logged days, each day's calorie and macro targets, and current Advisor limits. Drafts, unlogged days and unknown values are excluded. A day can still be missing meals.
+
+Tap a date to review the diary. For a repeated excess, see the largest food contributor. For a shortfall, an example from your logged portions or saved recipes may appear. Examples leave your targets and meal plan unchanged. Ingredient and care settings may suppress examples.
+
+### v0.7.114 · USDA Branded offline
+
+- **Foods → All → Branded** searches 2,010,212 label records from the [October 2026 USDA download](https://fdc.nal.usda.gov/download-datasets/). Search by name, brand, barcode or FDC ID. Up to 40 name and brand groups appear, with exact names first. Tap a group to review individual dates and servings. The ordinary food catalog also recognizes more Canadian spellings, including *yogourt* and *fibre*.
+- The scanner checks saved products first, then the packaged catalog for a valid exact barcode. Use **Show all** to compare older offline labels. A miss can still use the existing online services. The offline catalog needs no API key. Use online USDA search for [monthly updates between bulk releases](https://fdc.nal.usda.gov/GBFPD_Documentation/).
+- Product records include historical versions. Review the package, date, serving and ingredients before logging. **Save to Foods** saves a personal copy. Missing values remain unknown. The built-in catalog stays out of backups. See [catalog format and rebuild instructions](docs/ANDROID_BRANDED_CATALOG.md).
+
 ## Android v0.7.108–v0.7.111
 
 The v0.7.111 APK (version code 112) includes all four updates. Existing diaries, imported workout links, and daily goals carry forward.
