@@ -12,7 +12,7 @@ public partial class FoodSearchPage
         if (opening) return;
         opening = true;
         SearchBox.Unfocus();
-        try { await ScanMealPage.OpenAsync(this, diary, catalog, Day, meal, destination); }
+        try { await ScanMealPage.OpenAsync(this, diary, catalog, Day, ChosenMeal, destination); }
         finally { opening = false; }
     }
 

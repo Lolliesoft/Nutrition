@@ -157,6 +157,14 @@ public partial class TrendsPage : ContentPage
         finally { closing = false; }
     }
 
+    private async void ComparePeriodsClicked(object? sender, EventArgs e)
+    {
+        if (closing) return;
+        closing = true;
+        try { await Navigation.PushAsync(new NutritionHistoryPage(diary, end)); }
+        finally { closing = false; }
+    }
+
     private async void WeeklyReportClicked(object? sender, EventArgs e)
     {
         if (closing || showingNutrients)

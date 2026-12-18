@@ -71,6 +71,8 @@
                             SemanticProperties.Description="Automatically refresh and show connected readings" Toggled="AutoChanged" />
                 </Grid>
                 <Button Text="Sync now" x:Name="Sync" Clicked="SyncClicked" AutomationId="ReadHealthDay" />
+                <Button Text="Compare connected readings  ›" Clicked="HistoryClicked" AutomationId="ConnectedHistory"
+                        Style="{StaticResource SecondaryButton}" FontSize="15" />
             </VerticalStackLayout>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="6" x:Name="MoreViews" IsVisible="False">
                 <Button x:Name="Workouts" Text="Review workouts" FontSize="14" Padding="3,0" Style="{StaticResource SecondaryButton}" Clicked="WorkoutsClicked" />

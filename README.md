@@ -6,6 +6,18 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.140–v0.7.150 · Personal diary and progress
+
+The v0.7.150 Android test build includes all eleven iterations. Use the ARM64 APK for a recent Galaxy phone. Back up the current diary before upgrading and select **Update** to retain local data.
+
+- **Foods** remembers your chosen meal. Use **+** beside a portion to log it, keep adding foods and see the meal total. **Undo** removes the last unchanged addition. Tap a food name for details. Products with unresolved label choices still require review.
+- **Personal portions** are stored by food and source. Tap the serving amount and give the portion a name. **Favorites → Organize** lets you pin a favorite or put it in collections. **Meal history** copies just the selected foods to a chosen meal on the dashboard date.
+- **Dashboard → ••• → Arrange shortcuts** includes a compact summary, daily nutrition shortcut, activity and greeting controls. **Daily nutrition** lists the values reported for the selected date. Tap a nutrient to compare periods.
+- **Health → Advisor history** checks logged foods against current settings. **Health Connect → Compare connected readings** uses the selected source and existing read permissions. **Progress → Compare** shows 7, 14, 30 or 90 days beside the preceding period. Incomplete totals are marked and excluded from averages.
+- Android backups include saved portions, pins, collections and dashboard settings. The app validates staged backups, checks saved copies and guards against a changed restore preview. Windows diary exchange checks file delivery. The Windows transfer format is unchanged.
+
+See the [Android testing guide](docs/ANDROID_0.7.150.md) for the release checklist and data boundaries.
+
 ## Android v0.7.139 · Faster food discovery
 
 Open **Foods → All** to search. Tap a suggested name to fill the search box. Open a result to review the serving before adding it. The source picker remembers your choice on this device. Choose **All sources** to reset it. USDA online still requires a separate search action.

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.MealHistoryPage" Title="Meal history">
+    <Grid Padding="16,10" RowSpacing="10">
+        <Grid x:Name="History" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="6">
+            <Label Text="Browse meals on or before" Style="{StaticResource Caption}" />
+            <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8">
+                <DatePicker x:Name="Through" Format="MMM d, yyyy" DateSelected="FilterChanged" />
+                <Picker Grid.Column="1" x:Name="Category" Title="All meals" SelectedIndexChanged="FilterChanged" />
+            </Grid>
+            <CollectionView Grid.Row="2" x:Name="Meals" SelectionMode="None" EmptyView="No meals for these dates.">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="local:PastMeal">
+                        <Border Style="{StaticResource ReviewCard}" Margin="0,3">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                <VerticalStackLayout VerticalOptions="Center">
+                                    <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                    <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" />
+                                </VerticalStackLayout>
+                                <Button Grid.Column="1" Text="Choose" CommandParameter="{Binding .}" AutomationId="ChoosePastMeal"
+                                        Clicked="ChooseClicked" Style="{StaticResource SecondaryButton}" Padding="8,0" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+            <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button x:Name="Newer" Text="Newer" Clicked="PageClicked" Style="{StaticResource SecondaryButton}" />
+                <Button x:Name="Older" Grid.Column="1" Text="Older" Clicked="PageClicked" Style="{StaticResource SecondaryButton}" />
+            </Grid>
+        </Grid>
+        <Grid x:Name="ChooseFoods" RowDefinitions="Auto,Auto,*,Auto,Auto,Auto" RowSpacing="8" IsVisible="False">
+            <Button Text="‹  Other meals" Clicked="BackClicked" HorizontalOptions="Start" Style="{StaticResource SecondaryButton}" />
+            <Label Grid.Row="1" x:Name="Origin" FontSize="20" FontAttributes="Bold" />
+            <ScrollView Grid.Row="2"><VerticalStackLayout x:Name="Foods" Spacing="6" /></ScrollView>
+            <Label Grid.Row="3" x:Name="Total" Style="{StaticResource Caption}" />
+            <Grid Grid.Row="4" ColumnDefinitions="*,*" ColumnSpacing="10">
+                <Label x:Name="TargetDate" VerticalOptions="Center" />
+                <Picker Grid.Column="1" x:Name="Destination" Title="Meal" />
+            </Grid>
+            <Button Grid.Row="5" x:Name="Repeat" Text="Add selected foods" AutomationId="RepeatFoods" Clicked="AddClicked" />
+        </Grid>
+    </Grid>
+</ContentPage>

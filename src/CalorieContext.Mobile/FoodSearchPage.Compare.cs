@@ -88,6 +88,6 @@ public partial class FoodSearchPage
     private async void ReviewComparisonClicked(object? sender, EventArgs e)
     {
         if (comparing && comparisonFoods.Count == 2)
-            await OpenPageAsync(() => new FoodComparisonPage(diary, Day, meal, destination, comparisonFoods[0], comparisonFoods[1]));
+            await OpenPageAsync(() => new FoodComparisonPage(diary, Day, ChosenMeal, destination, comparisonFoods[0], comparisonFoods[1]));
     }
 }

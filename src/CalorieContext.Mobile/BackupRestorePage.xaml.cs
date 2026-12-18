@@ -106,6 +106,7 @@ public partial class BackupRestorePage : ContentPage
         (string Label, string Value)[] rows =
         [
             ("Food diary entries", summary.Entries.ToString("N0")),
+            ("Foods with personal portions, pins or collections", summary.FoodSettings.ToString("N0")),
             ("Daily targets", $"{targetCount} of 4"),
             ("Personal goals", summary.HasPersonalGoals ? "Included" : "None"),
             ("Health Advisor settings", summary.HasAdvisorSettings ? "Included" : "None"),
@@ -250,7 +251,7 @@ public partial class BackupRestorePage : ContentPage
             diary.RestoreAndroidBackup(selected, cache, recovery is null ? null : archive =>
             {
                 writingRecovery = true;
-                AndroidFileDocument.Save(recovery, archive);
+                AndroidFileDocument.SaveVerified(recovery, archive);
                 markRecoverySaved();
             });
         }

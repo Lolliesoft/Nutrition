@@ -200,6 +200,14 @@ public partial class HealthConnectPage : ContentPage
         }
     }
 
+    private async void HistoryClicked(object? sender, EventArgs e)
+    {
+        if (requesting || !visible || sender is not Button button || !button.IsEnabled) return;
+        button.IsEnabled = false;
+        try { await Navigation.PushAsync(new NutritionHistoryPage(diary, day, connection: connection)); }
+        finally { button.IsEnabled = true; }
+    }
+
     private async void SleepClicked(object? sender, EventArgs e)
     {
         if (visible && Navigation.NavigationStack.LastOrDefault() == this)

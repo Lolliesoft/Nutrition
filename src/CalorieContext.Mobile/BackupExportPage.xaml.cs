@@ -31,7 +31,7 @@ public partial class BackupExportPage : ContentPage
             var createdAt = DateTimeOffset.Now;
             using var archive = new FileStream(cachePath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
                 bufferSize: 65536, options: FileOptions.DeleteOnClose);
-            await Task.Run(() => diary.ExportBackup(archive, cache, createdAt.ToUniversalTime()));
+            var summary = await Task.Run(() => diary.StageVerifiedBackup(archive, cache, createdAt.ToUniversalTime()));
             prepared = true;
             if (!IsTopPage)
                 return;
@@ -46,9 +46,11 @@ public partial class BackupExportPage : ContentPage
                 return;
             }
 
-            ShowStatus("Saving backup…");
-            await Task.Run(() => AndroidFileDocument.Save(document, archive));
-            ShowStatus("Backup saved.");
+            ShowStatus("Saving and checking the backup…");
+            await Task.Run(() => AndroidFileDocument.SaveVerified(document, archive));
+            string entries = summary.Entries == 1 ? "1 diary entry" : $"{summary.Entries:N0} diary entries";
+            string foods = summary.FoodSettings == 1 ? "1 personalized food" : $"{summary.FoodSettings:N0} personalized foods";
+            ShowStatus($"Backup saved and verified · {entries} · {foods}");
         }
         catch (InvalidDataException error)
         {
@@ -61,7 +63,7 @@ public partial class BackupExportPage : ContentPage
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ActivityNotFoundException
             or Java.IO.IOException or Java.Lang.SecurityException)
         {
-            ShowStatus(prepared ? "The backup could not be saved. Choose a folder and try again."
+            ShowStatus(prepared ? "The backup could not be saved or verified. Choose a local folder and try again."
                 : "The backup could not be prepared. Check available storage and try again.");
         }
         finally

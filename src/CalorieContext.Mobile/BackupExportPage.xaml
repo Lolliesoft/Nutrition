@@ -13,7 +13,8 @@
                            SemanticProperties.HeadingLevel="Level1" />
                     <Label Text="Food diary and nutrition targets" />
                     <Label Text="Saved meals, recipes, meal drafts and plan templates" />
-                    <Label Text="Custom Foods, Favorites and barcode labels" />
+                    <Label Text="Custom Foods, Favorites, personal portions, pins, collections and barcode labels" />
+                    <Label Text="Dashboard layout and nutrient choices" />
                     <Label Text="Shopping lists, quantities, categories and purchase status" />
                     <Label Text="Pantry stock, locations, low-stock levels, best-before dates and last cook" />
                     <Label Text="Leftovers, planned portions, remaining amounts and nutrition at cooking time" />

@@ -5,6 +5,26 @@ namespace CalorieContext.Mobile;
 
 internal sealed partial class DiaryStore
 {
+    // The provider can return a non-seekable stream. Hash in bounded chunks and
+    // leave the staged copy ready for another attempt.
+    internal static void VerifyDelivery(Stream staged, Stream delivered)
+    {
+        staged.Position = 0;
+        var expected = System.Security.Cryptography.SHA256.HashData(staged);
+        staged.Position = 0;
+        if (!System.Security.Cryptography.SHA256.HashData(delivered).AsSpan().SequenceEqual(expected))
+            throw new IOException("The saved file differs from the diary export. Choose another location.");
+    }
+
+    internal AndroidBackupSummary StageVerifiedBackup(Stream archive, string cacheDirectory, DateTimeOffset createdAt)
+    {
+        ExportBackup(archive, cacheDirectory, createdAt);
+        archive.Position = 0;
+        using var preview = PrepareAndroidBackup(archive, cacheDirectory);
+        archive.Position = 0;
+        return preview.Summary;
+    }
+
     internal void ExportBackup(Stream archive, string cacheDirectory, DateTimeOffset createdAt)
     {
         string snapshotPath = Path.Combine(cacheDirectory, $"android-diary-{Guid.NewGuid():N}.sqlite");

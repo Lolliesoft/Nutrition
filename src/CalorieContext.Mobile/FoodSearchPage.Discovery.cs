@@ -23,7 +23,8 @@ public partial class FoodSearchPage
     {
         var through = Day < DailyNavigation.Today ? Day : DailyNavigation.Today;
         var stars = favorites;
-        try { return await Task.Run(() => diary.ReadFoodDiscovery(through, meal, stars)); }
+        var selectedMeal = ChosenMeal;
+        try { return await Task.Run(() => diary.ReadFoodDiscovery(through, selectedMeal, stars)); }
         catch (Exception ex) when (ex is SqliteException or InvalidDataException) { return null; }
     }
 

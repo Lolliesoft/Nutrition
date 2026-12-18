@@ -21,6 +21,10 @@ public partial class DashboardSettingsPage : ContentPage
         RememberMeals.IsToggled = settings.RememberMeals;
         RememberNutrition.IsToggled = settings.RememberNutrition;
         AdvisorAlerts.IsToggled = settings.AdvisorAlerts;
+        Compact.IsToggled = settings.CompactSummary;
+        ActivityCard.IsToggled = !settings.HideActivity;
+        Greet.IsToggled = !settings.HideGreeting;
+        DailyLink.IsToggled = settings.DailyNutritionButton;
         FocusChoice.ItemsSource = Enum.GetNames<DailyFocus>();
         FocusChoice.SelectedIndex = (int)settings.Focus;
         ShowTools();
@@ -79,6 +83,8 @@ public partial class DashboardSettingsPage : ContentPage
         {
             Order = [..order], Hidden = [..hidden], RememberNutrition = RememberNutrition.IsToggled,
             Focus = (DailyFocus)Math.Max(0, FocusChoice.SelectedIndex),
+            CompactSummary = Compact.IsToggled, HideActivity = !ActivityCard.IsToggled,
+            HideGreeting = !Greet.IsToggled, DailyNutritionButton = DailyLink.IsToggled,
             WaterInShortcutRow = !WaterByCalories.IsToggled,
             RememberMeals = RememberMeals.IsToggled, AdvisorAlerts = AdvisorAlerts.IsToggled,
             ExpandedMeals = RememberMeals.IsToggled ? settings.ExpandedMeals : null,

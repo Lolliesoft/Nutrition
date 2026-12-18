@@ -161,7 +161,7 @@ public partial class DiaryTransferPage : ContentPage
                 ? FormattableString.Invariant($"CalorieContext-Android-Diary-{file.Start:yyyy-MM-dd}-to-{file.End:yyyy-MM-dd}.json")
                 : "CalorieContext-Android" + EncryptedDiaryFile.Extension;
             if (await AndroidFileDocument.SaveAsync(activity, name,
-                    passphrase is null ? "application/json" : "application/octet-stream", write))
+                    passphrase is null ? "application/json" : "application/octet-stream", write, verify: true))
                 ShowStatus($"Saved {file.DescribeContents()}. " +
                     (passphrase is null ? "On your PC, open File → Import Android diary."
                         : "On your PC, open File → Encrypted diary transfer → Import encrypted diary."));

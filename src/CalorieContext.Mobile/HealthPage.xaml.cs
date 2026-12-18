@@ -171,6 +171,9 @@ public partial class HealthPage : ContentPage
         }
     }
 
+    private async void AdvisorHistoryClicked(object? sender, EventArgs e) =>
+        await OpenAsync(() => new AdvisorHistoryPage(diary, mainNavigation.Day));
+
     private async void AdvisorClicked(object? sender, EventArgs e)
     {
         if (snapshot is { } health)

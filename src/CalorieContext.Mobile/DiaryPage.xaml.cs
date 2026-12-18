@@ -153,6 +153,7 @@ public partial class DiaryPage : ContentPage
         var types = HealthMeasureInfo.Dashboard;
         if (!types.Any(connection.Provider.Allowed)) return;
         var goals = await Task.Run(diary.ReadActivityGoals, token);
+        if (display.HideActivity && goals.Allowance == null) return;
         var rows = await connection.ReadAsync(selected, types, token);
         if (token.IsCancellationRequested || selected != mainNavigation.Day || !rows.Any(row => row.Value != null)) return;
         var origin = connection.SourceId != null ? connection.Source : $"{connection.Provider.Name} · {connection.Source}";
@@ -165,7 +166,7 @@ public partial class DiaryPage : ContentPage
         var active = rows.FirstOrDefault(r => r.Info.Metric == HealthMeasure.ActiveEnergy);
         Progress.SetExtra(goals.Allowance?.Extra(active, selected, DailyNavigation.Today));
         SemanticProperties.SetDescription(ActivityDetails, string.Join(". ", details));
-        ConnectedActivity.IsVisible = true;
+        ConnectedActivity.IsVisible = !display.HideActivity;
 
         void Show(HealthMeasure metric, VerticalStackLayout tile, Label label, ProgressBar bar)
         {
@@ -262,12 +263,16 @@ public partial class DiaryPage : ContentPage
         DiaryStatus.IsVisible = status is not null;
         if (summary is not null)
         {
+            bool revealActivity = display.HideActivity && !summary.Dashboard.HideActivity;
             display = summary.Dashboard;
+            if (display.HideActivity) ConnectedActivity.IsVisible = false;
+            else if (revealActivity) activity.Refresh();
             showNutrients = display.RememberNutrition && display.ShowNutrients;
             ArrangeTools();
         }
         Greeting.Text = summary?.GreetingAt(TimeOnly.FromDateTime(DateTime.Now));
-        Greeting.IsVisible = !string.IsNullOrWhiteSpace(Greeting.Text);
+        Greeting.IsVisible = !display.HideGreeting && !string.IsNullOrWhiteSpace(Greeting.Text);
+        DailyLink.IsVisible = summary?.Dashboard.DailyNutritionButton == true;
         Progress.ShowDashboard(summary, showNutrients);
         ShowTargetNotice(summary?.TargetUpdate);
         displayedUndo = summary?.Undo;

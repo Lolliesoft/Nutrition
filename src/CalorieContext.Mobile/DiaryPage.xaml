@@ -168,6 +168,8 @@
                         </Grid>
                     </Border>
                     <local:DiaryProgressView x:Name="Progress" />
+                    <Button x:Name="DailyLink" IsVisible="False" Text="Daily nutrition  ›" AutomationId="DailyNutrition"
+                            Style="{StaticResource SecondaryButton}" Clicked="DailyNutritionClicked" />
                     <Border x:Name="ConnectedActivity" IsVisible="False" StrokeThickness="0" StrokeShape="RoundRectangle 14"
                             BackgroundColor="{DynamicResource WaterSurface}">
                         <Grid>

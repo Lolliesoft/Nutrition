@@ -55,7 +55,7 @@ public partial class EntryPage : ContentPage
         CustomFood? custom = null, bool customEditor = false, Recipe? recipe = null, FoodCatalog? recipeCatalog = null,
         double? initialCatalogGrams = null, double initialRecipeServings = 1, double initialLabelServings = 1,
         Action<ScanPortion>? scanPortion = null, ScanMeal? scans = null, ScanPortion? editingScan = null,
-        bool fromScanner = false, ScanDefaults? previousScan = null)
+        bool fromScanner = false, ScanDefaults? previousScan = null, RecipeIngredient? preferredPortion = null)
     {
         this.diary = diary;
         this.day = day;
@@ -83,6 +83,7 @@ public partial class EntryPage : ContentPage
             ? PortionUnit.Grams : PortionUnit.Servings;
         if (editingScan != null) portionUnit = editingScan.Unit;
         else if (previousScan != null) portionUnit = previousScan.Unit;
+        else if (preferredPortion != null) portionUnit = preferredPortion.Unit;
         bool savedGrams = (Planning ? source : recent)?.Grams is double grams && double.IsFinite(grams) && grams > 0;
         savedServing = (Planning || recent?.Nutrition.Details is { CustomFoodId: not null } or { RecipeId: not null }
             || source?.Nutrition.Details.ProductSource?.Source == ProductSource.UsdaBranded)
@@ -184,6 +185,7 @@ public partial class EntryPage : ContentPage
             ConfigurePortionOptions();
             ConfigurePortionInput();
             generatedPortionAmount = editingScan != null ? editingScan.Amount
+                : preferredPortion != null ? preferredPortion.Amount
                 : previousScan != null ? previousScan.Amount
                 : recipe is not null ? initialRecipeServings
                 : custom != null || product != null ? initialLabelServings

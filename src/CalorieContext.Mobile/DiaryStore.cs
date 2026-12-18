@@ -194,27 +194,26 @@ internal sealed partial class DiaryStore(string databasePath)
     internal IReadOnlyList<DiaryEntry> ReadRecentFoods()
     {
         using var db = Open();
-        db.CreateCollation("recent_food_name", StringComparer.OrdinalIgnoreCase.Compare);
         using var command = db.CreateCommand();
+        // Walk entries_day backwards (rowid breaks ties). Stop as soon as the visible
+        // list is complete instead of ranking and sorting the entire diary on startup.
         command.CommandText = $"""
-            WITH uses AS (
-                SELECT id, day, ROW_NUMBER() OVER (
-                    PARTITION BY food_id,
-                        (CASE WHEN food_id IS NULL THEN TRIM(name) END) COLLATE recent_food_name,
-                        CASE WHEN json_valid(nutrition_details) THEN json_extract(nutrition_details, '$.ProductSource.FdcId') END
-                    ORDER BY day DESC, id DESC
-                ) AS occurrence
-                FROM entries
-            )
-            SELECT {EntryColumns}
+            SELECT {EntryColumns},
+                CASE WHEN json_valid(nutrition_details) THEN json_extract(nutrition_details, '$.ProductSource.FdcId') END
             FROM entries
-            WHERE id IN (
-                SELECT id FROM uses WHERE occurrence = 1 ORDER BY day DESC, id DESC LIMIT $limit
-            )
             ORDER BY day DESC, id DESC;
             """;
-        command.Parameters.AddWithValue("$limit", RecentFoodLimit);
-        return ReadEntries(command);
+        using var reader = command.ExecuteReader();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var recent = new List<DiaryEntry>(RecentFoodLimit);
+        while (recent.Count < RecentFoodLimit && reader.Read())
+        {
+            string source = reader.IsDBNull(13) ? "" : reader.GetString(13);
+            string key = reader.IsDBNull(5) ? $"name/{source}/{reader.GetString(3).Trim(' ')}"
+                : $"food/{source}/{reader.GetInt32(5)}";
+            if (seen.Add(key)) recent.Add(ReadEntry(reader));
+        }
+        return recent;
     }
 
     private static IReadOnlyList<DiaryEntry> ReadEntries(SqliteCommand command, EntryDestination destination = EntryDestination.Diary)
@@ -1139,6 +1138,7 @@ internal sealed partial class DiaryStore(string databasePath)
 [JsonSerializable(typeof(RecipeMatches))]
 [JsonSerializable(typeof(PersonalGoals))]
 [JsonSerializable(typeof(DashboardSettings))]
+[JsonSerializable(typeof(FoodPreferences))]
 [JsonSerializable(typeof(ActivityGoals))]
 [JsonSerializable(typeof(AdditionalDiaryNutrients))]
 internal sealed partial class DiaryJsonContext : JsonSerializerContext;

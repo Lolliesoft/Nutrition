@@ -15,7 +15,8 @@ internal sealed record AndroidBackupSummary(DateTimeOffset CreatedAt, DateOnly? 
     bool HasPersonalGoals = false, int PlanCount = 0, WaterUnit Unit = default, MacroSplit? Split = null,
     TargetAdjustmentMode? Adjustment = null, bool HasTargetUpdate = false,
     int RecipeDrafts = 0, int RecipeMatches = 0, bool RememberMatches = false, int RecipePhotos = 0, int RecipeFavorites = 0,
-    int BiometricReadings = 0, int ScanLists = 0, int BarcodeChoices = 0, int ComparisonDays = 0)
+    int BiometricReadings = 0, int ScanLists = 0, int BarcodeChoices = 0, int ComparisonDays = 0,
+    int FoodSettings = 0)
 {
     internal DateOnly? LatestDiaryDay => new[] { LastDay, LastWaterDay, LastJournalDay }.Max();
 }
@@ -25,6 +26,19 @@ internal sealed class PreparedAndroidBackup(DirectoryInfo workspace, long schema
     internal string DatabasePath => Path.Combine(workspace.FullName, "diary.sqlite");
     internal long SchemaVersion { get; } = schemaVersion;
     internal AndroidBackupSummary Summary { get; } = summary;
+    private readonly byte[] previewDigest = Digest(Path.Combine(workspace.FullName, "diary.sqlite"));
+
+    private static byte[] Digest(string path)
+    {
+        using var input = File.OpenRead(path);
+        return System.Security.Cryptography.SHA256.HashData(input);
+    }
+
+    internal void CheckPreview()
+    {
+        if (!previewDigest.AsSpan().SequenceEqual(Digest(DatabasePath)))
+            throw new InvalidDataException("The backup changed after preview. Select it again to review its contents.");
+    }
 
     public void Dispose() => DeleteWorkspace(workspace);
 
@@ -211,6 +225,7 @@ internal sealed partial class DiaryStore
             command.ExecuteNonQuery();
         }
         ValidateBackupRecords(command);
+        int foodSettings = ReadFoodPreferences(command).Items.Count;
         var scans = version >= ScanListsSchemaVersion ? ValidateScanBackup(command) : default;
         int comparisonDays = version >= PlanComparisonSchemaVersion ? ValidatePlanReferences(command) : 0;
         if (version >= WorkoutSchemaVersion) ValidateWorkoutLinks(command);
@@ -301,7 +316,7 @@ internal sealed partial class DiaryStore
             leftovers.Sum(batch => batch.PlanCount), hasMealUndo, personalGoals != default, history, unit, currentPlan.Split,
             mode ?? (personalGoals.UseEstimates ? TargetAdjustmentMode.Ask : null), notice is not null,
             recipeDrafts, matches.Foods.Count, matches.Remember, photos, book.Count(r => r.Info.Favorite), biometrics,
-            scans.Lists, scans.Choices, comparisonDays));
+            scans.Lists, scans.Choices, comparisonDays, foodSettings));
     }
 
     private static (long Notes, long Saved, long Logs, DateOnly? LastDay) ReadBackupJournal(SqliteCommand command, bool hasNoteClears)
@@ -525,6 +540,7 @@ internal sealed partial class DiaryStore
 
     internal void RestoreAndroidBackup(PreparedAndroidBackup backup, string cacheDirectory, Action<Stream>? saveRecovery)
     {
+        backup.CheckPreview();
         // Attached databases must leave with this connection, including on a failed restore.
         using var db = Open(pooling: false);
         using var command = db.CreateCommand();
@@ -543,7 +559,7 @@ internal sealed partial class DiaryStore
             string path = Path.Combine(cacheDirectory, $"android-recovery-{Guid.NewGuid():N}.zip");
             using var archive = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
                 bufferSize: 65536, options: FileOptions.DeleteOnClose);
-            ExportBackup(archive, cacheDirectory, DateTimeOffset.UtcNow);
+            StageVerifiedBackup(archive, cacheDirectory, DateTimeOffset.UtcNow);
             archive.Position = 0;
             saveRecovery(archive);
         }

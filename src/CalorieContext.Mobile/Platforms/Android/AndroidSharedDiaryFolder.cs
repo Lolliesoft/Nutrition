@@ -144,7 +144,7 @@ internal sealed record AndroidSharedDiaryFolder(string Location, string Name)
         {
             if (DocumentFlags(pending).HasFlag(DocumentContractFlags.SupportsRename))
             {
-                Save(pending, encrypted);
+                SaveVerified(pending, encrypted);
                 using var saved = DocumentsContract.RenameDocument(Resolver, pending, name)
                     ?? throw new IOException("The shared folder could not finish saving the diary file.");
                 published = true;
@@ -159,7 +159,7 @@ internal sealed record AndroidSharedDiaryFolder(string Location, string Name)
         {
             // Some providers can create files but cannot rename them. The receiver still authenticates the entire file.
             using var final = CreateFile(root, name);
-            Save(final, encrypted);
+            SaveVerified(final, encrypted);
         }
         if (Load()?.Location == Location)
             Preferences.Default.Set(SentKey, sentAt.UtcDateTime);

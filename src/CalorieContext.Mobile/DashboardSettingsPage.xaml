@@ -6,6 +6,19 @@
     <Grid RowDefinitions="*,Auto" Padding="14,8,14,6" RowSpacing="8">
         <ScrollView>
             <VerticalStackLayout Spacing="10">
+                <Label Text="Summary cards" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                <Border Style="{StaticResource ReviewCard}">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4">
+                        <Label Text="Compact calorie summary" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" x:Name="Compact" SemanticProperties.Description="Compact calorie summary" AutomationId="CompactSummary" />
+                        <Label Grid.Row="1" Text="Daily nutrition shortcut" VerticalOptions="Center" />
+                        <Switch Grid.Row="1" Grid.Column="1" x:Name="DailyLink" SemanticProperties.Description="Daily nutrition shortcut" />
+                        <Label Grid.Row="2" Text="Connected activity" VerticalOptions="Center" />
+                        <Switch Grid.Row="2" Grid.Column="1" x:Name="ActivityCard" SemanticProperties.Description="Show connected activity" />
+                        <Label Grid.Row="3" Text="Profile greeting" VerticalOptions="Center" />
+                        <Switch Grid.Row="3" Grid.Column="1" x:Name="Greet" SemanticProperties.Description="Show greeting" />
+                    </Grid>
+                </Border>
                 <Label Text="Arrange shortcuts" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                 <Grid ColumnDefinitions="*,Auto">
                     <Label Text="Water by calories" VerticalOptions="Center" />

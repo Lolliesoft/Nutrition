@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.NutritionHistoryPage" Title="Compare periods">
+    <Grid Padding="14,8" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="6">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <Label x:Name="Through" Text="Period ending" VerticalOptions="Center" Style="{StaticResource Caption}" />
+            <DatePicker x:Name="End" Grid.Column="1" Format="MMM d, yyyy" DateSelected="Changed" />
+        </Grid>
+        <Grid Grid.Row="1" x:Name="Filters" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Picker x:Name="Metric" Title="Measure" AutomationId="CompareMeasure" SelectedIndexChanged="Changed" />
+            <Picker x:Name="SpanChoice" Grid.Column="1" Title="Length" AutomationId="CompareDays" SelectedIndexChanged="Changed" MinimumWidthRequest="106" />
+        </Grid>
+        <Label Grid.Row="2" x:Name="Status" Style="{StaticResource Caption}" />
+        <CollectionView x:Name="DayList" Grid.Row="3" SelectionMode="None" IsVisible="False">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:DailyMetricRow">
+                    <Border Style="{StaticResource ReviewCard}" Margin="0,3" Padding="12,6">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                            <VerticalStackLayout VerticalOptions="Center">
+                                <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                <Label Text="{Binding Coverage}" IsVisible="{Binding Partial}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1" Text="{Binding Amount}" VerticalOptions="Center" />
+                            <Button Text="›" WidthRequest="44" Grid.Column="2" Style="{StaticResource SecondaryButton}" FontSize="24" Padding="0"
+                                    CommandParameter="{Binding .}" Clicked="DetailClicked" SemanticProperties.Description="{Binding Description}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <CollectionView x:Name="Pairs" Grid.Row="3" IsVisible="False" SelectionMode="None">
+            <CollectionView.Header>
+                <VerticalStackLayout Spacing="8" Padding="0,4,0,8">
+                    <Border Style="{StaticResource ReviewCard}">
+                        <VerticalStackLayout Spacing="6">
+                            <Label x:Name="Heading" FontAttributes="Bold" FontSize="19" />
+                            <Grid ColumnDefinitions="10,*" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="7">
+                                <BoxView Color="{DynamicResource Accent}" HeightRequest="10" VerticalOptions="Center" CornerRadius="2" />
+                                <Label x:Name="Latest" Grid.Column="1" FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
+                                <BoxView Grid.Row="1" Color="{DynamicResource WaterAccent}" HeightRequest="10" VerticalOptions="Center" CornerRadius="2" />
+                                <Label x:Name="Earlier" Grid.Row="1" Grid.Column="1" TextColor="{DynamicResource WaterAccent}" />
+                            </Grid>
+                            <Label x:Name="Change" Style="{StaticResource Caption}" />
+                            <Grid x:Name="Plot" ColumnDefinitions="Auto,*" ColumnSpacing="8" RowDefinitions="Auto,Auto">
+                                <Label x:Name="Peak" FontSize="12" Style="{StaticResource Caption}" VerticalOptions="Start" />
+                                <Label Text="0" FontSize="12" Style="{StaticResource Caption}" VerticalOptions="End" HorizontalOptions="End" />
+                                <GraphicsView Grid.Column="1" x:Name="Chart" AutomationId="ComparisonChart" HeightRequest="144" />
+                                <Label Grid.Row="1" Grid.Column="1" Text="Day 1" Style="{StaticResource Caption}" />
+                                <Label Grid.Row="1" Grid.Column="1" x:Name="LastDay" HorizontalOptions="End" Style="{StaticResource Caption}" />
+                            </Grid>
+                            <Label x:Name="Note" Style="{StaticResource Caption}" FontSize="13" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Label Text="Days side by side" FontAttributes="Bold" FontSize="18" />
+                </VerticalStackLayout>
+            </CollectionView.Header>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:PeriodPair">
+                    <Border Margin="0,3" Padding="10,7" Style="{StaticResource ReviewCard}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="5">
+                            <Label Text="{Binding Current.Day, StringFormat='{0:MMM d}'}" TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
+                            <Label Grid.Column="1" Text="{Binding CurrentInfo}" Style="{StaticResource Caption}" />
+                            <Label Grid.Column="2" Text="{Binding Current.Amount}" FontAttributes="Bold" />
+                            <Label Grid.Row="1" Text="{Binding Prior.Day, StringFormat='{0:MMM d}'}" TextColor="{DynamicResource WaterAccent}" />
+                            <Label Grid.Row="1" Grid.Column="1" Text="{Binding PriorInfo}" Style="{StaticResource Caption}" />
+                            <Label Grid.Row="1" Grid.Column="2" Text="{Binding Prior.Amount}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

@@ -32,10 +32,12 @@ public partial class DiaryProgressView : ContentView
     {
         overview = summary;
         showNutrients = nutrients;
-        DayModes.IsVisible = true;
+        bool compact = summary?.Dashboard.CompactSummary == true;
+        DayModes.IsVisible = !compact || summary?.CanProject == true;
+        SummaryContent.Spacing = compact ? 3 : 7;
         SummaryWater.IsVisible = summary?.Dashboard.ShowWaterByCalories == true;
         SummaryWater.Show(summary?.Water);
-        CalorieRing.WidthRequest = CalorieRing.HeightRequest = 86;
+        CalorieRing.WidthRequest = CalorieRing.HeightRequest = compact && summary?.Food.Calories.HasTarget == true ? 80 : 86;
         RefreshMode();
     }
 

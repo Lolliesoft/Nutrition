@@ -19,7 +19,7 @@
     <Border Padding="12,10" StrokeShape="RoundRectangle 20"
             Stroke="{DynamicResource CardStroke}"
             BackgroundColor="{DynamicResource CardSurface}">
-        <VerticalStackLayout Spacing="7">
+        <VerticalStackLayout x:Name="SummaryContent" Spacing="7">
             <Grid x:Name="DayModes" ColumnDefinitions="*,*,44" ColumnSpacing="5" IsVisible="False">
                 <Button x:Name="ConsumedButton" Text="Consumed" AutomationId="DashboardConsumed" FontSize="13" MinimumWidthRequest="0"
                         MinimumHeightRequest="44" Padding="2,0" Clicked="ConsumedClicked" />

@@ -13,6 +13,10 @@ internal sealed record DashboardSettings
     public bool RememberNutrition { get; init; } = true;
     public bool ShowNutrients { get; init; }
     public bool AdvisorAlerts { get; init; }
+    public bool CompactSummary { get; init; }
+    public bool HideActivity { get; init; }
+    public bool HideGreeting { get; init; }
+    public bool DailyNutritionButton { get; init; }
     public DailyFocus Focus { get; init; }
     // Null means no explicit choice yet. An empty list means all meals collapsed.
     public string[]? ExpandedMeals { get; init; }

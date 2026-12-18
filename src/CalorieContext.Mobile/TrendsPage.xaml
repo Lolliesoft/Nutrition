@@ -4,6 +4,9 @@
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.TrendsPage"
              Title="Progress">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Compare" AutomationId="ComparePeriods" Clicked="ComparePeriodsClicked" Order="Primary" />
+    </ContentPage.ToolbarItems>
     <ContentPage.Resources>
         <Style x:Key="TrendCard" TargetType="Border">
             <Setter Property="Padding" Value="14" />

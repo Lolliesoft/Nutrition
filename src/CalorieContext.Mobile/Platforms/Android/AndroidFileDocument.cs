@@ -53,10 +53,18 @@ internal static class AndroidFileDocument
         }
     }
 
+    internal static void SaveVerified(AndroidUri document, Stream contents)
+    {
+        Save(document, contents);
+        // Leave the newly written file intact if its provider is briefly offline.
+        using var saved = OpenRead(document);
+        DiaryStore.VerifyDelivery(contents, saved);
+    }
+
     internal static Task<bool> SavePdfAsync(MainActivity activity, string fileName, Action<Stream> write) =>
         SaveAsync(activity, fileName, "application/pdf", write);
 
-    internal static async Task<bool> SaveAsync(MainActivity activity, string fileName, string mimeType, Action<Stream> write)
+    internal static async Task<bool> SaveAsync(MainActivity activity, string fileName, string mimeType, Action<Stream> write, bool verify = false)
     {
         string cachePath = Path.Combine(FileSystem.CacheDirectory, $"document-{Guid.NewGuid():N}.tmp");
         using var copy = new FileStream(cachePath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
@@ -65,7 +73,11 @@ internal static class AndroidFileDocument
         using var destination = await activity.CreateDocumentAsync(fileName, mimeType);
         if (destination is null)
             return false;
-        await Task.Run(() => Save(destination, copy));
+        await Task.Run(() =>
+        {
+            if (verify) SaveVerified(destination, copy);
+            else Save(destination, copy);
+        });
         return true;
     }
 
