@@ -4,13 +4,17 @@
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.MealHistoryPage" Title="Meal history">
     <Grid Padding="16,10" RowSpacing="10">
-        <Grid x:Name="History" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="6">
-            <Label Text="Browse meals on or before" Style="{StaticResource Caption}" />
-            <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8">
+        <Grid x:Name="History" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="6">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                <Button x:Name="Recent" Text="Recent" Clicked="ModeClicked" />
+                <Button x:Name="Frequent" Grid.Column="1" Text="Frequent" Clicked="ModeClicked" />
+            </Grid>
+            <Label Grid.Row="1" x:Name="Explanation" Text="Browse meals on or before" Style="{StaticResource Caption}" />
+            <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8">
                 <DatePicker x:Name="Through" Format="MMM d, yyyy" DateSelected="FilterChanged" />
                 <Picker Grid.Column="1" x:Name="Category" Title="All meals" SelectedIndexChanged="FilterChanged" />
             </Grid>
-            <CollectionView Grid.Row="2" x:Name="Meals" SelectionMode="None" EmptyView="No meals for these dates.">
+            <CollectionView Grid.Row="3" x:Name="Meals" SelectionMode="None" EmptyView="No meals for these dates.">
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="local:PastMeal">
                         <Border Style="{StaticResource ReviewCard}" Margin="0,3">
@@ -26,7 +30,7 @@
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
             </CollectionView>
-            <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Grid x:Name="Pager" Grid.Row="4" ColumnDefinitions="*,*" ColumnSpacing="8">
                 <Button x:Name="Newer" Text="Newer" Clicked="PageClicked" Style="{StaticResource SecondaryButton}" />
                 <Button x:Name="Older" Grid.Column="1" Text="Older" Clicked="PageClicked" Style="{StaticResource SecondaryButton}" />
             </Grid>
@@ -35,7 +39,13 @@
             <Button Text="‹  Other meals" Clicked="BackClicked" HorizontalOptions="Start" Style="{StaticResource SecondaryButton}" />
             <Label Grid.Row="1" x:Name="Origin" FontSize="20" FontAttributes="Bold" />
             <ScrollView Grid.Row="2"><VerticalStackLayout x:Name="Foods" Spacing="6" /></ScrollView>
-            <Label Grid.Row="3" x:Name="Total" Style="{StaticResource Caption}" />
+            <Border Grid.Row="3" Style="{StaticResource ReviewCard}" BackgroundColor="{DynamicResource WaterSurface}">
+                <VerticalStackLayout Spacing="2">
+                    <Label x:Name="Total" FontAttributes="Bold" />
+                    <Label x:Name="Macros" FontSize="13" />
+                    <Label x:Name="Tracked" Style="{StaticResource Caption}" FontSize="12" />
+                </VerticalStackLayout>
+            </Border>
             <Grid Grid.Row="4" ColumnDefinitions="*,*" ColumnSpacing="10">
                 <Label x:Name="TargetDate" VerticalOptions="Center" />
                 <Picker Grid.Column="1" x:Name="Destination" Title="Meal" />

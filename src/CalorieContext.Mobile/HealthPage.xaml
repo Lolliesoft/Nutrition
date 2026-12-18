@@ -4,6 +4,9 @@
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.HealthPage"
              Title="Health">
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Arrange" Order="Primary" Clicked="ArrangeClicked" AutomationId="ArrangeHealth" />
+    </ContentPage.ToolbarItems>
     <ContentPage.Resources>
         <Style x:Key="HealthCard" TargetType="Border">
             <Setter Property="Padding" Value="14" />
@@ -21,6 +24,15 @@
         </Grid>
         <ScrollView Grid.Row="1">
             <VerticalStackLayout Spacing="10">
+                <Border x:Name="GlanceCard" Style="{StaticResource HealthCard}" Padding="14,10" IsVisible="False">
+                    <VerticalStackLayout Spacing="4">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
+                            <Label Text="At a glance" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                            <Label Grid.Column="1" x:Name="GlanceDate" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                        </Grid>
+                        <VerticalStackLayout x:Name="GlanceRows" Spacing="0" />
+                    </VerticalStackLayout>
+                </Border>
                 <Border Style="{StaticResource HealthCard}" Padding="12,8" StrokeThickness="0" BackgroundColor="{DynamicResource AccentSurface}">
                     <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="9">
                         <local:GlyphView Symbol="Health" WidthRequest="24" HeightRequest="24" Tint="{DynamicResource Accent}" VerticalOptions="Center" />

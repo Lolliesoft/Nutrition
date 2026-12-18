@@ -6,6 +6,16 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.151–v0.7.156 · Repeat meals and customize your overview
+
+- **Dashboard → meal +** gives you the last matching meal and frequent combinations from your history. Select the foods and tap a portion to change the amount before adding them. The preview recalculates calories, macros and your chosen nutrients.
+- **Dashboard → ••• → Manage foods** lets you move, copy or delete logged foods together. Review the selection and use Undo on the original Dashboard date to reverse the last unchanged batch in this session.
+- **Foods → portion ▾** saves up to 12 named portions per food. Choosing another default preserves your existing servings.
+- **Progress → Compare → Pin** saves a nutrient and time period as a chart. Periods now include 180 and 365 days. **Arrange** changes the order of pins and weekly charts.
+- **Health → Health Connect → Check connection** shows the most recent available date for each measurement over 28 days. **Health → Arrange** changes the summaries at the top of Health.
+
+See the [v0.7.156 phone guide](docs/ANDROID_0.7.156.md) for upgrade steps and examples.
+
 ## Android v0.7.140–v0.7.150 · Personal diary and progress
 
 The v0.7.150 Android test build includes all eleven iterations. Use the ARM64 APK for a recent Galaxy phone. Back up the current diary before upgrading and select **Update** to retain local data.

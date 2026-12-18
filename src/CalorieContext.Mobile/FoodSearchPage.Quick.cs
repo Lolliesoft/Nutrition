@@ -98,12 +98,12 @@ public partial class FoodSearchPage
         Page page, DiaryStore store, DiaryEntry[] foods, DiaryEntry[]? originals = null)
     {
         var review = await Task.Run(() => store.ReviewScans(foods, EntryDestination.Diary));
-        bool duplicate = foods.Any(e => review.Existing.Any(a => a.Meal == e.Meal && a.Name == e.Name));
+        bool duplicate = DiaryStore.HasDuplicate(foods, review.Existing);
         if (duplicate || review.Checks.Alerts.Count > 0 || originals != null)
         {
             string description = foods.Length == 1 ? foods[0].Name : $"{foods.Length} foods";
             string message = $"{review.Meal} · {review.Day:MMM d, yyyy}\n{description} · {Nutrition.FormatCalories(review.Total.Calories)}";
-            if (duplicate) message += "\nA food with the same name is already in this meal.";
+            if (duplicate) message += "\nA matching food is already in this meal. This will add another portion.";
             if (review.Checks.Alerts.Count != 0) message += "\n\nHealth Advisor\n" + string.Join("\n", review.Checks.Alerts);
             if (!await page.DisplayAlertAsync("Add to diary?", message, "Add", "Cancel")) return null;
         }
@@ -172,16 +172,51 @@ public partial class FoodSearchPage
         opening = true;
         try
         {
-            var current = foodPreferences.For(key).Portion;
+            var pref = foodPreferences.For(key);
+            var library = pref.Library.ToArray();
+            PersonalPortion? edit = null;
+            if (library.Length > 0)
+            {
+                var titles = library.Select((p, i) => $"{i + 1}. {p.Label} · {p.Apply(basis)?.Portion ?? "Check label"}" +
+                    (p == pref.Portion ? "  ✓" : "")).ToArray();
+                var actions = new List<string>(titles);
+                if (library.Length < FoodPreference.PortionLimit) actions.Add("New portion");
+                if (pref.Portion != null) actions.Add("Use last logged portion");
+                actions.Add("Edit or remove");
+                var pick = await DisplayActionSheetAsync("Choose a default portion", "Cancel", null, actions.ToArray());
+                if (pick == "Use last logged portion") { await SavePreferenceAsync(key, p => p.UseRecent()); return; }
+                if (pick == "Edit or remove")
+                {
+                    int index = Array.IndexOf(titles, await DisplayActionSheetAsync("My portions", "Cancel", null, titles));
+                    if (index < 0) return;
+                    edit = library[index];
+                    var action = await DisplayActionSheetAsync(edit.Label, "Cancel", "Remove", "Edit");
+                    if (action == "Remove")
+                    {
+                        if (await DisplayAlertAsync("Remove portion?", $"Remove {edit.Label} from this food? Logged meals stay unchanged.", "Remove", "Cancel"))
+                            await SavePreferenceAsync(key, p => p.Remove(edit));
+                        return;
+                    }
+                    if (action != "Edit") return;
+                }
+                else if (pick != "New portion")
+                {
+                    int index = Array.IndexOf(titles, pick);
+                    if (index < 0) return;
+                    if (library[index].Apply(basis) == null)
+                        await DisplayAlertAsync("Serving changed", "Edit this portion against the current label before using it.", "OK");
+                    else await SavePreferenceAsync(key, p => p.Use(library[index]));
+                    return;
+                }
+            }
             var choices = new List<string>();
             if (basis.Serving == null || basis.Measurements.Weight.HasValue) choices.Add("Grams");
             if (basis.Serving != null) choices.Add("Servings");
-            if (current != null) choices.Add("Use last logged portion");
-            var answer = await DisplayActionSheetAsync("My usual portion", "Cancel", null, choices.ToArray());
-            if (answer == "Use last logged portion") { await SavePreferenceAsync(key, p => p with { Portion = null }); return; }
+            var answer = choices.Count == 1 ? choices[0] : await DisplayActionSheetAsync("Measure by", "Cancel", null, choices.ToArray());
             if (answer is not ("Grams" or "Servings")) return;
             var unit = answer == "Grams" ? PortionUnit.Grams : PortionUnit.Servings;
-            var initial = basis.Measurements.Convert(basis.Amount, basis.Unit, unit);
+            var starting = edit?.Apply(basis) ?? basis;
+            var initial = starting.Measurements.Convert(starting.Amount, starting.Unit, unit);
             var amount = await DisplayPromptAsync(answer, unit == PortionUnit.Grams ? row.Name : basis.Serving!,
                 "Next", "Cancel", keyboard: Keyboard.Numeric, initialValue: initial?.ToString("0.####") ?? "");
             if (amount == null) return;
@@ -191,10 +226,15 @@ public partial class FoodSearchPage
                 return;
             }
             var label = await DisplayPromptAsync("Name this portion", $"{portion.Portion} · {portion.Energy}\nUse it for future logs of this food.",
-                "Save", "Cancel", "e.g. 2 eggs, my cup, one slice", 48, initialValue: current?.Label ?? "");
+                "Save", "Cancel", "e.g. 2 eggs, my cup, one slice", 48, initialValue: edit?.Label ?? "");
             if (label == null) return;
             var saved = new PersonalPortion(string.IsNullOrWhiteSpace(label) ? "Usual" : label.Trim(), basis.Serving, number, unit);
-            await SavePreferenceAsync(key, p => p with { Portion = saved });
+            if (library.Any(p => p != edit && string.Equals(p.Label, saved.Label, StringComparison.OrdinalIgnoreCase)))
+            {
+                await DisplayAlertAsync("Name already used", "Choose another name or edit the saved portion.", "OK");
+                return;
+            }
+            await SavePreferenceAsync(key, p => (edit == null ? p : p.Remove(edit)).Use(saved));
         }
         finally { opening = false; }
     }

@@ -228,6 +228,7 @@ public partial class DiaryPage : ContentPage
             return;
 
         displayedDay = selected;
+        FoodUndoPanel.IsVisible = selected == undoSource && foodUndo != null;
         ShowDiary(summary, status);
     }
 
@@ -757,27 +758,87 @@ public partial class DiaryPage : ContentPage
 
     private async void AddMealFoodClicked(object? sender, EventArgs e)
     {
-        if (sender is Button { CommandParameter: string meal })
-        {
-            expandedMeals.Add(meal);
-            RememberExpansion();
-            await OpenFoodSearchAsync(meal);
-        }
-    }
-
-    private async Task OpenFoodSearchAsync(string? meal = null)
-    {
-        if (opening)
-            return;
+        if (opening || day != displayedDay || sender is not Button { CommandParameter: string meal }) return;
+        var target = day;
         opening = true;
         try
         {
-            await Navigation.PushAsync(new FoodSearchPage(diary, catalog, day, meal));
+            var last = target.DayNumber == 0 ? null : await Task.Run(() => diary.PastMeals(target.AddDays(-1), meal, 0).FirstOrDefault());
+            bool hasFoods = Meals.ItemsSource is DiaryMealGroup[] groups && groups.Any(g => g.Name == meal && g.HasEntries);
+            if (day != target || Navigation.NavigationStack.LastOrDefault() != this) return;
+            string repeat = $"Repeat last · {last?.Day:MMM d}";
+            var options = new List<string> { "Add food" };
+            if (last != null) options.AddRange([repeat, "Frequent meals", "Meal history"]);
+            if (hasFoods) options.Add("Manage foods");
+            var choice = options.Count == 1 ? "Add food" : await DisplayActionSheetAsync(meal, "Cancel", null, options.ToArray());
+            if (day != target || !options.Contains(choice) || Navigation.NavigationStack.LastOrDefault() != this) return;
+            if (choice == "Manage foods") { await ShowBatchPageAsync(meal); return; }
+            expandedMeals.Add(meal);
+            RememberExpansion();
+            if (choice == "Add food") await Navigation.PushAsync(new FoodSearchPage(diary, catalog, day, meal));
+            else await Navigation.PushAsync(new MealHistoryPage(diary, target, meal, (review, receipt) =>
+            {
+                expandedMeals.Add(review.Meal);
+                RememberExpansion();
+                OfferFoodUndo(target, $"Added {receipt.Added.Length} to {review.Meal}", () => diary.UndoQuickLog(receipt));
+            }, choice == repeat ? last : null, choice == "Frequent meals", fromDashboard: true));
         }
-        finally
+        catch (Exception ex) when (ex is SqliteException or InvalidDataException)
+        { await DisplayAlertAsync("Could not open meal", "Reopen the diary and try again.", "OK"); }
+        finally { opening = false; }
+    }
+
+    private Func<bool>? foodUndo;
+    private DateOnly undoSource;
+
+    private void OfferFoodUndo(DateOnly source, string text, Func<bool> undo)
+    {
+        undoSource = source;
+        foodUndo = undo;
+        FoodUndoMessage.Text = text;
+        FoodUndoPanel.IsVisible = day == source;
+    }
+
+    private async void UndoFoodChangeClicked(object? sender, EventArgs e)
+    {
+        if (opening || foodUndo is not { } undo || day != undoSource) return;
+        opening = true;
+        try
         {
-            opening = false;
+            var ok = await Task.Run(undo);
+            foodUndo = null;
+            FoodUndoPanel.IsVisible = false;
+            if (!ok) await DisplayAlertAsync("Diary changed", "The affected foods have changed. Nothing was undone.", "OK");
+            await RefreshSelectedDayAsync();
         }
+        catch (Exception ex) when (ex is SqliteException or InvalidDataException)
+        { await DisplayAlertAsync("Could not undo", "Review the diary and try again.", "OK"); }
+        finally { opening = false; }
+    }
+
+    private async Task ManageFoodsAsync(string? meal)
+    {
+        if (opening || day != displayedDay) return;
+        opening = true;
+        try { await ShowBatchPageAsync(meal); }
+        catch (Exception ex) when (ex is SqliteException or InvalidDataException)
+        { await DisplayAlertAsync("Could not open foods", "Reopen the diary and try again.", "OK"); }
+        finally { opening = false; }
+    }
+
+    private async Task ShowBatchPageAsync(string? meal)
+    {
+        var source = day;
+        var foods = await Task.Run(() => diary.ReadDay(source));
+        if (day != source || Navigation.NavigationStack.LastOrDefault() != this) return;
+        if (foods.Count == 0) { await DisplayAlertAsync("Manage foods", "No foods logged on this date.", "OK"); return; }
+        await Navigation.PushAsync(new BatchFoodsPage(diary, source, foods, meal, receipt =>
+        {
+            var review = receipt.Review;
+            string verb = review.Action switch { BatchAction.Move => "Moved", BatchAction.Copy => "Copied", _ => "Deleted" };
+            if (review.Target == source && review.Meal != null) { expandedMeals.Add(review.Meal); RememberExpansion(); }
+            OfferFoodUndo(source, $"{verb} {review.Description}", () => diary.UndoBatch(receipt));
+        }));
     }
 
     private async void EditTapped(object? sender, EventArgs e)

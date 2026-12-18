@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.ConnectionCheckPage" Title="Connection check">
+    <Grid Padding="14,10" RowDefinitions="*,Auto" RowSpacing="10">
+        <ScrollView>
+            <VerticalStackLayout Spacing="10">
+                <Border Style="{StaticResource ReviewCard}" BackgroundColor="{DynamicResource WaterSurface}">
+                    <VerticalStackLayout Spacing="5">
+                        <Label x:Name="Source" FontSize="19" FontAttributes="Bold" />
+                        <Label x:Name="Summary" FontAttributes="Bold" />
+                        <Label x:Name="Details" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </Border>
+                <Label Text="Latest readings · Last 28 days" FontAttributes="Bold" FontSize="18" />
+                <Label Text="The check time shows when CalorieContext read Health Connect. The dates below come from your records. Daily totals have no exact watch sync time."
+                       Style="{StaticResource Caption}" FontSize="13"/>
+                <VerticalStackLayout x:Name="Rows" Spacing="6" />
+                <Border Style="{StaticResource ReviewCard}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Missing a measurement?" FontAttributes="Bold" FontSize="17" />
+                        <Label Text="1. Sync your watch in Garmin Connect or your fitness app. Confirm it has permission to share the measurement." FontSize="14" />
+                        <Label Text="2. Choose Manage and check CalorieContext’s read access for that measurement." FontSize="14" />
+                        <Label Text="3. In Health Connect, check Data and access and your source priority. Only readings shared on this phone appear here." FontSize="14" />
+                        <Label Text="4. Go back and try All sources, then run the check again. Some watches and apps share only certain measurements." FontSize="14" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button x:Name="Manage" Text="Manage" Style="{StaticResource SecondaryButton}" Clicked="ManageClicked" />
+            <Button Grid.Column="1" x:Name="Check" Text="Check again" Padding="6,0" Clicked="CheckClicked" />
+        </Grid>
+    </Grid>
+</ContentPage>

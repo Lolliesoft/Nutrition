@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using NutritionDiary.Wpf;
 
 namespace CalorieContext.Mobile;
 
@@ -78,8 +79,17 @@ internal sealed partial class DiaryStore
         var carbs = new NutrientGoal(AdvisorNutrient.MealCarbs, week.Days.First(item => item.Date == day).Plan.Targets.Carbs);
         var nutrients = NutrientGoal.ForAdvisor(advisor).Append(carbs)
             .Select(goal => (goal, LoggedNutrient.ForDay(entries, goal.Nutrient))).ToArray();
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        var layout = ReadOverviewSettings(command);
+        var marked = ReadProblemFoods(command).Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
+        var reviews = PlanReview.Create(new(entries, [], week.Days.First(item => item.Date == day).Plan.Targets), advisor, marked);
+        var appointments = HealthSchedule.Occurrences(ReadHealthEvents(command), new(day, day), TimeZoneInfo.Local)
+            .Select(item => $"{item.TimeLabel} · {item.Title}").ToArray();
         return new HealthOverview(entries.Length, advisor, history, nutrients)
         {
+            Layout = layout, Checks = reviews, Appointments = appointments,
+            MedicationLogs = ReadMedicationLogs(db, transaction, day).Count, ActiveMinutes = minutes.GetValueOrDefault(day),
             Entries = entries, Biometrics = ReadBiometrics(db, transaction, day, 7)
         };
     }

@@ -278,6 +278,14 @@ public partial class HealthConnectPage : ContentPage
         UpdateSourceButton();
     }
 
+    private async void DiagnosticsClicked(object? sender, EventArgs e)
+    {
+        if (!visible || sender is not Button { IsEnabled: true } button) return;
+        button.IsEnabled = false;
+        try { await Navigation.PushAsync(new ConnectionCheckPage(diary, connection)); }
+        finally { button.IsEnabled = true; }
+    }
+
     private async void SyncClicked(object? sender, EventArgs e) => await SyncAsync();
 
     private async Task SyncAsync()

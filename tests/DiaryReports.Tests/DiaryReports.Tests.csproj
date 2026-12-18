@@ -68,6 +68,9 @@
     <Compile Include="../../src/CalorieContext.Mobile/FoodDiscovery.cs" Link="Mobile/FoodDiscovery.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/HistoryComparison.cs" Link="Mobile/HistoryComparison.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.QuickFoods.cs" Link="Mobile/DiaryStore.QuickFoods.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Batch.cs" Link="Mobile/DiaryStore.Batch.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Overview.cs" Link="Mobile/DiaryStore.Overview.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/HealthDiagnostics.cs" Link="Mobile/HealthDiagnostics.cs" />
     <None Include="../../src/CalorieContext.Mobile/Resources/Raw/usda-*.tsv;../../src/CalorieContext.Mobile/Resources/Raw/health-canada-cnf*.tsv"
           TargetPath="CatalogData/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryLocation.cs" Link="Mobile/DiaryLocation.cs" />

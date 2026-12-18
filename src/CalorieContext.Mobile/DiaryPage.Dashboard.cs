@@ -64,7 +64,8 @@ public partial class DiaryPage
         var hidden = display.Order.Except(visibleTools)
             .Where(tool => tool != DashboardShortcut.Water || !display.ShowWaterByCalories).ToArray();
         var choice = await DisplayActionSheetAsync("Diary shortcuts", "Cancel", null,
-            [..hidden.Select(DashboardSettings.Label), "Daily nutrition", "Copy yesterday’s meal", "Arrange shortcuts"]);
+            [..hidden.Select(DashboardSettings.Label), "Daily nutrition", "Manage foods", "Copy yesterday’s meal", "Arrange shortcuts"]);
+        if (choice == "Manage foods") { await ManageFoodsAsync(null); return; }
         if (choice == "Daily nutrition") { DailyNutritionClicked(sender, e); return; }
         if (choice == "Copy yesterday’s meal") await CopyYesterdayAsync(null);
         else if (choice == "Arrange shortcuts")

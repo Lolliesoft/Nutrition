@@ -157,6 +157,68 @@ public partial class TrendsPage : ContentPage
         finally { closing = false; }
     }
 
+    private async void ArrangeClicked(object? sender, EventArgs e)
+    {
+        if (closing) return;
+        closing = true;
+        try
+        {
+            var layout = await Task.Run(diary.ReadOverviewSettings);
+            if (Navigation.NavigationStack.LastOrDefault() == this)
+                await Navigation.PushAsync(new OverviewLayoutPage(diary, layout, health: false));
+        }
+        catch (Exception ex) when (ex is InvalidDataException or SqliteException)
+        { await DisplayAlertAsync("Progress", "Could not load your layout.", "OK"); }
+        finally { closing = false; }
+    }
+
+    private void SetProgressCards(OverviewSettings layout, HistoryComparison[] reports)
+    {
+        View[] sections = [CalorieCard, ConnectedWeek, WeightCard, ComparisonCard, MacroCard, WaterCard];
+        int start = WeeklyCards.Children.IndexOf(PinnedCards) + 1;
+        for (int i = 0; i < sections.Length; i++)
+        {
+            var section = sections[Array.IndexOf(OverviewSettings.ProgressCards, layout.Progress[i])];
+            if (WeeklyCards.Children[start + i] == section) continue;
+            WeeklyCards.Children.Remove(section);
+            WeeklyCards.Children.Insert(start + i, section);
+        }
+        PinnedCards.Clear();
+        foreach (var (pin, report) in layout.Pins.Zip(reports))
+        {
+            string unit = HistoryComparison.Metrics[pin.Index].Unit;
+            var title = new Label { Text = pin.Label + "  ›", FontSize = 17, FontAttributes = FontAttributes.Bold };
+            var body = new VerticalStackLayout { Spacing = 5 };
+            body.Add(title);
+            Label Period(string name, double? avg, HistoryPoint[] readings, string color)
+            {
+                var value = avg is double n ? DiaryTargets.Format(n, unit) : "—";
+                var label = new Label { Text = $"{name}  {value} · {readings.Count(x => x.Value.HasValue)}/{pin.Days} days", FontSize = 14 };
+                label.SetDynamicResource(Label.TextColorProperty, color);
+                body.Add(label);
+                return label;
+            }
+            var card = new Border { Style = (Style)Resources["TrendCard"], Content = body };
+            var tap = new TapGestureRecognizer();
+            tap.Tapped += async (_, _) =>
+            {
+                if (closing) return;
+                closing = true;
+                try { await Navigation.PushAsync(new NutritionHistoryPage(diary, end, index: pin.Index, days: pin.Days)); }
+                finally { closing = false; }
+            };
+            card.GestureRecognizers.Add(tap);
+            PinnedCards.Add(card);
+            var recent = Period("Average", report.CurrentAverage, report.Current, "Accent");
+            var prior = Period("Previous", report.PriorAverage, report.Prior, "WaterAccent");
+            if (report.Peak > 0)
+                body.Add(new GraphicsView { HeightRequest = 62, InputTransparent = true,
+                    Drawable = new NutritionHistoryPage.PeriodPlot(report, recent.TextColor, prior.TextColor, report.Peak) });
+            SemanticProperties.SetDescription(card, $"{pin.Label}. {recent.Text}. {prior.Text}. Open comparison.");
+        }
+        PinnedCards.IsVisible = reports.Length > 0;
+    }
+
     private async void ComparePeriodsClicked(object? sender, EventArgs e)
     {
         if (closing) return;
@@ -202,6 +264,7 @@ public partial class TrendsPage : ContentPage
         PreviousWeek.IsEnabled = end > DiaryWeek.FirstWeekEnd;
         NextWeek.IsEnabled = end < DateOnly.MaxValue;
         ComparisonCard.IsVisible = CalorieCard.IsVisible = MacroCard.IsVisible = WeightCard.IsVisible = WaterCard.IsVisible = false;
+        PinnedCards.IsVisible = false;
         ShowStatus("Loading diary…");
 
         try
@@ -214,6 +277,8 @@ public partial class TrendsPage : ContentPage
                 GoalRemaining.Text = milestones?.Remaining;
                 GoalOutlook.Text = milestones?.Outlook;
                 ShowWeek(week, body);
+                var (layout, reports) = await Task.Run(() => diary.ReadPinnedCharts(requestedEnd));
+                if (request == loadVersion) SetProgressCards(layout, reports);
             }
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)

@@ -5,6 +5,7 @@
              x:Class="CalorieContext.Mobile.TrendsPage"
              Title="Progress">
     <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Arrange" Clicked="ArrangeClicked" Order="Primary" AutomationId="ArrangeProgress" />
         <ToolbarItem Text="Compare" AutomationId="ComparePeriods" Clicked="ComparePeriodsClicked" Order="Primary" />
     </ContentPage.ToolbarItems>
     <ContentPage.Resources>
@@ -52,8 +53,9 @@
         </Grid>
 
         <ScrollView x:Name="OverviewScroll" Grid.Row="2">
-            <VerticalStackLayout Spacing="12">
+            <VerticalStackLayout x:Name="WeeklyCards" Spacing="12">
                 <Label x:Name="Status" Text="Loading diary…" AutomationId="TrendStatus" Style="{StaticResource Caption}" />
+                <VerticalStackLayout x:Name="PinnedCards" Spacing="10" IsVisible="False" />
                 <Border x:Name="CalorieCard" Style="{StaticResource TrendCard}" IsVisible="False">
                     <VerticalStackLayout Spacing="8">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">

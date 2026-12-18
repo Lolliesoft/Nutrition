@@ -17,10 +17,30 @@ internal sealed record PersonalPortion(string Label, string? Serving, double Amo
 internal sealed record FoodPreference
 {
     public PersonalPortion? Portion { get; init; }
+    // Existing backups contain only Portion, the current default.
+    public PersonalPortion[] OtherPortions { get; init; } = [];
+    internal IEnumerable<PersonalPortion> Library => Portion is null ? OtherPortions : OtherPortions.Prepend(Portion);
+    internal const int PortionLimit = 12;
+
+    internal FoodPreference Use(PersonalPortion selected) => this with
+    {
+        Portion = selected,
+        OtherPortions = Library.Where(p => !string.Equals(p.Label, selected.Label, StringComparison.OrdinalIgnoreCase)).ToArray()
+    };
+
+    internal FoodPreference Remove(PersonalPortion item) => this with
+    {
+        Portion = Portion == item ? null : Portion,
+        OtherPortions = OtherPortions.Where(p => p != item).ToArray()
+    };
+
+    internal FoodPreference UseRecent() => this with { Portion = null, OtherPortions = Library.ToArray() };
     public bool Pinned { get; init; }
     public string[] Collections { get; init; } = [];
 
-    internal bool IsValid => (Portion?.IsValid ?? true) && Collections is { Length: <= 30 }
+    internal bool IsValid => OtherPortions != null && Library.Count() <= PortionLimit && Library.All(p => p is { IsValid: true })
+        && Library.Select(p => p.Label.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() == Library.Count()
+        && Collections is { Length: <= 30 }
         && Collections.All(x => x is { Length: > 0 and <= 36 } && x == x.Trim() && !x.Any(char.IsControl))
         && Collections.Distinct(StringComparer.OrdinalIgnoreCase).Count() == Collections.Length;
 
@@ -64,8 +84,10 @@ internal sealed record QuickLogReceipt(DateOnly Day, string Meal, DiaryEntry[] A
 
 internal sealed record PastMeal(DateOnly Day, string Meal, int Count)
 {
+    internal int Occurrences { get; init; }
+    internal string? Foods { get; init; }
     public string Title => $"{Day:ddd, MMM d, yyyy} · {Meal}";
-    public string Subtitle => Count == 1 ? "1 food" : $"{Count} foods";
+    public string Subtitle => Occurrences > 1 ? $"{Occurrences} times · {Foods}" : Count == 1 ? "1 food" : $"{Count} foods";
 }
 
 internal sealed partial class DiaryStore
@@ -100,7 +122,7 @@ internal sealed partial class DiaryStore
         var edited = change(prefs.For(key));
         string id = ProblemFood.KeyFor(key);
         if (!ProblemFood.ValidKey(id) || !edited.IsValid) throw new InvalidDataException("Check the name, portion or collection limit.");
-        if (edited.Portion == null && !edited.Pinned && edited.Collections.Length == 0) prefs.Items.Remove(id);
+        if (!edited.Library.Any() && !edited.Pinned && edited.Collections.Length == 0) prefs.Items.Remove(id);
         else prefs.Items[id] = edited;
         cmd.CommandText = "INSERT INTO settings(key,value) VALUES('food_preferences',$json) ON CONFLICT(key) DO UPDATE SET value=excluded.value;";
         cmd.Parameters.AddWithValue("$json", JsonSerializer.Serialize(prefs, DiaryJsonContext.Default.FoodPreferences));
@@ -128,8 +150,44 @@ internal sealed partial class DiaryStore
         return result.ToArray();
     }
 
-    internal static DiaryEntry RepeatFood(DiaryEntry original, DateOnly day, string meal) =>
-        new ScanPortion(ScanPortion.Ingredient(original)).Entry(day, meal);
+    // Same items in a different order or with different portions still form the same meal.
+    // Suggest the most recent example, leaving changes to the user's review.
+    internal PastMeal[] FrequentMeals(DateOnly through, string? meal)
+    {
+        using var db = Open();
+        using var tx = db.BeginTransaction(deferred: true);
+        var entries = ReadDiaryRange(db, tx, through.AddDays(-Math.Min(89, through.DayNumber)), through);
+        return entries.Where(e => meal == null || e.Meal == meal)
+            .GroupBy(e => (e.Day, e.Meal))
+            .GroupBy(g => (g.Key.Meal, Foods: string.Concat(g.Select(RepeatKey).Order(StringComparer.Ordinal)
+                .Select(k => $"{k.Length}:{k}"))))
+            .Where(g => g.Count() >= 2)
+            .Select(g =>
+            {
+                var last = g.MaxBy(m => m.Key.Day)!;
+                return new PastMeal(last.Key.Day, last.Key.Meal, last.Count())
+                {
+                    Occurrences = g.Count(),
+                    Foods = string.Join(", ", last.Select(e => e.Name).Take(3)) + (last.Count() > 3 ? "…" : "")
+                };
+            })
+            .OrderByDescending(x => x.Occurrences).ThenByDescending(x => x.Day).Take(12).ToArray();
+    }
+
+    private static string RepeatKey(DiaryEntry entry) =>
+        ProblemFood.KeyFor(entry) ?? "Manual:" + entry.Name.Trim().ToUpperInvariant();
+
+    internal static bool HasDuplicate(IEnumerable<DiaryEntry> selected, IEnumerable<DiaryEntry> existing) =>
+        selected.Any(item => existing.Any(e => e.Meal == item.Meal &&
+            (RepeatKey(e) == RepeatKey(item) || string.Equals(e.Name.Trim(), item.Name.Trim(), StringComparison.OrdinalIgnoreCase))));
+
+    internal static DiaryEntry RepeatFood(DiaryEntry original, DateOnly day, string meal, double? amount = null)
+    {
+        var food = ScanPortion.Ingredient(original);
+        if (amount.HasValue && amount != food.Amount)
+            food = food.ForPortion(amount.Value, food.Unit) ?? throw new InvalidDataException("Check the serving amount.");
+        return new ScanPortion(food).Entry(day, meal);
+    }
 
     // Keep this separate from the scanner queue. A quick log must neither consume
     // unfinished Meal Builder work nor overwrite its undo record.
@@ -144,7 +202,8 @@ internal sealed partial class DiaryStore
                 return null;
             var source = ReadDay(db, originals[0].Day, tx).ToDictionary(e => e.Id);
             if (originals.Any(e => source.GetValueOrDefault(e.Id) != e)
-                || !originals.Select(e => RepeatFood(e, review.Day, review.Meal)).SequenceEqual(review.Entries))
+                || !originals.Zip(review.Entries).All(pair => RepeatFood(pair.First, review.Day, review.Meal,
+                    pair.Second.Grams ?? pair.Second.Quantity) == pair.Second))
                 return null;
         }
         var fresh = ReviewScans(db, tx, review.Entries, EntryDestination.Diary);

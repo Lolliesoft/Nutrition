@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.BatchFoodsPage" Title="Manage foods">
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10" Padding="16,8,16,12">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <Label x:Name="SourceDate" FontAttributes="Bold" VerticalOptions="Center" />
+            <Button Grid.Column="1" x:Name="All" Text="Select all" Padding="10,0" Style="{StaticResource SecondaryButton}" Clicked="SelectClicked" />
+        </Grid>
+        <ScrollView Grid.Row="1"><VerticalStackLayout x:Name="Rows" Spacing="4"/></ScrollView>
+        <VerticalStackLayout Grid.Row="2" Spacing="6">
+            <Label x:Name="Amount" FontAttributes="Bold" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto">
+                <Label Text="Destination date" Style="{StaticResource Caption}" />
+                <Label Grid.Column="1" Text="Meal" Style="{StaticResource Caption}" />
+                <DatePicker x:Name="Target" Grid.Row="1" Format="MMM d, yyyy" />
+                <Picker x:Name="Meal" Grid.Row="1" Grid.Column="1" Title="Meal" />
+            </Grid>
+            <Grid x:Name="Actions" ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                <Button x:Name="Move" Text="Move" Clicked="ApplyClicked" Padding="5,0" />
+                <Button Grid.Column="1" x:Name="Copy" Text="Copy" Clicked="ApplyClicked" Padding="5,0" Style="{StaticResource SecondaryButton}" />
+                <Button Grid.Column="2" x:Name="Delete" Text="Delete" Clicked="ApplyClicked" Padding="5,0" Style="{StaticResource SecondaryButton}" />
+            </Grid>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

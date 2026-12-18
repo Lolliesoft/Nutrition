@@ -23,6 +23,9 @@ internal sealed record HistoryPoint(DateOnly Day, double? Value, string Amount, 
 
 internal sealed record PeriodPair(HistoryPoint Current, HistoryPoint Prior)
 {
+    private string DateFormat => Current.Day.Year == Prior.Day.Year ? "MMM d" : "MMM d, yyyy";
+    public string CurrentDate => Current.Day.ToString(DateFormat);
+    public string PriorDate => Prior.Day.ToString(DateFormat);
     public string CurrentInfo => Current.Detail;
     public string PriorInfo => Prior.Detail;
 }
@@ -31,21 +34,26 @@ internal sealed record HistoryComparison(HistoryPoint[] Current, HistoryPoint[] 
 {
     internal static readonly DiaryNutrient[] Metrics =
         [new(-1, "Calories", "kcal", n => n.Calories), ..DiaryNutrient.Macros, ..DiaryNutrient.Optional];
-    internal static readonly int[] Lengths = [7, 14, 30, 90];
+    internal static readonly int[] Lengths = [7, 14, 30, 90, 180, 365];
     internal double? CurrentAverage => Current.Average(x => x.Value);
     internal double? PriorAverage => Prior.Average(x => x.Value);
     internal double? Difference => CurrentAverage - PriorAverage;
+    internal static int GroupSize(int days) => days switch { > 180 => 14, > 90 => 7, > 30 => 3, _ => 1 };
+    internal static double?[] Bars(HistoryPoint[] points) =>
+        points.Chunk(GroupSize(points.Length)).Select(chunk => chunk.Average(point => point.Value)).ToArray();
+    internal double Peak => Bars(Current).Concat(Bars(Prior)).Max() ?? 0;
     internal double? ChangePercent => PriorAverage > 0 ? Difference / PriorAverage * 100 : null;
     internal PeriodPair[] Pairs => Current.Zip(Prior, (a, b) => new PeriodPair(a, b)).Reverse().ToArray();
 
     internal static HistoryComparison ForNutrition(DateOnly end, int length, DiaryNutrient metric,
         IEnumerable<DiaryEntry> foods, double? reference)
     {
-        var days = foods.GroupBy(f => f.Day).ToDictionary(g => g.Key, g => g.ToArray());
-        var start = end.AddDays(1 - 2 * length);
-        var points = Enumerable.Range(0, length * 2).Select(i => start.AddDays(i))
+        var start = BiometricHistory.Start(end, length * 2);
+        var days = foods.Where(f => f.Day >= start && f.Day <= end).GroupBy(f => f.Day).ToDictionary(g => g.Key, g => g.ToArray());
+        var points = Enumerable.Range(0, end.DayNumber - start.DayNumber + 1).Select(i => start.AddDays(i))
             .Select(d => HistoryPoint.NutritionDay(d, days.GetValueOrDefault(d) ?? [], metric)).ToArray();
-        return new(points[length..], points[..length], reference);
+        var count = Math.Min(length, points.Length);
+        return new(points[^count..], points[..^count], reference);
     }
 
     internal static async Task<HistoryComparison> ForConnectionAsync(DateOnly end, int length, DateOnly today,
@@ -116,7 +124,7 @@ internal sealed partial class DiaryStore
             _ => NutrientGoal.ForAdvisor(advisor).FirstOrDefault(g => g.Nutrient.Read == metric.Read)?.Reference
         };
         return HistoryComparison.ForNutrition(end, length, metric,
-            ReadDiaryRange(db, tx, end.AddDays(1 - 2 * length), end), reference);
+            ReadDiaryRange(db, tx, BiometricHistory.Start(end, 2 * length), end), reference);
     }
 
     internal AdvisorHistory ReadAdvisorHistory(DateOnly end, int length)

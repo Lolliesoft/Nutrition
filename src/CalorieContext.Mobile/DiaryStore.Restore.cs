@@ -226,6 +226,7 @@ internal sealed partial class DiaryStore
         }
         ValidateBackupRecords(command);
         int foodSettings = ReadFoodPreferences(command).Items.Count;
+        _ = ReadOverviewSettings(command);
         var scans = version >= ScanListsSchemaVersion ? ValidateScanBackup(command) : default;
         int comparisonDays = version >= PlanComparisonSchemaVersion ? ValidatePlanReferences(command) : 0;
         if (version >= WorkoutSchemaVersion) ValidateWorkoutLinks(command);

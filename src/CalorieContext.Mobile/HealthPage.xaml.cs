@@ -89,7 +89,7 @@ public partial class HealthPage : ContentPage
         snapshot = null;
         ImpactButton.IsVisible = AdvisorButton.IsEnabled = Contributors.IsEnabled = false;
         SourceNote.Text = null;
-        SummaryCard.IsVisible = HistoryCard.IsVisible = BiometricCard.IsVisible = false;
+        GlanceCard.IsVisible = SummaryCard.IsVisible = HistoryCard.IsVisible = BiometricCard.IsVisible = false;
         ShowStatus("Loading health summary…");
         try
         {
@@ -97,6 +97,7 @@ public partial class HealthPage : ContentPage
             if (request != loadVersion)
                 return;
             snapshot = health;
+            ShowGlance(health, day);
             if (health.Biometrics is { } bio)
             {
                 Readings.Clear();

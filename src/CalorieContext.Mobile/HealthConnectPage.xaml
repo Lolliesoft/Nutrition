@@ -26,6 +26,8 @@
                             Style="{StaticResource SecondaryButton}" Padding="4,0" FontSize="15" />
                 </Grid>
             </Border>
+            <Button Text="Check connection  ›" Style="{StaticResource SecondaryButton}" Clicked="DiagnosticsClicked"
+                    AutomationId="HealthDiagnostics" />
             <VerticalStackLayout x:Name="Intro" Spacing="12">
                 <Label Text="See your day in one place" FontSize="21" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                 <Label Text="See steps, distance, active calories, average heart rate, sleep, weight and body fat from your health apps." />

@@ -12,7 +12,11 @@
             <Picker x:Name="Metric" Title="Measure" AutomationId="CompareMeasure" SelectedIndexChanged="Changed" />
             <Picker x:Name="SpanChoice" Grid.Column="1" Title="Length" AutomationId="CompareDays" SelectedIndexChanged="Changed" MinimumWidthRequest="106" />
         </Grid>
-        <Label Grid.Row="2" x:Name="Status" Style="{StaticResource Caption}" />
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+            <Label x:Name="Status" Style="{StaticResource Caption}" VerticalOptions="Center" />
+            <Button Grid.Column="1" x:Name="Pin" Text="Pin" Style="{StaticResource SecondaryButton}" Clicked="PinClicked"
+                    AutomationId="PinComparison" Padding="10,0" FontSize="14" IsVisible="False"/>
+        </Grid>
         <CollectionView x:Name="DayList" Grid.Row="3" SelectionMode="None" IsVisible="False">
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="local:DailyMetricRow">
@@ -47,7 +51,7 @@
                                 <Label x:Name="Peak" FontSize="12" Style="{StaticResource Caption}" VerticalOptions="Start" />
                                 <Label Text="0" FontSize="12" Style="{StaticResource Caption}" VerticalOptions="End" HorizontalOptions="End" />
                                 <GraphicsView Grid.Column="1" x:Name="Chart" AutomationId="ComparisonChart" HeightRequest="144" />
-                                <Label Grid.Row="1" Grid.Column="1" Text="Day 1" Style="{StaticResource Caption}" />
+                                <Label Grid.Row="1" Grid.Column="1" x:Name="FirstDay" Text="Day 1" Style="{StaticResource Caption}" />
                                 <Label Grid.Row="1" Grid.Column="1" x:Name="LastDay" HorizontalOptions="End" Style="{StaticResource Caption}" />
                             </Grid>
                             <Label x:Name="Note" Style="{StaticResource Caption}" FontSize="13" />
@@ -60,10 +64,10 @@
                 <DataTemplate x:DataType="local:PeriodPair">
                     <Border Margin="0,3" Padding="10,7" Style="{StaticResource ReviewCard}">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="5">
-                            <Label Text="{Binding Current.Day, StringFormat='{0:MMM d}'}" TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
+                            <Label Text="{Binding CurrentDate}" TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
                             <Label Grid.Column="1" Text="{Binding CurrentInfo}" Style="{StaticResource Caption}" />
                             <Label Grid.Column="2" Text="{Binding Current.Amount}" FontAttributes="Bold" />
-                            <Label Grid.Row="1" Text="{Binding Prior.Day, StringFormat='{0:MMM d}'}" TextColor="{DynamicResource WaterAccent}" />
+                            <Label Grid.Row="1" Text="{Binding PriorDate}" TextColor="{DynamicResource WaterAccent}" />
                             <Label Grid.Row="1" Grid.Column="1" Text="{Binding PriorInfo}" Style="{StaticResource Caption}" />
                             <Label Grid.Row="1" Grid.Column="2" Text="{Binding Prior.Amount}" />
                         </Grid>
