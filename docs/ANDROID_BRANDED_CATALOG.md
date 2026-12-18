@@ -32,6 +32,30 @@ Get-FileHash -Algorithm SHA256 publish/branded-work/usda-branded.ccb
 
 Before replacing the shipped resource, verify row counts, units, record dates and the decoded values. Update `BrandedCatalog.Digest`, release labels, counts and test fixtures with the new edition. Rebuild the signed APK, check its byte size and confirm the ZIP entry `assets/usda-branded.ccb` is stored uncompressed. The file already uses Brotli. The normal release build seeks directly into the APK, without copying the catalog to the diary. A compressed or split deployment can use an on-demand, checksum-verified copy in the disposable app cache.
 
+## Packaging Android test APKs
+
+Starting with v0.7.138 the test distribution includes three standalone APKs built from a single unsigned Release output. The 100 MB size goal is approximate. Keep the catalog, supported features and notices intact as the app grows.
+
+From the repository root with 7-Zip and Android Build Tools on PATH, use a fresh output folder. The clean step ensures the dependency notices are packaged.
+
+```powershell
+$project = "src/CalorieContext.Mobile/CalorieContext.Mobile.csproj"
+dotnet clean $project -c Release
+dotnet publish $project -c Release -p:AndroidPackageFormats=apk
+New-Item -ItemType Directory -Path publish/android-test
+python tools/compact_android_apk.py src/CalorieContext.Mobile/bin/Release/net10.0-android/com.lolliesoft.caloriecontext.apk publish/android-test/unsigned.apk --native --split-abis
+```
+
+| Unsigned output | Install target after signing |
+| --- | --- |
+| `unsigned-arm64-v8a.apk` | 64-bit ARM phone or tablet |
+| `unsigned-x86_64.apk` | x86_64 Android emulator |
+| `unsigned.apk` | Either of those two architectures |
+
+The two smaller packages omit only the other architecture's native library directory. The tool verifies all retained entries byte for byte with the same ZIP storage method, including the uncompressed CCB2 file. Omitting `--split-abis` produces only the dual-architecture APK. All three packages have the same application ID and version code. Sign **each** aligned APK with the same test key as the preceding build. Check `apksigner verify --print-certs`, `zipalign -c -P 16 4` and `aapt dump badging` on each signed output. Compare the signing certificate with the preceding signed APK before testing an upgrade. Install just one matching APK per device.
+
+For a local performance comparison, run `dotnet run -c Release --project tests/DiaryReports.Tests -- --benchmark-food-search`. Compare runs on the same machine under similar load. The benchmark uses the packaged catalogs and prints a checksum of ranked food IDs, timings and managed memory allocations in the .NET test process. Run the same command without the benchmark argument for the regression suite.
+
 ## Packaging the v0.7.127 test APK
 
 The standard dual-architecture Release build can exceed 100,000,000 bytes by a small amount. The distributed v0.7.127 test APK uses an additional compression step before signing. With 7-Zip and Android SDK Build Tools on the path, run the following from the repository root after publishing. Choose a fresh output path.

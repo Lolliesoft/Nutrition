@@ -12,7 +12,8 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
 
     internal static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
     internal DateOnly Day => location.Day(Today);
-    internal ConnectedHealth Connection { get; } = HealthPlatform.CreateConnection();
+    private readonly Lazy<ConnectedHealth> connection = new(HealthPlatform.CreateConnection);
+    internal ConnectedHealth Connection => connection.Value;
     internal FoodCatalog Catalog => catalog;
 
     internal Window CreateWindow()
@@ -21,11 +22,11 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         // Check before the first read creates an empty SQLite file. An upgrade already has a diary.
         bool welcome = Preferences.Default.Get(WelcomeKey, !diary.DatabaseExists);
         Preferences.Default.Set(WelcomeKey, welcome);
-        SetRoot(welcome ? new WelcomePage(diary, SelectDay, RestoreCompleted, FinishWelcome) : CreatePage(location.Tab));
+        SetRoot(welcome ? new WelcomePage(diary, SelectDay, RestoreCompleted, FinishWelcome) : CreatePage(location.Tab, launching: true));
         window.Resumed += ResumeVisibleDay;
         window.Stopped += (_, _) =>
         {
-            Connection.Forget();
+            if (connection.IsValueCreated) connection.Value.Forget();
             (navigation?.CurrentPage as DiaryPage)?.CancelSharedDiaryCheck();
         };
         return window;
@@ -98,14 +99,14 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         }
     }
 
-    private ContentPage CreatePage(DailyTab tab, AdvisorNutrient? nutrient = null)
+    private ContentPage CreatePage(DailyTab tab, AdvisorNutrient? nutrient = null, bool launching = false)
     {
         ContentPage page = tab switch
         {
             DailyTab.Food => new FoodSearchPage(diary, catalog, Day, mainNavigation: this),
             DailyTab.Health => new HealthPage(diary, this),
             DailyTab.Trends => new TrendsPage(diary, this, nutrient),
-            _ => new DiaryPage(diary, catalog, this)
+            _ => new DiaryPage(diary, catalog, this, launching)
         };
         NavigationPage.SetHasBackButton(page, false);
         var content = page.Content ?? throw new InvalidOperationException("A main tab requires page content.");

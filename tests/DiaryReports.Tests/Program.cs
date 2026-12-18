@@ -6,6 +6,12 @@ using NutritionDiary.Wpf;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
 
+if (args is ["--benchmark-food-search"])
+{
+    MobileFoodCatalogChecks.BenchmarkAsync().GetAwaiter().GetResult();
+    return;
+}
+
 const string fields = "calories,carbs,fat,protein,fiber,satfat,cholesterol,sodium,sugar,calcium";
 using var connection = new SqliteConnection("Data Source=:memory:");
 connection.Open();

@@ -104,6 +104,8 @@ public partial class FoodSearchPage
 
     private void CancelUsdaRequest()
     {
+        catalogRequest?.Cancel();
+        catalogRequest = null;
         packRequest?.Cancel();
         packRequest = null;
         var request = usdaRequest;

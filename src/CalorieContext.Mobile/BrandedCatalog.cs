@@ -149,14 +149,16 @@ internal sealed class BrandedCatalog
         else
         {
             using var input = File.OpenRead(path);
-            byte[] packed = [], buffer = [];
-            char[] chars = [];
+            // The directory already has all block sizes. Allocate once instead of
+            // leaving a succession of large arrays for the GC during each scan.
+            int maxRaw = blocks.Max(block => block.Names.Raw);
+            byte[] packed = new byte[blocks.Max(block => block.Names.Packed)], buffer = new byte[maxRaw];
+            char[] chars = new char[maxRaw];
             for (int index = 0; index < blocks.Count; index++)
             {
                 token.ThrowIfCancellationRequested();
                 var chunk = blocks[index].Names;
                 chunk.Unpack(input, ref packed, ref buffer);
-                if (chars.Length < chunk.Raw) chars = new char[chunk.Raw];
                 int length = Encoding.UTF8.GetChars(buffer, 0, chunk.Raw, chars, 0);
                 ReadOnlySpan<char> remaining = chars.AsSpan(0, length);
                 int row = 0;
@@ -208,11 +210,13 @@ internal sealed class BrandedCatalog
             var targets = rows?[index].ToHashSet();
             block.Facts.Unpack(input, ref packed, ref buffer);
             using var facts = new BinaryReader(new MemoryStream(buffer, 0, block.Facts.Raw, writable: false));
-            string[]? names = null;
+            ReadOnlySpan<byte> names = default;
+            int nextName = 0;
             long code = 0;
             int id = 0;
             for (int i = 0; i < block.Count; i++)
             {
+                if ((i & 1023) == 0) token.ThrowIfCancellationRequested();
                 code += facts.Read7BitEncodedInt64();
                 if (gtin.HasValue && code > gtin.Value) break;
                 int delta = facts.Read7BitEncodedInt();
@@ -238,16 +242,26 @@ internal sealed class BrandedCatalog
                 if (hit != null) (name, brand) = (hit.Name, hit.Brand);
                 else
                 {
-                    if (names == null)
+                    // Barcode and ID lookups usually need one label. Avoid decoding
+                    // thousands of unrelated UTF-8 strings from the same block.
+                    if (nextName == 0)
                     {
                         byte[] text = [];
                         block.Names.Unpack(input, ref packed, ref text);
-                        names = Encoding.UTF8.GetString(text).Split('\n');
+                        names = text.AsSpan(0, block.Names.Raw);
                     }
-                    string line = names[i];
-                    int tab = line.IndexOf('\t');
-                    name = line[..tab];
-                    brand = line[(tab + 1)..];
+                    ReadOnlySpan<byte> line;
+                    do
+                    {
+                        int end = names.IndexOf((byte)'\n');
+                        if (end < 0) throw new InvalidDataException("Missing USDA name.");
+                        line = names[..end];
+                        names = names[(end + 1)..];
+                    } while (nextName++ < i);
+                    int tab = line.IndexOf((byte)'\t');
+                    if (tab < 0) throw new InvalidDataException("Invalid USDA name.");
+                    name = Encoding.UTF8.GetString(line[..tab]);
+                    brand = Encoding.UTF8.GetString(line[(tab + 1)..]);
                 }
                 var product = Product(name, brand, id, code, flags, size, date, household, values);
                 results.Add(new(index, i, product));

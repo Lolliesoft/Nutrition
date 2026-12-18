@@ -6,6 +6,14 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.138 · Smaller downloads and offline search
+
+Choose **one** test APK. **ARM64 Phone** is the smaller download for a 64-bit ARM phone such as a recent Samsung Galaxy. **x86_64 Emulator** is for an x86_64 Android virtual device. **Universal** includes both architectures. Each includes all 2,010,212 offline USDA Branded label records, the standard USDA and Canadian catalogs and the same app features. Visual Studio still uses the same mobile solution and Debug configuration.
+
+- The Dashboard starts its first diary read while building the screen. Welcome and backup restore keep their existing flow.
+- Foods loads suggestions and filtered catalogs on demand. A word index narrows subsequent searches, and typing a new query cancels the previous wait. Scanning a barcode decodes the matching label names individually.
+- See [APK packaging and verification](docs/ANDROID_BRANDED_CATALOG.md#packaging-android-test-apks) for the three builds and the repeatable food search benchmark.
+
 ## Android v0.7.137 · Health report
 
 In **Health → Health report**, choose a date range of 1 to 366 days. The default is the last 28 days ending on the selected diary date, up to today. Choose nutrition and water, weight, activity, biometrics, labs, medications and supplements, or health history. **Preview report** shows every included row. Use **Edit** to change the selection and refresh the records. **Save PDF** writes the preview to a location you choose.

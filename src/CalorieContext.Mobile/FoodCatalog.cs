@@ -34,29 +34,112 @@ internal sealed class FoodCatalog(Func<string, Task<Stream>> openAsset)
     private const int ResultLimit = 60;
 
     private static readonly int[] SuggestedFoodIds = [171688, 173944, 173424, 168878];
-    private readonly Lazy<Task<CatalogData>> foods = new(() => Task.Run(() => LoadAsync(openAsset)));
+    // A suggestion, saved food or filtered search needn't parse every packaged file.
+    // Cancel only the caller's wait. Other screens share the same immutable data.
+    private readonly Dictionary<CatalogSource, Lazy<Task<CatalogData>>> sources =
+        Enum.GetValues<CatalogSource>().ToDictionary(source => source,
+            source => new Lazy<Task<CatalogData>>(() => Task.Run(() => LoadAsync(openAsset, source))));
 
-    private sealed record CatalogData(Dictionary<int, CatalogFood> Foods, (CatalogFood Food, string[] Words)[] SearchIndex);
-
-    internal async Task<CatalogFood?> GetAsync(int id) => (await foods.Value).Foods.GetValueOrDefault(id);
-
-    internal async Task<IReadOnlyList<CatalogFood>> GetByIdsAsync(IReadOnlySet<int> ids) =>
-        ids.Count == 0 ? [] : (await foods.Value).Foods.Values.Where(food => ids.Contains(food.Id)).ToArray();
-
-    internal async Task<IReadOnlyList<CatalogFood>> SearchAsync(string query, CatalogSource? source = null)
+    private sealed class CatalogData(Dictionary<int, CatalogFood> foods)
     {
-        var catalog = await foods.Value.ConfigureAwait(false);
+        internal Dictionary<int, CatalogFood> Foods { get; } = foods;
+        internal Lazy<Task<SearchIndex>> Index { get; } = new(() => Task.Run(() => new SearchIndex(foods.Values)));
+    }
+
+    private sealed record Entry(CatalogFood Food, string[] Words);
+
+    private sealed class SearchIndex
+    {
+        private readonly List<Entry> all;
+        private readonly Dictionary<string, List<Entry>> prefixes = new(StringComparer.Ordinal);
+
+        internal SearchIndex(ICollection<CatalogFood> foods)
+        {
+            all = new(foods.Count);
+            // Reuse common words within this catalog without interning strings for the process lifetime.
+            var vocabulary = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var food in foods)
+            {
+                var entry = new Entry(food, CatalogWords(food.Name));
+                all.Add(entry);
+                for (int i = 0; i < entry.Words.Length; i++)
+                {
+                    string word = entry.Words[i];
+                    if (vocabulary.TryGetValue(word, out var shared)) entry.Words[i] = shared;
+                    else vocabulary.Add(word);
+                    if (word.Length < 3) continue;
+                    string prefix = word[..3];
+                    if (!prefixes.TryGetValue(prefix, out var bucket)) prefixes.Add(prefix, bucket = []);
+                    if (bucket.Count == 0 || !ReferenceEquals(bucket[^1], entry)) bucket.Add(entry);
+                }
+            }
+        }
+
+        internal IReadOnlyList<Entry> Candidates(string[] words)
+        {
+            // AlternateFoodWord preserves the first three letters. Use the rarest
+            // required prefix, then let RankMatch apply the full matching rules.
+            var candidates = all;
+            foreach (string word in words)
+            {
+                if (word.Length < 3) continue;
+                if (!prefixes.TryGetValue(word[..3], out var bucket)) return [];
+                if (bucket.Count < candidates.Count) candidates = bucket;
+            }
+            return candidates;
+        }
+    }
+
+    internal async Task<CatalogFood?> GetAsync(int id)
+    {
+        foreach (var data in sources.Values)
+            if ((await data.Value.ConfigureAwait(false)).Foods.TryGetValue(id, out var food)) return food;
+        return null;
+    }
+
+    internal async Task<IReadOnlyList<CatalogFood>> GetByIdsAsync(IReadOnlySet<int> ids, CancellationToken token = default)
+    {
+        var matches = new List<CatalogFood>();
+        foreach (var data in sources.Values)
+        {
+            if (matches.Count == ids.Count) break;
+            token.ThrowIfCancellationRequested();
+            var catalog = await data.Value.WaitAsync(token).ConfigureAwait(false);
+            foreach (int id in ids)
+                if (catalog.Foods.TryGetValue(id, out var food)) matches.Add(food);
+        }
+        return matches;
+    }
+
+    internal async Task<IReadOnlyList<CatalogFood>> SearchAsync(string query, CatalogSource? source = null,
+        CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
         var words = CatalogWords(query);
         if (words.Length == 0)
+        {
+            var catalog = await sources[source ?? CatalogSource.UsdaSrLegacy].Value.WaitAsync(token).ConfigureAwait(false);
             return source is null or CatalogSource.UsdaSrLegacy
                 ? catalog.Foods.Values.Where(food => SuggestedFoodIds.Contains(food.Id)).ToArray()
-                : catalog.Foods.Values.Where(food => food.Source == source)
-                    .OrderBy(food => food.Name, StringComparer.OrdinalIgnoreCase).Take(12).ToArray();
+                : catalog.Foods.Values.OrderBy(food => food.Name, StringComparer.OrdinalIgnoreCase).Take(12).ToArray();
+        }
 
+        var indexes = new List<SearchIndex>();
+        foreach (var (key, data) in sources)
+        {
+            if (source.HasValue && key != source) continue;
+            token.ThrowIfCancellationRequested();
+            var catalog = await data.Value.WaitAsync(token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            indexes.Add(await catalog.Index.Value.WaitAsync(token).ConfigureAwait(false));
+        }
         var alternateWords = words.Select(AlternateFoodWord).ToArray();
-        return await Task.Run(() => catalog.SearchIndex
-            .Where(entry => source is null || entry.Food.Source == source)
-            .Select(entry => (entry.Food, Rank: RankMatch(words, alternateWords, entry.Words)))
+        return await Task.Run(() => indexes.SelectMany(index => index.Candidates(words))
+            .Select(entry =>
+            {
+                token.ThrowIfCancellationRequested();
+                return (entry.Food, Rank: RankMatch(words, alternateWords, entry.Words));
+            })
             .Where(entry => entry.Rank.HasValue)
             .OrderByDescending(entry => entry.Rank)
             .ThenBy(entry => entry.Food.Name.Length)
@@ -64,7 +147,7 @@ internal sealed class FoodCatalog(Func<string, Task<Stream>> openAsset)
             .ThenBy(entry => entry.Food.Id)
             .Take(ResultLimit)
             .Select(entry => entry.Food)
-            .ToArray()).ConfigureAwait(false);
+            .ToArray(), token).ConfigureAwait(false);
     }
 
     private static (bool WholeWords, bool WholeName, bool LeadingPhrase, int FirstPosition, int Span, int Brevity)?
@@ -82,7 +165,8 @@ internal sealed class FoodCatalog(Func<string, Task<Stream>> openAsset)
             // The trailing search word may be an unfinished prefix.
             if (index < 0 && i == query.Length - 1)
             {
-                index = Array.FindIndex(name, word => word.StartsWith(term, StringComparison.Ordinal));
+                for (int j = 0; j < name.Length; j++)
+                    if (name[j].StartsWith(term, StringComparison.Ordinal)) { index = j; break; }
                 wholeWords = false;
             }
             if (index < 0)
@@ -150,13 +234,20 @@ internal sealed class FoodCatalog(Func<string, Task<Stream>> openAsset)
             || c == AlternateFoodWord(q)));
     }
 
-    private static async Task<CatalogData> LoadAsync(Func<string, Task<Stream>> open)
+    private static async Task<CatalogData> LoadAsync(Func<string, Task<Stream>> open, CatalogSource source)
     {
-        var catalog = await ReadLegacyAsync(open).ConfigureAwait(false);
-        await AddSourceAsync(catalog, open, "usda-fndds", CatalogSource.UsdaFndds).ConfigureAwait(false);
-        await AddSourceAsync(catalog, open, "health-canada-cnf", CatalogSource.CanadianNutrientFile).ConfigureAwait(false);
-        await AddSourceAsync(catalog, open, "usda-foundation", CatalogSource.UsdaFoundation).ConfigureAwait(false);
-        return new(catalog, catalog.Values.Select(food => (food, CatalogWords(food.Name))).ToArray());
+        if (source == CatalogSource.UsdaSrLegacy)
+            return new(await ReadLegacyAsync(open).ConfigureAwait(false));
+        string asset = source switch
+        {
+            CatalogSource.UsdaFndds => "usda-fndds",
+            CatalogSource.CanadianNutrientFile => "health-canada-cnf",
+            CatalogSource.UsdaFoundation => "usda-foundation",
+            _ => throw new ArgumentOutOfRangeException(nameof(source))
+        };
+        var catalog = new Dictionary<int, CatalogFood>();
+        await AddSourceAsync(catalog, open, asset, source).ConfigureAwait(false);
+        return new(catalog);
     }
 
     private static async Task<Dictionary<int, CatalogFood>> ReadLegacyAsync(Func<string, Task<Stream>> open)

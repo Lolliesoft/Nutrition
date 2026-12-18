@@ -16,6 +16,7 @@ public partial class DiaryPage : ContentPage
     private int refreshVersion;
     private DateOnly day;
     private DateOnly? displayedDay;
+    private (DateOnly Day, DateOnly Today, Task<DailyOverview> Read)? startup;
     private MealLogUndo? displayedUndo;
     private DiaryStreak? displayedStreak;
     private string? displayedNote;
@@ -24,8 +25,16 @@ public partial class DiaryPage : ContentPage
     private bool medicationsExpanded;
     private bool showNutrients;
 
-    internal DiaryPage(DiaryStore diary, FoodCatalog catalog, DailyNavigation mainNavigation)
+    internal DiaryPage(DiaryStore diary, FoodCatalog catalog, DailyNavigation mainNavigation, bool launching)
     {
+        // Overlap the first SQLite read with building the dashboard views. Welcome
+        // and restore flows must finish before reading or creating a diary.
+        if (launching)
+        {
+            var selected = mainNavigation.Day;
+            var today = DailyNavigation.Today;
+            startup = (selected, today, Task.Run(() => diary.ReadDailyOverview(selected, today)));
+        }
         InitializeComponent();
         this.diary = diary;
         this.catalog = catalog;
@@ -187,7 +196,10 @@ public partial class DiaryPage : ContentPage
         if (day != selected) activity.Refresh();
         ShowDate(selected, today);
         int request = ++refreshVersion;
-        if (displayedDay != selected)
+        var initial = startup;
+        startup = null;
+        var read = initial is { } first && first.Day == selected && first.Today == today ? first.Read : null;
+        if (displayedDay != selected && read?.IsCompletedSuccessfully != true)
         {
             displayedDay = null;
             ShowDiary(null, "Loading diary…");
@@ -198,7 +210,7 @@ public partial class DiaryPage : ContentPage
         try
         {
             await displayWrite;
-            summary = await Task.Run(() => diary.ReadDailyOverview(selected, today));
+            summary = await (read ?? Task.Run(() => diary.ReadDailyOverview(selected, today)));
             if (summary.Food.Calories.Logged.EntryCount == 0 && summary.Projection is null)
                 status = "No foods logged for this day.";
         }

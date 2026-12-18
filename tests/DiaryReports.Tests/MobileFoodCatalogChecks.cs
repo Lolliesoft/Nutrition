@@ -1,13 +1,65 @@
+using System.Diagnostics;
 using CalorieContext.Mobile;
 using Microsoft.Data.Sqlite;
 
 internal static class MobileFoodCatalogChecks
 {
+    // Opt in explicitly. Machine-dependent timings aren't pass/fail criteria.
+    internal static async Task BenchmarkAsync()
+    {
+        var catalog = new FoodCatalog(asset => Task.FromResult<Stream>(
+            File.OpenRead(Path.Combine(AppContext.BaseDirectory, "CatalogData", asset))));
+        string[] terms = ["banana", "egg", "rice cooked", "chicken breast", "appl", "frozen yogourt",
+            "brown rice", "apple raw", "granny smith raw", "oat", "broccoli raw", "blueberries"];
+        long initial = GC.GetTotalMemory(true);
+        var clock = Stopwatch.StartNew();
+        await catalog.SearchAsync("");
+        double suggestions = clock.Elapsed.TotalMilliseconds;
+        long afterSuggestions = GC.GetTotalMemory(true);
+        clock.Restart();
+        await catalog.SearchAsync("apple");
+        double first = clock.Elapsed.TotalMilliseconds;
+        var ids = new List<int>();
+        foreach (string term in terms)
+            ids.AddRange((await catalog.SearchAsync(term)).Select(food => food.Id));
+        long afterSearch = GC.GetTotalMemory(true);
+        const int repeats = 10;
+        int queries = repeats * terms.Length;
+        long allocated = GC.GetTotalAllocatedBytes(true);
+        clock.Restart();
+        for (int i = 0; i < repeats; i++)
+            foreach (string term in terms)
+                await catalog.SearchAsync(term);
+        clock.Stop();
+        allocated = GC.GetTotalAllocatedBytes(true) - allocated;
+        Console.WriteLine($"Suggestions {suggestions:F1} ms, retained {afterSuggestions - initial:N0} bytes");
+        Console.WriteLine($"First named search {first:F1} ms, total retained {afterSearch - initial:N0} bytes");
+        Console.WriteLine($"{queries} warm searches, mean {clock.Elapsed.TotalMilliseconds / queries:F3} ms, {allocated / queries:N0} bytes allocated per query");
+        var results = System.Text.Encoding.UTF8.GetBytes(string.Join(",", ids));
+        Console.WriteLine($"Ordered result IDs ({ids.Count}) SHA256 {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(results))}");
+
+        var branded = new BrandedCatalog(Path.Combine(AppContext.BaseDirectory, BrandedCatalog.FileName));
+        allocated = GC.GetTotalAllocatedBytes(true);
+        clock.Restart();
+        var hits = branded.Search("Wesson vegetable oil");
+        clock.Stop();
+        allocated = GC.GetTotalAllocatedBytes(true) - allocated;
+        Console.WriteLine($"Branded search {hits.Length} groups, {clock.Elapsed.TotalMilliseconds:F1} ms, {allocated:N0} bytes allocated");
+        allocated = GC.GetTotalAllocatedBytes(true);
+        clock.Restart();
+        for (int i = 0; i < repeats; i++)
+            Require(branded.Barcode("027000612323").Length >= 2, "Expected label versions.");
+        clock.Stop();
+        allocated = GC.GetTotalAllocatedBytes(true) - allocated;
+        Console.WriteLine($"Barcode lookup mean {clock.Elapsed.TotalMilliseconds / repeats:F2} ms, {allocated / repeats:N0} bytes allocated");
+    }
+
     internal static void Run()
     {
         var workspace = Directory.CreateTempSubdirectory("CalorieContext-mobile-catalog-");
         try
         {
+            CheckLazySearchAsync().GetAwaiter().GetResult();
             CheckCatalogAsync(workspace.FullName).GetAwaiter().GetResult();
             Console.WriteLine("Android offline catalogs passed for ranked search, published servings, nutrient coverage, favorites, and backup restore.");
         }
@@ -16,6 +68,41 @@ internal static class MobileFoodCatalogChecks
             SqliteConnection.ClearAllPools();
             workspace.Delete(recursive: true);
         }
+    }
+
+    private static async Task CheckLazySearchAsync()
+    {
+        var opened = new System.Collections.Concurrent.ConcurrentBag<string>();
+        var loading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var catalog = new FoodCatalog(async asset =>
+        {
+            opened.Add(asset);
+            loading.TrySetResult();
+            await resume.Task;
+            return File.OpenRead(Path.Combine(AppContext.BaseDirectory, "CatalogData", asset));
+        });
+        using var obsolete = new CancellationTokenSource();
+        var first = catalog.SearchAsync("ap", CatalogSource.UsdaSrLegacy, obsolete.Token);
+        await loading.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var suggestions = catalog.SearchAsync("");
+        obsolete.Cancel();
+        try
+        {
+            await first.WaitAsync(TimeSpan.FromSeconds(10));
+            throw new InvalidOperationException("An obsolete catalog query should stop waiting.");
+        }
+        catch (OperationCanceledException) when (obsolete.IsCancellationRequested) { }
+        finally { resume.SetResult(); }
+        Require((await suggestions).Count == 4 && opened.Count == 3 &&
+            opened.All(file => file.StartsWith("usda-sr-legacy", StringComparison.Ordinal)),
+            "Suggestions share the legacy load and leave the other catalogs closed.");
+        var shortTerms = await catalog.SearchAsync("ap", CatalogSource.UsdaSrLegacy);
+        Require(shortTerms.Count > 0 && opened.Count == 3,
+            "Two-letter prefixes work without opening unrelated sources.");
+        var broccoli = await catalog.SearchAsync("raw brocc", CatalogSource.UsdaFoundation);
+        Require(broccoli is [{ Id: 747447 }] && opened.Count == 5 && opened.Distinct().Count() == 5,
+            "A filtered search opens just its own food and portions files once.");
     }
 
     private static async Task CheckCatalogAsync(string directory)

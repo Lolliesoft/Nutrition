@@ -154,10 +154,10 @@ public partial class FoodSwapPage : ContentPage
                     foods.AddRange(diary.ReadProducts().Where(labels.Matches).Select(p => new FoodChoice(p)));
                     var ids = favorites.Where(f => f.Source == FavoriteSource.Usda && int.TryParse(f.Key, out _))
                         .Select(f => int.Parse(f.Key, System.Globalization.CultureInfo.InvariantCulture)).ToHashSet();
-                    foods.AddRange((await catalog.GetByIdsAsync(ids)).Where(f => FoodCatalog.MatchesWords(f.Name, words))
+                    foods.AddRange((await catalog.GetByIdsAsync(ids, token)).Where(f => FoodCatalog.MatchesWords(f.Name, words))
                         .Select(f => new FoodChoice(f)));
                     if (!library)
-                        foods.AddRange((await catalog.SearchAsync(term)).Select(f => new FoodChoice(f)));
+                        foods.AddRange((await catalog.SearchAsync(term, token: token)).Select(f => new FoodChoice(f)));
                 }
                 return snapshot.Rank(foods, goal, favorites, token);
             }, token);

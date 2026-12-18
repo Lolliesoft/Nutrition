@@ -28,6 +28,7 @@ public partial class FoodSearchPage : ContentPage
     private bool initialized;
     private FoodScope scope;
     private int searchVersion;
+    private CancellationTokenSource? catalogRequest;
     private int appearanceVersion;
     private bool opening;
     private enum FoodScope { Recent, All, Favorites, Custom }
@@ -316,15 +317,18 @@ public partial class FoodSearchPage : ContentPage
         var local = selectedSource.HasValue ? [] : custom.Take(limit).Concat(packages.Take(limit)).ToArray();
         bool includeBranded = !starred && sourceIndex == 0 && search.IncludeInAll;
         FoodSearchResult[] ordered;
+        using var lookup = catalogRequest = new CancellationTokenSource();
         try
         {
-            var matches = starred ? await catalog.GetByIdsAsync(FavoriteCatalogIds()) : await catalog.SearchAsync(query, selectedSource);
+            var matches = starred ? await catalog.GetByIdsAsync(FavoriteCatalogIds(), lookup.Token)
+                : await catalog.SearchAsync(query, selectedSource, lookup.Token);
             if (request != searchVersion) return;
             var catalogMatches = starred ? matches.Where(food => FoodCatalog.MatchesWords(food.Name, searchWords)) : matches;
             var results = local.Concat(catalogMatches.Select(food => new FoodSearchResult(food)));
             ordered = starred ? results.OrderBy(result => result.Name, StringComparer.CurrentCultureIgnoreCase).ToArray()
                 : results.ToArray();
         }
+        catch (OperationCanceledException) when (lookup.IsCancellationRequested) { return; }
         catch (IOException)
         {
             if (request != searchVersion) return;
@@ -334,6 +338,10 @@ public partial class FoodSearchPage : ContentPage
                 return;
             }
             ordered = local;
+        }
+        finally
+        {
+            if (catalogRequest == lookup) catalogRequest = null;
         }
         if (includeBranded)
             await SearchPackAsync(query, request, ordered);
