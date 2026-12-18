@@ -13,6 +13,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
     internal static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
     internal DateOnly Day => location.Day(Today);
     internal ConnectedHealth Connection { get; } = HealthPlatform.CreateConnection();
+    internal FoodCatalog Catalog => catalog;
 
     internal Window CreateWindow()
     {

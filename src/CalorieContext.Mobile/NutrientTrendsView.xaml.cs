@@ -48,6 +48,14 @@ public partial class NutrientTrendsView : ContentView
     internal DiaryStore? Store { get; set; }
     private int insightVersion;
 
+    internal FoodCatalog? Catalog { get; set; }
+
+    private async void QualityClicked(object? sender, EventArgs e)
+    {
+        if (Store != null && Catalog != null && report != null && Navigation.NavigationStack.LastOrDefault() is TrendsPage)
+            await Navigation.PushAsync(new NutritionQualityPage(Store, Catalog, report.End));
+    }
+
     private void InsightsClicked(object? sender, EventArgs e) => ShowInsights(!Insights.IsVisible);
 
     private async void ReviewInsightClicked(object? sender, EventArgs e)

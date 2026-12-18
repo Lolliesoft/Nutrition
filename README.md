@@ -6,6 +6,27 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.137 · Health report
+
+In **Health → Health report**, choose a date range of 1 to 366 days. The default is the last 28 days ending on the selected diary date, up to today. Choose nutrition and water, weight, activity, biometrics, labs, medications and supplements, or health history. **Preview report** shows every included row. Use **Edit** to change the selection and refresh the records. **Save PDF** writes the preview to a location you choose.
+
+- A name, current Advisor selections and personal notes are optional. Notes include diary notes as well as notes in the selected sections. Review identifying details such as lab names and event or document titles before sharing. The report omits attachments, empty sections and live Health Connect readings. Saved check-ins and imported workouts are eligible.
+- Nutrient averages count only food days with complete values for that nutrient. Water uses days with water logs. The report shows the counts used. Medication logs describe recorded entries and schedule events show planned appointments.
+
+## Android v0.7.136 · Nutrition data quality
+
+Open **Health → Data quality** or **Progress → Nutrients → Nutrition data quality**. Review a single day or the last 7, 14 or 28 days. Each of the 24 measures shows the share of food entries with a recorded amount and the number of days with complete totals. Recorded zeroes count. A missing value stays unknown.
+
+Tap a nutrient to see the foods missing that value. **Find alternatives** searches for entries that report it. Verify the product, portion and other nutrients before confirming a replacement. A replacement changes the whole logged food. You can undo the latest swap from this screen while the entry is unchanged.
+
+## Android v0.7.135 · Personal insights
+
+Open **Health → Personal insights**. Choose 7, 14 or 28 days and two measures, such as weight and calories or sleep and protein. Tap either average to chart that measure. Drag on the chart or use the arrows to inspect a matching day and open its diary.
+
+- Saved readings take priority. The optional Health Connect switch uses the selected source and existing read permissions. You can compare local check-ins and food logs offline. Live provider values stay out of the diary and visit PDF unless you separately save a check-in.
+- A pair needs both readings. A nutrient total requires an amount for every logged food that day. Sleep is dated by wake-up and paired with the preceding day’s food. Other comparisons use the same local date.
+- The two groups split at your activity or sleep goal when available, otherwise at the median of the first measure. Each group needs at least two matching days. The comparison describes logged patterns and cannot establish a cause.
+
 ## Android v0.7.134 · Planned vs. actual
 
 Open **Dashboard → Meal plan → Planned vs. actual** for the planner week, or **Progress → Overview → Planned vs. actual** for the seven days shown in Progress. Move between weeks with the arrows. Tap a day to see the foods, portions and totals for each meal.

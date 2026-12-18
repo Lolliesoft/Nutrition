@@ -14,10 +14,11 @@ public partial class FoodSwapPage : ContentPage
     private Button source;
     private bool opening;
     private string seed;
-    private SwapGoal FocusGoal => SwapGoal.All[Math.Max(0, Goal.SelectedIndex)];
+    private readonly SwapGoal[] goals;
+    private SwapGoal FocusGoal => goals[Math.Max(0, Goal.SelectedIndex)];
 
     internal FoodSwapPage(DiaryStore diary, FoodCatalog catalog, SwapTarget target, EntryPage? editor = null,
-        Func<RecipeIngredient, bool>? replaceIngredient = null)
+        Func<RecipeIngredient, bool>? replaceIngredient = null, DiaryNutrient? missing = null)
     {
         this.diary = diary;
         this.catalog = catalog;
@@ -30,9 +31,10 @@ public partial class FoodSwapPage : ContentPage
         LocationLabel.Text = target.Context;
         CurrentFood.Text = target.Original.Name;
         seed = SwapContext.Seed(target.Original.Name);
-        Goal.ItemsSource = SwapGoal.All.Select(g => g.Title).ToArray();
+        goals = missing == null ? SwapGoal.All : [SwapGoal.ForGap(missing), .. SwapGoal.All];
+        Goal.ItemsSource = goals.Select(g => g.Title).ToArray();
         var value = target.Original.Nutrition;
-        Goal.SelectedIndex = Array.FindIndex(SwapGoal.All, g => g.Field == null || g.Read(value) > 0 || g.Higher && g.Read(value) == 0);
+        Goal.SelectedIndex = Array.FindIndex(goals, g => g.FillGap || g.Field == null || g.Read(value) > 0 || g.Higher && g.Read(value) == 0);
         ShowSource();
     }
 
@@ -117,7 +119,7 @@ public partial class FoodSwapPage : ContentPage
         Loading.IsRunning = Loading.IsVisible = true;
         try
         {
-            if (goal.Field != null && goal.Read(old.Nutrition) == null)
+            if (!goal.FillGap && goal.Field != null && goal.Read(old.Nutrition) == null)
             {
                 Status.Text = "This amount is missing from the original. Choose Compare portions to see other values.";
                 return;

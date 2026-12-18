@@ -96,12 +96,18 @@ public partial class SwapReviewPage : ContentPage
             Pantry.Text = $"Pantry · {stock.Detail} · {stock.Amounts}";
         }
         var checks = context.Checks(next);
-        var lines = context.Compare(next, wholeDay);
+        var lines = context.Compare(next, wholeDay, goal.FillGap ? goal.Field : null);
         BindableLayout.SetItemsSource(Comparison, lines);
         Gaps.IsVisible = lines.Any(l => l.Incomplete);
         double scale = context.Scale(wholeDay);
         var change = goal.Difference(original.Nutrition.Scale(scale), next.Nutrition.Scale(scale));
         Change.Text = goal.Field == null ? $"Replacement · {change}" : change;
+        if (goal.FillGap)
+        {
+            var lost = NutritionQuality.Fields.Where(f => NutritionQuality.Reported(f, original.Nutrition)
+                && !NutritionQuality.Reported(f, next.Nutrition)).Select(f => f.Name).ToArray();
+            if (lost.Length > 0) Change.Text += "\nNo longer reported · " + string.Join(", ", lost);
+        }
         if (batch != null) Change.Text += wholeDay ? " per batch" : " per serving";
         Checks.Text = batch != null
             ? "Health Advisor · One serving of the recipe\n" + (checks.Report.Length == 0
@@ -145,6 +151,9 @@ public partial class SwapReviewPage : ContentPage
         try
         {
             Amount.Unfocus();
+            if (goal.FillGap && !await DisplayAlertAsync("Replace this logged food?",
+                $"Only replace the entry if this matches what you ate. This changes the whole food and its nutrients for {context.Original.Day:MMM d}.",
+                "Replace", "Cancel")) return;
             if (caution != null && !await DisplayAlertAsync("Review this swap", caution, Apply.Text, "Cancel")) return;
             if (Navigation.NavigationStack.LastOrDefault() != this) return;
             if (context.Target.Batch != null)

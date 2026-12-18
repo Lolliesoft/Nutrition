@@ -27,6 +27,7 @@ public partial class TrendsPage : ContentPage
         InitializeComponent();
         ConnectedWeek.Attach(this, mainNavigation.Connection, diary);
         Nutrients.Store = diary;
+        Nutrients.Catalog = mainNavigation.Catalog;
         Nutrients.SelectNutrient(nutrient);
         Nutrients.EndDateRequested += NutrientEndDateRequested;
         Nutrients.DiaryRequested += OpenDayAsync;

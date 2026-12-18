@@ -32,6 +32,7 @@
             <VerticalStackLayout Spacing="12">
                 <Label x:Name="Status" AutomationId="NutrientTrendStatus" Style="{StaticResource Caption}" />
                 <VerticalStackLayout x:Name="Results" Spacing="12" IsVisible="False">
+                    <Button Text="Nutrition data quality  ›" Clicked="QualityClicked" Style="{StaticResource SecondaryButton}" AutomationId="TrendQuality" />
                     <Button x:Name="InsightsButton" Text="Nutrition insights  ▾" Clicked="InsightsClicked"
                             Style="{StaticResource SecondaryButton}" AutomationId="NutritionInsights" />
                     <VerticalStackLayout x:Name="Insights" Spacing="10" IsVisible="False">

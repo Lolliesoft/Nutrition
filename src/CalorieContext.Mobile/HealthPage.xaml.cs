@@ -136,6 +136,15 @@ public partial class HealthPage : ContentPage
     private async void AllClicked(object? sender, EventArgs e) =>
         await OpenAsync(() => new MeasurementsPage(diary, mainNavigation.Day));
 
+    private async void ReportClicked(object? sender, EventArgs e) =>
+        await OpenAsync(() => new VisitReportPage(diary, mainNavigation.Day));
+
+    private async void QualityClicked(object? sender, EventArgs e) =>
+        await OpenAsync(() => new NutritionQualityPage(diary, mainNavigation.Catalog, mainNavigation.Day));
+
+    private async void InsightsClicked(object? sender, EventArgs e) =>
+        await OpenAsync(() => new PersonalInsightsPage(diary, mainNavigation));
+
     private async void HealthConnectClicked(object? sender, EventArgs e) =>
         await OpenAsync(() => new HealthConnectPage(diary, mainNavigation.Day, mainNavigation.Connection));
 

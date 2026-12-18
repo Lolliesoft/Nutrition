@@ -2,6 +2,8 @@ namespace CalorieContext.Mobile;
 
 internal sealed record SwapGoal(string Title, DiaryNutrient? Field = null, bool Higher = false)
 {
+    internal bool FillGap { get; init; }
+    internal static SwapGoal ForGap(DiaryNutrient field) => new($"Reports {field.Name.ToLowerInvariant()}", field) { FillGap = true };
     internal static readonly DiaryNutrient Calories = new(0, "Calories", "kcal", n => n.Calories);
     internal static readonly SwapGoal[] All =
     [
@@ -17,11 +19,14 @@ internal sealed record SwapGoal(string Title, DiaryNutrient? Field = null, bool 
     internal double? Read(Nutrition nutrition) => Field?.Read(nutrition) is double n && n >= 0 && double.IsFinite(n) ? n : null;
 
     internal double? Improvement(Nutrition before, Nutrition after) =>
+        FillGap ? Read(before) == null && Read(after) != null ? NutritionQuality.Count(after) : null :
         Field == null ? 0 : (Read(after) - Read(before)) * (Higher ? 1 : -1);
 
     internal string Difference(Nutrition before, Nutrition after)
     {
         if (Field == null) return Nutrition.FormatCalories(after.Calories);
+        if (FillGap && Read(after) is double value)
+            return $"{Field.Name} {DiaryTargets.Format(value, Field.Unit)} · {NutritionQuality.Count(after)}/{NutritionQuality.Fields.Length} fields";
         if (Improvement(before, after) is not double gap) return "Difference unavailable";
         if (Math.Abs(gap) < 1e-8) return $"Same {Field.Name.ToLowerInvariant()}";
         return $"{DiaryTargets.Format(Math.Abs(gap), Field.Unit)} {((gap > 0) == Higher ? "more" : "less")}"
@@ -172,16 +177,19 @@ internal sealed record SwapContext(SwapTarget Target, DiaryEntry[] Rest, DiaryTa
                 { OnHand = Stock?.For(entry, Rest)?.Ready == true });
         }
         return options.OrderBy(o => o.HasWarning).ThenByDescending(o => o.Matched)
+            .ThenByDescending(o => goal.FillGap ? o.Improvement : 0)
             .ThenByDescending(o => o.OnHand)
             .ThenByDescending(o => o.Favorite).ThenByDescending(o => o.Improvement).Take(25).ToArray();
     }
 
-    internal SwapLine[] Compare(DiaryEntry next, bool wholeDay)
+    internal SwapLine[] Compare(DiaryEntry next, bool wholeDay, DiaryNutrient? include = null)
     {
         var others = wholeDay || Target.Batch != null ? Rest : Rest.Where(f => f.Meal == Original.Meal).ToArray();
         var before = others.Append(Original).ToArray();
         var after = others.Append(next).ToArray();
-        return SwapLine.Fields(Tracked, Advisor).Select(f => new SwapLine(f.Name, f.Unit,
+        var fields = SwapLine.Fields(Tracked, Advisor);
+        if (include != null) fields = fields.Prepend(include).DistinctBy(f => f.Name);
+        return fields.Select(f => new SwapLine(f.Name, f.Unit,
             Total(before, f), Total(after, f))).ToArray();
 
         LoggedNutrient Total(DiaryEntry[] rows, DiaryNutrient field)

@@ -34,6 +34,11 @@
                                 AutomationId="DailyMealImpact" Clicked="ImpactClicked" Style="{StaticResource SecondaryButton}" />
                     </Grid>
                 </Border>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                    <Button Text="Personal insights" Clicked="InsightsClicked" AutomationId="HealthInsights" FontSize="15" Padding="5,6" LineBreakMode="WordWrap" />
+                    <Button Grid.Column="1" Text="Data quality" Clicked="QualityClicked" AutomationId="HealthQuality" FontSize="15" Padding="5,6" LineBreakMode="WordWrap" />
+                </Grid>
+                <Button Text="Health report  ›" Clicked="ReportClicked" AutomationId="HealthReport" Style="{StaticResource SecondaryButton}" />
                 <Border x:Name="BiometricCard" Style="{StaticResource HealthCard}" Padding="12,8,12,2" IsVisible="False">
                     <VerticalStackLayout Spacing="4">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">

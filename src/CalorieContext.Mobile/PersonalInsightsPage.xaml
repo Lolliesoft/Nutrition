@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.PersonalInsightsPage" Title="Personal insights" SafeAreaEdges="All">
+    <ScrollView>
+        <VerticalStackLayout Padding="14,10,14,18" Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+                <Label x:Name="Dates" FontAttributes="Bold" FontSize="17" VerticalOptions="Center" />
+                <Button Grid.Column="1" Text="Refresh" Style="{StaticResource SecondaryButton}" Clicked="RefreshClicked" />
+            </Grid>
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
+                <Button x:Name="Week" Text="7 days" FontSize="14" Padding="3,0" Clicked="PeriodClicked" />
+                <Button x:Name="Fortnight" Grid.Column="1" Text="14 days" FontSize="14" Padding="3,0" Clicked="PeriodClicked" />
+                <Button x:Name="Month" Grid.Column="2" Text="28 days" FontSize="14" Padding="3,0" Clicked="PeriodClicked" />
+            </Grid>
+            <Border Style="{StaticResource ReviewCard}">
+                <VerticalStackLayout Spacing="6">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <VerticalStackLayout>
+                            <Label Text="Compare" Style="{StaticResource Caption}" />
+                            <Picker x:Name="First" Title="Measurement" AutomationId="InsightMeasure" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1">
+                            <Label Text="With" Style="{StaticResource Caption}" />
+                            <Picker x:Name="Second" Title="Second measure" AutomationId="InsightWith" />
+                        </VerticalStackLayout>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label x:Name="Origin" FontSize="14" VerticalOptions="Center" />
+                        <Switch x:Name="UseDevice" Grid.Column="1" SemanticProperties.Description="Use permitted Health Connect readings" />
+                    </Grid>
+                    <Label x:Name="Basis" Style="{StaticResource Caption}" FontSize="13" />
+                </VerticalStackLayout>
+            </Border>
+            <Label x:Name="Status" Style="{StaticResource Caption}" AutomationId="InsightCoverage" />
+            <VerticalStackLayout x:Name="Results" Spacing="10" IsVisible="False">
+                <Border Style="{StaticResource ReviewCard}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Average on matching days" FontAttributes="Bold" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                            <Button x:Name="ShowFirst" FontSize="14" Padding="4,6" LineBreakMode="WordWrap" Clicked="ChartClicked" />
+                            <Button x:Name="ShowSecond" Grid.Column="1" FontSize="14" Padding="4,6" LineBreakMode="WordWrap" Clicked="ChartClicked" />
+                        </Grid>
+                        <GraphicsView x:Name="Plot" HeightRequest="144" SemanticProperties.Description="Drag across the selected series or use the arrows to inspect a day" />
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
+                            <Button x:Name="Previous" Text="‹" Style="{StaticResource DateStep}" SemanticProperties.Description="Previous matching day" />
+                            <Label Grid.Column="1" x:Name="Detail" HorizontalTextAlignment="Center" FontAttributes="Bold" VerticalOptions="Center" FontSize="14" />
+                            <Button Grid.Column="2" x:Name="Next" Text="›" Style="{StaticResource DateStep}" SemanticProperties.Description="Next matching day" />
+                        </Grid>
+                        <Label x:Name="Sources" Style="{StaticResource Caption}" FontSize="13" HorizontalTextAlignment="Center" />
+                        <Button x:Name="OpenDiary" Clicked="DiaryClicked" Style="{StaticResource SecondaryButton}" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource ReviewCard}" BackgroundColor="{DynamicResource WaterSurface}" StrokeThickness="0">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="How the days compare" TextColor="{DynamicResource WaterAccent}" FontAttributes="Bold" />
+                        <Label x:Name="Observation" LineHeight="1.15" />
+                        <Label Text="These are patterns in your records. They can’t tell you what caused a difference. Today’s log may still be in progress." Style="{StaticResource Caption}" FontSize="13" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+            <Button x:Name="Connect" Text="Open Health Connect" Style="{StaticResource SecondaryButton}" Clicked="ConnectClicked" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

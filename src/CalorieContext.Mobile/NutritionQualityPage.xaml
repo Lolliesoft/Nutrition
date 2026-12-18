@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.NutritionQualityPage" Title="Nutrition data quality" SafeAreaEdges="All">
+    <Grid Padding="14,10" RowDefinitions="Auto,*" RowSpacing="9">
+        <VerticalStackLayout Spacing="7">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <Label x:Name="Dates" FontAttributes="Bold" VerticalOptions="Center" />
+                <Picker Grid.Column="1" x:Name="Period" Title="Range" AutomationId="QualityPeriod" WidthRequest="115" />
+            </Grid>
+            <Grid x:Name="UndoBanner" ColumnDefinitions="*,Auto" IsVisible="False" BackgroundColor="{DynamicResource AccentSurface}" Padding="10,0">
+                <Label Text="Food replaced" VerticalOptions="Center" />
+                <Button Text="Undo" Grid.Column="1" Clicked="UndoClicked" Style="{StaticResource SecondaryButton}" />
+            </Grid>
+            <Button x:Name="Back" Text="‹  All nutrients" Clicked="BackClicked" Style="{StaticResource SecondaryButton}" IsVisible="False" />
+            <Label x:Name="Notice" Style="{StaticResource Caption}" />
+        </VerticalStackLayout>
+        <CollectionView Grid.Row="1" x:Name="Metrics" SelectionMode="None">
+            <CollectionView.Header>
+                <Border Style="{StaticResource ReviewCard}" StrokeThickness="0" BackgroundColor="{DynamicResource WaterSurface}" Margin="0,0,0,9">
+                    <VerticalStackLayout Spacing="6">
+                        <Label x:Name="Summary" FontSize="19" FontAttributes="Bold" TextColor="{DynamicResource WaterAccent}" />
+                        <Label Text="A day is complete for a nutrient when every logged food reports it. Zero counts. Tap a row to find missing values." FontSize="14" />
+                    </VerticalStackLayout>
+                </Border>
+            </CollectionView.Header>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:QualityMetric">
+                    <Border Style="{StaticResource ReviewCard}" Padding="12,9,4,10" Margin="0,0,0,7">
+                        <Border.GestureRecognizers><TapGestureRecognizer Tapped="OpenMetric" CommandParameter="{Binding .}" /></Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="*,Auto,42" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" ColumnSpacing="5">
+                            <Label Text="{Binding Name}" FontAttributes="Bold" />
+                            <Label Text="{Binding Percent}" Grid.Column="1" FontAttributes="Bold" TextColor="{DynamicResource WaterAccent}" />
+                            <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Progress="{Binding Fraction}" ProgressColor="{DynamicResource WaterAccent}" />
+                            <Label Grid.Row="2" Text="{Binding Coverage}" Style="{StaticResource Caption}" FontSize="13" />
+                            <Label Grid.Row="2" Grid.Column="1" Text="{Binding Dates}" Style="{StaticResource Caption}" FontSize="13" />
+                            <Button Grid.Column="2" Grid.RowSpan="3" Text="›" FontSize="23" Padding="0" Style="{StaticResource SecondaryButton}" CommandParameter="{Binding .}" Clicked="MetricClicked" SemanticProperties.Description="{Binding Name, StringFormat='Review {0} coverage'}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <CollectionView Grid.Row="1" x:Name="Gaps" SelectionMode="None" IsVisible="False">
+            <CollectionView.Header>
+                <VerticalStackLayout Spacing="5" Padding="0,2,0,10">
+                    <Label x:Name="Missing" FontSize="19" FontAttributes="Bold" />
+                    <Label Text="Find foods with a reported value. Verify the product and portion before replacing an entry. Missing values stay unknown." Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </CollectionView.Header>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:QualityGap">
+                    <Border Style="{StaticResource ReviewCard}" Margin="0,0,0,8">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="{Binding Name}" FontAttributes="Bold" />
+                            <Label Text="{Binding Details}" Style="{StaticResource Caption}" />
+                            <Button Text="Find alternatives  ›" CommandParameter="{Binding .}" Clicked="AlternativesClicked" Style="{StaticResource SecondaryButton}" SemanticProperties.Description="{Binding Name, StringFormat='Find alternatives for {0}'}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>
