@@ -23,6 +23,8 @@ public partial class RecipeEditorPage : ContentPage
     private RecipePhoto? photo;
     private bool photoChanged;
     private bool photoLoaded;
+    private bool swapped;
+    private (int Index, RecipeIngredient Before, bool PreviouslySwapped)? undo;
 
     public bool CanEditIngredients => scaleSource is null;
 
@@ -75,6 +77,8 @@ public partial class RecipeEditorPage : ContentPage
             Servings.Text = servings;
             Weight.Text = original.CookedGrams?.ToString(CultureInfo.CurrentCulture);
             DeleteButton.IsVisible = !scaling;
+            VariationButton.IsVisible = !scaling;
+            if (!scaling) SaveButton.Text = "Update recipe";
         }
         Servings.TextChanged += YieldChanged;
         if (scaleSource is not null)
@@ -98,6 +102,8 @@ public partial class RecipeEditorPage : ContentPage
         Weight.TextChanged += YieldChanged;
         ingredients.CollectionChanged += (_, _) =>
         {
+            undo = null;
+            UndoPanel.IsVisible = false;
             batch = Recipe.Total(ingredients);
             ShowError(null);
             ShowPreview();
@@ -218,7 +224,10 @@ public partial class RecipeEditorPage : ContentPage
         finally { working = false; }
     }
 
-    private async void IngredientClicked(object? sender, EventArgs e)
+    private async void IngredientClicked(object? sender, EventArgs e) => await OpenIngredientAsync(sender, false);
+    private async void SwapIngredientClicked(object? sender, EventArgs e) => await OpenIngredientAsync(sender, true);
+
+    private async Task OpenIngredientAsync(object? sender, bool swap)
     {
         if (working || !CanEditIngredients || sender is not Button { CommandParameter: RecipeIngredient item })
             return;
@@ -230,6 +239,29 @@ public partial class RecipeEditorPage : ContentPage
         working = true;
         try
         {
+            if (swap)
+            {
+                if (!TryReadServings(out double servings) || !double.IsFinite(1 / servings))
+                {
+                    ShowError("Enter servings in the batch to compare ingredients.");
+                    Servings.Focus();
+                    return;
+                }
+                var snapshot = new RecipeSwapBatch(ingredients.ToArray(), index, servings, original?.Id);
+                await Navigation.PushAsync(new FoodSwapPage(diary, catalog, snapshot.Target(DailyNavigation.Today),
+                    replaceIngredient: replacement =>
+                    {
+                        if (working || !TryReadServings(out double current) || !snapshot.CanReplace(ingredients, current))
+                            return false;
+                        ingredients[index] = replacement;
+                        undo = (index, item, swapped);
+                        swapped = true;
+                        UndoText.Text = $"Swapped in {replacement.Name}";
+                        UndoPanel.IsVisible = true;
+                        return true;
+                    }));
+                return;
+            }
             await Navigation.PushAsync(new RecipeIngredientPage(item, updated =>
             {
                 if (updated is null)
@@ -239,6 +271,13 @@ public partial class RecipeEditorPage : ContentPage
             }, editing: true));
         }
         finally { working = false; }
+    }
+
+    private void UndoSwapClicked(object? sender, EventArgs e)
+    {
+        if (working || undo is not { } change) return;
+        ingredients[change.Index] = change.Before;
+        swapped = change.PreviouslySwapped;
     }
 
     private void YieldChanged(object? sender, TextChangedEventArgs e)
@@ -357,10 +396,54 @@ public partial class RecipeEditorPage : ContentPage
         {
             Reference = reference, Info = Details()
         };
+        bool variation = sender == VariationButton && original != null;
+        if (variation || swapped)
+        {
+            working = true;
+            EditorScroll.IsEnabled = VariationButton.IsEnabled = SaveButton.IsEnabled = false;
+            try
+            {
+                if (variation)
+                {
+                    const string suffix = " (variation)";
+                    string suggestion = name;
+                    if (name.Equals(original!.Name.Trim(), StringComparison.OrdinalIgnoreCase))
+                        suggestion = name.Length + suffix.Length <= Recipe.MaxNameLength ? name + suffix : "";
+                    var entered = await DisplayPromptAsync("Save as new recipe", "The original recipe will stay unchanged.",
+                        "Continue", "Cancel", placeholder: "New recipe name", maxLength: Recipe.MaxNameLength, initialValue: suggestion);
+                    if (entered == null) return;
+                    if (string.IsNullOrWhiteSpace(entered) || entered.Trim().Equals(original.Name.Trim(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        ShowError("Give the variation a name different from the original.");
+                        return;
+                    }
+                    recipe = recipe.AsVariation(entered);
+                }
+                var review = await Task.Run(() => diary.ReviewRecipe(recipe, original?.Id));
+                string summary = $"{recipe.Name}\n{recipe.Yield} · {recipe.EnergyPerServing}";
+                if (recipe.CookedGrams != null && swapped)
+                    summary += "\nCheck that the cooked weight still fits this batch.";
+                if (review.Report.Length > 0)
+                    summary += "\n\nHealth Advisor · One serving\n" + review.Report;
+                string action = variation ? "Save as new" : original == null ? "Save recipe" : "Update recipe";
+                if (!await DisplayAlertAsync("Review recipe", summary, action, "Cancel")) return;
+            }
+            catch (Exception error) when (error is SqliteException or InvalidDataException)
+            {
+                ShowError("Couldn’t review the recipe. Try again.");
+                return;
+            }
+            finally
+            {
+                working = false;
+                EditorScroll.IsEnabled = VariationButton.IsEnabled = SaveButton.IsEnabled = true;
+            }
+        }
         var image = original is null || photoChanged ? photo : null;
         bool removePhoto = photoChanged && image is null;
-        await WriteAsync(() => diary.SaveRecipe(recipe, editing: original is not null, import: import,
-            photo: image, removePhoto: removePhoto, scans: scans), "The recipe could not be saved. Try again.");
+        await WriteAsync(() => diary.SaveRecipe(recipe, editing: original is not null && !variation, import: import,
+            photo: image, removePhoto: removePhoto, scans: scans, source: original),
+            "Couldn’t save this recipe. Check for other changes and try again.");
     }
 
     private async void DraftClicked(object? sender, EventArgs e)
@@ -389,7 +472,7 @@ public partial class RecipeEditorPage : ContentPage
         if (working)
             return;
         working = true;
-        SaveButton.IsEnabled = DraftButton.IsEnabled = DeleteButton.IsEnabled = false;
+        VariationButton.IsEnabled = SaveButton.IsEnabled = DraftButton.IsEnabled = DeleteButton.IsEnabled = false;
         ShowError(null);
         try
         {
@@ -414,7 +497,7 @@ public partial class RecipeEditorPage : ContentPage
         {
             working = false;
             SaveButton.IsEnabled = CanEditIngredients || scaledRecipe is not null;
-            DraftButton.IsEnabled = DeleteButton.IsEnabled = true;
+            VariationButton.IsEnabled = DraftButton.IsEnabled = DeleteButton.IsEnabled = true;
         }
     }
 

@@ -95,7 +95,7 @@ internal sealed class FoodCatalog(Func<string, Task<Stream>> openAsset)
         return (wholeWords, wholeName, name.AsSpan().StartsWith(query), -first, first - last, -name.Length);
     }
 
-    private static string[] CatalogWords(string text)
+    internal static string[] CatalogWords(string text)
     {
         var normalized = new StringBuilder(text.Length);
         Span<char> buffer = stackalloc char[2];

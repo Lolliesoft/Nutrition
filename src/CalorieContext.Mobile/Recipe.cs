@@ -38,6 +38,9 @@ internal sealed record Recipe(string Id, string Name, double Servings, double? C
     public string EnergyPerServing => $"{Nutrition.FormatCalories(ForPortion(BatchNutrition, 1, PortionUnit.Servings).Calories)} per serving";
     internal Nutrition BatchNutrition => Total(Ingredients);
 
+    internal Recipe AsVariation(string name) =>
+        this with { Id = Guid.NewGuid().ToString("N"), Name = name.Trim(), Ingredients = Ingredients.ToArray() };
+
     internal static string DescribeServings(double count) => $"{NutritionFact.FormatNumber(count)} {(count == 1 ? "serving" : "servings")}";
 
     internal bool IsValid => Guid.TryParseExact(Id, "N", out _) && Name.Trim().Length is > 0 and <= MaxNameLength
@@ -101,7 +104,10 @@ internal sealed record Recipe(string Id, string Name, double Servings, double? C
     {
         double factor = servings / Servings;
         return Ingredients.Select(i => new DiaryEntry(0, day, meal, i.Name,
-            i.UsesGrams ? i.Amount * factor : null, i.FoodId, i.Nutrition.Scale(factor))).ToArray();
+            i.UsesGrams ? i.Amount * factor : null, i.FoodId, i.Nutrition.Scale(factor))
+        {
+            Serving = i.Serving, Quantity = i.UsesGrams ? null : i.Amount * factor
+        }).ToArray();
     }
 
     internal DiaryEntry? ForPlannedMeal(DateOnly day, string meal, Nutrition batch, double servings)
@@ -113,7 +119,10 @@ internal sealed record Recipe(string Id, string Name, double Servings, double? C
         return HasFiniteAmounts(entry.Nutrition) ? entry : null;
     }
 
-    internal static Nutrition Total(IReadOnlyList<RecipeIngredient> ingredients)
+    internal static Nutrition Total(IReadOnlyList<RecipeIngredient> ingredients) =>
+        TotalOf(ingredients, ingredient => ingredient.Nutrition);
+
+    internal static Nutrition TotalOf<T>(IReadOnlyList<T> ingredients, Func<T, Nutrition> nutrition)
     {
         if (ingredients.Count == 0)
             return default;
@@ -139,7 +148,7 @@ internal sealed record Recipe(string Id, string Name, double Servings, double? C
             double total = 0;
             foreach (var ingredient in ingredients)
             {
-                var amount = EnergyBalance.Known(field(ingredient.Nutrition));
+                var amount = EnergyBalance.Known(field(nutrition(ingredient)));
                 if (amount is not >= 0)
                     return null;
                 total += amount.Value;

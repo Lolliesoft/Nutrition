@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.MealSwapReviewPage" Title="Review meal swap">
+    <ContentPage.Resources>
+        <Style x:Key="ScopeButton" TargetType="Button">
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="MinimumHeightRequest" Value="46" />
+            <Setter Property="CornerRadius" Value="12" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid Padding="16,10,16,12" RowDefinitions="*,Auto,Auto" RowSpacing="7" SafeAreaEdges="Container">
+        <ScrollView x:Name="Scroll">
+            <VerticalStackLayout Spacing="10">
+                <Label x:Name="Original" Style="{StaticResource Caption}" />
+                <Border BackgroundColor="{DynamicResource AccentSurface}" Padding="14,11" StrokeThickness="0" StrokeShape="RoundRectangle 16">
+                    <VerticalStackLayout Spacing="3">
+                        <Label x:Name="Replacement" FontAttributes="Bold" FontSize="19" />
+                        <Label x:Name="Portion" Style="{StaticResource Caption}" FontSize="14" />
+                        <Label x:Name="Impact" TextColor="{DynamicResource Accent}" FontAttributes="Bold" FontSize="16" />
+                    </VerticalStackLayout>
+                </Border>
+                <Button x:Name="MoreDates" AutomationId="MealSwapRepeat" Clicked="DatesClicked" Style="{StaticResource SecondaryButton}"
+                        IsVisible="False" Padding="6,0" FontSize="15" />
+                <VerticalStackLayout x:Name="RepeatDates" Spacing="3" IsVisible="False">
+                    <Label Text="Also replace the same planned foods and portions on these dates." Style="{StaticResource Caption}" FontSize="14" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="Projection" Spacing="9" IsVisible="False">
+                    <Picker x:Name="DateScope" Title="Review date" AutomationId="CompareMealDate" FontSize="15"
+                            SemanticProperties.Description="Choose a date for the comparison" SelectedIndexChanged="DateChanged" />
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
+                        <Button x:Name="Meal" Text="Meal" Style="{StaticResource ScopeButton}" AutomationId="ComparePlannedMeal" Clicked="ScopeClicked" />
+                        <Button x:Name="Day" Grid.Column="1" Text="Day" Style="{StaticResource ScopeButton}" AutomationId="ComparePlannedDay" Clicked="ScopeClicked" />
+                        <Button x:Name="Week" Grid.Column="2" Text="Week" Style="{StaticResource ScopeButton}" AutomationId="ComparePlannedWeek" Clicked="ScopeClicked" />
+                    </Grid>
+                    <Label x:Name="Basis" Style="{StaticResource Caption}" FontSize="13" />
+                    <Border Padding="11,10" Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16" BackgroundColor="{DynamicResource CardSurface}">
+                        <VerticalStackLayout Spacing="8">
+                            <Grid ColumnDefinitions="1.22*,1.12*,1.12*,0.83*" ColumnSpacing="4">
+                                <Label Text="Nutrient" Style="{StaticResource Caption}" FontSize="13" />
+                                <Label Grid.Column="1" Text="Before" FontSize="13" HorizontalTextAlignment="End" Style="{StaticResource Caption}" />
+                                <Label Grid.Column="2" Text="After" FontSize="13" HorizontalTextAlignment="End" Style="{StaticResource Caption}" />
+                                <Label Grid.Column="3" Text="Change" FontSize="13" HorizontalTextAlignment="End" Style="{StaticResource Caption}" />
+                            </Grid>
+                            <VerticalStackLayout x:Name="Comparison" Spacing="8">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="local:SwapLine">
+                                        <Grid ColumnDefinitions="1.22*,1.12*,1.12*,0.83*" ColumnSpacing="4">
+                                            <Label Text="{Binding Metric}" FontSize="14" />
+                                            <Label Text="{Binding Before}" Grid.Column="1" FontSize="13" HorizontalTextAlignment="End" />
+                                            <Label Text="{Binding After}" Grid.Column="2" FontSize="13" FontAttributes="Bold" HorizontalTextAlignment="End" />
+                                            <Label Text="{Binding Change}" Grid.Column="3" FontSize="13" HorizontalTextAlignment="End"
+                                                   FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                            <Label x:Name="Gaps" Text="* Partial total. A dash means the amount or difference is unknown." FontSize="13" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Button x:Name="Details" AutomationId="ViewSwapPortions" Style="{StaticResource SecondaryButton}" Text="Meal portions  ▾" FontSize="15" Clicked="DetailsClicked" />
+                    <Label x:Name="Contents" FontSize="14" IsVisible="False" />
+                    <Label x:Name="Advisor" FontAttributes="Bold" FontSize="17" SemanticProperties.HeadingLevel="Level2" />
+                    <Label x:Name="Alerts" FontSize="14" TextColor="{DynamicResource HealthAlert}" />
+                    <Label x:Name="Notes" Style="{StaticResource Caption}" FontSize="14" />
+                    <Button x:Name="CheckDetails" Text="View checks" Clicked="ChecksClicked" Style="{StaticResource SecondaryButton}" FontSize="14" />
+                    <Label Text="Shopping list" FontSize="18" FontAttributes="Bold" Margin="0,5,0,0" SemanticProperties.HeadingLevel="Level2" />
+                    <Label x:Name="Shopping" AutomationId="PreviewShoppingChanges" FontSize="14" />
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                        <CheckBox x:Name="RefreshLists" AutomationId="UpdateMealGroceries" Color="{DynamicResource Accent}"
+                                  SemanticProperties.Description="Refresh shopping lists for the selected weeks" />
+                        <Label x:Name="RefreshText" Grid.Column="1" Text="Update shopping list" FontAttributes="Bold" VerticalOptions="Center">
+                            <Label.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="ToggleRefresh" />
+                            </Label.GestureRecognizers>
+                        </Label>
+                    </Grid>
+                    <Label Text="Refreshing uses all current plans for each selected week. It keeps manual items and custom purchase amounts." Style="{StaticResource Caption}" FontSize="13" />
+                    <Label Text="Pantry coverage" FontSize="18" FontAttributes="Bold" Margin="0,5,0,0" SemanticProperties.HeadingLevel="Level2" />
+                    <Label x:Name="Stock" FontSize="14" />
+                    <Label Text="Estimated across the weeks shown. No pantry stock is reserved or deducted." Style="{StaticResource Caption}" FontSize="13" Margin="0,0,0,12" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Label x:Name="Status" Grid.Row="1" Style="{StaticResource Caption}" FontSize="14" />
+        <Grid Grid.Row="2" ColumnDefinitions="*,1.28*" ColumnSpacing="6">
+            <Button Text="Alternatives" x:Name="Back" Clicked="BackClicked" Style="{StaticResource SecondaryButton}" FontSize="15" Padding="3,0" />
+            <Button x:Name="Apply" Grid.Column="1" Text="Swap meal" Clicked="ApplyClicked" AutomationId="ApplyMealSwap" IsEnabled="False" Padding="4,0" />
+        </Grid>
+    </Grid>
+</ContentPage>

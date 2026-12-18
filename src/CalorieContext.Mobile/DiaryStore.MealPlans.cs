@@ -73,6 +73,11 @@ internal sealed partial class DiaryStore
     {
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: true);
+        return ReadMealPlanWeek(db, transaction, week);
+    }
+
+    private static IReadOnlyList<MealPlanWeekDay> ReadMealPlanWeek(SqliteConnection db, SqliteTransaction transaction, MealPlanWeek week)
+    {
         var drafts = ReadDiaryRange(db, transaction, week.First, week.Last, EntryDestination.Draft).ToLookup(entry => entry.Day);
         var logged = ReadDiaryRange(db, transaction, week.First, week.Last).ToLookup(entry => entry.Day);
         var plans = PlansFor(db, transaction, week.First, week.Last);

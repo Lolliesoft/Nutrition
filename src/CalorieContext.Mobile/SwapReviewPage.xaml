@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.SwapReviewPage" Title="Review swap" HideSoftInputOnTapped="True" SafeAreaEdges="Container">
+    <Grid Padding="16,8,16,12" RowDefinitions="*,Auto,Auto" RowSpacing="6" SafeAreaEdges="SoftInput">
+        <ScrollView x:Name="Scroll">
+            <VerticalStackLayout Spacing="9">
+                <Label x:Name="From" Style="{StaticResource Caption}" />
+                <Border Padding="14,12" StrokeThickness="0" StrokeShape="RoundRectangle 16" BackgroundColor="{DynamicResource AccentSurface}">
+                    <VerticalStackLayout Spacing="4">
+                        <Label x:Name="Replacement" FontSize="18" FontAttributes="Bold" />
+                        <Label x:Name="FoodSource" FontSize="13" Style="{StaticResource Caption}" />
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <Label x:Name="AmountLabel" Text="Portion" VerticalOptions="Center" FontSize="15" />
+                            <Entry x:Name="Amount" Grid.Column="1" AutomationId="SwapPortion" Keyboard="Numeric" ReturnType="Done" MaxLength="14"
+                                   Completed="AmountCompleted" TextChanged="AmountChanged" SemanticProperties.Description="Replacement amount" />
+                            <Label x:Name="Unit" Grid.Column="2" VerticalOptions="Center" FontSize="15" />
+                        </Grid>
+                        <Label x:Name="Serving" Style="{StaticResource Caption}" FontSize="13" />
+                        <Label x:Name="Pantry" IsVisible="False" FontSize="13" FontAttributes="Bold"
+                               TextColor="{DynamicResource WaterAccent}" AutomationId="SwapPantry" />
+                        <Label x:Name="Change" TextColor="{DynamicResource Accent}" FontSize="17" FontAttributes="Bold" AutomationId="SwapDifference" />
+                    </VerticalStackLayout>
+                </Border>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                    <Button x:Name="Meal" Text="Meal" Padding="4,0" FontSize="15" AutomationId="SwapMealTotals" Clicked="ScopeClicked" />
+                    <Button x:Name="Day" Text="Whole day" Grid.Column="1" Padding="4,0" FontSize="15" AutomationId="SwapDayTotals" Clicked="ScopeClicked" />
+                </Grid>
+                <Label x:Name="Basis" Style="{StaticResource Caption}" FontSize="13" />
+                <Border Padding="12,11" Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16" BackgroundColor="{DynamicResource CardSurface}">
+                    <VerticalStackLayout Spacing="8">
+                        <Grid ColumnDefinitions="1.2*,*,*" ColumnSpacing="6">
+                            <Label Text="Nutrient" Style="{StaticResource Caption}" FontSize="13" />
+                            <Label Text="Before" Grid.Column="1" Style="{StaticResource Caption}" FontSize="13" HorizontalTextAlignment="End" />
+                            <Label Text="After" Grid.Column="2" Style="{StaticResource Caption}" FontSize="13" HorizontalTextAlignment="End" />
+                        </Grid>
+                        <VerticalStackLayout x:Name="Comparison" Spacing="8">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="local:SwapLine">
+                                    <Grid ColumnDefinitions="1.2*,*,*" ColumnSpacing="6">
+                                        <Label Text="{Binding Metric}" FontSize="14" />
+                                        <Label Text="{Binding Before}" Grid.Column="1" FontSize="14" HorizontalTextAlignment="End" />
+                                        <Label Text="{Binding After}" Grid.Column="2" FontSize="14" HorizontalTextAlignment="End"
+                                               FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                        <Label x:Name="Gaps" Text="* Partial total. A dash means no value was reported." FontSize="13" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </Border>
+                <Label x:Name="Checks" FontSize="14" />
+                <Label x:Name="Ingredients" FontSize="13" Style="{StaticResource Caption}" />
+                <Label x:Name="ScopeNote" FontSize="13" Style="{StaticResource Caption}" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <Label x:Name="Warning" Grid.Row="1" FontSize="14" TextColor="{DynamicResource HealthAlert}" IsVisible="False" AutomationId="SwapWarning" />
+        <Grid Grid.Row="2" ColumnDefinitions="*,1.35*" ColumnSpacing="6">
+            <Button x:Name="Back" Text="Alternatives" Clicked="BackClicked" Style="{StaticResource SecondaryButton}" Padding="2,0" FontSize="15" />
+            <Button x:Name="Apply" Text="Swap food" Grid.Column="1" Clicked="ApplyClicked" AutomationId="ApplySwap" IsEnabled="False">
+                <Button.Triggers>
+                    <Trigger TargetType="Button" Property="IsEnabled" Value="False">
+                        <Setter Property="Opacity" Value="0.45" />
+                    </Trigger>
+                </Button.Triggers>
+            </Button>
+        </Grid>
+    </Grid>
+</ContentPage>

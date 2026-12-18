@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.SwapNotice" IsVisible="False">
+    <Border Padding="12,2,2,2" BackgroundColor="{DynamicResource AccentSurface}" StrokeShape="RoundRectangle 14" StrokeThickness="0">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+            <Label x:Name="Message" FontSize="14" FontAttributes="Bold" VerticalOptions="Center" MaxLines="2" LineBreakMode="TailTruncation" />
+            <Button Text="Undo" Grid.Column="1" AutomationId="UndoFoodSwap" SemanticProperties.Description="Undo swap" Style="{StaticResource SecondaryButton}" Clicked="UndoClicked" Padding="7,0" />
+            <Button Text="×" Grid.Column="2" Style="{StaticResource DateStep}" SemanticProperties.Description="Dismiss swap" Clicked="DismissClicked" />
+        </Grid>
+    </Border>
+</ContentView>

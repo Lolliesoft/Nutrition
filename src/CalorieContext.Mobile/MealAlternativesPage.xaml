@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.MealAlternativesPage" Title="Swap meal" HideSoftInputOnTapped="True">
+    <Grid Padding="16,10,16,0" RowDefinitions="Auto,Auto,*" RowSpacing="8" SafeAreaEdges="SoftInput">
+        <Border BackgroundColor="{DynamicResource AccentSurface}" Padding="13,8,13,12" StrokeThickness="0" StrokeShape="RoundRectangle 16">
+            <VerticalStackLayout Spacing="3">
+                <Label Text="Planned meal" Style="{StaticResource Caption}" FontSize="13" />
+                <Picker x:Name="Meal" AutomationId="MealToSwap" Title="Choose a meal" FontAttributes="Bold" FontSize="17"
+                        SemanticProperties.Description="Choose a planned meal" />
+                <Label x:Name="Foods" MaxLines="2" LineBreakMode="TailTruncation" FontSize="15" />
+                <Label x:Name="Energy" FontAttributes="Bold" TextColor="{DynamicResource Accent}" FontSize="15" />
+            </VerticalStackLayout>
+        </Border>
+        <Grid Grid.Row="1" ColumnDefinitions="1.25*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10">
+            <Label Text="Goal" Style="{StaticResource Caption}" FontSize="13" />
+            <Label Grid.Column="1" Text="Recipe servings" Style="{StaticResource Caption}" FontSize="13" />
+            <Picker x:Name="Goal" Grid.Row="1" AutomationId="MealSwapGoal" FontSize="15" Title="Goal"
+                    SemanticProperties.Description="Meal comparison goal" />
+            <Picker x:Name="Servings" Grid.Row="1" Grid.Column="1" AutomationId="MealSwapServings" FontSize="15"
+                    Title="Servings" SemanticProperties.Description="Recipe servings per meal" />
+        </Grid>
+        <CollectionView x:Name="Results" Grid.Row="2" SelectionMode="None" AutomationId="MealAlternatives">
+            <CollectionView.Header>
+                <VerticalStackLayout Spacing="7" Padding="0,2,0,8">
+                    <Grid ColumnDefinitions="*,0.8*" ColumnSpacing="8">
+                        <Border StrokeShape="RoundRectangle 15" Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}">
+                            <SearchBar x:Name="Query" Placeholder="Search" TextChanged="SearchChanged" SearchButtonPressed="SearchPressed"
+                                       SemanticProperties.Description="Search recipes and saved meals" />
+                        </Border>
+                        <Picker Grid.Column="1" x:Name="SourceFilter" Title="Show" FontSize="14" SemanticProperties.Description="Meal source" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label x:Name="Status" Style="{StaticResource Caption}" AutomationId="MealSwapStatus" FontSize="13" VerticalOptions="Center" />
+                        <ActivityIndicator x:Name="Spinner" Grid.Column="1" WidthRequest="22" Color="{DynamicResource Accent}" IsVisible="False" />
+                    </Grid>
+                </VerticalStackLayout>
+            </CollectionView.Header>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:MealAlternative">
+                    <Border Padding="13,11" Margin="0,0,0,8" Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16"
+                            BackgroundColor="{DynamicResource CardSurface}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="RowTapped" CommandParameter="{Binding .}" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="{Binding Title}" FontSize="17" FontAttributes="Bold" />
+                                <Label Text="{Binding Source}" Style="{StaticResource Caption}" FontSize="14" />
+                                <Label Text="{Binding Impact}" FontSize="16" FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
+                                <Label Text="{Binding Supply}" FontSize="13" TextColor="{DynamicResource WaterAccent}" />
+                                <Label Text="{Binding Warning}" FontSize="13" IsVisible="{Binding HasNotice}" TextColor="{DynamicResource HealthAlert}" />
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1" Text="›" Style="{StaticResource DateStep}" VerticalOptions="Center"
+                                    SemanticProperties.Description="{Binding Title, StringFormat='Compare {0}'}" Clicked="ReviewClicked"
+                                    CommandParameter="{Binding .}" AutomationId="CompareMealSwap" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+            <CollectionView.Footer>
+                <Label Padding="0,2,0,18" Text="Saved meals keep their portions. Stock is checked for one meal here and across the selected weeks in review. Known Problem Foods and matching label alerts are excluded. Check package labels when information is incomplete."
+                       Style="{StaticResource Caption}" FontSize="13" />
+            </CollectionView.Footer>
+        </CollectionView>
+    </Grid>
+</ContentPage>

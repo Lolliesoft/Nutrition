@@ -20,6 +20,7 @@
     </ContentPage.Resources>
     <Grid Padding="16,10,16,12" RowDefinitions="Auto,*" RowSpacing="8">
         <VerticalStackLayout Spacing="4">
+            <local:SwapNotice x:Name="SwapMessage" />
             <Grid ColumnDefinitions="48,*,48" ColumnSpacing="4">
                 <Button x:Name="PreviousWeek" Text="‹" Style="{StaticResource WeekArrow}" AutomationId="PreviousPlanWeek"
                         SemanticProperties.Description="Previous week" Clicked="PreviousWeekClicked" />
@@ -50,8 +51,16 @@
                         <Label x:Name="Average" AutomationId="PlanWeekAverage" FontAttributes="Bold" FontSize="22" />
                         <Label x:Name="Target" AutomationId="PlanWeekTarget" FontSize="15" FontAttributes="Bold" />
                         <Label x:Name="Coverage" AutomationId="PlanWeekCoverage" Style="{StaticResource Caption}" />
-                        <Button Text="Plan my week" AutomationId="SmartWeek" Clicked="SmartWeekClicked" />
-                        <Button x:Name="PlanMyDay" AutomationId="SmartWeekDay" Clicked="SmartDayClicked" Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource CardSurface}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                            <Button x:Name="PlanWeek" Text="Plan my week" AutomationId="SmartWeek" Clicked="SmartWeekClicked"
+                                    Padding="4,0" FontSize="15" LineBreakMode="WordWrap" />
+                            <Button x:Name="ImproveWeek" Grid.Column="1" Text="Improve my week" AutomationId="ImproveWeek"
+                                    Clicked="ImproveWeekClicked" Padding="4,0" FontSize="15" LineBreakMode="WordWrap" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <Button x:Name="PlanMyDay" AutomationId="SmartWeekDay" Clicked="SmartDayClicked" Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource CardSurface}" LineBreakMode="WordWrap" FontSize="14" Padding="4,0" />
+                            <Button Grid.Column="1" x:Name="SwapMeal" Text="Swap meal" AutomationId="SwapWeekMeal" Clicked="SwapMealClicked" IsVisible="False" FontSize="14" Padding="10,0" />
+                        </Grid>
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,3,0,0">
                             <Button x:Name="Targets" AutomationId="PlanWeekTargets" Clicked="TargetsClicked"
                                     Style="{StaticResource SecondaryButton}" FontSize="14" Padding="4,0"

@@ -25,6 +25,8 @@
                     <Label x:Name="ProductBrand" AutomationId="EntryProductBrand" Style="{StaticResource Caption}" IsVisible="False" />
                     <Label x:Name="PublishedServing" Style="{StaticResource Caption}" IsVisible="False" />
                     <Label x:Name="ServingBasis" Style="{StaticResource Caption}" IsVisible="False" />
+                    <Button x:Name="SwapFood" Text="Find alternatives" AutomationId="FindFoodSwaps"
+                            Style="{StaticResource PortionShortcut}" Clicked="SwapClicked" IsVisible="False" />
                     <Button x:Name="ReviewBarcodeButton" Text="Compare offline labels" AutomationId="ReviewSavedBarcode"
                             Style="{StaticResource PortionShortcut}" Clicked="ReviewBarcodeClicked" IsVisible="False" />
                     <Button x:Name="ProviderSource" AutomationId="OpenProductSource" Text="Open Food Facts source" Clicked="SourceClicked"

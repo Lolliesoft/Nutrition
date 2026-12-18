@@ -91,6 +91,7 @@ public partial class ScanMealPage : ContentPage
         Status.Text = notice;
         Status.IsVisible = notice != null;
         var entries = list.Entries();
+        SwapMessage.Show(diary, undo => undo.Matches(list), () => RefreshAsync(), list);
         ClearAction.IsEnabled = entries.Length > 0 && !saving;
         var token = list.Token;
         BindableLayout.SetItemsSource(Items, list.Items.ToArray());
@@ -157,6 +158,14 @@ public partial class ScanMealPage : ContentPage
     {
         if (saving || sender is not Button { CommandParameter: ScanPortion portion }) return;
         await UpdateListAsync(list.Items.Where(item => !ReferenceEquals(item, portion)).ToArray());
+    }
+
+    private async void SwapClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { CommandParameter: ScanPortion portion }) return;
+        int row = list.Items.FindIndex(item => ReferenceEquals(item, portion));
+        if (row >= 0)
+            await OpenEditorAsync(() => new FoodSwapPage(diary, catalog, SwapTarget.ForBuilder(list, row)));
     }
 
     private async void EditClicked(object? sender, EventArgs e)

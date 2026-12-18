@@ -48,6 +48,13 @@
     <Compile Include="../../src/CalorieContext.Mobile/FoodSuggestions.cs" Link="Mobile/FoodSuggestions.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/GroceryReview.cs" Link="Mobile/GroceryReview.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/MealImpact.cs" Link="Mobile/MealImpact.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/FoodSwaps.cs" Link="Mobile/FoodSwaps.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/RecipeSwaps.cs" Link="Mobile/RecipeSwaps.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/MealSwaps.cs" Link="Mobile/MealSwaps.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.MealSwaps.cs" Link="Mobile/DiaryStore.MealSwaps.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/WeeklyImprovements.cs" Link="Mobile/WeeklyImprovements.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.WeeklyImprovements.cs" Link="Mobile/DiaryStore.WeeklyImprovements.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.FoodSwaps.cs" Link="Mobile/DiaryStore.FoodSwaps.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.ScanSessions.cs" Link="Mobile/DiaryStore.ScanSessions.cs" />
     <Content Include="../../src/CalorieContext.Mobile/Resources/Raw/usda-branded.ccb" Link="usda-branded.ccb" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../src/CalorieContext.Mobile/FoodCatalog.cs" Link="Mobile/FoodCatalog.cs" />

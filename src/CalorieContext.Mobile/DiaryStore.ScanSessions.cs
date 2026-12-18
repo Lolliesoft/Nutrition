@@ -182,12 +182,20 @@ internal sealed partial class DiaryStore
 
     internal void UpdateScans(ScanMeal list, ScanPortion[] items, string? meal = null, DateOnly? day = null)
     {
-        meal ??= list.Meal;
-        var token = items.Length == 0 ? null : Guid.NewGuid().ToString("N");
         using var db = Open();
         using var tx = db.BeginTransaction();
         using var cmd = db.CreateCommand();
         cmd.Transaction = tx;
+        var token = WriteScans(cmd, list, items, meal, day);
+        tx.Commit();
+        ApplyScans(list, items, token, meal, day);
+    }
+
+    private static string? WriteScans(SqliteCommand cmd, ScanMeal list, ScanPortion[] items,
+        string? meal = null, DateOnly? day = null)
+    {
+        meal ??= list.Meal;
+        var token = items.Length == 0 ? null : Guid.NewGuid().ToString("N");
         if (!MatchesQueue(cmd, list.Destination, list.Token))
             throw new InvalidDataException("This scan list changed. Reopen barcode lookup.");
         if (token == null)
@@ -204,9 +212,14 @@ internal sealed partial class DiaryStore
                 DiaryJsonContext.Default.PendingLabelArray));
         }
         cmd.ExecuteNonQuery();
-        tx.Commit();
+        return token;
+    }
+
+    private static void ApplyScans(ScanMeal list, ScanPortion[] items, string? token, string? meal = null,
+        DateOnly? day = null)
+    {
         list.Token = token;
-        list.Meal = meal;
+        list.Meal = meal ?? list.Meal;
         list.Day = day ?? list.Day;
         list.Items.Clear();
         list.Items.AddRange(items);

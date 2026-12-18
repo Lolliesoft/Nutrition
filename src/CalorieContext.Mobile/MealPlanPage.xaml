@@ -15,8 +15,13 @@
     </ContentPage.Resources>
     <Grid RowDefinitions="Auto,*,Auto" Padding="16,10,16,12" RowSpacing="10">
         <VerticalStackLayout Spacing="8">
-            <Button x:Name="DateButton" AutomationId="PlanDate" Clicked="CalendarClicked"
-                    Style="{StaticResource PlannerAction}" HorizontalOptions="Start" Padding="12,0" />
+            <local:SwapNotice x:Name="SwapMessage" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <Button x:Name="DateButton" AutomationId="PlanDate" Clicked="CalendarClicked"
+                        Style="{StaticResource PlannerAction}" HorizontalOptions="Start" LineBreakMode="WordWrap" Padding="10,0" />
+                <Button x:Name="SwapMeal" Text="Swap meal" Grid.Column="1" AutomationId="SwapDayMeal"
+                        Clicked="SwapMealClicked" IsVisible="False" FontSize="14" Padding="10,0" />
+            </Grid>
             <Grid ColumnDefinitions="0.95*,1.17*,1*" ColumnSpacing="5">
                 <Button x:Name="AddFoodButton" Text="Add food" AutomationId="AddPlanFood" Clicked="AddFoodClicked"
                         Style="{StaticResource PlannerAction}" FontSize="14" Padding="2,0" />
@@ -71,6 +76,9 @@
                                 <Button Text="Cook" CommandParameter="{Binding .}" Clicked="CookDraftClicked" IsVisible="{Binding HasRecipe}"
                                         AutomationId="CookDraftRecipe" SemanticProperties.Description="{Binding Name, StringFormat='Cook {0}'}"
                                         Style="{StaticResource SecondaryButton}" FontSize="14" Padding="8,0" />
+                                <Button Text="Swap" CommandParameter="{Binding .}" Clicked="SwapClicked" IsVisible="{Binding CanSwap}"
+                                        AutomationId="SwapDraftFood" SemanticProperties.Description="{Binding Name, StringFormat='Find alternatives to {0}'}"
+                                        Style="{StaticResource SecondaryButton}" FontSize="14" Padding="6,0" />
                                 <Button Text="Edit" CommandParameter="{Binding .}" Clicked="EditDraftClicked"
                                         AutomationId="EditDraftFood" SemanticProperties.Description="{Binding Name, StringFormat='Edit {0}'}"
                                         Style="{StaticResource SecondaryButton}" FontSize="14" Padding="8,0" />

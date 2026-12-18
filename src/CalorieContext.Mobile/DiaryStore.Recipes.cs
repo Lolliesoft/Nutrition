@@ -45,7 +45,7 @@ internal sealed partial class DiaryStore
         return ReadRecipes(command);
     }
 
-    private static IReadOnlyList<Recipe> ReadRecipes(SqliteCommand command)
+    private static IReadOnlyList<Recipe> ReadRecipes(SqliteCommand command, string? onlyId = null)
     {
         // Read the headers and their snapshots in one statement so edits cannot split the view.
         command.CommandText = $"""
@@ -55,8 +55,10 @@ internal sealed partial class DiaryStore
             FROM main.{RecipeTable} AS r LEFT JOIN main.{IngredientTable} AS i ON i.recipe_id = r.id
             LEFT JOIN main.settings AS s ON s.key = '{ReferencePrefix}' || r.id AND i.position = 0
             LEFT JOIN main.settings AS b ON b.key = '{InfoPrefix}' || r.id AND i.position = 0
+            {(onlyId == null ? "" : "WHERE r.id = $onlyId")}
             ORDER BY r.name COLLATE NOCASE, r.id, i.position;
             """;
+        if (onlyId != null) command.Parameters.AddWithValue("$onlyId", onlyId);
         using var rows = command.ExecuteReader();
         var recipes = new List<Recipe>();
         List<RecipeIngredient>? ingredients = null;
@@ -106,7 +108,7 @@ internal sealed partial class DiaryStore
     }
 
     internal void SaveRecipe(Recipe recipe, bool editing, RecipeImportDraft? import = null,
-        RecipePhoto? photo = null, bool removePhoto = false, ScanReview? scans = null)
+        RecipePhoto? photo = null, bool removePhoto = false, ScanReview? scans = null, Recipe? source = null)
     {
         if (!recipe.IsValid)
             throw new ArgumentException("A recipe needs a name, servings greater than zero, and at least one ingredient.", nameof(recipe));
@@ -114,6 +116,18 @@ internal sealed partial class DiaryStore
         using var transaction = db.BeginTransaction();
         using var command = db.CreateCommand();
         command.Transaction = transaction;
+        if (source != null)
+        {
+            // Compare ingredient snapshots too. The collection instances differ across reads.
+            var current = ReadRecipes(command, source.Id).SingleOrDefault();
+            command.Parameters.Clear();
+            if (editing != (source.Id == recipe.Id) || current == null
+                || (current with { Ingredients = source.Ingredients }) != source
+                || !source.Ingredients.SequenceEqual(current.Ingredients))
+                throw new InvalidDataException("This recipe has changed. Reopen it before saving.");
+            if (!editing && !removePhoto && photo == null)
+                photo = ReadRecipePhoto(source.Id, db, transaction);
+        }
         if (scans != null && (editing || !FinishScanList(command, scans)))
             throw new InvalidDataException("This scan list changed. Reopen barcode lookup.");
         command.CommandText = editing
@@ -130,10 +144,10 @@ internal sealed partial class DiaryStore
         command.Parameters.Clear();
         command.CommandText = "DELETE FROM settings WHERE key = $key;";
         command.Parameters.AddWithValue("$key", ReferencePrefix + recipe.Id);
-        if (recipe.Reference is { } source)
+        if (recipe.Reference is { } recipeLink)
         {
             command.CommandText = "INSERT OR REPLACE INTO settings(key,value) VALUES ($key,$json);";
-            command.Parameters.AddWithValue("$json", JsonSerializer.Serialize(source, DiaryJsonContext.Default.RecipeReference));
+            command.Parameters.AddWithValue("$json", JsonSerializer.Serialize(recipeLink, DiaryJsonContext.Default.RecipeReference));
         }
         command.ExecuteNonQuery();
 

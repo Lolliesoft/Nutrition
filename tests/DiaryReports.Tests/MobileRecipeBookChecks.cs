@@ -83,6 +83,12 @@ internal static class MobileRecipeBookChecks
             read.Reference == recipe.Reference && resumed.Info == draft.Info && resumed.Photo!.Jpeg.SequenceEqual(bytes) &&
             restored.ReadRecipePhoto(read.Id)!.Jpeg.SequenceEqual(bytes) &&
             restored.ReadRecipeThumbnails()[read.Id].SequenceEqual(bytes), "Image, thumbnail and metadata round trip");
+        var variation = read.AsVariation("New bowl with fruit");
+        restored.SaveRecipe(variation, false, source: read);
+        Check(restored.ReadRecipePhoto(variation.Id)!.Jpeg.SequenceEqual(bytes) &&
+            restored.ReadRecipeThumbnails()[variation.Id].SequenceEqual(bytes), "Copy unopened recipe photo and thumbnail");
+        restored.DeleteRecipe(variation);
+        Check(restored.ReadRecipePhoto(read.Id)!.Jpeg.SequenceEqual(bytes), "Variation and original own separate photos");
         restored.SaveRecipe(read, true, removePhoto: true);
         Check(restored.ReadRecipePhoto(read.Id) == null && restored.ReadRecipeThumbnails().Count == 0, "Remove both images");
         restored.SaveRecipe(read, true, photo: photo);

@@ -63,6 +63,7 @@ public partial class MealPlanWeekPage : ContentPage
         var requestedWeek = week;
         int request = ++loadVersion;
         days = [];
+        SwapMessage.IsVisible = SwapMeal.IsVisible = false;
         Overview.IsVisible = false;
         WeekDays.ItemsSource = null;
         ShowStatus("Loading plans…");
@@ -73,6 +74,12 @@ public partial class MealPlanWeekPage : ContentPage
                 return;
 
             days = snapshot;
+            var drafts = days.SelectMany(d => d.Draft).ToArray();
+            SwapMessage.ShowPlan(diary, drafts, LoadWeekAsync);
+            var meals = PlannedMeal.Groups(drafts);
+            SwapMeal.IsVisible = meals.Length > 0;
+            ImproveWeek.IsVisible = meals.Any(m => m.Day >= DailyNavigation.Today);
+            Grid.SetColumnSpan(PlanWeek, ImproveWeek.IsVisible ? 1 : 2);
             ShowMetric();
             ShowStatus(null);
         }
@@ -163,8 +170,17 @@ public partial class MealPlanWeekPage : ContentPage
     private async void CalendarClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new DiaryCalendarPage(diary, focusedDate, SelectWeek, CalendarMode.Plan));
 
+    private async void SwapMealClicked(object? sender, EventArgs e)
+    {
+        var meals = PlannedMeal.Groups(days.SelectMany(d => d.Draft));
+        if (meals.Length > 0) await OpenPageAsync(() => new MealAlternativesPage(diary, meals, focusedDate));
+    }
+
     private async void SmartWeekClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new SmartWeekPage(diary, catalog, week, focusedDate));
+
+    private async void ImproveWeekClicked(object? sender, EventArgs e) =>
+        await OpenPageAsync(() => new WeeklyReviewPage(diary, week));
 
     private async void SmartDayClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new SmartPlanPage(diary, catalog, focusedDate));

@@ -13,7 +13,7 @@ internal sealed record WeekMenu(WeekMenuDay[] Days, IngredientCheck[] Supplies)
 internal sealed record SmartWeek(MealPlanWeek Range, DateOnly Today, SmartMealPlan[] Days, PantryItem[] Pantry)
 {
     // Preview cooking against a private copy, earliest usable batch first. No inventory is reserved.
-    private static void Allocate(Dictionary<string, PantryItem> stock, PantryRecipeIndex index, IngredientCheck[] needed)
+    internal static void Allocate(Dictionary<string, PantryItem> stock, PantryRecipeIndex index, IngredientCheck[] needed)
     {
         foreach (var check in needed)
         {
@@ -77,8 +77,12 @@ internal sealed record SmartWeek(MealPlanWeek Range, DateOnly Today, SmartMealPl
             results.Add(new(day.Day, preview));
             checks.AddRange(preview.Supplies);
         }
-        // Accumulate the shortfall by compatible unit. A batch can cover at most one day's allocation.
-        var supplies = checks.GroupBy(c => PantryInventory.Measure(c.Name, c.Unit).Key).Select(group =>
+        return new(results.ToArray(), CombineSupplies(checks));
+    }
+
+    // Accumulate the shortfall by compatible unit. A batch can cover at most one day's allocation.
+    internal static IngredientCheck[] CombineSupplies(IEnumerable<IngredientCheck> checks) =>
+        checks.GroupBy(c => PantryInventory.Measure(c.Name, c.Unit).Key).Select(group =>
         {
             var first = group.First();
             var factor = PantryInventory.Measure(first.Name, first.Unit).Scale;
@@ -90,8 +94,6 @@ internal sealed record SmartWeek(MealPlanWeek Range, DateOnly Today, SmartMealPl
                 Review = group.FirstOrDefault(c => c.Review != null)?.Review
             };
         }).OrderBy(c => c.Ready).ThenBy(c => c.Name).ToArray();
-        return new(results.ToArray(), supplies);
-    }
 }
 
 internal sealed partial class DiaryStore

@@ -131,6 +131,7 @@ internal sealed record DiaryEntry(long Id, DateOnly Day, string Meal, string Nam
     // Only draft rows may reserve a prepared batch. This link never travels with diary nutrition.
     internal string? LeftoverId { get; init; }
     public bool HasLeftover => LeftoverId is not null;
+    public bool CanSwap => !HasLeftover;
 
     public string? PortionDescription => Grams is double grams ? $"{grams:0.##} g"
         : (HasLeftover || Nutrition.Details.RecipeId is not null) && Quantity is double servings

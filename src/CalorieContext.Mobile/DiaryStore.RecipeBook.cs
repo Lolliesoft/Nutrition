@@ -87,7 +87,13 @@ internal sealed partial class DiaryStore
     internal RecipePhoto? ReadRecipePhoto(string id)
     {
         using var db = Open();
+        return ReadRecipePhoto(id, db, null);
+    }
+
+    private static RecipePhoto? ReadRecipePhoto(string id, SqliteConnection db, SqliteTransaction? transaction)
+    {
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = "SELECT p.value, t.value FROM settings p JOIN settings t ON t.key=$thumb WHERE p.key=$photo;";
         command.Parameters.AddWithValue("$photo", PhotoPrefix + id);
         command.Parameters.AddWithValue("$thumb", ThumbPrefix + id);

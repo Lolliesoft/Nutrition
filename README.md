@@ -6,6 +6,50 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.131 · Smart Weekly Nutrition Review
+
+Open **Dashboard → Meal plan → Improve my week**. The button appears in the week view when today or a later date has an eligible planned meal. The review runs offline using your recipes, variations and saved meals. It leaves past dates, diary entries and meals with reserved leftovers alone.
+
+1. Start with **Balanced** or focus on calories, protein, fibre, sodium or saturated fat. Balanced considers the distance to your daily targets, nutrient changes, pantry coverage and variety. Calorie comparisons require a target. **Higher protein** also checks that you move closer to your protein target if you set one.
+2. Tap **Review** to see portions, meal and projected day totals, targets and Health Advisor checks. There is at most one suggestion for each date. Suggestions exclude marked Problem Foods, detected allergen matches and Health Advisor alerts. Check labels for missing information. A partial total is marked with an asterisk.
+3. Select individual meals, then tap **Preview changes**. Averages include logged and planned food. Each nutrient uses only days with food and complete values on both sides. Each row shows its day count. A dash means no comparable data.
+4. Review the shopping changes and pantry coverage for the selected combination. **Update shopping list** is optional and keeps manual items and custom amounts. Previewing or applying changes does not consume pantry stock.
+5. Confirm the swaps together. **Undo** in the planner reverses the latest swap and any associated list update during this session, provided those meals and updated lists are unchanged. A new swap, restart or backup restore ends this option. Android backups include the saved meals, plans and lists.
+
+## Android v0.7.130 · Smart Meal Plan Swaps
+
+Open **Dashboard → Meal plan** and tap **Swap meal** in the day or week view. This replaces all planned portions for one meal, such as Thursday lunch. Logged food stays in the diary, even if you have already logged part of lunch. Meals with reserved leftovers are excluded.
+
+1. Select a meal, then search recipes, recipe variations and saved meals on this device. Choose **Compare portions** or filter by fewer calories, lower sodium, lower saturated fat, higher protein, higher fibre or lower carbs. Adjust the servings for recipes. Saved meals keep their saved quantities.
+2. Review **Meal**, **Day** and **Week**. Meal compares planned portions. Day and Week include logged and planned food. An asterisk marks a partial total. A dash means a value or difference is unavailable. Review Health Advisor and check package labels for missing information. Marked Problem Foods and detected allergen matches are excluded from suggestions.
+3. **Also swap** lets you select matching later dates individually. They must have the same meal name, foods and portions, in any order. Switch dates to see the corresponding day and week totals.
+4. Review the grocery changes and pantry coverage. The preview shares available stock across the reviewed weeks without deducting anything. Select **Update shopping list** to refresh the affected lists during the swap. Otherwise existing lists stay as saved.
+5. Confirm the dates. **Undo** can reverse the latest swap and its shopping updates during this session, provided the affected meals and updated lists are unchanged. A new swap, restart or restore ends this option. Android backups keep the saved plans and lists.
+
+## Android v0.7.129 · Smart Recipe Swaps
+
+Open **Dashboard → Recipes**, choose a recipe and tap **Edit recipe**. You can also swap ingredients while creating a recipe, reviewing an import or turning a Meal Builder list into a recipe.
+
+1. Enter **Servings in batch**. Choose **Swap** beside the ingredient you want to replace. Only that row changes, even when the same food appears twice.
+2. Choose **Fewer calories**, **Lower sodium**, **Lower saturated fat**, **Higher protein**, **Higher fibre**, **Lower carbs** or **Compare portions**. Try a new keyword or search **My foods** and **Branded**. These searches run offline.
+3. Search results compare amounts for the whole batch. The pantry badge appears when matching stock covers the ingredient across the recipe. Compatible weights or volumes can be combined. Past-date stock is excluded. A swap leaves stock and the shopping list alone.
+4. Set the **Batch amount** for the replacement. Switch between **Per serving** and **Whole batch**. A dash means at least one ingredient lacks that nutrient. Review Health Advisor checks for one serving of the entire recipe. Check current package labels when ingredients or allergen information are missing.
+5. Tap **Use ingredient** to return to the editor. **Undo** restores the previous ingredient until you change the ingredient list again. Check the cooked weight, directions and Nutrition Facts before saving.
+
+**Update recipe** changes the saved recipe for future use. **Save as new** asks for a different name and keeps both versions, including the photo, category, notes, source and directions. The two recipes can be edited independently. Android backups include saved versions. Earlier diary entries and existing planned portions keep their recorded nutrition. The scale-only screen creates a separate batch. Open that recipe in the editor to swap individual ingredients.
+
+## Android v0.7.128 · Smart Food Swaps
+
+Tap a diary food and choose **Find alternatives**, or hold a food on the Dashboard and choose the same command. In **Meal Builder** and **Day plan**, tap **Swap** beside a food. Reserved leftovers stay in the batch editor. Comparisons start from the saved portion. Save any changes to that portion first.
+
+- Choose **Fewer calories**, **Lower sodium**, **Lower saturated fat**, **Higher protein**, **Higher fibre** or **Lower carbs**. **Compare portions** removes the goal filter. Missing values do not qualify as an improvement.
+- **Similar** starts with a keyword from the food name. Type a different food to broaden the search. **My foods** includes favorites, custom foods and saved labels. **Branded** searches the packaged USDA records on the device. No API key or network connection is needed.
+- Compare the same weight or volume where both foods have that measurement. Otherwise the app lists the replacement's reference portion. Review the units and adjust the amount before applying. A serving can represent a different weight on each package.
+- Switch between **Meal** and **Whole day** to compare totals. Projected totals include logged and planned foods. Unfinished portions count once in a builder preview. An asterisk identifies a partial total and a dash means the amount is unavailable.
+- The app excludes marked Problem Foods and detected matches for enabled allergen and gluten checks. Health Advisor flags other active checks. Missing ingredients and incomplete labels can hide matches. Always confirm against the current package.
+
+**Swap food** updates only the selected row. A swap in Meal Builder stays in its unfinished list until you log, plan or save it. The latest swap can be undone in the current app session while the replacement is unchanged. Saving a new swap, dismissing Undo, restarting or restoring a backup ends that option. Android backups include the resulting foods and unfinished list. A swap does not change the pantry or shopping list.
+
 ## Android v0.7.123–v0.7.127
 
 The cumulative Android test build is **v0.7.127** (version code 128). It keeps the five main tabs and the offline October 2026 USDA catalog.

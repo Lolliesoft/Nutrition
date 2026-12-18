@@ -240,6 +240,9 @@ public partial class DiaryPage : ContentPage
     private void ShowDiary(DailyOverview? summary, string? status)
     {
         scanReminders = summary?.ScanReminders ?? [];
+        SwapMessage.Show(diary, undo => summary != null && undo.After.Day == day
+            && summary.Food.Meals.Any(m => undo.Matches(EntryDestination.Diary, m) ||
+                undo.Matches(EntryDestination.Draft, m.Draft)), RefreshSelectedDayAsync);
         ResumeScans.IsVisible = scanReminders.Length != 0;
         ResumeScans.Text = scanReminders.Length == 1 ? $"Resume meal · {scanReminders[0].Description}"
             : $"Resume meal · {scanReminders.Length} unfinished lists";
@@ -361,7 +364,7 @@ public partial class DiaryPage : ContentPage
             }
             if (day != entry.Day) return;
             if (entry.LeftoverId is not string id)
-                await Navigation.PushAsync(new EntryPage(diary, day, original: entry, destination: EntryDestination.Draft));
+                await Navigation.PushAsync(new EntryPage(diary, day, original: entry, destination: EntryDestination.Draft, recipeCatalog: catalog));
             else if (await Task.Run(() => diary.ReadLeftover(id)) is { } batch && Navigation.NavigationStack.LastOrDefault() == this)
                 await Navigation.PushAsync(new LeftoverPage(diary, batch, day, entry.Meal, destination: EntryDestination.Draft,
                     editing: entry, selectDay: mainNavigation.SelectDay));

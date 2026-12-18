@@ -48,10 +48,13 @@
                                         <Label Grid.Column="1" Text="{Binding Energy}" TextColor="{DynamicResource Accent}" />
                                     </Grid>
                                     <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
-                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                                    <Grid ColumnDefinitions="1.2*,0.85*,*" ColumnSpacing="4">
                                         <Button Text="Edit portion" AutomationId="EditScan" CommandParameter="{Binding .}" Clicked="EditClicked"
                                                 Style="{StaticResource SecondaryButton}" FontSize="14" Padding="4,0" />
-                                        <Button Grid.Column="1" Text="Remove" AutomationId="RemoveScan" CommandParameter="{Binding .}" Clicked="RemoveClicked"
+                                        <Button Grid.Column="1" Text="Swap" AutomationId="SwapScan" CommandParameter="{Binding .}" Clicked="SwapClicked"
+                                                Style="{StaticResource SecondaryButton}" FontSize="14" Padding="2,0"
+                                                SemanticProperties.Description="{Binding Name, StringFormat='Find alternatives to {0}'}" />
+                                        <Button Grid.Column="2" Text="Remove" AutomationId="RemoveScan" CommandParameter="{Binding .}" Clicked="RemoveClicked"
                                                 Style="{StaticResource SecondaryButton}" FontSize="14" Padding="4,0" />
                                     </Grid>
                                 </VerticalStackLayout>
@@ -62,7 +65,10 @@
                 <Label Text="A dash means at least one food is missing that value." Style="{StaticResource Caption}" />
             </VerticalStackLayout>
         </ScrollView>
-        <Label x:Name="Status" Grid.Row="1" AutomationId="ScanMealStatus" Style="{StaticResource Caption}" IsVisible="False" />
+        <VerticalStackLayout Grid.Row="1">
+            <local:SwapNotice x:Name="SwapMessage" />
+            <Label x:Name="Status" AutomationId="ScanMealStatus" Style="{StaticResource Caption}" IsVisible="False" />
+        </VerticalStackLayout>
         <Grid x:Name="Actions" Grid.Row="2" RowDefinitions="Auto,Auto" ColumnDefinitions="*,*" ColumnSpacing="6" RowSpacing="6" IsEnabled="False">
             <Button x:Name="KeepMeal" Text="Save as meal" Style="{StaticResource SecondaryButton}" FontSize="15" AutomationId="SaveScansToMeals"
                     Clicked="SaveMealClicked" Padding="3,0" />

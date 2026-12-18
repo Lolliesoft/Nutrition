@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.FoodSwapPage" Title="Find alternatives">
+    <ContentPage.Resources>
+        <Style x:Key="SourceButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Padding" Value="3,0" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid Padding="16,10,16,0" RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="8" SafeAreaEdges="SoftInput">
+        <Border BackgroundColor="{DynamicResource AccentSurface}" Padding="14,10" StrokeThickness="0" StrokeShape="RoundRectangle 16">
+            <VerticalStackLayout Spacing="3">
+                <Label x:Name="LocationLabel" Style="{StaticResource Caption}" FontSize="13" />
+                <Label x:Name="CurrentFood" FontAttributes="Bold" FontSize="18" MaxLines="2" LineBreakMode="TailTruncation" />
+                <Label x:Name="CurrentPortion" FontSize="14" TextColor="{DynamicResource Accent}" />
+            </VerticalStackLayout>
+        </Border>
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <Label Text="Goal" FontAttributes="Bold" VerticalOptions="Center" />
+            <Picker x:Name="Goal" Grid.Column="1" AutomationId="SwapGoal" FontSize="16" Title="Choose a goal"
+                    SemanticProperties.Description="Comparison goal" SelectedIndexChanged="GoalChanged" />
+        </Grid>
+        <Grid Grid.Row="2" RowDefinitions="Auto,Auto" RowSpacing="6">
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
+                <Button Text="Similar" x:Name="Similar" AutomationId="SwapSimilar" Style="{StaticResource SourceButton}" Clicked="SourceChanged" />
+                <Button Text="My foods" x:Name="Mine" Grid.Column="1" AutomationId="SwapLibrary" Style="{StaticResource SourceButton}" Clicked="SourceChanged" />
+                <Button Text="Branded" x:Name="Branded" Grid.Column="2" AutomationId="SwapBranded" Style="{StaticResource SourceButton}" Clicked="SourceChanged" />
+            </Grid>
+            <Border Grid.Row="1" Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}" StrokeShape="RoundRectangle 16">
+                <SearchBar x:Name="Query" AutomationId="SwapQuery" TextChanged="QueryChanged" SearchButtonPressed="SearchPressed"
+                           SemanticProperties.Description="Search on this device" />
+            </Border>
+        </Grid>
+        <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <Label x:Name="Status" Style="{StaticResource Caption}" FontSize="13" VerticalOptions="Center" AutomationId="SwapStatus" />
+            <ActivityIndicator x:Name="Loading" Grid.Column="1" WidthRequest="22" Color="{DynamicResource Accent}" IsVisible="False" />
+        </Grid>
+        <CollectionView x:Name="Results" Grid.Row="4" SelectionMode="None" AutomationId="SwapResults">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:SwapOption">
+                    <Border BackgroundColor="{DynamicResource CardSurface}" Padding="14,12" Margin="0,0,0,8" Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer CommandParameter="{Binding .}" Tapped="OptionTapped" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="{Binding Name}" FontAttributes="Bold" MaxLines="3" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding Source}" Style="{StaticResource Caption}" FontSize="13" />
+                                <Label Text="{Binding Summary}" FontAttributes="Bold" FontSize="15" TextColor="{DynamicResource Accent}" />
+                                <Label Text="In pantry · enough for this batch" IsVisible="{Binding OnHand}" FontSize="13"
+                                       FontAttributes="Bold" TextColor="{DynamicResource WaterAccent}" />
+                                <Label Text="{Binding Notice}" IsVisible="{Binding HasWarning}" TextColor="{DynamicResource HealthAlert}" FontSize="13" />
+                            </VerticalStackLayout>
+                            <Button Grid.Column="1" Style="{StaticResource DateStep}" Text="›" VerticalOptions="Center"
+                                    SemanticProperties.Description="{Binding Name, StringFormat='Review swap for {0}'}"
+                                    CommandParameter="{Binding .}" Clicked="ReviewClicked" AutomationId="PreviewSwap" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+            <CollectionView.Footer>
+                <Label x:Name="Footnote" Style="{StaticResource Caption}" FontSize="13" Margin="0,2,0,16"
+                       Text="Known Problem Foods and matching allergen warnings are excluded. Ingredient lists may be incomplete. Check your package." />
+            </CollectionView.Footer>
+        </CollectionView>
+    </Grid>
+</ContentPage>

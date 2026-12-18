@@ -260,6 +260,28 @@ public partial class EntryPage : ContentPage
         }
         if (mealCarbCheck is not null)
             MealPicker.SelectedIndexChanged += (_, _) => UpdateMealCarbCheck();
+        SwapFood.IsVisible = original is { HasLeftover: false } && recipeCatalog != null;
+        if (SwapFood.IsVisible)
+        {
+            foreach (var input in new[] { Portion, NameInput, ServingInput, ProteinInput, CaloriesInput, CarbsInput, FatInput })
+                input.TextChanged += (_, _) => entryChanged = true;
+            MealPicker.SelectedIndexChanged += (_, _) => entryChanged = true;
+        }
+    }
+
+    private bool entryChanged;
+
+    private async void SwapClicked(object? sender, EventArgs e)
+    {
+        if (saving || recipeCatalog == null || original == null) return;
+        saving = true;
+        try
+        {
+            if (entryChanged && !await DisplayAlertAsync("Use saved portion?",
+                "The comparison uses the saved entry. Applying a swap will discard unsaved edits.", "Continue", "Cancel")) return;
+            await Navigation.PushAsync(new FoodSwapPage(diary, recipeCatalog, new(original, destination), this));
+        }
+        finally { saving = false; }
     }
 
     protected override void OnAppearing()

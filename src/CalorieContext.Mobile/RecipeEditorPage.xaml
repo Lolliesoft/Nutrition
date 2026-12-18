@@ -71,7 +71,7 @@
                         <DataTemplate x:DataType="local:RecipeIngredient">
                             <Border Padding="12,6" StrokeShape="RoundRectangle 12" Stroke="{DynamicResource CardStroke}"
                                     BackgroundColor="{DynamicResource CardSurface}">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="3">
                                     <VerticalStackLayout Spacing="2" VerticalOptions="Center">
                                         <Label Text="{Binding Name}" FontAttributes="Bold" />
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -81,7 +81,13 @@
                                         <Label Text="{Binding MissingNutrition}" IsVisible="{Binding Incomplete}"
                                                FontSize="13" TextColor="{DynamicResource Accent}" />
                                     </VerticalStackLayout>
-                                    <Button Grid.Column="1" Text="Edit" AutomationId="EditRecipeIngredient"
+                                    <Button Grid.Column="1" Text="Swap" AutomationId="SwapRecipeIngredient"
+                                            Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"
+                                            FontSize="14" Padding="10,0" VerticalOptions="Center"
+                                            IsVisible="{Binding CanEditIngredients, Source={RelativeSource AncestorType={x:Type local:RecipeEditorPage}}, x:DataType=local:RecipeEditorPage}"
+                                            SemanticProperties.Description="{Binding Name, StringFormat='Swap {0}'}"
+                                            CommandParameter="{Binding .}" Clicked="SwapIngredientClicked" />
+                                    <Button Grid.Column="2" Text="Edit" AutomationId="EditRecipeIngredient"
                                             Style="{StaticResource SecondaryButton}" Padding="8,0"
                                             IsVisible="{Binding CanEditIngredients, Source={RelativeSource AncestorType={x:Type local:RecipeEditorPage}}, x:DataType=local:RecipeEditorPage}"
                                             SemanticProperties.Description="{Binding Name, StringFormat='Edit {0}'}"
@@ -107,9 +113,21 @@
         </ScrollView>
         <VerticalStackLayout Grid.Row="1" Padding="20,8,20,12" Spacing="6"
                              BackgroundColor="{DynamicResource CardSurface}">
+            <Border x:Name="UndoPanel" BackgroundColor="{DynamicResource AccentSurface}" Padding="10,2"
+                    StrokeThickness="0" StrokeShape="RoundRectangle 12" IsVisible="False">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <Label x:Name="UndoText" FontSize="14" FontAttributes="Bold" MaxLines="2"
+                           LineBreakMode="TailTruncation" VerticalOptions="Center" />
+                    <Button Grid.Column="1" Text="Undo" AutomationId="UndoRecipeSwap"
+                            Style="{StaticResource SecondaryButton}" Clicked="UndoSwapClicked" />
+                </Grid>
+            </Border>
             <Label x:Name="Error" AutomationId="RecipeError" Style="{StaticResource Caption}" IsVisible="False" />
             <Grid ColumnDefinitions="Auto,*">
                 <Button x:Name="DraftButton" Text="Save draft" AutomationId="SaveReviewedDraft" Clicked="DraftClicked"
+                        IsVisible="False" Margin="0,0,6,0" Style="{StaticResource SecondaryButton}"
+                        BackgroundColor="{DynamicResource AccentSurface}" />
+                <Button x:Name="VariationButton" Text="Save as new" AutomationId="SaveRecipeVariation" Clicked="SaveClicked"
                         IsVisible="False" Margin="0,0,6,0" Style="{StaticResource SecondaryButton}"
                         BackgroundColor="{DynamicResource AccentSurface}" />
                 <Button x:Name="SaveButton" Grid.Column="1" Text="Save recipe" AutomationId="SaveRecipe" Clicked="SaveClicked" />

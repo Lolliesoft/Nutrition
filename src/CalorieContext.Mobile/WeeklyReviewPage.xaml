@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.WeeklyReviewPage" Title="Improve my week">
+    <Grid Padding="16,10,16,12" RowDefinitions="*,Auto,Auto" RowSpacing="8" SafeAreaEdges="Container">
+        <ScrollView x:Name="Scroll">
+            <VerticalStackLayout Spacing="10">
+                <Label x:Name="Range" Style="{StaticResource Caption}" />
+                <VerticalStackLayout x:Name="Options" Spacing="10">
+                    <Border Padding="14,9" StrokeThickness="0" BackgroundColor="{DynamicResource AccentSurface}"
+                            StrokeShape="RoundRectangle 16">
+                        <VerticalStackLayout Spacing="3">
+                            <Label Text="What would you like to improve?" FontAttributes="Bold" FontSize="17" />
+                            <Picker x:Name="Goal" Title="Choose a focus" SelectedIndexChanged="GoalChanged"
+                                    SemanticProperties.Description="Focus for this week" AutomationId="WeekFocus" />
+                            <Label x:Name="Help" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Label x:Name="Summary" FontSize="17" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <VerticalStackLayout x:Name="Cards" Spacing="9">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="local:WeekSuggestion">
+                                <Border Padding="14,6,8,8" Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16"
+                                        BackgroundColor="{DynamicResource CardSurface}">
+                                    <VerticalStackLayout Spacing="3">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
+                                            <Label Text="{Binding Heading}" TextColor="{DynamicResource Accent}"
+                                                   FontAttributes="Bold" VerticalOptions="Center" />
+                                            <CheckBox Grid.Column="1" Color="{DynamicResource Accent}" CheckedChanged="PickChanged"
+                                                      SemanticProperties.Description="{Binding Heading}" AutomationId="SelectWeekSwap" />
+                                        </Grid>
+                                        <Label Text="{Binding From, StringFormat='Replace {0}'}" Style="{StaticResource Caption}" />
+                                        <Label Text="{Binding To}" FontAttributes="Bold" FontSize="19" />
+                                        <Label Text="{Binding Portion}" Style="{StaticResource Caption}" />
+                                        <Label Text="{Binding Warning}" IsVisible="{Binding HasWarning}"
+                                               FontSize="14" TextColor="{DynamicResource HealthAlert}" />
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5" Margin="0,4,4,2">
+                                            <Label Text="{Binding Benefit}" TextColor="{DynamicResource WaterAccent}"
+                                                   FontAttributes="Bold" VerticalOptions="Center" FontSize="15" />
+                                            <Button Text="Review" Grid.Column="1" Style="{StaticResource SecondaryButton}" FontSize="14"
+                                                    BackgroundColor="{DynamicResource AccentSurface}" AutomationId="InspectWeekSwap"
+                                                    Clicked="ReviewClicked" Padding="12,0" />
+                                        </Grid>
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Label x:Name="Note" Style="{StaticResource Caption}" FontSize="13" />
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="Preview" Spacing="10" IsVisible="False">
+                    <Label Text="Projected daily averages" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <Label x:Name="Basis" Style="{StaticResource Caption}" />
+                    <Border Padding="12,10" Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16"
+                            BackgroundColor="{DynamicResource CardSurface}">
+                        <VerticalStackLayout Spacing="9">
+                            <Grid ColumnDefinitions="1.3*,1*,1*,1*" ColumnSpacing="4">
+                                <Label Text="Nutrient" Style="{StaticResource Caption}" FontSize="13" />
+                                <Label Grid.Column="1" Text="Before" Style="{StaticResource Caption}" HorizontalTextAlignment="End" FontSize="13" />
+                                <Label Grid.Column="2" Text="After" Style="{StaticResource Caption}" HorizontalTextAlignment="End" FontSize="13" />
+                                <Label Grid.Column="3" Text="Change" Style="{StaticResource Caption}" HorizontalTextAlignment="End" FontSize="13" />
+                            </Grid>
+                            <VerticalStackLayout x:Name="Comparison" Spacing="8" AutomationId="WeekAverageComparison">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="local:WeekAverage">
+                                        <Grid ColumnDefinitions="1.3*,1*,1*,1*" ColumnSpacing="4">
+                                            <VerticalStackLayout>
+                                                <Label Text="{Binding Metric}" FontSize="14" FontAttributes="Bold" />
+                                                <Label Text="{Binding Basis}" Style="{StaticResource Caption}" FontSize="12" />
+                                            </VerticalStackLayout>
+                                            <Label Grid.Column="1" Text="{Binding Before}" FontSize="14" HorizontalTextAlignment="End" />
+                                            <Label Grid.Column="2" Text="{Binding After}" FontSize="14" HorizontalTextAlignment="End" FontAttributes="Bold" />
+                                            <Label Grid.Column="3" Text="{Binding Change}" FontSize="14" HorizontalTextAlignment="End"
+                                                   TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Label x:Name="Changes" FontSize="15" FontAttributes="Bold" />
+                    <Label x:Name="Warnings" TextColor="{DynamicResource HealthAlert}" FontSize="14" />
+                    <Border Padding="12,10" StrokeThickness="0" BackgroundColor="{DynamicResource AccentSurface}" StrokeShape="RoundRectangle 16">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Shopping list changes" FontSize="17" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label x:Name="Shopping" AutomationId="WeekShoppingChanges" FontSize="14" />
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5">
+                                <CheckBox x:Name="RefreshList" AutomationId="UpdateWeekGroceries" Color="{DynamicResource Accent}"
+                                          SemanticProperties.Description="Update shopping list" />
+                                <Label Grid.Column="1" Text="Update shopping list" FontAttributes="Bold" VerticalOptions="Center">
+                                    <Label.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="ToggleRefresh" />
+                                    </Label.GestureRecognizers>
+                                </Label>
+                            </Grid>
+                            <Label Text="Refresh the whole week and keep manual items and custom amounts. Leave unchecked to keep your current list."
+                                   Style="{StaticResource Caption}" FontSize="13" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Label Text="Pantry coverage" FontSize="17" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <Label x:Name="Supplies" FontSize="14" />
+                    <Label Text="Estimated for all planned meals this week. Pantry quantities stay unchanged."
+                           Style="{StaticResource Caption}" FontSize="13" Margin="0,0,0,10" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Label x:Name="Status" Grid.Row="1" IsVisible="False" Style="{StaticResource Caption}" />
+        <Grid Grid.Row="2" ColumnDefinitions="1*,1.35*" ColumnSpacing="6">
+            <Button x:Name="Back" Text="Cancel" Style="{StaticResource SecondaryButton}" Clicked="BackClicked" FontSize="15" Padding="2,0" />
+            <Button x:Name="Next" Grid.Column="1" Text="Preview changes" Clicked="NextClicked" AutomationId="WeekReviewNext"
+                    IsEnabled="False" FontSize="15" LineBreakMode="WordWrap" Padding="4,0" />
+        </Grid>
+    </Grid>
+</ContentPage>

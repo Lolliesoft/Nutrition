@@ -160,9 +160,11 @@ internal sealed record ShoppingList(IReadOnlyList<ShoppingItem> Items, bool Plan
         return result;
     }
 
-    internal static ShoppingItem[] Build(IReadOnlyList<DiaryEntry> drafts, IReadOnlyList<Recipe> recipes)
+    internal static ShoppingItem[] Build(IReadOnlyList<DiaryEntry> drafts, IReadOnlyList<Recipe> recipes) =>
+        BuildIndexed(drafts, recipes.ToDictionary(recipe => recipe.Id));
+
+    internal static ShoppingItem[] BuildIndexed(IReadOnlyList<DiaryEntry> drafts, IReadOnlyDictionary<string, Recipe> byId)
     {
-        var byId = recipes.ToDictionary(recipe => recipe.Id);
         var parts = drafts.Where(draft => !draft.HasLeftover).SelectMany(Expand).ToArray();
 
         // Older recipe ingredients may lack a library ID. Only match by name if it is unambiguous.

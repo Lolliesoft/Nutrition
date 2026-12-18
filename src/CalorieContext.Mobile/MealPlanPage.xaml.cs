@@ -55,6 +55,7 @@ public partial class MealPlanPage : ContentPage
         int request = ++loadVersion;
         plan = null;
         DraftFoods.ItemsSource = null;
+        SwapMessage.IsVisible = SwapMeal.IsVisible = false;
         ProjectionCard.IsVisible = DraftHeading.IsVisible = false;
         UpdateActions();
         ShowStatus("Loading plan…");
@@ -70,6 +71,8 @@ public partial class MealPlanPage : ContentPage
                 return;
 
             plan = snapshot.Plan;
+            SwapMessage.ShowPlan(diary, plan.Draft, LoadPlanAsync);
+            SwapMeal.IsVisible = PlannedMeal.Groups(plan.Draft).Length > 0;
             review = snapshot.Review;
             advisor = snapshot.Settings;
             AdvisorButton.IsVisible = plan.Draft.Count > 0;
@@ -145,13 +148,26 @@ public partial class MealPlanPage : ContentPage
                 entry.Grams.HasValue ? PortionUnit.Grams : PortionUnit.Servings));
     }
 
+    private async void SwapMealClicked(object? sender, EventArgs e)
+    {
+        if (plan == null) return;
+        var meals = PlannedMeal.Groups(plan.Draft);
+        if (meals.Length > 0) await OpenPageAsync(() => new MealAlternativesPage(diary, meals, day));
+    }
+
+    private async void SwapClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: DiaryEntry entry } && entry.Day == day && entry.CanSwap)
+            await OpenPageAsync(() => new FoodSwapPage(diary, catalog, new(entry, EntryDestination.Draft)));
+    }
+
     private async void EditDraftClicked(object? sender, EventArgs e)
     {
         if (opening || addingPlan || sender is not Button { CommandParameter: DiaryEntry entry } || entry.Day != day)
             return;
         if (entry.LeftoverId is not string id)
         {
-            await OpenPageAsync(() => new EntryPage(diary, entry.Day, original: entry, destination: EntryDestination.Draft));
+            await OpenPageAsync(() => new EntryPage(diary, entry.Day, original: entry, destination: EntryDestination.Draft, recipeCatalog: catalog));
             return;
         }
         opening = true;

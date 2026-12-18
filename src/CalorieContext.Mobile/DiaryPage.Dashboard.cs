@@ -165,7 +165,7 @@ public partial class DiaryPage
     {
         CatalogFood? food = entry.FoodId is int id ? await catalog.GetAsync(id) : null;
         if (entry.Day == day && Navigation.NavigationStack.LastOrDefault() == this)
-            await Navigation.PushAsync(new EntryPage(diary, entry.Day, food, entry));
+            await Navigation.PushAsync(new EntryPage(diary, entry.Day, food, entry, recipeCatalog: catalog));
     }
 
     private async void LoggedFoodHeld(object? sender, EventArgs e)
@@ -178,9 +178,14 @@ public partial class DiaryPage
             bool? starred = favorite is { } key ? await Task.Run(() => diary.ReadFavoriteState(key)) : null;
             string favoriteAction = starred switch { true => "Remove from Favorites", false => "Add to Favorites", null => "Save as favorite food" };
             if (entry.Day != day || Navigation.NavigationStack.LastOrDefault() != this) return;
-            string? choice = await DisplayActionSheetAsync(entry.Name, "Cancel", "Delete", "Edit", "Duplicate", "Move", favoriteAction);
+            string? choice = await DisplayActionSheetAsync(entry.Name, "Cancel", "Delete", "Edit", "Find alternatives", "Duplicate", "Move", favoriteAction);
             if (entry.Day != day) return;
             if (choice == "Edit") { await EditLoggedFoodAsync(entry); return; }
+            if (choice == "Find alternatives")
+            {
+                await Navigation.PushAsync(new FoodSwapPage(diary, catalog, new(entry, EntryDestination.Diary)));
+                return;
+            }
             if (choice == favoriteAction)
             {
                 if (starred.HasValue && favorite is { } item)

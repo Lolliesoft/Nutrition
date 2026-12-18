@@ -127,6 +127,7 @@
             <Button x:Name="SharedDiaryNoticeButton" AutomationId="OpenSharedDiaryNotice" IsVisible="False"
                     Style="{StaticResource SecondaryButton}" FontSize="14" MinimumHeightRequest="44"
                     Padding="8,0" Clicked="SharedDiaryNoticeClicked" />
+            <local:SwapNotice x:Name="SwapMessage" />
             <Button x:Name="ResumeScans" AutomationId="DashboardResumeScans" IsVisible="False"
                     Style="{StaticResource SecondaryButton}" FontSize="14" MinimumHeightRequest="44"
                     Padding="8,0" Clicked="ResumeScansClicked" />

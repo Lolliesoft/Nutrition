@@ -585,5 +585,8 @@ internal sealed partial class DiaryStore
         command.CommandText = "UPDATE main.scan_pending SET token=lower(hex(randomblob(16)));";
         command.ExecuteNonQuery();
         transaction.Commit();
+        Interlocked.Increment(ref swapGeneration);
+        Volatile.Write(ref lastMealSwap, null);
+        Volatile.Write(ref lastSwap, null);
     }
 }
