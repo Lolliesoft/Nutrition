@@ -6,39 +6,60 @@ namespace CalorieContext.Mobile;
 
 public partial class EntryPage
 {
+    private FooterInsets? footer;
+
+    private void StartTrackingFooterInsets() =>
+        (footer ??= new FooterInsets(EntryLayout, SystemBarGap)).Start();
+
+    protected override void OnDisappearing()
+    {
+        footer?.Stop();
+        base.OnDisappearing();
+    }
+
+    private async void PortionCompleted(object? sender, EventArgs e)
+    {
+        await Portion.HideSoftInputAsync(CancellationToken.None);
+        Portion.Unfocus();
+        footer?.Update();
+    }
+}
+
+// Reserve only the part of a fixed action bar obscured by Android navigation or the IME.
+internal sealed class FooterInsets(Grid root, RowDefinition spacer)
+{
     private readonly int[] layoutPosition = new int[2];
     private NativeView? footerLayout;
     private ViewTreeObserver? footerObserver;
     private FooterInsetListener? footerListener;
 
-    private void StartTrackingFooterInsets()
+    internal void Start()
     {
-        EntryLayout.HandlerChanged -= EntryLayoutHandlerChanged;
-        EntryLayout.HandlerChanged += EntryLayoutHandlerChanged;
-        EntryLayoutHandlerChanged(null, EventArgs.Empty);
+        root.HandlerChanged -= HandlerChanged;
+        root.HandlerChanged += HandlerChanged;
+        HandlerChanged(null, EventArgs.Empty);
     }
 
-    protected override void OnDisappearing()
+    internal void Stop()
     {
-        EntryLayout.HandlerChanged -= EntryLayoutHandlerChanged;
-        StopTrackingFooterInsets();
-        base.OnDisappearing();
+        root.HandlerChanged -= HandlerChanged;
+        Detach();
     }
 
-    private void EntryLayoutHandlerChanged(object? sender, EventArgs e)
+    private void HandlerChanged(object? sender, EventArgs e)
     {
-        StopTrackingFooterInsets();
-        if (EntryLayout.Handler?.PlatformView is not NativeView layout ||
+        Detach();
+        if (root.Handler?.PlatformView is not NativeView layout ||
             layout.ViewTreeObserver is not { IsAlive: true } observer)
             return;
         footerLayout = layout;
         footerObserver = observer;
-        footerListener ??= new FooterInsetListener(UpdateFooterInsets);
+        footerListener ??= new FooterInsetListener(Update);
         footerObserver.AddOnGlobalLayoutListener(footerListener);
-        UpdateFooterInsets();
+        Update();
     }
 
-    private void StopTrackingFooterInsets()
+    private void Detach()
     {
         var observer = footerObserver is { IsAlive: true } ? footerObserver : footerLayout?.ViewTreeObserver;
         if (observer is { IsAlive: true } && footerListener is not null)
@@ -47,16 +68,9 @@ public partial class EntryPage
         footerLayout = null;
     }
 
-    private async void PortionCompleted(object? sender, EventArgs e)
+    internal void Update()
     {
-        await Portion.HideSoftInputAsync(CancellationToken.None);
-        Portion.Unfocus();
-        UpdateFooterInsets();
-    }
-
-    private void UpdateFooterInsets()
-    {
-        if (EntryLayout.Handler?.PlatformView is not NativeView { IsAttachedToWindow: true, Height: > 0 } layout)
+        if (root.Handler?.PlatformView is not NativeView { IsAttachedToWindow: true, Height: > 0 } layout)
             return;
         int bottom;
         if (OperatingSystem.IsAndroidVersionAtLeast(30)
@@ -79,8 +93,8 @@ public partial class EntryPage
         float density = layout.Resources?.DisplayMetrics?.Density ?? 1;
         // The page can already reserve the inset. Add only the area underneath system controls.
         double gap = Math.Max(0, layoutPosition[1] + layout.Height - bottom) / density;
-        if (Math.Abs(SystemBarGap.Height.Value - gap) >= 0.5)
-            SystemBarGap.Height = new GridLength(gap);
+        if (Math.Abs(spacer.Height.Value - gap) >= 0.5)
+            spacer.Height = new GridLength(gap);
     }
 
     private sealed class FooterInsetListener(Action update) : Java.Lang.Object, ViewTreeObserver.IOnGlobalLayoutListener

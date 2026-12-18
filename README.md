@@ -6,6 +6,34 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.134 · Planned vs. actual
+
+Open **Dashboard → Meal plan → Planned vs. actual** for the planner week, or **Progress → Overview → Planned vs. actual** for the seven days shown in Progress. Move between weeks with the arrows. Tap a day to see the foods, portions and totals for each meal.
+
+- **Live draft** follows your edits. Use **Save draft days** at the end of the week view or **Save this day** inside a day to keep a copy of the planned foods before making changes. Only dates without a saved copy are captured.
+- **Saved plan** stays fixed. The first time you log a planned meal or a full draft, the app automatically saves that day’s entire remaining draft if there is no previous copy. Undoing a log, editing foods or balancing the day leaves the copy in place. **Remove comparison copy** only removes that day’s reference. Any remaining draft becomes the live comparison again.
+- **Actual** includes all foods logged on the date, including extra foods entered separately. The difference is actual minus planned. An unlogged meal can make the day look low. Check the meal breakdown before interpreting a difference. Each nutrient average uses only dates with food and complete values on both sides. Zero counts. A dash indicates an unavailable total.
+- Saved comparisons are local to Android and included in Android backup and restore. They do not reserve leftovers, change the shopping list or travel with editable drafts in a Windows transfer. Older backups keep their existing diary and drafts. The app cannot recover a plan that was logged and removed before this feature was installed.
+
+## Android v0.7.133 · Balance my day
+
+Open **Dashboard → Meal plan → Balance my day** and choose a day, or open the day plan directly. Today and future dates with eligible planned meals are available. This review works offline.
+
+1. Select a focus and allow portion changes, meal swaps or both. Check a whole meal or individual food under **Keep as planned** to protect it for this review. Protecting one food also prevents a whole-meal swap. Meals with reserved leftovers and logged entries stay unchanged.
+2. Tap **Find changes**. Each suggestion accounts for earlier suggested changes to the same day. Automatic portions stay between 50% and 150% of the planned amount. Swaps come from your saved meals and recipes.
+3. Select the changes you want. Check the combined projection, Health Advisor and weekly shopping changes. Missing nutrition for a target or active limit and Advisor alerts can block a change. The preview recalculates when you deselect a meal.
+4. Optionally choose **Update shopping list**. Confirm **Apply changes** to save the selected meals together. The planner’s **Undo** restores the previous portions and associated list update in the same session if they still match. Pantry stock is unchanged.
+
+## Android v0.7.132 · Smart Portion Adjustments
+
+Open **Dashboard → Meal plan → Improve my week** with a meal planned for today or later. The review works offline. It leaves logged foods, past dates and meals with reserved leftovers alone.
+
+1. Choose **Adjust portions** to keep your foods, **Swap meals** to review replacements, or **Balanced** to consider both. Use the focus picker to choose overall nutrition, calories, protein, fibre, sodium or saturated fat. Changing the method or focus resets your selections.
+2. Open **Edit portions** on a suggestion, or **Adjust a meal** to choose a planned meal yourself. Automatic changes stay within 50–150% of each original portion. You can drag the sliders or enter your own grams or servings. **Reset** restores the planned amounts. A manual edit is available even without a target.
+3. Check the meal totals, projected day and Health Advisor. A dash means the value is unavailable. The bars compare before and after against your own daily targets. The review skips Problem Foods, detected allergen matches and recipes whose current nutrition differs from the plan. Alerts or missing data needed to check a limit can block a change.
+4. **Use portions** selects a proposal for review. You can choose one meal per day. Tap **Preview changes** for daily averages, shopping list changes and pantry coverage. Each average uses only days with complete values for that nutrient on both sides. **Update shopping list** is optional and keeps manual items and custom amounts.
+5. Confirm to apply the selected changes together. **Undo** restores the most recent change and any associated list update during this session if the affected meals and list still match. Backups include the updated plan and saved groceries. Undo history ends on restart or restore.
+
 ## Android v0.7.131 · Smart Weekly Nutrition Review
 
 Open **Dashboard → Meal plan → Improve my week**. The button appears in the week view when today or a later date has an eligible planned meal. The review runs offline using your recipes, variations and saved meals. It leaves past dates, diary entries and meals with reserved leftovers alone.

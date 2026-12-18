@@ -43,7 +43,12 @@
                                     SemanticProperties.Description="Edit daily targets" />
                         </Grid>
                         <Label x:Name="ProjectionContext" AutomationId="PlanProjectionContext" Style="{StaticResource Caption}" />
-                        <Button Text="Plan my day" AutomationId="SmartPlanDay" Clicked="SmartDayClicked" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                            <Button x:Name="PlanDay" Text="Plan my day" AutomationId="SmartPlanDay" Clicked="SmartDayClicked"
+                                    FontSize="15" Padding="4,0" LineBreakMode="WordWrap" />
+                            <Button x:Name="BalanceDay" Grid.Column="1" Text="Balance my day" AutomationId="BalanceDay"
+                                    Clicked="BalanceClicked" IsVisible="False" FontSize="15" Padding="4,0" LineBreakMode="WordWrap" />
+                        </Grid>
                         <local:DiaryProgressView x:Name="Progress" />
                         <Button x:Name="AdvisorButton" AutomationId="PlanAdvisor" Style="{StaticResource PlannerAction}"
                                 Clicked="AdvisorClicked" FontSize="14" IsVisible="False" />

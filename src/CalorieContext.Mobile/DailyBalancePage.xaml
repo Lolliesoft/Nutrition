@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.DailyBalancePage" Title="Balance my day">
+    <ContentPage.Resources>
+        <Style x:Key="Panel" TargetType="Border">
+            <Setter Property="StrokeShape" Value="RoundRectangle 16" />
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource CardSurface}" />
+            <Setter Property="Stroke" Value="{DynamicResource CardStroke}" />
+        </Style>
+        <Style x:Key="Section" TargetType="Label">
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="FontSize" Value="18" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid Padding="16,10,16,12" RowDefinitions="*,Auto,Auto" RowSpacing="6">
+        <ScrollView x:Name="Scroll">
+            <VerticalStackLayout Spacing="12">
+                <Border BackgroundColor="{DynamicResource AccentSurface}" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="14,12">
+                    <VerticalStackLayout Spacing="4">
+                        <Label x:Name="DateHeading" Style="{StaticResource Section}" TextColor="{DynamicResource Accent}" />
+                        <Label x:Name="Energy" FontSize="21" FontAttributes="Bold" AutomationId="BalanceEnergy" />
+                        <Label x:Name="Context" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </Border>
+                <VerticalStackLayout x:Name="Setup" Spacing="10" IsVisible="False">
+                    <Border Style="{StaticResource Panel}">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Focus" FontAttributes="Bold" />
+                            <Picker x:Name="FocusChoice" Title="Focus" AutomationId="BalanceFocus" />
+                            <Label Text="What can change?" FontAttributes="Bold" Margin="0,5,0,0" />
+                            <Picker x:Name="Method" Title="Method" AutomationId="BalanceMethod" />
+                            <Label Text="Suggested portions stay between half and 1½ times the original amount." Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Label Text="Keep as planned" Style="{StaticResource Section}" />
+                    <Label Text="Check a meal or food to keep it unchanged for this review. Logged food and meals with reserved leftovers stay as they are." Style="{StaticResource Caption}" />
+                    <VerticalStackLayout x:Name="Locks" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="local:BalanceSlot">
+                                <Border Style="{StaticResource Panel}" Padding="10,4">
+                                    <VerticalStackLayout>
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <Label Text="{Binding Name}" FontAttributes="Bold" VerticalOptions="Center" />
+                                            <CheckBox Grid.Column="1" x:Name="KeepMeal" Color="{DynamicResource Accent}"
+                                                      SemanticProperties.Description="{Binding Name, StringFormat='Keep all of {0}'}"
+                                                      IsChecked="{Binding Keep, Mode=TwoWay}" AutomationId="KeepMeal" />
+                                        </Grid>
+                                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Foods}" Margin="10,0,0,0">
+                                            <VerticalStackLayout.Triggers>
+                                                <DataTrigger TargetType="VerticalStackLayout" Binding="{Binding IsChecked, Source={x:Reference KeepMeal}, x:DataType={x:Type CheckBox}}" Value="True">
+                                                    <Setter Property="IsVisible" Value="False" />
+                                                </DataTrigger>
+                                            </VerticalStackLayout.Triggers>
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate x:DataType="local:BalanceFood">
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <Label Text="{Binding Name}" VerticalOptions="Center" Style="{StaticResource Caption}" />
+                                                        <CheckBox Grid.Column="1" Color="{DynamicResource Accent}" IsChecked="{Binding Keep, Mode=TwoWay}"
+                                                                  SemanticProperties.Description="{Binding Name, StringFormat='Keep {0}'}" AutomationId="KeepFood" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </VerticalStackLayout>
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="Review" Spacing="10" IsVisible="False">
+                    <Label Text="Choose your changes" Style="{StaticResource Section}" />
+                    <VerticalStackLayout x:Name="Choices" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="local:BalanceOption">
+                                <Border Style="{StaticResource Panel}">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                        <VerticalStackLayout Spacing="5">
+                                            <Label Text="{Binding Title}" FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
+                                            <Label Text="{Binding Change}" FontSize="15" />
+                                            <Label Text="{Binding Difference}" Style="{StaticResource Caption}" />
+                                            <Label Text="{Binding Warning}" IsVisible="{Binding Warn}" TextColor="{DynamicResource MealCarbsText}" FontSize="14" />
+                                        </VerticalStackLayout>
+                                        <CheckBox Grid.Column="1" IsChecked="{Binding Include, Mode=OneWay}" Color="{DynamicResource Accent}"
+                                                  CheckedChanged="ChoiceChanged" AutomationId="IncludeBalance"
+                                                  SemanticProperties.Description="{Binding Title, StringFormat='Include {0}'}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Border Style="{StaticResource Panel}">
+                        <VerticalStackLayout Spacing="10">
+                            <Label Text="Projected day" Style="{StaticResource Section}" />
+                            <local:WeeklyComparison x:Name="Totals" />
+                            <Label Text="Includes logged foods and remaining plans. A dash means a total is unavailable." Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Label Text="Health Advisor" Style="{StaticResource Section}" />
+                    <Label x:Name="Checks" FontSize="14" />
+                    <Border Style="{StaticResource Panel}">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Shopping list" Style="{StaticResource Section}" />
+                            <Label x:Name="Groceries" FontSize="14" />
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="Update shopping list" FontAttributes="Bold" VerticalOptions="Center" />
+                                <CheckBox Grid.Column="1" x:Name="UpdateList" Color="{DynamicResource Accent}" AutomationId="BalanceGroceries"
+                                          SemanticProperties.Description="Update shopping list" />
+                            </Grid>
+                            <Label Text="Recalculate the week and keep your manual items and custom amounts. Pantry stock stays unchanged." Style="{StaticResource Caption}" />
+                            <Label x:Name="Stock" FontAttributes="Bold" TextColor="{DynamicResource WaterAccent}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Label x:Name="Status" Grid.Row="1" Text="Loading plan…" Style="{StaticResource Caption}" AutomationId="BalanceStatus" />
+        <Grid Grid.Row="2" ColumnDefinitions="1*,1.4*" ColumnSpacing="6">
+            <Button x:Name="Back" Text="Cancel" Clicked="BackClicked" Style="{StaticResource SecondaryButton}" Padding="4,0" />
+            <Button x:Name="Next" Grid.Column="1" Text="Find changes" Clicked="NextClicked" IsEnabled="False"
+                    AutomationId="BalanceNext" Padding="4,0" LineBreakMode="WordWrap" />
+        </Grid>
+    </Grid>
+</ContentPage>

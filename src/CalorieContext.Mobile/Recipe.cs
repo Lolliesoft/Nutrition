@@ -72,7 +72,7 @@ internal sealed record Recipe(string Id, string Name, double Servings, double? C
         return this with { Servings = servings, CookedGrams = cookedGrams, Ingredients = ingredients };
     }
 
-    private static bool HasFiniteAmounts(Nutrition nutrition) =>
+    internal static bool HasFiniteAmounts(Nutrition nutrition) =>
         IsFinite(nutrition.Calories) && IsFinite(nutrition.Details.Oxalate)
         && NutritionFact.Main.All(fact => IsFinite(fact.Read(nutrition)))
         && NutritionFact.VitaminsAndMinerals.All(fact => IsFinite(fact.Read(nutrition)));

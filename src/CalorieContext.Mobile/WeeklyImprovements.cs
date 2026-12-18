@@ -5,18 +5,31 @@ internal enum WeekFocus { Balanced, Calories, Protein, Fibre, Sodium, SaturatedF
 internal sealed record WeekSuggestion(PlannedMeal Meal, MealAlternative Choice, string Reason, double Score)
 {
     public string Heading => Meal.Heading;
-    public string From => Meal.Summary;
-    public string To => Choice.Name;
+    internal bool IsAdjustment => Choice.Key == PortionAdjustment.Key;
+    public bool Included { get; init; }
+    public string From => IsAdjustment ? "Adjust portions" : $"Replace {Meal.Summary}";
+    public string Action => IsAdjustment ? "Edit portions" : "Review";
+    public string To => IsAdjustment ? Choice.Portion : Choice.Name;
+    internal string Summary => $"{Heading} → {(IsAdjustment ? "Adjust portions\n" : "")}{To}";
     public string Benefit => Reason;
-    public string Portion => Choice.Portion + (Choice.Ready ? " · In pantry" : "");
+    public string Portion => IsAdjustment ? "Same foods" : Choice.Portion + (Choice.Ready ? " · In pantry" : "");
     public string? Warning => Choice.Notice;
     public bool HasWarning => Choice.HasNotice;
 }
 
-internal sealed record WeekAverage(DiaryNutrient Field, int Count, double? Old, double? New)
+internal sealed record WeekAverage(DiaryNutrient Field, int? Count, double? Old, double? New, double? Target)
 {
     public string Metric => Field.ShortName ?? Field.Name;
-    public string Basis => $"{Field.Unit} · {Count} {(Count == 1 ? "day" : "days")}";
+    public string Basis => Count == null ? Field.Unit : $"{Field.Unit} · {Count} {(Count == 1 ? "day" : "days")}";
+    internal static double? TargetFor(DiaryNutrient field, DiaryTargets targets) => field.Name switch
+    {
+        "Calories" => targets.Calories, "Protein" => targets.Protein,
+        "Carbs" => targets.Carbs, "Fat" => targets.Fat, _ => null
+    };
+    internal double? Closer => Target is > 0 && Old.HasValue && New.HasValue
+        ? Math.Abs(Old.Value - Target.Value) - Math.Abs(New.Value - Target.Value) : null;
+    internal string TargetText => Closer is not double gap ? "" : $"Target {DiaryTargets.Format(Target!.Value, Field.Unit)} · " +
+        (Math.Abs(gap) < .005 ? "Same distance" : $"{Display(Math.Abs(gap))} {Field.Unit} {(gap > 0 ? "closer" : "further")}");
     public string Before => Display(Old);
     public string After => Display(New);
     public string Change => New - Old is double diff
@@ -32,29 +45,41 @@ internal sealed record WeekPreview(WeeklyImprovements Source, WeekSuggestion[] S
         var pairs = Week.Days.Select(day =>
         {
             var before = day.Plan.ProjectedEntries();
-            var swap = Week.Changes.SingleOrDefault(c => c.Before.Day == day.Day);
-            return (Before: before, After: swap == null ? before : day.Plan.Logged.Concat(swap.ReplaceIn(day.Plan)).ToArray());
+            var after = day.Plan.Logged.Concat(MealSwapChange.ApplyTo(day, Week.Changes)).ToArray();
+            return (day.Plan.Targets, Before: before, After: after);
         }).Where(p => p.Before.Count > 0).ToArray();
 
         return Source.Fields.Select(field =>
         {
-            var rows = pairs.Select(p => (Before: LoggedNutrient.ForDay(p.Before, field.Read),
+            var rows = pairs.Select(p => (p.Targets, Before: LoggedNutrient.ForDay(p.Before, field.Read),
                 After: LoggedNutrient.ForDay(p.After, field.Read)))
                 .Where(p => p.Before.IsComplete && p.Before.Subtotal.HasValue &&
                     p.After.IsComplete && p.After.Subtotal.HasValue).ToArray();
+            var targets = rows.Select(p => WeekAverage.TargetFor(field, p.Targets)).ToArray();
             return new WeekAverage(field, rows.Length, rows.Average(p => p.Before.Subtotal),
-                rows.Average(p => p.After.Subtotal));
+                rows.Average(p => p.After.Subtotal), targets.All(t => t > 0) ? targets.Average() : null);
         }).ToArray();
     }
 }
 
 internal sealed record WeeklyImprovements(MealPlanWeek Week, MealPlanWeekDay[] Days, ShoppingItem[] Saved,
-    MealSwapMenu Menu, WeekFocus Focus)
+    MealSwapMenu Menu, WeekFocus Focus, WeekMethod Method)
 {
     internal IEnumerable<DiaryNutrient> Fields => SwapLine.Fields(Menu.Tracked, Menu.Advisor);
 
     private MealSwapMenu Options(MealPlanWeekDay day, PlannedMeal meal) =>
         Menu with { Original = meal, Plan = day.Plan };
+
+    internal PortionAdjustment? Editor(PlannedMeal original)
+    {
+        var day = Days.SingleOrDefault(d => d.Day == original.Day);
+        return Method == WeekMethod.SwapMeals || day == null ? null :
+            PortionAdjustment.Create(Options(day, original));
+    }
+
+    internal PlannedMeal[] AdjustableMeals() =>
+        PlannedMeal.Groups(Days.Where(d => d.Day >= Menu.Today).SelectMany(d => d.Draft))
+            .Where(m => Editor(m) != null).ToArray();
 
     // One change per date keeps each projected day valid for any subset of the suggestions.
     internal WeekSuggestion[] Suggest(CancellationToken token = default)
@@ -73,12 +98,8 @@ internal sealed record WeeklyImprovements(MealPlanWeek Week, MealPlanWeekDay[] D
                 foreach (var meal in PlannedMeal.Groups(day.Draft))
                 {
                     var options = Options(day, meal) with { Stock = stock.Values.ToArray() };
-                    var original = meal.Total;
-                    foreach (var choice in options.Rank(SwapGoal.All[^1], options.InitialServings, token, excludeAlerts: true))
-                    {
-                        var pick = Assess(meal, choice, original, current, day.Plan.Targets, used.Contains(choice.Key));
-                        if (pick != null && (best == null || pick.Score > best.Score)) best = pick;
-                    }
+                    var pick = BestFor(options, current, used, token);
+                    if (pick != null && (best == null || pick.Score > best.Score)) best = pick;
                 }
             }
             var drafts = day.Draft;
@@ -94,17 +115,45 @@ internal sealed record WeeklyImprovements(MealPlanWeek Week, MealPlanWeekDay[] D
         return suggestions.ToArray();
     }
 
+    internal static bool MissingRequired(Nutrition after, DiaryTargets targets, HealthAdvisorSettings advisor) =>
+        targets.Calories.HasValue && after.Calories == null ||
+        advisor.Sodium is { Enabled: true, Target: not null } && after.Details.Sodium == null ||
+        advisor.SaturatedFat is { Enabled: true, Target: not null } && after.Details.SaturatedFat == null ||
+        advisor.MealCarbs is { Enabled: true, Target: not null } && after.Carbs == null ||
+        advisor.Kidney.Nutrients.Any(n => n.Maximum != null && n.Nutrient.Read(after) == null);
+
+    internal static bool MissingNutrition(Nutrition total) =>
+        total.Calories == null || total.Protein == null || total.Details.Fiber == null ||
+        total.Details.Sodium == null || total.Details.SaturatedFat == null;
+
+    internal WeekSuggestion? BestFor(MealSwapMenu options, Nutrition current, IReadOnlySet<string> used,
+        CancellationToken token, IReadOnlySet<long>? locked = null, IReadOnlySet<string>? onMenu = null)
+    {
+        var meal = options.Original;
+        var best = Method == WeekMethod.SwapMeals ? null :
+            PortionAdjustment.Create(options)?.Suggest(Focus, token, locked);
+        // Replacing the whole meal would also replace any protected side dish.
+        if (Method == WeekMethod.AdjustPortions || locked != null && meal.Foods.Any(f => locked.Contains(f.Id)))
+            return best;
+        var original = meal.Total;
+        foreach (var choice in options.Rank(SwapGoal.All[^1], options.InitialServings, token, excludeAlerts: true))
+        {
+            if (onMenu != null && (onMenu.Contains(choice.Key) ||
+                choice.Foods.Any(f => f.HasRecipe && onMenu.Contains("r:" + f.Nutrition.Details.RecipeId)))) continue;
+            var pick = Assess(meal, choice, original, current, options.Plan.Targets, used.Contains(choice.Key),
+                prioritizeTargets: onMenu != null);
+            if (pick != null && (best == null || pick.Score > best.Score)) best = pick;
+        }
+        return best;
+    }
+
     private WeekSuggestion? Assess(PlannedMeal meal, MealAlternative choice, Nutrition before,
-        Nutrition day, DiaryTargets targets, bool repeated)
+        Nutrition day, DiaryTargets targets, bool repeated, bool prioritizeTargets)
     {
         var after = Recipe.TotalOf(choice.Foods, f => f.Nutrition);
-        var advisor = Menu.Advisor;
-        // Never swap a known amount for an unknown one to get under a personal limit.
-        if (targets.Calories.HasValue && after.Calories == null ||
-            advisor.Sodium is { Enabled: true, Target: not null } && after.Details.Sodium == null ||
-            advisor.SaturatedFat is { Enabled: true, Target: not null } && after.Details.SaturatedFat == null ||
-            advisor.MealCarbs is { Enabled: true, Target: not null } && after.Carbs == null ||
-            advisor.Kidney.Nutrients.Any(n => n.Maximum != null && n.Nutrient.Read(after) == null)) return null;
+        if (MissingRequired(after, targets, Menu.Advisor)) return null;
+        if (MissingNutrition(after))
+            choice = choice with { Notice = choice.Notice ?? "Some nutrients are missing" };
 
         // Compare the change in distance to the user's own goals, not raw meal calories.
         // Other nutrient differences use comparable portions, even if another meal lacks a label.
@@ -114,6 +163,14 @@ internal sealed record WeeklyImprovements(MealPlanWeek Week, MealPlanWeekDay[] D
         Target(WeekFocus.Protein, day.Protein, after.Protein - before.Protein, targets.Protein, "g");
         score += Fit(day.Carbs, after.Carbs - before.Carbs, targets.Carbs)
             + Fit(day.Fat, after.Fat - before.Fat, targets.Fat);
+        // For a daily balance, compare swaps and portion edits on the same scale.
+        // A large relative change in a trace amount of fibre or sodium shouldn't
+        // outweigh moving away from the person's calorie and macro targets.
+        if (prioritizeTargets && Focus == WeekFocus.Balanced && targets.HasValues)
+        {
+            if (score <= 0) return null;
+            return new(meal, choice, "Closer to daily targets", score * (repeated ? .7 : 1) * (choice.HasNotice ? .75 : 1));
+        }
         if (targets.Protein == null)
             Portion(WeekFocus.Protein, before.Protein, after.Protein, "protein", "g", true);
         Portion(WeekFocus.Fibre, before.Details.Fiber, after.Details.Fiber, "fibre", "g", true);
@@ -123,9 +180,6 @@ internal sealed record WeeklyImprovements(MealPlanWeek Week, MealPlanWeekDay[] D
         if (gain.Reason == null || Focus == WeekFocus.Balanced && score <= 0) return null;
         if (Focus != WeekFocus.Balanced) score = gain.Value;
         // Use pantry coverage and variety only to rank options with a measured improvement.
-        if (after.Calories == null || after.Protein == null || after.Details.Fiber == null ||
-            after.Details.Sodium == null || after.Details.SaturatedFat == null)
-            choice = choice with { Notice = choice.Notice ?? "Some nutrients are missing" };
         score *= (repeated ? 0.70 : 1) * (choice.HasNotice ? 0.75 : 1)
             * (1 + 0.20 * choice.Covered / Math.Max(1, choice.Needed));
         return new(meal, choice, gain.Reason, score);

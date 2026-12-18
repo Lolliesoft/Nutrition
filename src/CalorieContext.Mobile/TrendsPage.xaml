@@ -40,8 +40,12 @@
                    SemanticProperties.HeadingLevel="Level1" />
             <Button x:Name="NextWeek" Grid.Column="2" Text="›" AutomationId="NextTrendWeek" Clicked="NextClicked"
                     SemanticProperties.Description="Next seven days" Style="{StaticResource WeekArrow}" />
-            <Button x:Name="WeeklyReportButton" Grid.Row="1" Grid.ColumnSpan="3" Text="Weekly report" AutomationId="OpenWeeklyReport"
-                    Clicked="WeeklyReportClicked" Style="{StaticResource SecondaryButton}" MinimumHeightRequest="44" />
+            <Grid Grid.Row="1" Grid.ColumnSpan="3" ColumnDefinitions="*,*" ColumnSpacing="6">
+                <Button x:Name="WeeklyReportButton" Text="Weekly report" AutomationId="OpenWeeklyReport"
+                        Clicked="WeeklyReportClicked" Style="{StaticResource SecondaryButton}" Padding="2,0" FontSize="15" LineBreakMode="WordWrap" />
+                <Button Grid.Column="1" Text="Planned vs. actual" AutomationId="CompareProgressWeek" Clicked="CompareClicked"
+                        Style="{StaticResource SecondaryButton}" Padding="2,0" FontSize="15" LineBreakMode="WordWrap" />
+            </Grid>
         </Grid>
 
         <ScrollView x:Name="OverviewScroll" Grid.Row="2">

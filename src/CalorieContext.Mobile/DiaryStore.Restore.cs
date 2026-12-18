@@ -15,7 +15,7 @@ internal sealed record AndroidBackupSummary(DateTimeOffset CreatedAt, DateOnly? 
     bool HasPersonalGoals = false, int PlanCount = 0, WaterUnit Unit = default, MacroSplit? Split = null,
     TargetAdjustmentMode? Adjustment = null, bool HasTargetUpdate = false,
     int RecipeDrafts = 0, int RecipeMatches = 0, bool RememberMatches = false, int RecipePhotos = 0, int RecipeFavorites = 0,
-    int BiometricReadings = 0, int ScanLists = 0, int BarcodeChoices = 0)
+    int BiometricReadings = 0, int ScanLists = 0, int BarcodeChoices = 0, int ComparisonDays = 0)
 {
     internal DateOnly? LatestDiaryDay => new[] { LastDay, LastWaterDay, LastJournalDay }.Max();
 }
@@ -50,6 +50,7 @@ internal sealed partial class DiaryStore
     private static readonly (string Name, string Columns)[] BackupTables =
     [
         ("entries", DiaryTransferColumns),
+        (ReferenceTable, EntryColumns),
         ("settings", "key, value"),
         ("windows_imports", "fingerprint"),
         ("saved_meals", SavedMealSyncStorage.TransferColumns),
@@ -101,6 +102,7 @@ internal sealed partial class DiaryStore
 
     private static IEnumerable<(string Name, string Columns)> BackupSourceTables(long version) =>
         BackupTables.Where(table => (table.Name != WaterTable || version >= WaterSchemaVersion)
+            && (table.Name != ReferenceTable || version >= PlanComparisonSchemaVersion)
             && (table.Name is not ("scan_pending" or "scan_defaults") || version >= ScanListsSchemaVersion)
             && (table.Name is not (BiometricsTable or BiometricPins) || version >= BiometricsSchemaVersion)
             && (table.Name != WorkoutLinks || version >= WorkoutSchemaVersion)
@@ -210,6 +212,7 @@ internal sealed partial class DiaryStore
         }
         ValidateBackupRecords(command);
         var scans = version >= ScanListsSchemaVersion ? ValidateScanBackup(command) : default;
+        int comparisonDays = version >= PlanComparisonSchemaVersion ? ValidatePlanReferences(command) : 0;
         if (version >= WorkoutSchemaVersion) ValidateWorkoutLinks(command);
         if (version >= WorkoutDetailsSchemaVersion) ValidateWorkoutDetails(command);
         if (version >= MealDraftTransferSchemaVersion)
@@ -298,7 +301,7 @@ internal sealed partial class DiaryStore
             leftovers.Sum(batch => batch.PlanCount), hasMealUndo, personalGoals != default, history, unit, currentPlan.Split,
             mode ?? (personalGoals.UseEstimates ? TargetAdjustmentMode.Ask : null), notice is not null,
             recipeDrafts, matches.Foods.Count, matches.Remember, photos, book.Count(r => r.Info.Favorite), biometrics,
-            scans.Lists, scans.Choices));
+            scans.Lists, scans.Choices, comparisonDays));
     }
 
     private static (long Notes, long Saved, long Logs, DateOnly? LastDay) ReadBackupJournal(SqliteCommand command, bool hasNoteClears)

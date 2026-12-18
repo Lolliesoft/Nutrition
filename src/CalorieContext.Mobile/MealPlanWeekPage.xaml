@@ -68,6 +68,14 @@
                             <Button Grid.Column="1" Text="Reuse plan" AutomationId="ReuseWeek" Clicked="ReuseClicked"
                                     FontSize="14" Padding="4,0" />
                         </Grid>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                            <Button x:Name="BalanceDay" Text="Balance my day" AutomationId="BalanceWeekDay" Clicked="BalanceClicked"
+                                    FontSize="14" Padding="3,0" LineBreakMode="WordWrap"
+                                    Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource CardSurface}" />
+                            <Button x:Name="ComparePlans" Grid.Column="1" Text="Planned vs. actual" Clicked="CompareClicked"
+                                    AutomationId="ComparePlanWeek" FontSize="14" Padding="3,0" LineBreakMode="WordWrap"
+                                    Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource CardSurface}" />
+                        </Grid>
                     </VerticalStackLayout>
                 </Border>
             </CollectionView.Header>

@@ -40,7 +40,7 @@ internal static class MobileWeekReviewChecks
             DiaryStore Store(string name) => new(Path.Combine(directory.FullName, name + ".db"));
             var diary = Store("personal");
             WeeklyImprovements Review(WeekFocus focus = WeekFocus.Balanced) =>
-                diary.ReadWeeklyImprovements(week, today, focus)!;
+                diary.ReadWeeklyImprovements(week, today, focus, WeekMethod.SwapMeals)!;
             Check(Review() == null, "Empty weeks have no changes");
             Seed(diary, today);
             var source = Review();
@@ -61,8 +61,8 @@ internal static class MobileWeekReviewChecks
             Check(source.Describe(picks[0]).Contains("Daily targets") && source.Describe(picks[0]).Contains("Health Advisor") &&
                 source.Describe(picks[0]).Contains("Projected day") && source.Describe(picks[0]).Contains("Partial"),
                 "Explain the original portions, projected day, targets and checks");
-            Check(diary.ReadWeeklyImprovements(week, next, WeekFocus.Balanced)!.Suggest().All(s => s.Meal.Day >= next) &&
-                diary.ReadWeeklyImprovements(week, last.AddDays(1), WeekFocus.Balanced) == null,
+            Check(diary.ReadWeeklyImprovements(week, next, WeekFocus.Balanced, WeekMethod.SwapMeals)!.Suggest().All(s => s.Meal.Day >= next) &&
+                diary.ReadWeeklyImprovements(week, last.AddDays(1), WeekFocus.Balanced, WeekMethod.SwapMeals) == null,
                 "Skip past planned meals and other weeks");
             var projected = source.Preview(picks);
             var averages = projected.Averages();

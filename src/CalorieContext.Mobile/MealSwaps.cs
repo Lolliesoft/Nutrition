@@ -83,37 +83,44 @@ internal sealed record MealSwapMenu(PlannedMeal Original, DateOnly Today, MealPl
 
         void Add(string key, string name, string basis, DiaryEntry[] foods)
         {
-            if (foods.Length == 0 || Original.SamePortions(foods) || foods.Any(Blocked)) return;
+            if (foods.Length == 0 || Original.SamePortions(foods)) return;
             var total = Recipe.TotalOf(foods, f => f.Nutrition);
             if (goal.Improvement(current, total) is not double gain || goal.Field != null && gain < 0.005) return;
-            var parts = new List<DiaryEntry>();
-            foreach (var entry in foods)
-            {
-                if (entry.Nutrition.Details.RecipeId is not string id)
-                {
-                    parts.Add(entry);
-                    continue;
-                }
-                // A saved meal can reference an older recipe snapshot. Never show current
-                // ingredients as the basis of an unrelated historical serving.
-                if (!Recipes.TryGetValue(id, out var recipe)) return;
-                double? count = entry.Grams is double grams ? grams / recipe.GramsPerServing : entry.Quantity;
-                if (count is not > 0 || !double.IsFinite(count.Value)) return;
-                if (key.StartsWith("m:", StringComparison.Ordinal) &&
-                    recipe.ForDiary(day, meal, recipe.BatchNutrition, entry.Grams ?? count.Value,
-                        entry.Grams != null ? PortionUnit.Grams : PortionUnit.Servings).Nutrition != entry.Nutrition) return;
-                parts.AddRange(recipe.IngredientEntries(day, meal, count.Value));
-            }
-            if (parts.Any(Blocked) || Advisor.Labels.Enabled && parts.Any(f =>
-                PackageLabelReview.Create(Advisor.Labels, f.Nutrition.Details).Checks.Any(c => c.IsAlert))) return;
+            var parts = IngredientsFor(foods, key.StartsWith("m:", StringComparison.Ordinal));
+            if (parts == null) return;
             var supplies = stock.CheckItems(ShoppingList.BuildIndexed(foods, Recipes));
             var review = Check(Plan, parts, day);
             if (excludeAlerts && review.Alerts.Count != 0) return;
             string? note = review.Alerts.Count > 0 ? $"Health Advisor · {review.Alerts.Count} to review"
                 : MissingLabels(parts) ? "Incomplete ingredients · check labels" : null;
-            options.Add(new(key, name, basis, foods, parts.ToArray(), gain, goal.Difference(current, total),
+            options.Add(new(key, name, basis, foods, parts, gain, goal.Difference(current, total),
                 supplies.Count(s => s.Ready), supplies.Length, note));
         }
+    }
+
+    internal DiaryEntry[]? IngredientsFor(DiaryEntry[] foods, bool verifySnapshot)
+    {
+        var parts = new List<DiaryEntry>();
+        foreach (var entry in foods)
+        {
+            if (Blocked(entry)) return null;
+            if (entry.Nutrition.Details.RecipeId is not string id)
+            {
+                parts.Add(entry);
+                continue;
+            }
+            // Saved portions can reference an older recipe. Never use today's ingredients
+            // as the basis of a different historical nutrition snapshot.
+            if (!Recipes.TryGetValue(id, out var recipe)) return null;
+            double? count = entry.Grams is double grams ? grams / recipe.GramsPerServing : entry.Quantity;
+            if (count is not > 0 || !double.IsFinite(count.Value)) return null;
+            if (verifySnapshot && recipe.ForDiary(entry.Day, entry.Meal, recipe.BatchNutrition, entry.Grams ?? count.Value,
+                entry.Grams != null ? PortionUnit.Grams : PortionUnit.Servings).Nutrition != entry.Nutrition) return null;
+            parts.AddRange(recipe.IngredientEntries(entry.Day, entry.Meal, count.Value));
+        }
+        if (parts.Any(Blocked) || Advisor.Labels.Enabled && parts.Any(f =>
+            PackageLabelReview.Create(Advisor.Labels, f.Nutrition.Details).Checks.Any(c => c.IsAlert))) return null;
+        return parts.ToArray();
     }
 
     private bool Blocked(DiaryEntry entry) => entry.HasLeftover || string.IsNullOrWhiteSpace(entry.Name)
@@ -137,6 +144,13 @@ internal sealed record MealSwapChange(PlannedMeal Before, DiaryEntry[] After, Pl
 {
     internal DiaryEntry[] ReplaceIn(MealPlan day) =>
         day.Draft.Where(f => f.Meal != Before.Meal).Concat(After).ToArray();
+
+    internal static IReadOnlyList<DiaryEntry> ApplyTo(MealPlanWeekDay day, IEnumerable<MealSwapChange> changes)
+    {
+        var replacements = changes.Where(c => c.Before.Day == day.Day).ToDictionary(c => c.Before.Meal);
+        return replacements.Count == 0 ? day.Draft :
+            day.Draft.Where(f => !replacements.ContainsKey(f.Meal)).Concat(replacements.Values.SelectMany(c => c.After)).ToArray();
+    }
 }
 
 internal sealed record MealSwapWeek(MealPlanWeek Week, MealPlanWeekDay[] Days, MealSwapChange[] Changes,
@@ -174,8 +188,7 @@ internal sealed record MealSwapWeek(MealPlanWeek Week, MealPlanWeekDay[] Days, M
         var checks = new List<IngredientCheck>();
         foreach (var day in days)
         {
-            var change = changes.SingleOrDefault(item => item.Before.Day == day.Day);
-            var next = change?.ReplaceIn(day.Plan) ?? day.Draft;
+            var next = MealSwapChange.ApplyTo(day, changes);
             drafts.AddRange(next);
             // Share one private stock balance between all the days under review.
             var index = new PantryRecipeIndex(stock.Values, PantryRecipeIndex.StockDate(menu.Today, day.Day));

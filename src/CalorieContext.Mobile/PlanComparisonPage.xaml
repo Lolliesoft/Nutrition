@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.PlanComparisonPage" Title="Planned vs. actual">
+    <ContentPage.Resources>
+        <Style x:Key="Panel" TargetType="Border">
+            <Setter Property="StrokeShape" Value="RoundRectangle 16" />
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource CardSurface}" />
+            <Setter Property="Stroke" Value="{DynamicResource CardStroke}" />
+        </Style>
+        <Style x:Key="Heading" TargetType="Label">
+            <Setter Property="FontSize" Value="19" />
+            <Setter Property="FontAttributes" Value="Bold" />
+        </Style>
+    </ContentPage.Resources>
+    <Grid RowDefinitions="Auto,Auto,*" Padding="16,10,16,10" RowSpacing="8">
+        <Grid ColumnDefinitions="48,*,48" ColumnSpacing="6" x:Name="Period">
+            <Button x:Name="Earlier" Text="‹" Style="{StaticResource DateStep}" Clicked="ChangeWeek" SemanticProperties.Description="Previous week" />
+            <Label Grid.Column="1" x:Name="Range" HorizontalTextAlignment="Center" VerticalOptions="Center" FontAttributes="Bold" />
+            <Button x:Name="Later" Grid.Column="2" Text="›" Style="{StaticResource DateStep}" Clicked="ChangeWeek" SemanticProperties.Description="Next week" />
+        </Grid>
+        <Button Text="‹  Back to week" Style="{StaticResource SecondaryButton}" x:Name="ToWeek" Clicked="BackToWeek"
+                IsVisible="False" HorizontalOptions="Start" AutomationId="CompareReturn" />
+        <Label Grid.Row="1" Text="Loading comparison…" Style="{StaticResource Caption}" x:Name="Status" />
+        <ScrollView Grid.Row="2" x:Name="Scroll">
+            <VerticalStackLayout Spacing="12" x:Name="Body" IsVisible="False">
+                <Border StrokeThickness="0" StrokeShape="RoundRectangle 18" Padding="16,14" BackgroundColor="{DynamicResource AccentSurface}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label x:Name="Summary" FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="Planned" Style="{StaticResource Caption}" />
+                                <Label x:Name="Expected" Style="{StaticResource Heading}" AutomationId="ComparePlanned" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="Actual" Style="{StaticResource Caption}" />
+                                <Label x:Name="Logged" Style="{StaticResource Heading}" AutomationId="CompareLogged" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="2" Spacing="4">
+                                <Label Text="Change" Style="{StaticResource Caption}" />
+                                <Label x:Name="Difference" Style="{StaticResource Heading}" TextColor="{DynamicResource Accent}" AutomationId="CompareDelta" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Label x:Name="Coverage" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </Border>
+                <VerticalStackLayout x:Name="Week" Spacing="8">
+                    <Label Text="Daily breakdown" Style="{StaticResource Heading}" />
+                    <Label Text="Open a day to compare meals and portions." Style="{StaticResource Caption}" />
+                    <VerticalStackLayout x:Name="Days" Spacing="7">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="local:ComparisonDayRow">
+                                <Border Style="{StaticResource Panel}" Padding="12,8,4,8">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="DayClicked" CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="*,Auto,42" RowDefinitions="Auto,Auto" RowSpacing="4" ColumnSpacing="4">
+                                        <Label Text="{Binding Date}" FontAttributes="Bold" />
+                                        <Label Grid.Column="1" Text="{Binding Change}" FontAttributes="Bold"
+                                               FontSize="14" TextColor="{DynamicResource Accent}" HorizontalTextAlignment="End" />
+                                        <Label Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                                        <Button Grid.Column="2" Grid.RowSpan="2" Text="›" Style="{StaticResource SecondaryButton}" Padding="0" FontSize="24"
+                                                CommandParameter="{Binding .}" Clicked="DayClicked" AutomationId="CompareDay"
+                                                SemanticProperties.Description="{Binding Date, StringFormat='Compare meals on {0}'}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+                <VerticalStackLayout x:Name="Detail" IsVisible="False" Spacing="8">
+                    <Label Text="Meal breakdown" Style="{StaticResource Heading}" />
+                    <VerticalStackLayout x:Name="Meals" Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="local:ComparisonMealRow">
+                                <Border Style="{StaticResource Panel}">
+                                    <VerticalStackLayout Spacing="6">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
+                                            <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="17" />
+                                            <Label Grid.Column="1" Text="{Binding Status}" FontSize="14" TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
+                                        </Grid>
+                                        <Label Text="{Binding Planned}" TextColor="{DynamicResource WaterAccent}" FontAttributes="Bold" FontSize="14" />
+                                        <Label Text="{Binding DraftFoods}" FontSize="15" />
+                                        <BoxView HeightRequest="1" Color="{DynamicResource CardStroke}" />
+                                        <Label Text="{Binding Actual}" FontAttributes="Bold" TextColor="{DynamicResource Accent}" FontSize="14" />
+                                        <Label Text="{Binding LoggedFoods}" FontSize="15" />
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+                <Border x:Name="NutritionPanel" Style="{StaticResource Panel}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label x:Name="NutritionHeading" Style="{StaticResource Heading}" />
+                        <local:WeeklyComparison x:Name="NutritionTable" />
+                        <Label x:Name="Basis" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource Panel}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Comparison plans" FontAttributes="Bold" />
+                        <Label x:Name="Explanation" Style="{StaticResource Caption}" />
+                        <Button x:Name="Save" Clicked="SaveClicked" AutomationId="SaveComparison" LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

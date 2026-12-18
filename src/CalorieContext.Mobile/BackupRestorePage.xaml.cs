@@ -117,6 +117,7 @@ public partial class BackupRestorePage : ContentPage
             ("Recipe drafts", summary.RecipeDrafts.ToString("N0")),
             ("Remembered food matches", summary.RememberMatches ? summary.RecipeMatches.ToString("N0") : "Off"),
             ("Meal draft days", summary.DraftDays.ToString("N0")),
+            ("Saved comparison days", summary.ComparisonDays.ToString("N0")),
             ("Shopping lists", summary.ShoppingLists.ToString("N0")),
             ("Pantry items", summary.PantryItems.ToString("N0")),
             ("Leftover batches", summary.Leftovers.ToString("N0")),

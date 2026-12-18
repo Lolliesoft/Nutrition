@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.PortionAdjustmentPage" Title="Adjust portions"
+             SafeAreaEdges="Container" HideSoftInputOnTapped="True">
+    <Grid x:Name="EditorLayout" SafeAreaEdges="None" Padding="16,9,16,12" RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition x:Name="SystemBarGap" Height="0" />
+        </Grid.RowDefinitions>
+        <Border Padding="12,8" StrokeThickness="0" StrokeShape="RoundRectangle 16" BackgroundColor="{DynamicResource AccentSurface}">
+            <VerticalStackLayout Spacing="3">
+                <Label x:Name="Meal" Style="{StaticResource Caption}" />
+                <Label x:Name="Energy" FontSize="21" FontAttributes="Bold" AutomationId="PortionMealCalories" />
+                <Label x:Name="Macros" FontSize="13" TextColor="{DynamicResource Accent}" />
+            </VerticalStackLayout>
+        </Border>
+        <ScrollView x:Name="EditorScroll" Grid.Row="1">
+            <VerticalStackLayout Spacing="9">
+                <VerticalStackLayout x:Name="Foods" Spacing="8" />
+                <Label Text="Projected day" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                <Label Text="Includes logged and planned foods. A dash means an amount is missing." Style="{StaticResource Caption}" FontSize="13" />
+                <Border Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16" BackgroundColor="{DynamicResource CardSurface}" Padding="11,10">
+                    <local:WeeklyComparison x:Name="Comparison" AutomationId="PortionDayComparison" />
+                </Border>
+                <Label Text="Health Advisor" FontSize="18" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                <Label x:Name="Advisor" FontSize="14" />
+                <Label Text="Review the full week and shopping list before applying your changes." Style="{StaticResource Caption}" Margin="0,0,0,8" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <Label x:Name="Status" Grid.Row="2" FontSize="13" IsVisible="False" />
+        <Grid Grid.Row="3" ColumnDefinitions="1*,1.4*" ColumnSpacing="6">
+            <Button x:Name="Reset" Text="Reset" AutomationId="ResetPortions" Clicked="ResetClicked" Style="{StaticResource SecondaryButton}" />
+            <Button x:Name="Use" Grid.Column="1" Text="Use portions" AutomationId="UsePortions" Clicked="UseClicked" />
+        </Grid>
+    </Grid>
+</ContentPage>

@@ -79,6 +79,9 @@ public partial class MealPlanWeekPage : ContentPage
             var meals = PlannedMeal.Groups(drafts);
             SwapMeal.IsVisible = meals.Length > 0;
             ImproveWeek.IsVisible = meals.Any(m => m.Day >= DailyNavigation.Today);
+            BalanceDay.IsVisible = ImproveWeek.IsVisible;
+            Grid.SetColumn(ComparePlans, BalanceDay.IsVisible ? 1 : 0);
+            Grid.SetColumnSpan(ComparePlans, BalanceDay.IsVisible ? 1 : 2);
             Grid.SetColumnSpan(PlanWeek, ImproveWeek.IsVisible ? 1 : 2);
             ShowMetric();
             ShowStatus(null);
@@ -181,6 +184,20 @@ public partial class MealPlanWeekPage : ContentPage
 
     private async void ImproveWeekClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new WeeklyReviewPage(diary, week));
+
+    private async void CompareClicked(object? sender, EventArgs e) =>
+        await OpenPageAsync(() => new PlanComparisonPage(diary, week));
+
+    private async void BalanceClicked(object? sender, EventArgs e)
+    {
+        var dates = days.Where(d => d.Day >= DailyNavigation.Today && PlannedMeal.Groups(d.Draft).Length > 0)
+            .ToDictionary(d => d.Day.ToString("ddd, MMM d"), d => d.Day);
+        if (dates.Count == 0) return;
+        var chosen = dates.Count == 1 ? dates.Keys.First() :
+            await DisplayActionSheetAsync("Balance which day?", "Cancel", null, dates.Keys.ToArray());
+        if (chosen != null && dates.TryGetValue(chosen, out var day))
+            await OpenPageAsync(() => new DailyBalancePage(diary, day));
+    }
 
     private async void SmartDayClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new SmartPlanPage(diary, catalog, focusedDate));

@@ -73,6 +73,8 @@ public partial class MealPlanPage : ContentPage
             plan = snapshot.Plan;
             SwapMessage.ShowPlan(diary, plan.Draft, LoadPlanAsync);
             SwapMeal.IsVisible = PlannedMeal.Groups(plan.Draft).Length > 0;
+            BalanceDay.IsVisible = SwapMeal.IsVisible && selected >= DailyNavigation.Today;
+            Grid.SetColumnSpan(PlanDay, BalanceDay.IsVisible ? 1 : 2);
             review = snapshot.Review;
             advisor = snapshot.Settings;
             AdvisorButton.IsVisible = plan.Draft.Count > 0;
@@ -133,6 +135,9 @@ public partial class MealPlanPage : ContentPage
 
     private async void SmartDayClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new SmartPlanPage(diary, catalog, day));
+
+    private async void BalanceClicked(object? sender, EventArgs e) =>
+        await OpenPageAsync(() => new DailyBalancePage(diary, day));
 
     private async void IdeasClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new KitchenPage(diary, catalog, day, dates: false));

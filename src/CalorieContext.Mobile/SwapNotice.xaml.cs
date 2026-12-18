@@ -28,7 +28,9 @@ public partial class SwapNotice : ContentView
         Show(store, current => current.Matches(EntryDestination.Draft, drafts), reload);
         if (store.LastMealSwap is not { } action || !action.Matches(drafts)) return;
         mealUndo = action;
-        Message.Text = action.Meals.Length == 1 ? $"Swapped in {action.Name}" : $"Swapped {action.Meals.Length} meals · {action.Name}";
+        Message.Text = action.IncludesPortions
+            ? action.Meals.Length == 1 ? $"Updated {action.Name}" : $"Updated {action.Meals.Length} meals · {action.Name}"
+            : action.Meals.Length == 1 ? $"Swapped in {action.Name}" : $"Swapped {action.Meals.Length} meals · {action.Name}";
         IsVisible = true;
     }
 

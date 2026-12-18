@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 namespace CalorieContext.Mobile;
 
 internal sealed record MealSwapUndo(string Name, MealSwapChange[] Meals,
-    (MealPlanWeek Week, ShoppingItem[] Before, ShoppingItem[] After)[] Lists)
+    (MealPlanWeek Week, ShoppingItem[] Before, ShoppingItem[] After)[] Lists, bool IncludesPortions = false)
 {
     internal bool Matches(IEnumerable<DiaryEntry> drafts)
     {
@@ -121,7 +121,7 @@ internal sealed partial class DiaryStore
     }
 
     private bool CommitMealSwaps(SqliteConnection db, SqliteTransaction tx, IEnumerable<MealSwapWeek> weeks,
-        bool refreshLists, string name)
+        bool refreshLists, string name, bool includesPortions = false)
     {
         using var command = db.CreateCommand();
         command.Transaction = tx;
@@ -145,7 +145,7 @@ internal sealed partial class DiaryStore
         }
         tx.Commit();
         Volatile.Write(ref lastSwap, null);
-        Volatile.Write(ref lastMealSwap, new(name, undo.ToArray(), lists.ToArray()));
+        Volatile.Write(ref lastMealSwap, new(name, undo.ToArray(), lists.ToArray(), includesPortions));
         return true;
     }
 

@@ -148,6 +148,14 @@ public partial class TrendsPage : ContentPage
         finally { button.IsEnabled = true; }
     }
 
+    private async void CompareClicked(object? sender, EventArgs e)
+    {
+        if (closing || showingNutrients) return;
+        closing = true;
+        try { await Navigation.PushAsync(new PlanComparisonPage(diary, new(DiaryWeek.FirstDay(end), end))); }
+        finally { closing = false; }
+    }
+
     private async void WeeklyReportClicked(object? sender, EventArgs e)
     {
         if (closing || showingNutrients)

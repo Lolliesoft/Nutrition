@@ -207,6 +207,9 @@ internal sealed partial class DiaryStore
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         var deductions = log ? PlanDeductions(command, draft) : [];
+        // Freeze the whole original day before the first meal leaves the draft.
+        // A user-saved comparison takes precedence, including after undo and re-log.
+        if (log) CapturePlan(command, day);
         var loggedIds = new List<long>(draft.Count);
         command.Parameters.Clear();
         string where = meal is null ? "day = $day" : "day = $day AND meal = $meal";

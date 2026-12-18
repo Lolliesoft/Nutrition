@@ -53,6 +53,10 @@
     <Compile Include="../../src/CalorieContext.Mobile/MealSwaps.cs" Link="Mobile/MealSwaps.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.MealSwaps.cs" Link="Mobile/DiaryStore.MealSwaps.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/WeeklyImprovements.cs" Link="Mobile/WeeklyImprovements.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DailyBalance.cs" Link="Mobile/DailyBalance.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.PlanComparison.cs" Link="Mobile/DiaryStore.PlanComparison.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/PlanComparison.cs" Link="Mobile/PlanComparison.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/PortionAdjustments.cs" Link="Mobile/PortionAdjustments.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.WeeklyImprovements.cs" Link="Mobile/DiaryStore.WeeklyImprovements.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.FoodSwaps.cs" Link="Mobile/DiaryStore.FoodSwaps.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.ScanSessions.cs" Link="Mobile/DiaryStore.ScanSessions.cs" />
