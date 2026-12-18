@@ -19,6 +19,21 @@ internal static class MobileLabelScanChecks
         var exact = new LabelSearch("0-27000-61232-3");
         Check(exact.IncludeInAll && exact.Matches(oil) && !exact.Matches(chips) &&
             exact.Find(catalog).Sum(g => g.Labels.Count) == versions.Length, "Canonical exact barcode search");
+        var repeated = catalog.Barcode("0-27000-61232-3");
+        Check(repeated.SequenceEqual(versions) && ReferenceEquals(repeated[0], versions[0]),
+            "Equivalent UPC formats reuse the immutable label editions.");
+        repeated[0] = repeated[^1];
+        Check(catalog.Barcode(upc).SequenceEqual(versions), "A caller cannot reorder cached labels for another lookup.");
+        var filtered = exact.Find(catalog, displayed: new HashSet<FoodFavorite> { old.Favorite });
+        Check(filtered.SelectMany(hit => catalog.Versions(hit)).OrderBy(v => v.Product.Key)
+            .SequenceEqual(versions.Where(v => v.Product.Key != old.Key).OrderBy(v => v.Product.Key)),
+            "All foods hides only the saved edition that is already displayed, leaving the other versions available.");
+        try
+        {
+            catalog.Barcode(upc, new CancellationToken(true));
+            throw new InvalidOperationException("A cancelled scan must not publish cached editions.");
+        }
+        catch (OperationCanceledException) { }
         Check(new LabelSearch("fdc 1105904").Matches(old) && !new LabelSearch("FDC 1105904").Matches(oil) &&
             new LabelSearch("2744380").Find(catalog).Single().Labels.Count == 1, "Find a particular label");
         Check(!new LabelSearch("ab").IncludeInAll && new LabelSearch("wesson oil").Matches(oil)

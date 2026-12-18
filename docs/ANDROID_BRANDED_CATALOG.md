@@ -19,6 +19,14 @@ The numeric barcode index covers GTIN-8, UPC-A, EAN-13 and GTIN-14 with leading 
 
 Reported amounts per 100 g or 100 mL are multiplied by the declared serving in that unit divided by 100. If the serving cannot be scaled, the app shows the reference amount. Blank values stay blank. No mass to volume conversion is assumed. Saved labels and food logs keep their own nutrition snapshot. Newer app catalog versions cannot silently rewrite a past log.
 
+## Finding a label in Android v0.7.139
+
+**Foods → All → All sources** routes a normalized UPC, EAN, GTIN or branded FDC ID directly to the saved and packaged labels. It skips ordinary text catalogs for these lookups. A saved USDA edition suppresses that same FDC ID in the packaged group. Other editions, including older labels, remain available. The dedicated Branded filter still searches the complete package.
+
+The scanner checks the local diary and the packaged catalog concurrently. Each open catalog can reuse the last eight successful barcode lookups with up to 32 editions each. Larger sets still return every edition and bypass this cache. The cache contains only packaged data. Saved labels and previous portions are refreshed on every lookup. The five recent name searches and last source choice use app preferences, separate from diary backups.
+
+The opt-in food benchmark reports the first barcode lookup separately from repeated lookups of that code. It measures the catalog reader on the development machine. Camera detection, saved portions and screen rendering require a device test.
+
 ## Rebuild and verify
 
 Use Python 3 and the .NET 10 SDK or newer. From the repository root, place the full USDA archive under `publish/usda-data`. Use a dedicated scratch directory with several GB of free space. The staging script recreates the scratch product table.

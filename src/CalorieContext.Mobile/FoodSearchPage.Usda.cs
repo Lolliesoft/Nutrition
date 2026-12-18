@@ -32,6 +32,7 @@ public partial class FoodSearchPage
     {
         if (!UsesUsdaOnline)
         {
+            RememberSearch();
             SearchBox.Unfocus();
             return;
         }
@@ -46,6 +47,7 @@ public partial class FoodSearchPage
             if (search.Value is { } matches)
             {
                 usdaQuery = query;
+                RememberSearch();
                 usdaResults = matches.Select(food => new FoodSearchResult(food)).ToArray();
                 ShowUsdaSearch(query);
             }

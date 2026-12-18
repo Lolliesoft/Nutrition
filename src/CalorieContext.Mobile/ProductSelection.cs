@@ -33,15 +33,17 @@ internal sealed record LabelSearch
         : FdcId.HasValue ? product.Provenance.FdcId == FdcId
         : FoodCatalog.MatchesWords($"{product.Name} {product.Brand}", words));
 
-    internal BrandedHit[] Find(BrandedCatalog catalog, CancellationToken token = default)
+    internal BrandedHit[] Find(BrandedCatalog catalog, CancellationToken token = default,
+        IReadOnlySet<FoodFavorite>? displayed = null)
     {
         if (InvalidCode || text.Length < 2) return [];
         if (!IsCode) return catalog.Search(text, token);
         BrandedVersion[] labels = Barcode != null ? catalog.Barcode(Barcode, token)
             : catalog.ById(FdcId!.Value, token) is { } row ? [row] : [];
-        return labels.GroupBy(v => (v.Product.Name, v.Product.Brand)).Select(group =>
+        return labels.Where(v => displayed?.Contains(v.Product.Favorite) != true)
+            .GroupBy(v => (v.Product.Name, v.Product.Brand)).Select(group =>
         {
-            var hit = new BrandedHit(group.Key.Name, group.Key.Brand ?? "", 0);
+            var hit = new BrandedHit(group.Key.Name, group.Key.Brand ?? "", 0) { CodeMatches = group.ToArray() };
             hit.Labels.AddRange(group.Select(v => (v.Block, v.Row)));
             return hit;
         }).ToArray();

@@ -6,6 +6,14 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.139 · Faster food discovery
+
+Open **Foods → All** to search. Tap a suggested name to fill the search box. Open a result to review the serving before adding it. The source picker remembers your choice on this device. Choose **All sources** to reset it. USDA online still requires a separate search action.
+
+- Exact names lead the list. For similar matches, favorites and foods logged on more days in the last 30 days move up. Meal-specific searches consider that meal first. Marked Problem Foods receive no boost and stay available for a direct search.
+- Open a result or submit a name to keep it in the five recent searches on this device. Empty the search box and tap **Clear** to remove that history. The list excludes barcode and FDC ID searches. Recipe ingredient searches keep their own scope.
+- Paste a UPC into **All sources** or scan it. Check the edition date, FDC ID and serving before choosing a label. A saved edition appears once, and other versions remain available. Repeat scans reuse the packaged editions in memory while checking the latest saved labels.
+
 ## Android v0.7.138 · Smaller downloads and offline search
 
 Choose **one** test APK. **ARM64 Phone** is the smaller download for a 64-bit ARM phone such as a recent Samsung Galaxy. **x86_64 Emulator** is for an x86_64 Android virtual device. **Universal** includes both architectures. Each includes all 2,010,212 offline USDA Branded label records, the standard USDA and Canadian catalogs and the same app features. Visual Studio still uses the same mobile solution and Debug configuration.

@@ -30,7 +30,10 @@ internal sealed record FoodSuggestion(DiaryEntry Food, int Days, int MealDays, b
 
 internal sealed partial class DiaryStore
 {
-    internal FoodSuggestion[] ReadSuggestions(DateOnly through, string? meal, IReadOnlySet<FoodFavorite> favorites)
+    internal FoodSuggestion[] ReadSuggestions(DateOnly through, string? meal, IReadOnlySet<FoodFavorite> favorites) =>
+        ReadFoodDiscovery(through, meal, favorites).Suggestions;
+
+    internal FoodDiscovery ReadFoodDiscovery(DateOnly through, string? meal, IReadOnlySet<FoodFavorite> favorites)
     {
         using var db = Open();
         using var tx = db.BeginTransaction(deferred: true);
@@ -40,6 +43,6 @@ internal sealed partial class DiaryStore
         command.CommandText = $"SELECT {EntryColumns} FROM entries WHERE day BETWEEN $start AND $end ORDER BY day DESC, id DESC LIMIT 2000;";
         command.Parameters.AddWithValue("$start", DayKey(DateOnly.FromDayNumber(Math.Max(0, through.DayNumber - 29))));
         command.Parameters.AddWithValue("$end", DayKey(through));
-        return FoodSuggestion.Rank(ReadEntries(command), meal, favorites, marked);
+        return new(FoodSuggestion.Rank(ReadEntries(command), meal, favorites, marked), favorites, marked);
     }
 }

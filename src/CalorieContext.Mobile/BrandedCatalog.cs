@@ -10,6 +10,7 @@ namespace CalorieContext.Mobile;
 internal sealed record BrandedHit(string Name, string Brand, int Rank)
 {
     internal List<(int Block, int Row)> Labels { get; } = [];
+    internal BrandedVersion[]? CodeMatches { get; init; }
 }
 
 internal sealed record BrandedVersion(int Block, int Row, SavedProduct Product)
@@ -185,12 +186,36 @@ internal sealed class BrandedCatalog
         return results;
     }
 
-    internal BrandedVersion[] Versions(BrandedHit hit, CancellationToken token = default) =>
-        Find(hit, null, null, token);
+    internal BrandedVersion[] Versions(BrandedHit hit, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        return hit.CodeMatches?.ToArray() ?? Find(hit, null, null, token);
+    }
 
-    internal BrandedVersion[] Barcode(string input, CancellationToken token = default) =>
-        GlobalTradeItemNumber.Normalize(input) is string barcode
-            ? Find(null, long.Parse(barcode, CultureInfo.InvariantCulture), null, token) : [];
+    // Only the immutable, packaged editions are reusable. Saved labels, scan
+    // preferences and network results must be read afresh on each lookup.
+    private readonly Queue<(string Code, BrandedVersion[] Labels)> recentCodes = new();
+
+    internal BrandedVersion[] Barcode(string input, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        if (GlobalTradeItemNumber.Normalize(input) is not string code) return [];
+        lock (recentCodes)
+            foreach (var item in recentCodes)
+                if (item.Code == code) return item.Labels.ToArray();
+
+        var labels = Find(null, long.Parse(code, CultureInfo.InvariantCulture), null, token);
+        token.ThrowIfCancellationRequested();
+        if (labels.Length is > 0 and <= 32)
+        {
+            lock (recentCodes)
+            {
+                if (recentCodes.Count >= 8) recentCodes.Dequeue();
+                recentCodes.Enqueue((code, labels.ToArray()));
+            }
+        }
+        return labels;
+    }
 
     internal BrandedVersion? ById(int id, CancellationToken token = default) =>
         id <= 0 ? null : Find(null, null, id, token).SingleOrDefault();

@@ -6,7 +6,10 @@ namespace CalorieContext.Mobile;
 internal sealed record BarcodeMatch(SavedProduct? Product, UsdaBrandedResult? Usda = null, bool NeedsSave = false, BrandedVersion? Offline = null)
 {
     public string Name => Product?.Name ?? Usda!.Name;
-    public string Source => Product?.SourceName ?? ProductProvenance.Describe(ProductSource.UsdaBranded);
+    public string Source => Product is { } product
+        ? (Offline == null && !NeedsSave ? "Saved · " : "") + product.SourceName
+            + (product.Provenance.FdcId is int id ? $" · FDC {id}" : "")
+        : $"{ProductProvenance.Describe(ProductSource.UsdaBranded)} · FDC {Usda!.FdcId}";
     public string? Brand => Product?.Brand ?? Usda?.Brand;
     public bool HasBrand => Brand is not null;
     public string Serving => Product is { } product ? $"{product.Serving} · {product.Energy}"
@@ -174,9 +177,10 @@ public partial class BarcodePage : ContentPage
         using var request = new CancellationTokenSource();
         lookup = request;
         resolvedBarcode = barcode;
-        ShowStatus("Checking saved labels…");
+        ShowStatus("Checking labels…");
         try
         {
+            var local = searchOnline ? null : ReadOfflineAsync(barcode, request.Token);
             var products = await Task.Run(() => (Labels: diary.ReadBarcodeProducts(barcode),
                 Defaults: !pantry && ingredientPage == null ? diary.ReadScanDefaults(barcode) : Array.Empty<ScanDefaults>()), request.Token);
             if (!IsCurrent(barcode) || request.IsCancellationRequested)
@@ -185,33 +189,24 @@ public partial class BarcodePage : ContentPage
             saved = products.Labels;
             defaults = products.Defaults;
             offline = keepLocal;
-            ShowResults();
-
-            if (!searchOnline)
+            if (local != null)
             {
-                bool available = true;
-                ShowStatus("Checking offline USDA labels…");
-                try
-                {
-                    var local = await Task.Run(async () => (await DeviceBranded.OpenAsync(request.Token)).Barcode(barcode, request.Token),
-                        request.Token);
-                    if (!IsCurrent(barcode) || request.IsCancellationRequested) return;
-                    offline = local;
-                }
-                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
-                {
-                    if (!IsCurrent(barcode) || request.IsCancellationRequested) return;
-                    available = false;
-                }
+                if (saved.Count > 0 && !local.IsCompleted) ShowResults();
+                var found = await local;
+                if (!IsCurrent(barcode) || request.IsCancellationRequested) return;
+                offline = found ?? [];
                 if (!BarcodeLookup.UseNetwork(searchOnline, Automatic.IsToggled, HasMatches))
                 {
-                    ShowStatus(saved.Count > 0 ? "Check the serving against your package."
+                    int choices = saved.Count + BarcodeLookup.OtherLabels(offline, saved, []).Length;
+                    ShowStatus(choices > 1 ? $"{choices} matches · Check the date and serving against your package."
+                        : saved.Count > 0 ? "Check the serving against your package."
                         : offline.Length > 0 ? "Offline USDA match · Check the date and serving against your package."
-                        : available ? "No offline match. Enter the package label or search online once."
+                        : found != null ? "No offline match. Enter the package label or search online once."
                         : "Offline catalog unavailable. Try again or search online once.");
                     return;
                 }
             }
+            ShowResults();
             ShowStatus("Looking up this barcode online…");
             var offRequest = OpenFoodFacts.FindAsync(barcode, request.Token);
             var usdaRequest = SearchUsdaAsync(barcode, request.Token);
@@ -237,6 +232,18 @@ public partial class BarcodePage : ContentPage
         {
             if (FinishLookup(request) && fromScan && !request.IsCancellationRequested && IsCurrent(barcode) && HasMatches)
                 _ = Task.Run(PlayScanConfirmationAsync);
+        }
+    }
+
+    private static async Task<BrandedVersion[]?> ReadOfflineAsync(string barcode, CancellationToken token)
+    {
+        try
+        {
+            return await Task.Run(async () => (await DeviceBranded.OpenAsync(token)).Barcode(barcode, token), token);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 
@@ -613,10 +620,11 @@ public partial class BarcodePage : ContentPage
         var preferredOffline = versions.FirstOrDefault(v => preferred?.Matches(v.Product) == true);
         if (preferredOffline != null)
             versions = [preferredOffline, .. versions.Where(v => v != preferredOffline)];
-        int initial = saved.Count == 0 || preferredOffline != null ? 1 : 0;
-        VersionsButton.IsVisible = versions.Length > initial;
+        int initial = Math.Max(preferredOffline != null ? 1 : 0, 2 - saved.Count);
+        int hidden = versions.Length - initial;
+        VersionsButton.IsVisible = hidden > 0;
         VersionsButton.Text = showAllLabels ? "Hide other offline labels  ▴"
-            : saved.Count == 0 ? $"Show all {versions.Length} offline labels  ▾" : $"Other offline labels ({versions.Length})  ▾";
+            : hidden == 1 ? "Show 1 more offline label  ▾" : $"Show {hidden} more offline labels  ▾";
         var visible = showAllLabels ? versions : versions.Take(initial);
         matches.AddRange(visible.Select(v => new BarcodeMatch(v.Product, Offline: v)));
         if (openFoodFactsMatch is not null && !saved.Any(product => product.Source == ProductSource.OpenFoodFacts))

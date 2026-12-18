@@ -78,6 +78,14 @@
                 <Button x:Name="ForYou" Text="For you" AutomationId="FoodSuggestions" Grid.Column="1"
                         Style="{StaticResource FoodScope}" Clicked="RecentOrderClicked" />
             </Grid>
+            <Grid x:Name="ShortcutRow" IsVisible="False" ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                <ScrollView x:Name="ShortcutScroll" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                    <HorizontalStackLayout x:Name="SearchShortcuts" Spacing="6" />
+                </ScrollView>
+                <Button x:Name="ClearSearches" Grid.Column="1" Text="Clear" Clicked="ClearSearchesClicked"
+                        AutomationId="ClearFoodSearches" SemanticProperties.Description="Clear recent food searches"
+                        Style="{StaticResource SecondaryButton}" FontSize="14" Padding="6,0" MinimumHeightRequest="44" />
+            </Grid>
             <Label x:Name="SearchStatus" Text="Loading foods…" AutomationId="FoodSearchStatus" Style="{StaticResource Caption}" />
         </VerticalStackLayout>
         <CollectionView Grid.Row="3" x:Name="Results" SelectionMode="None" ItemsUpdatingScrollMode="KeepScrollOffset">

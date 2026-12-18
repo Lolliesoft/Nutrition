@@ -112,7 +112,7 @@ internal sealed class FoodCatalog(Func<string, Task<Stream>> openAsset)
     }
 
     internal async Task<IReadOnlyList<CatalogFood>> SearchAsync(string query, CatalogSource? source = null,
-        CancellationToken token = default)
+        CancellationToken token = default, FoodDiscovery? discovery = null)
     {
         token.ThrowIfCancellationRequested();
         var words = CatalogWords(query);
@@ -124,15 +124,18 @@ internal sealed class FoodCatalog(Func<string, Task<Stream>> openAsset)
                 : catalog.Foods.Values.OrderBy(food => food.Name, StringComparer.OrdinalIgnoreCase).Take(12).ToArray();
         }
 
-        var indexes = new List<SearchIndex>();
-        foreach (var (key, data) in sources)
+        // Each source owns a separate stream and index. Overlap their first reads
+        // for All while keeping filtered searches and suggestions lazy.
+        async Task<SearchIndex> ReadIndex(Lazy<Task<CatalogData>> data)
         {
-            if (source.HasValue && key != source) continue;
             token.ThrowIfCancellationRequested();
             var catalog = await data.Value.WaitAsync(token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
-            indexes.Add(await catalog.Index.Value.WaitAsync(token).ConfigureAwait(false));
+            return await catalog.Index.Value.WaitAsync(token).ConfigureAwait(false);
         }
+        SearchIndex[] indexes = source.HasValue
+            ? [await ReadIndex(sources[source.Value]).ConfigureAwait(false)]
+            : await Task.WhenAll(sources.Values.Select(ReadIndex)).ConfigureAwait(false);
         var alternateWords = words.Select(AlternateFoodWord).ToArray();
         return await Task.Run(() => indexes.SelectMany(index => index.Candidates(words))
             .Select(entry =>
@@ -141,7 +144,10 @@ internal sealed class FoodCatalog(Func<string, Task<Stream>> openAsset)
                 return (entry.Food, Rank: RankMatch(words, alternateWords, entry.Words));
             })
             .Where(entry => entry.Rank.HasValue)
-            .OrderByDescending(entry => entry.Rank)
+            // Rank before the cutoff, so a favorite outside the ordinary top 60
+            // can surface without displacing an exact food with a partial match.
+            .OrderByDescending(entry => (entry.Rank!.Value.Strength,
+                discovery?.Interest(FoodFavorite.ForCatalog(entry.Food.Id)), entry.Rank))
             .ThenBy(entry => entry.Food.Name.Length)
             .ThenBy(entry => entry.Food.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(entry => entry.Food.Id)
@@ -150,7 +156,7 @@ internal sealed class FoodCatalog(Func<string, Task<Stream>> openAsset)
             .ToArray(), token).ConfigureAwait(false);
     }
 
-    private static (bool WholeWords, bool WholeName, bool LeadingPhrase, int FirstPosition, int Span, int Brevity)?
+    private static (int Strength, bool LeadingPhrase, int FirstPosition, int Span, int Brevity)?
         RankMatch(string[] query, string?[] alternatives, string[] name)
     {
         int first = name.Length;
@@ -176,11 +182,25 @@ internal sealed class FoodCatalog(Func<string, Task<Stream>> openAsset)
         }
 
         bool wholeName = wholeWords && name.Length == query.Length && name.All(word => query.Contains(word) || alternatives.Contains(word));
-        return (wholeWords, wholeName, name.AsSpan().StartsWith(query), -first, first - last, -name.Length);
+        bool leading = name.AsSpan().StartsWith(query);
+        int strength = wholeName ? (leading ? 3 : 2) : wholeWords ? 1 : 0;
+        return (strength, leading, -first, first - last, -name.Length);
     }
 
     internal static string[] CatalogWords(string text)
     {
+        if (Ascii.IsValid(text))
+        {
+            string ascii = string.Create(text.Length, text, static (span, input) =>
+            {
+                for (int i = 0; i < input.Length; i++)
+                {
+                    char c = input[i];
+                    span[i] = char.IsAsciiLetterOrDigit(c) ? char.ToLowerInvariant(c) : ' ';
+                }
+            });
+            return SplitWords(ascii);
+        }
         var normalized = new StringBuilder(text.Length);
         Span<char> buffer = stackalloc char[2];
         foreach (var rune in text.Normalize(NormalizationForm.FormD).EnumerateRunes())
@@ -196,7 +216,21 @@ internal sealed class FoodCatalog(Func<string, Task<Stream>> openAsset)
                 normalized.Append(' ');
         }
 
-        return normalized.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(FoodWord).ToArray();
+        return SplitWords(normalized.ToString());
+    }
+
+    private static string[] SplitWords(string normalized)
+    {
+        var words = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        for (int i = 0; i < words.Length; i++) words[i] = FoodWord(words[i]);
+        return words;
+    }
+
+    internal static Func<string, int> MatchStrength(string query)
+    {
+        var terms = CatalogWords(query);
+        var alternatives = terms.Select(AlternateFoodWord).ToArray();
+        return name => terms.Length == 0 ? 0 : RankMatch(terms, alternatives, CatalogWords(name))?.Strength ?? 0;
     }
 
     private static string FoodWord(string word)

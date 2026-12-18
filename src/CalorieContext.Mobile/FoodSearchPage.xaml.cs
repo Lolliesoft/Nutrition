@@ -33,6 +33,7 @@ public partial class FoodSearchPage : ContentPage
     private bool opening;
     private enum FoodScope { Recent, All, Favorites, Custom }
     private static readonly CatalogSource[] Sources = Enum.GetValues<CatalogSource>();
+    private static readonly string[] SourceIds = ["all", .. Sources.Select(s => s.ToString()), "usda-online", "branded", "saved"];
 
     internal FoodSearchPage(DiaryStore diary, FoodCatalog catalog, DateOnly day, string? meal = null,
         EntryDestination destination = EntryDestination.Diary, DailyNavigation? mainNavigation = null,
@@ -51,7 +52,7 @@ public partial class FoodSearchPage : ContentPage
         InitializeComponent();
         FoodSourcePicker.ItemsSource = new[] { "All sources" }.Concat(Sources.Select(source => source.Label()))
             .Append(UsdaBrandedClient.SourceOption).Append(BrandedCatalog.SourceOption).Append("Saved labels").ToArray();
-        FoodSourcePicker.SelectedIndex = 0;
+        FoodSourcePicker.SelectedIndex = PreferredSource();
         if (builder != null)
         {
             Title = "Choose foods";
@@ -108,6 +109,8 @@ public partial class FoodSearchPage : ContentPage
         base.OnAppearing();
         ShowLoggingContext();
         int request = ++appearanceVersion;
+        discoveryTask = null;
+        recentSearches = FoodSearchHistory.Read(Preferences.Default.Get(HistoryPreference, ""));
         RefreshBuilder();
         int favoriteRequest = favoriteVersion;
         var through = Day < DailyNavigation.Today ? Day : DailyNavigation.Today;
@@ -206,6 +209,9 @@ public partial class FoodSearchPage : ContentPage
     {
         if (initialized && scope == FoodScope.All)
         {
+            int index = FoodSourcePicker.SelectedIndex;
+            if (ingredientSelected == null && index >= 0 && index < SourceIds.Length)
+                Preferences.Default.Set(SourcePreference, SourceIds[index]);
             Results.ItemsSource = null;
             await RefreshResultsAsync();
         }
@@ -253,6 +259,7 @@ public partial class FoodSearchPage : ContentPage
         var query = Query;
         RefreshUsdaControls();
         RefreshComparisonControls();
+        if (scope != FoodScope.All || string.IsNullOrEmpty(query) || comparing) UpdateShortcuts([]);
         RecentOrder.IsVisible = scope == FoodScope.Recent;
         if (UsesOffline)
         {
@@ -305,28 +312,49 @@ public partial class FoodSearchPage : ContentPage
         var search = new LabelSearch(query);
         var packages = savedProducts.Where(product => search.Matches(product) && (!starred || favorites.Contains(product.Favorite)))
             .Select(product => new FoodSearchResult(product));
+        // Codes have a direct index. Avoid opening four unrelated name catalogs.
+        if (!starred && sourceIndex == 0 && search.IsCode)
+        {
+            await SearchPackAsync(query, request, packages.ToArray());
+            return;
+        }
+        FoodDiscovery? discovery = null;
+        if (!starred && !search.IsCode && query.Length != 0 && ingredientSelected == null)
+        {
+            Results.ItemsSource = null;
+            SearchStatus.Text = "Searching foods…";
+            SearchStatus.IsVisible = true;
+            var pending = discoveryTask ??= LoadDiscoveryAsync();
+            if (!pending.IsCompleted) UpdateShortcuts([]);
+            discovery = await pending;
+            if (request != searchVersion) return;
+        }
+        var strength = FoodCatalog.MatchStrength(query);
+        IEnumerable<FoodSearchResult> Ranked(IEnumerable<FoodSearchResult> rows) =>
+            starred || query.Length == 0 || search.IsCode || ingredientSelected != null ? rows
+                : rows.OrderByDescending(r => strength(r.Name)).ThenByDescending(r => discovery?.Interest(r.LibraryKey));
         if (scope == FoodScope.All && sourceIndex == Sources.Length + 3)
         {
-            var labels = packages.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+            var labels = Ranked(packages.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)).ToArray();
             ShowResults(labels, labels.Length > 0 ? "Open a label to review other editions for its barcode."
                 : recentUnavailable ? "Saved labels could not load." : savedProducts.Count == 0
                 ? "Choose Save to Foods on a package label to keep a copy here." : "No saved labels match.");
             return;
         }
         int limit = starred ? int.MaxValue : searchWords.Length == 0 ? 4 : 30;
-        var local = selectedSource.HasValue ? [] : custom.Take(limit).Concat(packages.Take(limit)).ToArray();
+        var local = selectedSource.HasValue ? [] : Ranked(custom).Take(limit).Concat(Ranked(packages).Take(limit)).ToArray();
         bool includeBranded = !starred && sourceIndex == 0 && search.IncludeInAll;
         FoodSearchResult[] ordered;
         using var lookup = catalogRequest = new CancellationTokenSource();
         try
         {
             var matches = starred ? await catalog.GetByIdsAsync(FavoriteCatalogIds(), lookup.Token)
-                : await catalog.SearchAsync(query, selectedSource, lookup.Token);
+                : await catalog.SearchAsync(query, selectedSource, lookup.Token, discovery);
             if (request != searchVersion) return;
             var catalogMatches = starred ? matches.Where(food => FoodCatalog.MatchesWords(food.Name, searchWords)) : matches;
             var results = local.Concat(catalogMatches.Select(food => new FoodSearchResult(food)));
             ordered = starred ? results.OrderBy(result => result.Name, StringComparer.CurrentCultureIgnoreCase).ToArray()
-                : results.ToArray();
+                : Ranked(results).ToArray();
         }
         catch (OperationCanceledException) when (lookup.IsCancellationRequested) { return; }
         catch (IOException)
@@ -361,12 +389,10 @@ public partial class FoodSearchPage : ContentPage
 
     private void ShowResults(FoodSearchResult[] results, string? status)
     {
+        UpdateShortcuts(results);
         foreach (var result in results)
         {
-            var key = result.Catalog is { } food ? FoodFavorite.ForCatalog(food.Id)
-                : result.Custom is { } custom ? FoodFavorite.ForCustom(custom.Id)
-                : result.Product is { } product ? product.Favorite
-                : FoodFavorite.ForEntry(result.Recent);
+            var key = result.LibraryKey;
             if (result.Recent is not null)
             {
                 key = key?.Source switch
@@ -412,6 +438,7 @@ public partial class FoodSearchPage : ContentPage
             else
                 updated.Remove(key);
             favorites = updated;
+            discoveryTask = null;
             if (Results.ItemsSource is not ObservableCollection<FoodSearchResult> items)
                 return;
             foreach (var item in items.Where(item => item.FavoriteKey == key).ToArray())
@@ -441,6 +468,7 @@ public partial class FoodSearchPage : ContentPage
     {
         if (e.Parameter is not FoodSearchResult result)
             return;
+        RememberSearch();
         if (result.Offline is { } group)
             await OpenPackedProductAsync(group);
         else if (comparing)
@@ -509,6 +537,9 @@ internal sealed record FoodSearchResult(string Name, string Portion, string Ener
     public event PropertyChangedEventHandler? PropertyChanged;
     internal UsdaBrandedResult? Usda { get; init; }
     internal BrandedHit? Offline { get; init; }
+    internal FoodFavorite? LibraryKey => Catalog is { } food ? FoodFavorite.ForCatalog(food.Id)
+        : Custom is { } custom ? FoodFavorite.ForCustom(custom.Id)
+        : Product is { } product ? product.Favorite : FoodFavorite.ForEntry(Recent);
 
     internal FoodSearchResult(BrandedHit hit) : this(hit.Name,
         hit.Labels.Count > 1 ? $"{hit.Labels.Count} labels · choose version" : "Review label", "",

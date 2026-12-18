@@ -45,13 +45,17 @@ internal static class MobileFoodCatalogChecks
         clock.Stop();
         allocated = GC.GetTotalAllocatedBytes(true) - allocated;
         Console.WriteLine($"Branded search {hits.Length} groups, {clock.Elapsed.TotalMilliseconds:F1} ms, {allocated:N0} bytes allocated");
+        clock.Restart();
+        Require(branded.Barcode("027000612323").Length >= 2, "Expected label versions.");
+        clock.Stop();
+        Console.WriteLine($"First barcode lookup {clock.Elapsed.TotalMilliseconds:F2} ms");
         allocated = GC.GetTotalAllocatedBytes(true);
         clock.Restart();
         for (int i = 0; i < repeats; i++)
             Require(branded.Barcode("027000612323").Length >= 2, "Expected label versions.");
         clock.Stop();
         allocated = GC.GetTotalAllocatedBytes(true) - allocated;
-        Console.WriteLine($"Barcode lookup mean {clock.Elapsed.TotalMilliseconds / repeats:F2} ms, {allocated / repeats:N0} bytes allocated");
+        Console.WriteLine($"Repeat barcode lookup mean {clock.Elapsed.TotalMilliseconds / repeats:F4} ms, {allocated / repeats:N0} bytes allocated");
     }
 
     internal static void Run()
@@ -60,6 +64,8 @@ internal static class MobileFoodCatalogChecks
         try
         {
             CheckLazySearchAsync().GetAwaiter().GetResult();
+            CheckFoodDiscoveryAsync().GetAwaiter().GetResult();
+            Console.WriteLine("Android food discovery passed for search history, completions, exact names, favorites, frequency and marked foods.");
             CheckCatalogAsync(workspace.FullName).GetAwaiter().GetResult();
             Console.WriteLine("Android offline catalogs passed for ranked search, published servings, nutrient coverage, favorites, and backup restore.");
         }
@@ -103,6 +109,49 @@ internal static class MobileFoodCatalogChecks
         var broccoli = await catalog.SearchAsync("raw brocc", CatalogSource.UsdaFoundation);
         Require(broccoli is [{ Id: 747447 }] && opened.Count == 5 && opened.Distinct().Count() == 5,
             "A filtered search opens just its own food and portions files once.");
+    }
+
+    private static async Task CheckFoodDiscoveryAsync()
+    {
+        string recent = "";
+        foreach (string query in new[] { "peas", "brown  rice", "pear", "milk", "berries", "bread", "  Brown\tRice " })
+            recent = FoodSearchHistory.Remember(recent, query);
+        string[] history = FoodSearchHistory.Read(recent);
+        Require(history.SequenceEqual(["Brown Rice", "bread", "berries", "milk", "pear"]),
+            "Remember five normalized names, newest first, merging duplicate searches.");
+        foreach (string ignored in new[] { "", "x", "027000612323", "0-27000-61232-3", "FDC 1105904",
+            "1234", "https://example.com", new string('x', 65) })
+            Require(FoodSearchHistory.Remember(recent, ignored) == recent, "Only food names belong in history.");
+        Require(FoodSearchHistory.Completions("br", history, ["Bread", "Broccoli", "br", "Bran", "Brown roll"])
+            .SequenceEqual(["Brown Rice", "bread", "Broccoli", "Bran"]) &&
+            FoodSearchHistory.Completions("027000612323", history, ["Oil"]).Length == 0 &&
+            FoodSearchHistory.Completions("", [], ["Broccoli"]).Length == 0,
+            "Prefix history precedes four distinct completions. Cleared history and barcodes have no chips.");
+
+        // The last entries don't fit the normal top 60. Personalization must run
+        // before the limit, but never displace an exact name with a prefix match.
+        var foods = string.Join("\n", Enumerable.Range(1, 75).Select(id =>
+            $"{id}\tRice type {id:D2}\t100\t2\t20\t1")) + "\n76\tRice\t100\t2\t20\t1\n77\tRicecake\t100\t2\t20\t1";
+        var catalog = new FoodCatalog(asset => Task.FromResult<Stream>(new MemoryStream(
+            System.Text.Encoding.UTF8.GetBytes("headers\n" + (asset == "usda-sr-legacy.tsv" ? foods : "")))));
+        var day = new DateOnly(2026, 12, 17);
+        DiaryEntry Logged(int id, int daysAgo) => new(0, day.AddDays(-daysAgo), "Lunch", $"Rice type {id}", 100, id, new(100, 2, 20, 1));
+        var stars = new HashSet<FoodFavorite> { FoodFavorite.ForCatalog(75), FoodFavorite.ForCatalog(73), FoodFavorite.ForCatalog(77) };
+        var marked = new HashSet<string> { ProblemFood.KeyFor(FoodFavorite.ForCatalog(73)) };
+        var picks = FoodSuggestion.Rank([Logged(74, 1), Logged(74, 2), Logged(72, 2), Logged(72, 2), Logged(73, 1)],
+            "Lunch", stars, marked);
+        var discovery = new FoodDiscovery(picks, stars, marked);
+        var plain = await catalog.SearchAsync("rice", CatalogSource.UsdaSrLegacy);
+        var ranked = await catalog.SearchAsync("rice", CatalogSource.UsdaSrLegacy, discovery: discovery);
+        Require(plain.Count == 60 && !plain.Any(row => row.Id == 75) &&
+            ranked.Take(4).Select(row => row.Id).SequenceEqual([76, 75, 74, 72]) &&
+            discovery.Interest(FoodFavorite.ForCatalog(73)) == default &&
+            (await catalog.SearchAsync("rice", CatalogSource.UsdaSrLegacy)).SequenceEqual(plain),
+            "Exact names, favorites and distinct days lead the interactive results without changing ordinary searches.");
+        var strength = FoodCatalog.MatchStrength("creme brulee");
+        Require(strength("Crème brûlée") > strength("Brûlée, crème")
+            && strength("Brûlée, crème") > strength("Chocolate crème brûlée"),
+            "Use the same full-name and accent rules when merging custom and saved foods.");
     }
 
     private static async Task CheckCatalogAsync(string directory)

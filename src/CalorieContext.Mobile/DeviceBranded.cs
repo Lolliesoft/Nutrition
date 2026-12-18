@@ -78,24 +78,28 @@ public partial class FoodSearchPage
         try
         {
             BrandedHit[] matches;
-            if (lastSearch is { } cache && cache.Query == query)
+            if (!search.IsCode && lastSearch is { } cache && cache.Query == query)
                 matches = cache.Hits;
             else
             {
                 ShowResults(other ?? [], "Searching offline labels…");
                 if (!search.IsCode && !DeviceBranded.CanReuse(query)) await Task.Delay(360, token);
-                matches = await Task.Run(async () => search.Find(await DeviceBranded.OpenAsync(token), token), token);
+                var displayed = search.IsCode ? other?.Select(row => row.Product).OfType<SavedProduct>()
+                    .Select(product => product.Favorite).ToHashSet() : null;
+                matches = await Task.Run(async () => search.Find(await DeviceBranded.OpenAsync(token), token, displayed), token);
                 if (request != searchVersion || token.IsCancellationRequested) return;
-                lastSearch = (query, matches);
+                if (!search.IsCode) lastSearch = (query, matches);
             }
             if (other != null)
             {
                 // Show ordinary results immediately, keeping the first few stable
                 // when the larger label search completes.
                 var list = other.ToList();
-                list.InsertRange(Math.Min(3, list.Count), matches.Take(4).Select(hit => new FoodSearchResult(hit)));
+                int take = search.IsCode ? matches.Length : 4;
+                list.InsertRange(search.IsCode ? list.Count : Math.Min(3, list.Count),
+                    matches.Take(take).Select(hit => new FoodSearchResult(hit)));
                 ShowResults(list.ToArray(), list.Count == 0 ? "No foods match your search."
-                    : matches.Length > 4 ? "Choose Branded for more offline matches." : null);
+                    : matches.Length > take ? "Choose Branded for more offline matches." : null);
                 return;
             }
             ShowResults(matches.Select(hit => new FoodSearchResult(hit)).ToArray(), matches.Length switch
