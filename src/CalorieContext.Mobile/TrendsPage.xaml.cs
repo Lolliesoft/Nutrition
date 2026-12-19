@@ -227,6 +227,14 @@ public partial class TrendsPage : ContentPage
         finally { closing = false; }
     }
 
+    private async void GoalCalendarClicked(object? sender, EventArgs e)
+    {
+        if (sender is not Button { IsEnabled: true } button) return;
+        button.IsEnabled = false;
+        try { await Navigation.PushAsync(new GoalCalendarPage(diary, mainNavigation, end)); }
+        finally { button.IsEnabled = true; }
+    }
+
     private async void WeeklyReportClicked(object? sender, EventArgs e)
     {
         if (closing || showingNutrients)

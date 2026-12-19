@@ -10,10 +10,12 @@ internal sealed record HealthResultRow(string Name, string Detail, string Amount
         string detail = read.State switch
         {
             HealthReadState.NoPermission => "Access off",
-            HealthReadState.Empty when metric is HealthMeasure.Steps or HealthMeasure.Distance or HealthMeasure.ActiveEnergy or HealthMeasure.Sleep
+            HealthReadState.Empty when metric == HealthMeasure.Sleep => "No completed sleep for this wake date",
+            HealthReadState.Empty when metric is HealthMeasure.Steps or HealthMeasure.Distance or HealthMeasure.ActiveEnergy
                 => "No total · Check source priority",
             HealthReadState.Empty => "No reading shared for this day",
             HealthReadState.Failed => "Couldn’t read · Retry sync",
+            _ when metric == HealthMeasure.Sleep && read.Value?.Measured is { } wake => $"{read.Value.Sources} · Woke {wake.LocalDateTime:t}",
             _ => read.Value!.Measured is { } whenRead
                 ? $"{read.Value.Sources} · {whenRead.LocalDateTime:t}" : read.Value.Sources
         };
@@ -110,6 +112,7 @@ public partial class HealthConnectPage : ContentPage
         ImportPanel.IsVisible = false;
         WeightStatus.Text = null;
         Status.Text = null;
+        discovered = null;
         SourcePicker.IsVisible = false;
         SourceOptions.Clear();
         SourceCount.Text = SourceNote.Text = null;
@@ -140,7 +143,7 @@ public partial class HealthConnectPage : ContentPage
         Earlier.Opacity = Earlier.IsEnabled ? 1 : 0.4;
         Later.Opacity = Later.IsEnabled ? 1 : 0.4;
         UpdateSourceButton();
-        SourceButton.IsEnabled = true;
+        ByMeasure.IsEnabled = SourceButton.IsEnabled = true;
         SourceCount.Text = "Sync to find apps";
         Sync.Text = "Sync now";
         Sync.IsEnabled = true;
@@ -148,8 +151,21 @@ public partial class HealthConnectPage : ContentPage
         return true;
     }
 
+    private HealthSources? discovered;
+
+    private async void ByMeasureClicked(object? sender, EventArgs e)
+    {
+        if (!visible || pending != null) return;
+        if (discovered == null) await SyncAsync();
+        if (visible && Provider.Available && discovered is { } sources)
+            await Navigation.PushAsync(new SourceChoicesPage(connection, sources));
+    }
+
     private void UpdateSourceButton()
     {
+        int count = connection.Plan.Overrides.Count;
+        ByMeasure.Text = count > 0
+            ? $"Sources by measurement · {count} custom" : "Sources by measurement";
         var source = connection.Source;
         SourceButton.Text = $"{source}  {(SourcePicker.IsVisible ? "▴" : "▾")}";
         SemanticProperties.SetDescription(SourceButton, $"Data source, {source}, {(SourcePicker.IsVisible ? "collapse" : "expand")}");
@@ -157,6 +173,7 @@ public partial class HealthConnectPage : ContentPage
 
     private void ShowSources(HealthSources sources)
     {
+        discovered = sources;
         var options = sources.Options;
         int count = options.Length;
         SourceCount.Text = $"{count} {(count == 1 ? "source" : "sources")} found";
@@ -293,7 +310,7 @@ public partial class HealthConnectPage : ContentPage
         if (!visible || !UpdateAccess()) return;
         using var request = new CancellationTokenSource();
         pending = request;
-        Sync.IsEnabled = SourceButton.IsEnabled = false;
+        ByMeasure.IsEnabled = Sync.IsEnabled = SourceButton.IsEnabled = false;
         SourceCount.Text = "Finding sources…";
         Sync.Text = "Syncing…";
         ShowStatus("Reading the selected day from Health Connect…");
@@ -301,6 +318,7 @@ public partial class HealthConnectPage : ContentPage
         {
             var date = day;
             var rows = await connection.ReadAsync(date, HealthMeasureInfo.All, request.Token, force: true);
+            var checkedAt = connection.CheckedAt(date, HealthMeasureInfo.All);
             var today = Today;
             var zone = TimeZoneInfo.Local;
             var range = new HealthDay(HealthDay.For(today.AddDays(1 - HealthConnectSummary.HistoryDays), zone).Start,
@@ -331,15 +349,17 @@ public partial class HealthConnectPage : ContentPage
                     : $"{date:MMM d} · {weight.Format(unit)} from {row.Value!.Sources}";
             }
             ReadingsCard.IsVisible = Explanation.IsVisible = true;
-            Explanation.Text = "Totals use your phone’s local day. Overnight sleep can span two dates. Only weights and workouts you confirm become check-ins.";
+            Explanation.Text = "Checked shows when CalorieContext read Health Connect. Your watch may have synced earlier. Sleep uses the longest completed session ending on the selected local date. Only weights and workouts you confirm become check-ins.";
             int values = rows.Count(r => r.Value != null);
             int failed = rows.Count(r => r.State == HealthReadState.Failed);
             string status = rows.All(r => r.State is HealthReadState.Failed or HealthReadState.NoPermission)
                 ? "Refresh unsuccessful"
-                : $"Updated {connection.LastRefresh:t} · {values} {(values == 1 ? "measurement" : "measurements")}";
+                : $"Checked {checkedAt:t} · {values} {(values == 1 ? "measurement" : "measurements")}";
             if (failed > 0) status += "\nSome readings couldn’t load. Check access and try syncing again.";
             else if (values == 0)
-                status += connection.SourceId != null
+                status += connection.Plan.Overrides.Count > 0
+                    ? "\nCheck Sources by measurement or try a different date."
+                    : connection.SourceId != null
                     ? $"\nNo readings from {connection.Source} for this day. Try All sources or a different day."
                     : "\nNo readings for this day. Sync your fitness app or try a previous day.";
             ShowStatus(status);
@@ -358,7 +378,7 @@ public partial class HealthConnectPage : ContentPage
             if (pending == request)
             {
                 pending = null;
-                Sync.IsEnabled = SourceButton.IsEnabled = true;
+                ByMeasure.IsEnabled = Sync.IsEnabled = SourceButton.IsEnabled = true;
                 Sync.Text = "Sync now";
             }
         }

@@ -9,6 +9,9 @@ public partial class WeeklyReportPage : ContentPage
     private bool saving;
 
     private readonly ConnectedHealth connection;
+    private readonly ConnectedPanel live;
+    private HealthSourcePlan? shownPlan;
+    private HealthMeasureInfo[] allowed = [];
     private ActivityReportRow[] activityRows = [];
 
     internal WeeklyReportPage(WeeklyReport report, DiaryStore diary, ConnectedHealth connection)
@@ -32,13 +35,22 @@ public partial class WeeklyReportPage : ContentPage
         WeightProgress.Text = report.WeightGoalProgress;
         WeightProgress.IsVisible = report.WeightGoalProgress is not null;
         BindableLayout.SetItemsSource(WeightRows, report.Weights);
-        _ = new ConnectedPanel(this, connection, ClearActivity, token => LoadActivityAsync(diary, token));
+        HealthCard.IsVisible = report.Health.Length > 0;
+        HealthNote.Text = WeeklyReport.HealthDescription;
+        BindableLayout.SetItemsSource(HealthRows, report.Health);
+        live = new ConnectedPanel(this, connection, ClearActivity, token => LoadActivityAsync(diary, token));
         ready = true;
     }
+
+    private void ReadWeekClicked(object? sender, EventArgs e) => live.Refresh(manual: true);
 
     private void ClearActivity()
     {
         ActivityCard.IsVisible = IncludeActivity.IsToggled = false;
+        allowed = [];
+        shownPlan = null;
+        ReadWeek.IsVisible = !connection.AutoRefresh && connection.Provider.Available &&
+            HealthMeasureInfo.ChartTypes.Any(connection.Provider.Allowed) && HealthConnectSummary.InRange(report.End, DailyNavigation.Today);
         activityRows = [];
         BindableLayout.SetItemsSource(ActivityRows, null);
         ActivitySource.Text = null;
@@ -46,17 +58,26 @@ public partial class WeeklyReportPage : ContentPage
 
     private async Task LoadActivityAsync(DiaryStore diary, CancellationToken token)
     {
-        var types = HealthMeasureInfo.Dashboard.Where(connection.Provider.Allowed).ToArray();
+        var plan = connection.Plan;
+        var types = HealthMeasureInfo.ChartTypes.Where(connection.Provider.Allowed).ToArray();
         if (types.Length == 0 || !HealthConnectSummary.InRange(report.End, DailyNavigation.Today)
             && report.End < DailyNavigation.Today) return;
         var goals = await Task.Run(diary.ReadActivityGoals, token);
         var week = await ActivityWeek.LoadAsync(report.End, DailyNavigation.Today, goals, types,
             (date, metrics, ct) => connection.ReadAsync(date, metrics, ct), token);
-        if (token.IsCancellationRequested || !types.All(connection.Provider.Allowed)) return;
-        activityRows = week.Report();
+        var previous = DiaryWeek.FirstDay(report.End).DayNumber < 7 ? null :
+            await ActivityWeek.LoadAsync(report.End.AddDays(-7), DailyNavigation.Today, goals, types,
+                (date, metrics, ct) => connection.ReadAsync(date, metrics, ct), token);
+        if (token.IsCancellationRequested || plan != connection.Plan || !types.All(connection.Provider.Allowed)) return;
+        shownPlan = plan;
+        allowed = types;
+        ReadWeek.IsVisible = false;
+        activityRows = week.Compare(previous);
         BindableLayout.SetItemsSource(ActivityRows, activityRows);
-        ActivitySource.Text = $"{connection.Provider.Name} · {connection.Source}" +
-            (week.Series.Any(s => s.Days.Any(d => d.Reading?.State == HealthReadState.Failed))
+        ActivitySource.Text = $"{connection.Provider.Name} · {connection.Label(types)}" +
+            (types.Select(i => plan.Id(i.Metric)).Distinct().Count() > 1
+                ? "\n" + string.Join(" · ", types.Select(i => $"{i.Name} ({connection.Label(i.Metric)})")) : "") +
+            (week.Series.Concat(previous?.Series ?? []).Any(s => s.Days.Any(d => d.Reading?.State == HealthReadState.Failed))
                 ? "\nSome readings could not be loaded." : "");
         ActivityCard.IsVisible = true;
     }
@@ -79,6 +100,15 @@ public partial class WeeklyReportPage : ContentPage
         bool water = IncludeWater.IsToggled;
         bool weight = IncludeWeight.IsToggled;
         var activitySnapshot = IncludeActivity.IsToggled && ActivityCard.IsVisible ? activityRows : [];
+        if (activitySnapshot.Length > 0 && (shownPlan != connection.Plan || !connection.Provider.Available ||
+            !allowed.All(connection.Provider.Allowed)))
+        {
+            ClearActivity();
+            ShowNotice("Health Connect access changed. Review your choices before saving.");
+            return;
+        }
+        bool health = IncludeHealth.IsToggled;
+        IncludeHealth.IsEnabled = false;
         var source = ActivitySource.Text;
         IncludeActivity.IsEnabled = false;
         saving = true;
@@ -88,7 +118,7 @@ public partial class WeeklyReportPage : ContentPage
         try
         {
             if (await AndroidFileDocument.SavePdfAsync(activity, $"CalorieContext-Weekly-report-{report.End:yyyy-MM-dd}.pdf",
-                stream => WeeklyReportPdf.Write(report, water, weight, activitySnapshot, source, stream)))
+                stream => WeeklyReportPdf.Write(report, water, weight, health, activitySnapshot, source, stream)))
                 ShowNotice("Weekly report PDF saved.");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ActivityNotFoundException
@@ -99,7 +129,7 @@ public partial class WeeklyReportPage : ContentPage
         finally
         {
             saving = false;
-            IncludeActivity.IsEnabled = true;
+            IncludeHealth.IsEnabled = IncludeActivity.IsEnabled = true;
             Options.IsEnabled = SavePdf.IsEnabled = true;
             NavigationPage.SetHasBackButton(this, true);
         }

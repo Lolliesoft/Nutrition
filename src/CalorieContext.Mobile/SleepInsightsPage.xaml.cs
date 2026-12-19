@@ -101,7 +101,7 @@ public partial class SleepInsightsPage : ContentPage
         first = WorkoutReview.First(end, days, today);
         if (first > end) { Status.Text = "Choose a more recent date in Health Connect."; return; }
         Dates.Text = $"{first:MMM d} – {end:MMM d, yyyy}";
-        SourceLabel.Text = connection.Source;
+        SourceLabel.Text = connection.Label(HealthMeasure.Sleep);
         if (!provider.Available || !provider.Allowed(HealthMeasureInfo.Sleep))
         {
             Manage.IsVisible = true;
@@ -112,15 +112,12 @@ public partial class SleepInsightsPage : ContentPage
         using var request = pending = new CancellationTokenSource();
         var token = request.Token;
         var zone = TimeZoneInfo.Local;
-        var source = connection.SourceId;
+        var source = connection.Plan.Id(HealthMeasure.Sleep);
         var from = first;
         try
         {
-            // Include the preceding evening for overnight sessions and filter by wake date.
-            var range = new HealthDay(HealthDay.For(from.AddDays(-1), zone).Start, HealthDay.For(end, zone).End);
-            var batch = await provider.ReadNightsAsync(range, source, token);
+            var result = await SleepInsights.ReadAsync(provider, from, end, DateTimeOffset.Now, zone, source, token);
             token.ThrowIfCancellationRequested();
-            var result = SleepInsights.Create(batch.Sessions, from, end, DateTimeOffset.Now, zone, source);
             var context = await Task.Run(() =>
             {
                 var foodDays = new List<TrendDay>();
@@ -132,13 +129,13 @@ public partial class SleepInsightsPage : ContentPage
                 return (Goals: diary.ReadActivityGoals(), Days: foodDays.ToArray());
             }, token);
             token.ThrowIfCancellationRequested();
-            if (source != connection.SourceId || !provider.Allowed(HealthMeasureInfo.Sleep))
+            if (source != connection.Plan.Id(HealthMeasure.Sleep) || !provider.Allowed(HealthMeasureInfo.Sleep))
             {
                 Status.Text = "Access or source changed. Refresh to check again.";
                 return;
             }
             int count = result.Nights.Length;
-            Status.Text = $"{count} of {end.DayNumber - first.DayNumber + 1} nights recorded" + (batch.Partial ? " · Partial results" : "");
+            Status.Text = $"{count} of {end.DayNumber - first.DayNumber + 1} nights recorded" + (result.Partial ? " · Partial results" : "");
             if (count == 0)
             {
                 Status.Text += ". Sync your fitness app or try All sources.";

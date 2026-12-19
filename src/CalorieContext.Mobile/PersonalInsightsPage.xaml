@@ -32,6 +32,9 @@
                     <Label x:Name="Basis" Style="{StaticResource Caption}" FontSize="13" />
                 </VerticalStackLayout>
             </Border>
+            <Button x:Name="Discover" Text="Find patterns" AutomationId="FindPatterns" Clicked="FindClicked"
+                    BackgroundColor="{DynamicResource WaterSurface}" TextColor="{DynamicResource WaterAccent}" />
+            <VerticalStackLayout x:Name="PatternList" Spacing="9" IsVisible="False" />
             <Label x:Name="Status" Style="{StaticResource Caption}" AutomationId="InsightCoverage" />
             <VerticalStackLayout x:Name="Results" Spacing="10" IsVisible="False">
                 <Border Style="{StaticResource ReviewCard}">

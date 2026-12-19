@@ -157,7 +157,7 @@ internal static class HealthConnectSummary
     internal static async Task<HealthRead[]> ReadAsync(HealthDay day, string? sourceId,
         Func<HealthMeasureInfo, bool> allowed,
         Func<HealthMeasure, HealthDay, string?, CancellationToken, Task<HealthValue?>> read,
-        CancellationToken token, IReadOnlyList<HealthMeasureInfo>? metrics = null)
+        CancellationToken token, IReadOnlyList<HealthMeasureInfo>? metrics = null, HealthSourcePlan? plan = null)
     {
         var results = new List<HealthRead>();
         foreach (var info in metrics ?? HealthMeasureInfo.All)
@@ -171,13 +171,14 @@ internal static class HealthConnectSummary
 
             try
             {
-                var value = await read(info.Metric, day, sourceId, token).ConfigureAwait(false);
+                var selected = plan == null ? sourceId : plan.Id(info.Metric);
+                var value = await read(info.Metric, day, selected, token).ConfigureAwait(false);
                 // A filtered reading must be attributable to the selected source alone.
                 if (value is not null && (!double.IsFinite(value.Number) || value.Number < 0 ||
                     info.Metric == HealthMeasure.BloodPressure && (value.Diastolic is not double lower || !double.IsFinite(lower) || lower < 0) ||
                     HealthMeasureInfo.Vitals.Contains(info) && (value.Measured is not { } time || time < day.Start ||
                         time >= day.End || value.Origins.Length != 1 || string.IsNullOrWhiteSpace(value.Origins[0].Id)) ||
-                    sourceId != null && (value.Origins.Length == 0 || value.Origins.Any(o => o.Id != sourceId))))
+                    selected != null && (value.Origins.Length == 0 || value.Origins.Any(o => o.Id != selected))))
                     results.Add(new(info, HealthReadState.Failed));
                 else
                     results.Add(new(info, value is null ? HealthReadState.Empty : HealthReadState.Available, value));

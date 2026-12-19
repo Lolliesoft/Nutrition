@@ -6,6 +6,18 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.159–164 · Dashboard and weekly health review
+
+Choose up to four readings in **Settings → Dashboard**. The Standard layout keeps two columns, Compact uses one row and Detailed adds seven-day graphs and daily changes. In **Health → Arrange → Health Connect**, you can also pin blood pressure, blood glucose and body fat. Use **Sources by measurement** in Health Connect to keep steps from your watch and weight from a separate scale.
+
+Try **Progress → Goal calendar**, **Health → Personal insights → Find patterns** and **Progress → Weekly report**. Health logs and connected readings each have their own opt-in PDF switch. See the [v0.7.164 phone guide](docs/ANDROID_0.7.164.md) for upgrade steps and examples.
+
+## Android v0.7.158 · Watch trends and consistent sleep
+
+In **Health → Arrange → Health Connect**, turn on **7-day graphs**, **Change from previous day** or both, then tap **Save layout**. Both options start off. Tiles show progress toward any daily steps, distance, active calorie and sleep goals you set in Profile. A missing day leaves a gap in the graph. The time marked **Checked** is when CalorieContext read Health Connect.
+
+Dashboard, Health and Progress now show the same main sleep session for the date you woke up. See the [v0.7.158 phone guide](docs/ANDROID_0.7.158.md) for examples, permissions and upgrade checks.
+
 ## Android v0.7.157 · Watch readings at a glance
 
 In **Health → Arrange → Health Connect**, add and reorder steps, distance, active calories, sleep, average heart rate, resting heart rate and latest weight. Tap **Save layout**, then tap a tile to open its chart or review access. The tiles use your selected Health Connect source. They leave your diary and calorie targets unchanged.
@@ -271,7 +283,7 @@ Only readings shared by a compatible app appear. Neither the manual biometric lo
 
 ### v0.7.111 · Sleep insights
 
-Open **Sleep insights** from **Health Connect** or the connected chart under **Progress**. Select a 7-, 14- or 28-day window. The window ends on the selected date and is limited to the last 28 wake dates. Each date uses the longest completed sleep session ending on that local date, less recorded awake stages. Session length is used when awake stages are unavailable. Extra naps, duplicate sessions and absent nights are never added to the average. The Dashboard continues to show the calendar-day total from Health Connect.
+Open **Sleep insights** from **Health Connect** or the connected chart under **Progress**. Select a 7-, 14- or 28-day window. The window ends on the selected date and is limited to the last 28 wake dates. Each date uses the longest completed sleep session ending on that local date, less recorded awake stages. Session length is used when awake stages are unavailable. Extra naps, duplicate sessions and absent nights are never added to the average. Dashboard and the connected charts use the same wake dates.
 
 Switch between duration, bedtime and wake time. Consistency uses the average clock-time change across consecutive recorded nights, taking the shorter interval across midnight. **Food before sleep** pairs a complete logged nutrition value with the session ending the following day. Each bar column has its own scale. Comparisons describe logged patterns and cannot establish cause and effect.
 
@@ -313,7 +325,7 @@ If Android shows activity or sleep records but the total is missing, check [Data
 
 **Refresh when I open the app** is on by default after you grant access. Readings refresh in the foreground when you return to CalorieContext. While you switch tabs, readings can be reused for up to one minute. **Sync now** reads the day again immediately. Turn off automatic refresh to hide the connected cards and read on demand in Health Connect.
 
-Use the arrows in Health Connect to browse the last 28 days. Dates follow the phone’s local calendar. Overnight sleep can span two dates. Missing readings, measured zeroes, disabled access and failed requests are distinguished in the detailed view.
+Use the arrows in Health Connect to browse the last 28 days. Dates follow the phone’s local calendar. Overnight sleep appears on the wake date. Missing readings, measured zeroes, disabled access and failed requests are distinguished in the detailed view.
 
 - **Dashboard** shows steps, distance, active calories and sleep for the selected day. Tap the card for details. The time shown is when CalorieContext last refreshed readings from Health Connect.
 - **Health → Biometrics** shows connected average heart rate, sleep, latest weight and body fat for that date alongside your regular readings. Each connected row identifies the reporting app.

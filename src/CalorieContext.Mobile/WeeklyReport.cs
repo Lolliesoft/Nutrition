@@ -17,11 +17,49 @@ internal sealed record WeeklyChange(string Name, string Unit, TrendAverage Curre
     public string Coverage => $"{Previous.Days} → {Current.Days}";
 }
 
+internal sealed record HealthComparisonRow(string Name, string Previous, string Current, string Coverage)
+{
+    // One snapshot per date, context and unit. A busy day must not outweigh other days.
+    internal static HealthComparisonRow[] Create(DateOnly end, BiometricHistory history, IReadOnlyList<ActivityDayTotal> workouts)
+    {
+        var first = DiaryWeek.FirstDay(end);
+        var result = new List<HealthComparisonRow>();
+        foreach (var group in history.Readings.Where(r => r.Metric != BioMetric.Weight)
+            .GroupBy(r => (r.Metric, r.Unit, r.Context))
+            .OrderBy(g => g.Key.Metric).ThenBy(g => g.Key.Unit).ThenBy(g => g.Key.Context))
+        {
+            var (metric, unit, context) = group.Key;
+            var latest = group.GroupBy(r => r.Day).Select(day => day.OrderBy(r => r.Minute).ThenBy(r => r.Id).Last());
+            string name = Measurement.For(metric).Name + (context.Length == 0 ? "" : $" · {context}");
+            Add(name, unit, latest.Select(r => (r.Day, r.Value, r.Diastolic)));
+        }
+        Add("Recorded activity", "min", workouts.Select(d => (d.Day, d.Minutes, (double?)null)));
+        return result.ToArray();
+
+        void Add(string name, string unit, IEnumerable<(DateOnly Day, double Value, double? Lower)> values)
+        {
+            var rows = values.Where(v => v.Day <= end && end.DayNumber - v.Day.DayNumber < 14).ToArray();
+            var before = rows.Where(r => r.Day < first && first.DayNumber >= 7).ToArray();
+            var after = rows.Where(r => r.Day >= first).ToArray();
+            if (before.Length + after.Length == 0) return;
+            string Mean((DateOnly Day, double Value, double? Lower)[] days)
+            {
+                if (days.Length == 0) return "—";
+                var pair = days.Average(r => r.Lower) is double lower ? $"/{lower:0.#}" : "";
+                return $"{days.Average(r => r.Value):0.##}{pair} {unit}";
+            }
+            result.Add(new(name, Mean(before), Mean(after), $"{before.Length} → {after.Length}"));
+        }
+    }
+}
+
 internal sealed record WeeklyReport(DateOnly End, int LoggedDays, IReadOnlyList<WeeklyNutrientRow> Nutrients,
     IReadOnlyList<DatedSummaryRow> Water, long WaterMillilitres, IReadOnlyList<DatedSummaryRow> Weights,
     string? WeightTarget, string? WeightGoalProgress)
 {
     internal string DateRange => DiaryWeek.FormatRange(End);
+    internal HealthComparisonRow[] Health { get; init; } = [];
+    internal const string HealthDescription = "Daily averages for logged days. Each measurement uses the last reading per day, unit and context. Days show previous → selected week.";
     internal WaterUnit Unit { get; init; }
     internal string? TargetSummary { get; init; }
     internal IReadOnlyList<WeeklyChange> Changes { get; init; } = [];

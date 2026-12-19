@@ -12,6 +12,10 @@ internal sealed class OverviewLayoutPage : ContentPage
     private readonly List<ChartPin> pins;
     private readonly HashSet<string> hidden;
     private readonly List<HealthMeasure> connected;
+    private readonly Switch trends = new() { AutomationId = "ConnectedTrends" };
+    private readonly Switch changes = new() { AutomationId = "ConnectedChanges" };
+    private readonly Grid trendsRow;
+    private readonly Grid changesRow;
     private readonly Button summaries = new() { Text = "Summaries", Padding = new Thickness(4, 0), FontSize = 15 };
     private readonly Button readings = new() { Text = "Health Connect", Padding = new Thickness(4, 0), FontSize = 15, AutomationId = "ArrangeConnected" };
     private bool showConnected;
@@ -26,6 +30,10 @@ internal sealed class OverviewLayoutPage : ContentPage
         pins = new(current.Pins);
         hidden = new(current.Hidden);
         connected = new(current.Connected);
+        trends.IsToggled = current.ConnectedTrends;
+        changes.IsToggled = current.ConnectedChanges;
+        trendsRow = Option("7-day graphs", trends);
+        changesRow = Option("Change from previous day", changes);
         this.showConnected = health && showConnected;
         var reset = new Button { Text = "Reset order" };
         reset.SetDynamicResource(StyleProperty, "SecondaryButton");
@@ -108,7 +116,9 @@ internal sealed class OverviewLayoutPage : ContentPage
     private void RenderConnected()
     {
         Heading("Watch and phone readings");
-        rows.Add(new Label { Text = "Add tiles to At a glance. Readings stay in Health Connect and never change your diary totals.", FontSize = 14 });
+        rows.Add(new Label { Text = "Choose what appears in At a glance. Readings leave your diary totals unchanged.", FontSize = 14 });
+        rows.Add(trendsRow);
+        rows.Add(changesRow);
         for (int i = 0; i < connected.Count; i++)
         {
             var metric = connected[i];
@@ -127,6 +137,17 @@ internal sealed class OverviewLayoutPage : ContentPage
             item.Add(add, 1);
             rows.Add(item);
         }
+    }
+
+    private static Grid Option(string text, Switch toggle)
+    {
+        var row = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto)], ColumnSpacing = 8 };
+        var label = new Label { Text = text, VerticalOptions = LayoutOptions.Center, FontAttributes = FontAttributes.Bold };
+        toggle.SetDynamicResource(Switch.OnColorProperty, "WaterAccent");
+        SemanticProperties.SetDescription(toggle, text);
+        row.Add(label);
+        row.Add(toggle, 1);
+        return row;
     }
 
     private void Heading(string title) => rows.Add(new Label
@@ -166,10 +187,13 @@ internal sealed class OverviewLayoutPage : ContentPage
         var selected = pins.ToArray();
         var off = hidden.ToArray();
         var tiles = connected.ToArray();
+        var showTrends = trends.IsToggled;
+        var showChanges = changes.IsToggled;
         try
         {
             await Task.Run(() => store.ChangeOverview(existing => health
-                ? existing with { Health = cards, Hidden = off, Connected = tiles }
+                ? existing with { Health = cards, Hidden = off, Connected = tiles,
+                    ConnectedTrends = showTrends, ConnectedChanges = showChanges }
                 : existing with { Progress = cards, Pins = selected }));
             if (Navigation.NavigationStack.LastOrDefault() == this) await Navigation.PopAsync();
         }

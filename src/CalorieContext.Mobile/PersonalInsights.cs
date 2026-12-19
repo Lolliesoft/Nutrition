@@ -4,6 +4,7 @@ namespace CalorieContext.Mobile;
 internal enum InsightMetric
 {
     Weight, Sleep, Steps, ActiveCalories, WorkoutMinutes, RestingPulse, HeartRate,
+    BodyFat, EnergyRating, Mood,
     Calories, Protein, Carbs, Fat, Fibre, Sodium
 }
 
@@ -14,6 +15,8 @@ internal sealed record InsightSummary(InsightMetric First, InsightMetric Second,
 {
     internal static string Name(InsightMetric metric) => metric switch
     {
+        InsightMetric.BodyFat => "Body fat",
+        InsightMetric.EnergyRating => "Energy rating",
         InsightMetric.ActiveCalories => "Active calories",
         InsightMetric.RestingPulse => "Resting heart rate",
         InsightMetric.HeartRate => "Avg. heart rate",
@@ -25,6 +28,8 @@ internal sealed record InsightSummary(InsightMetric First, InsightMetric Second,
     {
         InsightMetric.Sleep => HealthValue.Duration(TimeSpan.FromHours(value)),
         InsightMetric.Weight => $"{value:0.##} {WeightUnit}",
+        InsightMetric.BodyFat => $"{value:0.##}%",
+        InsightMetric.EnergyRating or InsightMetric.Mood => $"{value:0.##} / 5",
         InsightMetric.WorkoutMinutes => $"{value:0.#} min",
         InsightMetric.Steps => $"{value:N0} steps",
         InsightMetric.HeartRate or InsightMetric.RestingPulse => $"{value:0.#} bpm",
@@ -35,8 +40,11 @@ internal sealed record InsightSummary(InsightMetric First, InsightMetric Second,
 
     internal bool PriorFood => First == InsightMetric.Sleep && Second >= InsightMetric.Calories;
 
-    internal string Observation()
+    internal string Observation() => GroupComparison(out _);
+
+    internal string GroupComparison(out bool comparable)
     {
+        comparable = false;
         const string few = "A comparison needs at least two matching days in each group.";
         if (Pairs.Length < 4) return few;
         var sorted = Pairs.Select(p => p.First.Number).Order().ToArray();
@@ -52,11 +60,14 @@ internal sealed record InsightSummary(InsightMetric First, InsightMetric Second,
         var higher = Pairs.Where(p => p.First.Number >= split).ToArray();
         string level = $"{Name(First)} {(goal.HasValue ? "goal" : "median")} · {Format(First, split)}";
         if (lower.Length < 2 || higher.Length < 2) return $"{level}\n{few}";
+        comparable = true;
         string Mean(InsightPair[] days) => $"{Format(Second, days.Average(p => p.Second.Number))} ({days.Length} days)";
         return $"{level}\nAverage {(PriorFood ? "previous day’s " : "")}{Name(Second).ToLowerInvariant()}\n" +
             $"At or above · {Mean(higher)}\nBelow · {Mean(lower)}";
     }
 }
+
+internal sealed record InsightPattern(string Title, string Detail, InsightMetric Measure, InsightMetric? CompareWith);
 
 internal sealed record InsightWindow(BiometricHistory History, IReadOnlyList<DiaryEntry> Foods,
     IReadOnlyList<ActivityDayTotal> Activity, ActivityGoals Goals, WeightUnit Unit)
@@ -71,9 +82,58 @@ internal sealed record InsightWindow(BiometricHistory History, IReadOnlyList<Dia
             InsightMetric.RestingPulse => HealthMeasure.RestingHeartRate,
             InsightMetric.HeartRate => HealthMeasure.HeartRate,
             InsightMetric.Weight => HealthMeasure.Weight,
+            InsightMetric.BodyFat => HealthMeasure.BodyFat,
             _ => null
         };
         return HealthMeasureInfo.All.FirstOrDefault(i => i.Metric == type);
+    }
+
+    internal static readonly (InsightMetric Measure, InsightMetric CompareWith)[] Questions =
+    [
+        (InsightMetric.Sleep, InsightMetric.Calories),
+        (InsightMetric.Steps, InsightMetric.Sleep),
+        (InsightMetric.WorkoutMinutes, InsightMetric.Protein),
+        (InsightMetric.Weight, InsightMetric.Calories),
+        (InsightMetric.Sleep, InsightMetric.RestingPulse),
+        (InsightMetric.ActiveCalories, InsightMetric.Fibre),
+        (InsightMetric.Sleep, InsightMetric.EnergyRating),
+        (InsightMetric.Steps, InsightMetric.Mood),
+        (InsightMetric.RestingPulse, InsightMetric.WorkoutMinutes),
+        (InsightMetric.BodyFat, InsightMetric.Steps)
+    ];
+
+    internal IEnumerable<InsightPattern> Patterns(IReadOnlyDictionary<(DateOnly, InsightMetric), InsightValue> connected)
+    {
+        // Count days, never portions. Days without any food records cannot be a comparison group.
+        var foodsByDay = Foods.ToLookup(f => f.Day, f => f.Name.Trim());
+        foreach (var metric in new[] { InsightMetric.Sleep, InsightMetric.WorkoutMinutes, InsightMetric.Weight })
+        {
+            bool prior = metric == InsightMetric.Sleep;
+            var readings = Compare(metric, metric, connected);
+            var matched = readings.Pairs.Where(p => !prior || p.Day.DayNumber > 0)
+                .Select(p => (p.First.Number, Names: foodsByDay[prior ? p.Day.AddDays(-1) : p.Day]
+                    .Where(n => n.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase)))
+                .Where(p => p.Names.Count > 0).ToArray();
+            var food = matched.SelectMany(p => p.Names).GroupBy(n => n, StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.Count() >= 2 && matched.Length - g.Count() >= 2)
+                .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase).FirstOrDefault()?.Key;
+            if (food == null) continue;
+            string Mean(bool included)
+            {
+                var subset = matched.Where(p => p.Names.Contains(food) == included).ToArray();
+                return $"{readings.Format(metric, subset.Average(p => p.Number))} ({subset.Length} days)";
+            }
+            yield return new(food, $"Average {InsightSummary.Name(metric).ToLowerInvariant()}" +
+                (prior ? " the following night, by wake date" : " on the same day") +
+                $"\nFood logged · {Mean(true)}\nOther logged days · {Mean(false)}", metric, null);
+        }
+        foreach (var (first, second) in Questions)
+        {
+            var match = Compare(first, second, connected);
+            string message = match.GroupComparison(out bool comparable);
+            if (comparable) yield return new($"{InsightSummary.Name(first)} & {InsightSummary.Name(second)}",
+                message, first, second);
+        }
     }
 
     internal InsightSummary Compare(InsightMetric first, InsightMetric second,
@@ -90,6 +150,9 @@ internal sealed record InsightWindow(BiometricHistory History, IReadOnlyList<Dia
             {
                 BioMetric.Weight => InsightMetric.Weight,
                 BioMetric.Sleep => InsightMetric.Sleep,
+                BioMetric.BodyFat => InsightMetric.BodyFat,
+                BioMetric.Energy => InsightMetric.EnergyRating,
+                BioMetric.Mood => InsightMetric.Mood,
                 BioMetric.HeartRate when reading.Context == "Resting" => InsightMetric.RestingPulse,
                 _ => null
             };

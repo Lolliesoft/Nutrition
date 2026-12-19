@@ -2,7 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:CalorieContext.Mobile"
-             x:Class="CalorieContext.Mobile.WeeklyReportPage" Title="Weekly report">
+             x:Class="CalorieContext.Mobile.WeeklyReportPage" Title="Weekly health review">
     <ContentPage.Resources>
         <Style x:Key="ReportCard" TargetType="Border">
             <Setter Property="Padding" Value="14" />
@@ -89,26 +89,50 @@
                     </VerticalStackLayout>
                 </Border>
 
+                <Border x:Name="HealthCard" Style="{StaticResource ReportCard}" IsVisible="False">
+                    <VerticalStackLayout Spacing="9">
+                        <Label Text="Health &amp; activity logs" FontAttributes="Bold" FontSize="20" SemanticProperties.HeadingLevel="Level2" />
+                        <Label x:Name="HealthNote" Style="{StaticResource Caption}" FontSize="13" />
+                        <VerticalStackLayout x:Name="HealthRows" Spacing="10">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="local:HealthComparisonRow">
+                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="7">
+                                        <Label Text="{Binding Name}" FontSize="15" FontAttributes="Bold" />
+                                        <Label Grid.Column="1" Text="{Binding Current}" FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
+                                        <Label Grid.Row="1" Text="{Binding Previous, StringFormat='Previous · {0}'}" Style="{StaticResource Caption}" FontSize="13" />
+                                        <Label Grid.Row="1" Grid.Column="1" Text="{Binding Coverage, StringFormat='Days {0}'}" Style="{StaticResource Caption}" FontSize="13" HorizontalTextAlignment="End" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Include health logs in PDF" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" x:Name="IncludeHealth" AutomationId="IncludeHealthPdf" SemanticProperties.Description="Include health logs in PDF" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+                <Button x:Name="ReadWeek" Text="Read Health Connect for this review" Style="{StaticResource SecondaryButton}" Clicked="ReadWeekClicked" IsVisible="False" />
                 <Border x:Name="ActivityCard" AutomationId="WeeklyActivity" Style="{StaticResource ReportCard}" IsVisible="False">
                     <VerticalStackLayout Spacing="8">
-                        <Label Text="Activity &amp; sleep" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                        <Label Text="Activity, sleep &amp; heart rate" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                         <Label x:Name="ActivitySource" Style="{StaticResource Caption}" />
                         <VerticalStackLayout x:Name="ActivityRows" Spacing="9">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="local:ActivityReportRow">
-                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="2">
+                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="2">
                                         <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="15" />
                                         <Label Grid.Column="1" Text="{Binding Value}" TextColor="{DynamicResource WaterAccent}" FontAttributes="Bold" />
                                         <Label Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Coverage}" Style="{StaticResource Caption}" FontSize="13" />
-                                        <Label Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Goal}" FontSize="13" />
+                                        <Label Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding Previous, StringFormat='Previous · {0}'}" Style="{StaticResource Caption}" FontSize="13" />
+                                        <Label Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding Goal}" FontSize="13" />
                                     </Grid>
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
                         </VerticalStackLayout>
                         <Label Text="Only days with readings count. Goals use your current Profile settings." Style="{StaticResource Caption}" />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <Label Text="Include activity and sleep in PDF" VerticalOptions="Center" />
-                            <Switch Grid.Column="1" x:Name="IncludeActivity" AutomationId="IncludeActivityPdf" SemanticProperties.Description="Include activity and sleep in PDF" Toggled="SectionsChanged" />
+                            <Label Text="Include connected data in PDF" VerticalOptions="Center" />
+                            <Switch Grid.Column="1" x:Name="IncludeActivity" AutomationId="IncludeActivityPdf" SemanticProperties.Description="Include connected data in PDF" Toggled="SectionsChanged" />
                         </Grid>
                     </VerticalStackLayout>
                 </Border>

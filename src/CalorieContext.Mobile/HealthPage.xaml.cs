@@ -65,12 +65,13 @@ public partial class HealthPage : ContentPage
 
     private async Task LoadVitalsAsync(CancellationToken token)
     {
-        if (snapshot?.Layout.Connected is not { } chosen) return;
+        if (snapshot?.Layout is not { } layout) return;
+        var chosen = layout.Connected;
         var day = mainNavigation.Day;
         var connection = mainNavigation.Connection;
         if (chosen.Length > 0)
         {
-            await ReadWatchTilesAsync(day, chosen, token);
+            await ReadWatchTilesAsync(day, layout, token);
             token.ThrowIfCancellationRequested();
         }
         if (!connection.AutoRefresh || day != mainNavigation.Day) return;

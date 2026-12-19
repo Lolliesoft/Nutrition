@@ -40,6 +40,7 @@
                                         Padding="10,0" FontSize="14" Style="{StaticResource SecondaryButton}"
                                         BackgroundColor="{DynamicResource AccentSurface}" AutomationId="RefreshHealthTiles" />
                             </Grid>
+                            <Label x:Name="WatchLegend" IsVisible="False" Style="{StaticResource Caption}" FontSize="13" />
                             <Grid x:Name="WatchTiles" ColumnDefinitions="*,*" RowSpacing="6" ColumnSpacing="6" />
                             <Label x:Name="WatchStatus" Style="{StaticResource Caption}" FontSize="13" AutomationId="HealthTileStatus" />
                         </VerticalStackLayout>

@@ -141,7 +141,10 @@ public partial class DiaryPage : ContentPage
     private void ClearActivity()
     {
         ConnectedActivity.IsVisible = false;
-        StepCount.Text = DistanceTotal.Text = ActiveTotal.Text = SleepTotal.Text = null;
+        ActivityOrigin.Text = "";
+        DashboardReadings.Clear();
+        DashboardReadings.RowDefinitions.Clear();
+        DashboardReadings.ColumnDefinitions.Clear();
         Progress.SetExtra(null);
         SemanticProperties.SetDescription(ActivityDetails, $"Open {mainNavigation.Connection.Provider.Name}");
     }
@@ -150,38 +153,45 @@ public partial class DiaryPage : ContentPage
     {
         var connection = mainNavigation.Connection;
         var selected = mainNavigation.Day;
-        var types = HealthMeasureInfo.Dashboard;
-        if (!types.Any(connection.Provider.Allowed)) return;
-        var goals = await Task.Run(diary.ReadActivityGoals, token);
-        if (display.HideActivity && goals.Allowance == null) return;
-        var rows = await connection.ReadAsync(selected, types, token);
-        if (token.IsCancellationRequested || selected != mainNavigation.Day || !rows.Any(row => row.Value != null)) return;
-        var origin = connection.SourceId != null ? connection.Source : $"{connection.Provider.Name} · {connection.Source}";
-        ActivityOrigin.Text = connection.LastRefresh is { } whenRead ? $"{origin} · {whenRead:t}" : origin;
+        var plan = connection.Plan;
+        var configuration = display;
+        if (!HealthConnectSummary.InRange(selected, DailyNavigation.Today)) return;
+        var requested = configuration.HideActivity ? Array.Empty<HealthMeasure>() : configuration.Watch
+            .Where(m => connection.Provider.Allowed(ConnectedOverview.Info(m))).ToArray();
+        var (goals, unit) = await Task.Run(() => (diary.ReadActivityGoals(), requested.Contains(HealthMeasure.Weight)
+            ? diary.ReadBodyProfile().Unit : WeightUnit.Kilograms), token);
+        bool detailed = configuration.WatchStyle == DashboardWatchStyle.Detailed;
+        var tiles = requested.Length == 0 ? Array.Empty<ConnectedTile>() :
+            await ConnectedOverview.ReadAsync(selected, DateTimeOffset.Now, TimeZoneInfo.Local, plan.Default,
+                requested, connection.Provider, token, detailed, detailed, plan);
+        var active = tiles.FirstOrDefault(t => t.Reading.Info.Metric == HealthMeasure.ActiveEnergy)?.Reading;
+        if (active == null && goals.Allowance != null)
+            active = (await connection.ReadAsync(selected, [ConnectedOverview.Info(HealthMeasure.ActiveEnergy)], token)).FirstOrDefault();
+        if (token.IsCancellationRequested || selected != mainNavigation.Day || plan != connection.Plan || !connection.Provider.Available) return;
+        if (active != null && connection.Provider.Allowed(active.Info))
+            Progress.SetExtra(goals.Allowance?.Extra(active, selected, DailyNavigation.Today));
+        tiles = tiles.Where(t => connection.Provider.Allowed(t.Reading.Info)).ToArray();
+        if (tiles.Length == 0 || !tiles.Any(t => t.Reading.Value != null || t.Days.Any(d => d.Reading?.Value != null))) return;
+        // Preserve the configured order after filtering measurements without access.
+        var origin = connection.Label(tiles.Select(t => t.Reading.Info));
+        ActivityOrigin.Text = detailed ? $"{origin} · 7 days · Change vs {selected.AddDays(-1):MMM d}" : $"{origin} · Checked {DateTime.Now:t}";
         var details = new List<string> { ActivityOrigin.Text };
-        Show(HealthMeasure.Steps, StepCountTile, StepCount, StepCountBar);
-        Show(HealthMeasure.Distance, DistanceTotalTile, DistanceTotal, DistanceTotalBar);
-        Show(HealthMeasure.ActiveEnergy, ActiveTotalTile, ActiveTotal, ActiveTotalBar);
-        Show(HealthMeasure.Sleep, SleepTotalTile, SleepTotal, SleepTotalBar);
-        var active = rows.FirstOrDefault(r => r.Info.Metric == HealthMeasure.ActiveEnergy);
-        Progress.SetExtra(goals.Allowance?.Extra(active, selected, DailyNavigation.Today));
-        SemanticProperties.SetDescription(ActivityDetails, string.Join(". ", details));
-        ConnectedActivity.IsVisible = !display.HideActivity;
-
-        void Show(HealthMeasure metric, VerticalStackLayout tile, Label label, ProgressBar bar)
+        bool compact = configuration.WatchStyle == DashboardWatchStyle.Compact;
+        int columns = compact ? tiles.Length : Math.Min(2, tiles.Length);
+        for (int i = 0; i < columns; i++) DashboardReadings.ColumnDefinitions.Add(new(GridLength.Star));
+        for (int i = 0; i < tiles.Length; i++)
         {
-            var row = rows.Single(r => r.Info.Metric == metric);
-            var goal = goals.Goal(metric);
-            tile.IsVisible = row.State != HealthReadState.NoPermission;
-            if (!tile.IsVisible) return;
-            var amount = row.Value?.Number;
-            string Format(double value) => ActivityGoals.Format(metric, value);
-            label.Text = amount.HasValue ? Format(amount.Value) : "—";
-            if (goal.HasValue) label.Text += $" / {Format(goal.Value)}";
-            bar.IsVisible = goal.HasValue && amount.HasValue;
-            bar.Progress = bar.IsVisible ? Math.Clamp(amount!.Value / goal!.Value, 0, 1) : 0;
-            details.Add($"{row.Info.Name} {label.Text}");
+            if (i % columns == 0) DashboardReadings.RowDefinitions.Add(new(GridLength.Auto));
+            var tile = tiles[i];
+            View view = detailed
+                ? WatchCard.Create(tile, unit, selected, goals, true, true, dashboard: true)
+                : WatchCard.Summary(tile, unit, goals, compact);
+            details.Add(SemanticProperties.GetDescription(view));
+            DashboardReadings.Add(view, i % columns, i / columns);
+            if (i == tiles.Length - 1 && i % columns == 0) Grid.SetColumnSpan(view, columns);
         }
+        SemanticProperties.SetDescription(ActivityDetails, string.Join(". ", details));
+        ConnectedActivity.IsVisible = true;
     }
 
     private async void DashboardWorkoutsClicked(object? sender, EventArgs e) =>
@@ -264,10 +274,10 @@ public partial class DiaryPage : ContentPage
         DiaryStatus.IsVisible = status is not null;
         if (summary is not null)
         {
-            bool revealActivity = display.HideActivity && !summary.Dashboard.HideActivity;
+            bool refreshActivity = display.HideActivity != summary.Dashboard.HideActivity ||
+                display.WatchStyle != summary.Dashboard.WatchStyle || !display.Watch.SequenceEqual(summary.Dashboard.Watch);
             display = summary.Dashboard;
-            if (display.HideActivity) ConnectedActivity.IsVisible = false;
-            else if (revealActivity) activity.Refresh();
+            if (refreshActivity) activity.Refresh();
             showNutrients = display.RememberNutrition && display.ShowNutrients;
             ArrangeTools();
         }

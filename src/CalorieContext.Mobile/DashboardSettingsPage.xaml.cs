@@ -7,6 +7,7 @@ public partial class DashboardSettingsPage : ContentPage
     private readonly DiaryStore diary;
     private readonly DashboardSettings settings;
     private readonly DashboardShortcut[] order;
+    private readonly List<HealthMeasure> watch;
     private readonly HashSet<DashboardShortcut> hidden;
 
     internal DashboardSettingsPage(DiaryStore diary, DashboardSettings settings)
@@ -14,6 +15,7 @@ public partial class DashboardSettingsPage : ContentPage
         this.diary = diary;
         this.settings = settings;
         order = [..settings.Order];
+        watch = [..settings.Watch];
         hidden = [..settings.Hidden];
         InitializeComponent();
         WaterByCalories.IsToggled = !settings.WaterInShortcutRow;
@@ -27,7 +29,57 @@ public partial class DashboardSettingsPage : ContentPage
         DailyLink.IsToggled = settings.DailyNutritionButton;
         FocusChoice.ItemsSource = Enum.GetNames<DailyFocus>();
         FocusChoice.SelectedIndex = (int)settings.Focus;
+        WatchStyle.ItemsSource = new[] { "Standard · two columns", "Compact · single row", "Detailed · trends and goals" };
+        WatchStyle.SelectedIndex = (int)settings.WatchStyle;
+        ShowWatch();
         ShowTools();
+    }
+
+    private void ShowWatch()
+    {
+        WatchOrder.Clear();
+        AddWatch.IsVisible = watch.Count < 4;
+        foreach (var metric in watch)
+        {
+            var index = watch.IndexOf(metric);
+            var title = ConnectedOverview.Info(metric).Name;
+            var row = new Grid { ColumnDefinitions = [new(GridLength.Star), new(44), new(44), new(44)], ColumnSpacing = 4 };
+            void Action(int column, string text, string hint, bool enabled, EventHandler clicked)
+            {
+                var button = new Button
+                {
+                    Text = text, FontSize = column == 0 ? 14 : 20, Padding = new Thickness(3),
+                    MinimumHeightRequest = 44, LineBreakMode = LineBreakMode.WordWrap,
+                    IsEnabled = enabled, Opacity = enabled ? 1 : 0.35
+                };
+                button.SetDynamicResource(StyleProperty, "SecondaryButton");
+                SemanticProperties.SetDescription(button, $"{hint} {title}");
+                button.Clicked += clicked;
+                row.Add(button, column);
+            }
+            void Move(int to)
+            {
+                (watch[index], watch[to]) = (watch[to], watch[index]);
+                ShowWatch();
+            }
+            Action(0, title, "Replace", true, async (_, _) => await ChooseWatchAsync(index));
+            Action(1, "↑", "Move up", index > 0, (_, _) => Move(index - 1));
+            Action(2, "↓", "Move down", index < watch.Count - 1, (_, _) => Move(index + 1));
+            Action(3, "×", "Remove", watch.Count > 1, (_, _) => { watch.RemoveAt(index); ShowWatch(); });
+            WatchOrder.Add(row);
+        }
+    }
+
+    private async void AddWatchClicked(object? sender, EventArgs e) => await ChooseWatchAsync(watch.Count);
+
+    private async Task ChooseWatchAsync(int index)
+    {
+        var options = DashboardSettings.WatchOptions.Where(i => !watch.Contains(i.Metric)).ToArray();
+        var name = await DisplayActionSheetAsync("Choose a measurement", "Cancel", null, options.Select(i => i.Name).ToArray());
+        if (options.FirstOrDefault(i => i.Name == name) is not { } choice || index >= 4) return;
+        if (index == watch.Count) watch.Add(choice.Metric);
+        else watch[index] = choice.Metric;
+        ShowWatch();
     }
 
     private void ShowTools()
@@ -83,6 +135,7 @@ public partial class DashboardSettingsPage : ContentPage
         {
             Order = [..order], Hidden = [..hidden], RememberNutrition = RememberNutrition.IsToggled,
             Focus = (DailyFocus)Math.Max(0, FocusChoice.SelectedIndex),
+            Watch = [..watch], WatchStyle = (DashboardWatchStyle)WatchStyle.SelectedIndex,
             CompactSummary = Compact.IsToggled, HideActivity = !ActivityCard.IsToggled,
             HideGreeting = !Greet.IsToggled, DailyNutritionButton = DailyLink.IsToggled,
             WaterInShortcutRow = !WaterByCalories.IsToggled,

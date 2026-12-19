@@ -181,33 +181,14 @@
                     <Border x:Name="ConnectedActivity" IsVisible="False" StrokeThickness="0" StrokeShape="RoundRectangle 14"
                             BackgroundColor="{DynamicResource WaterSurface}">
                         <Grid>
-                            <Grid InputTransparent="True" Padding="12,9" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,*" RowSpacing="8" ColumnSpacing="18">
-                                <Grid Grid.ColumnSpan="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                            <VerticalStackLayout InputTransparent="True" Padding="10,8" Spacing="5">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
                                     <local:GlyphView Symbol="Steps" WidthRequest="18" HeightRequest="18" Tint="{DynamicResource WaterAccent}" VerticalOptions="Center" />
                                     <Label Grid.Column="1" x:Name="ActivityOrigin" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource WaterAccent}" VerticalOptions="Center" />
                                     <Label Grid.Column="2" Text="›" FontSize="17" TextColor="{DynamicResource WaterAccent}" />
                                 </Grid>
-                                <VerticalStackLayout Grid.Row="1" Grid.Column="0" x:Name="StepCountTile" Spacing="1">
-                                    <Label Text="Steps" Style="{StaticResource Caption}" FontSize="12" />
-                                    <Label x:Name="StepCount" FontSize="14" FontAttributes="Bold" />
-                                    <ProgressBar x:Name="StepCountBar" HeightRequest="5" ProgressColor="{DynamicResource WaterAccent}" BackgroundColor="{DynamicResource Divider}" />
-                                </VerticalStackLayout>
-                                <VerticalStackLayout Grid.Row="1" Grid.Column="1" x:Name="DistanceTotalTile" Spacing="1">
-                                    <Label Text="Distance" Style="{StaticResource Caption}" FontSize="12" />
-                                    <Label x:Name="DistanceTotal" FontSize="14" FontAttributes="Bold" />
-                                    <ProgressBar x:Name="DistanceTotalBar" HeightRequest="5" ProgressColor="{DynamicResource WaterAccent}" BackgroundColor="{DynamicResource Divider}" />
-                                </VerticalStackLayout>
-                                <VerticalStackLayout Grid.Row="2" Grid.Column="0" x:Name="ActiveTotalTile" Spacing="1">
-                                    <Label Text="Active calories" Style="{StaticResource Caption}" FontSize="12" />
-                                    <Label x:Name="ActiveTotal" FontSize="14" FontAttributes="Bold" />
-                                    <ProgressBar x:Name="ActiveTotalBar" HeightRequest="5" ProgressColor="{DynamicResource WaterAccent}" BackgroundColor="{DynamicResource Divider}" />
-                                </VerticalStackLayout>
-                                <VerticalStackLayout Grid.Row="2" Grid.Column="1" x:Name="SleepTotalTile" Spacing="1">
-                                    <Label Text="Sleep" Style="{StaticResource Caption}" FontSize="12" />
-                                    <Label x:Name="SleepTotal" FontSize="14" FontAttributes="Bold" />
-                                    <ProgressBar x:Name="SleepTotalBar" HeightRequest="5" ProgressColor="{DynamicResource WaterAccent}" BackgroundColor="{DynamicResource Divider}" />
-                                </VerticalStackLayout>
-                            </Grid>
+                                <Grid x:Name="DashboardReadings" RowSpacing="6" ColumnSpacing="6" />
+                            </VerticalStackLayout>
                             <Button x:Name="ActivityDetails" AutomationId="DashboardHealthConnect" Clicked="ActivityDetailsClicked"
                                     BackgroundColor="Transparent" Padding="0" SemanticProperties.Hint="Open Health Connect" />
                         </Grid>

@@ -3,6 +3,8 @@ namespace CalorieContext.Mobile;
 // Values are stored in Android backups. Keep their numeric identifiers stable.
 internal enum DashboardShortcut { Water = 0, Notes = 1, CheckIn = 2, Barcode = 3, Fasting = 4, CopyDay = 5 }
 
+internal enum DashboardWatchStyle { Standard, Compact, Detailed }
+
 internal sealed record DashboardSettings
 {
     public DashboardShortcut[] Order { get; init; } = Enum.GetValues<DashboardShortcut>();
@@ -15,6 +17,9 @@ internal sealed record DashboardSettings
     public bool AdvisorAlerts { get; init; }
     public bool CompactSummary { get; init; }
     public bool HideActivity { get; init; }
+    public DashboardWatchStyle WatchStyle { get; set; }
+    public HealthMeasure[] Watch { get; set; } = HealthMeasureInfo.Dashboard.Select(i => i.Metric).ToArray();
+    internal static readonly HealthMeasureInfo[] WatchOptions = [.. HealthMeasureInfo.ChartTypes, HealthMeasureInfo.Weight];
     public bool HideGreeting { get; init; }
     public bool DailyNutritionButton { get; init; }
     public DailyFocus Focus { get; init; }
@@ -23,6 +28,8 @@ internal sealed record DashboardSettings
     public bool MedicationsExpanded { get; init; }
 
     internal bool IsValid => Enum.IsDefined(Focus) && Order is not null && Hidden is not null
+        && Enum.IsDefined(WatchStyle) && Watch is { Length: >= 1 and <= 4 } && Watch.Distinct().Count() == Watch.Length
+        && Watch.All(metric => WatchOptions.Any(i => i.Metric == metric))
         && Order.Order().SequenceEqual(Enum.GetValues<DashboardShortcut>())
         && Hidden.All(Order.Contains) && Hidden.Distinct().Count() == Hidden.Length
         && (ExpandedMeals is null || ExpandedMeals.All(name => !string.IsNullOrWhiteSpace(name)));

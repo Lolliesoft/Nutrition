@@ -13,7 +13,7 @@ public partial class PersonalInsightsPage : ContentPage
     private InsightSummary? report;
     private DateOnly start, selected;
     private int days = 7;
-    private bool visible, alternate, configuring;
+    private bool visible, alternate, configuring, discovering;
     private CancellationTokenSource? request;
     private ConnectedHealth Connection => navigation.Connection;
 
@@ -30,7 +30,7 @@ public partial class PersonalInsightsPage : ContentPage
         UseDevice.IsToggled = Connection.AutoRefresh && Connection.Provider.Available;
         First.SelectedIndexChanged += async (_, _) =>
         {
-            if (First.SelectedIndex < 0) return;
+            if (configuring || First.SelectedIndex < 0) return;
             ConfigureSecond();
             await Reload();
         };
@@ -71,6 +71,8 @@ public partial class PersonalInsightsPage : ContentPage
         request?.Cancel();
         request = null;
         report = null;
+        PatternList.Clear();
+        PatternList.IsVisible = false;
         Results.IsVisible = false;
         plot.Clear();
         Detail.Text = Observation.Text = Sources.Text = Status.Text = ShowFirst.Text = ShowSecond.Text = "";
@@ -90,6 +92,51 @@ public partial class PersonalInsightsPage : ContentPage
         button.SetDynamicResource(Button.TextColorProperty, active ? "AccentText" : "Accent");
     }
 
+    private async void FindClicked(object? sender, EventArgs e)
+    {
+        discovering = !discovering;
+        await Reload();
+    }
+
+    private void ShowPatterns(InsightPattern[] patterns)
+    {
+        PatternList.Add(new Label
+        {
+            Text = patterns.Length == 0
+                ? "No comparisons yet. Try 14 or 28 days. Each group needs at least two matching days."
+                : "Each group has at least two days. Food comparisons use the most frequent eligible food and other days with food logged. These observations cannot establish a cause.",
+            FontSize = 13
+        });
+        foreach (var pattern in patterns)
+        {
+            var stack = new VerticalStackLayout { Spacing = 4 };
+            stack.Add(new Label { Text = pattern.Title, FontSize = 16, FontAttributes = FontAttributes.Bold });
+            stack.Add(new Label { Text = pattern.Detail, FontSize = 14 });
+            if (pattern.CompareWith is { } other)
+            {
+                var inspect = new Button { Text = "Compare these days", FontSize = 14 };
+                inspect.SetDynamicResource(StyleProperty, "SecondaryButton");
+                inspect.Clicked += async (_, _) =>
+                {
+                    discovering = false;
+                    configuring = true;
+                    First.SelectedIndex = Array.IndexOf(choices, pattern.Measure);
+                    ConfigureSecond();
+                    configuring = true;
+                    Second.SelectedIndex = Array.IndexOf(comparisons, other);
+                    configuring = false;
+                    await Reload();
+                };
+                stack.Add(inspect);
+            }
+            var card = new Border { Padding = 12, Content = stack, StrokeThickness = 0,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 14 } };
+            card.SetDynamicResource(BackgroundColorProperty, "CardSurface");
+            PatternList.Add(card);
+        }
+        PatternList.IsVisible = true;
+    }
+
     private async Task Reload(bool refresh = false)
     {
         Clear();
@@ -102,11 +149,12 @@ public partial class PersonalInsightsPage : ContentPage
         Highlight(Fortnight, count == 14);
         Highlight(Month, count == 28);
         Dates.Text = $"{start:MMM d} – {end:MMM d, yyyy}";
-        var source = Connection.SourceId;
+        Discover.Text = discovering ? "Hide patterns" : "Find patterns";
+        var plan = Connection.Plan;
         var provider = Connection.Provider;
         bool connected = provider.Available && UseDevice.IsToggled;
         UseDevice.IsEnabled = provider.Available;
-        Origin.Text = connected ? $"Health Connect · {Connection.Source}" : "Use Health Connect";
+        Origin.Text = connected ? $"Health Connect · {Connection.Label(HealthMeasureInfo.All.Where(provider.Allowed))}" : "Use Health Connect";
         Basis.Text = x == InsightMetric.Sleep && y >= InsightMetric.Calories
             ? "Sleep by wake date and food logged the day before."
             : "Paired by local date. Sleep uses the wake date.";
@@ -125,18 +173,19 @@ public partial class PersonalInsightsPage : ContentPage
             var zone = TimeZoneInfo.Local;
             if (connected)
             {
-                foreach (var key in new[] { x, y })
+                var measures = new[] { x, y }.AsEnumerable();
+                if (discovering) measures = measures.Concat(InsightWindow.Questions.SelectMany(q => new[] { q.Measure, q.CompareWith }));
+                foreach (var key in measures.Distinct())
                     if (InsightWindow.ProviderType(key) is { } type && provider.Allowed(type)) permitted[key] = type;
                 var from = WorkoutReview.First(end, count, today);
                 if (from <= end && permitted.ContainsKey(InsightMetric.Sleep))
                 {
-                    var range = new HealthDay(HealthDay.For(from.AddDays(-1), zone).Start, HealthDay.For(end, zone).End);
                     try
                     {
-                        var batch = await provider.ReadNightsAsync(range, source, token);
+                        var sleep = await SleepInsights.ReadAsync(provider, from, end, DateTimeOffset.Now, zone, plan.Id(HealthMeasure.Sleep), token);
                         token.ThrowIfCancellationRequested();
-                        incomplete = batch.Partial;
-                        foreach (var n in SleepInsights.Create(batch.Sessions, from, end, DateTimeOffset.Now, zone, source).Nights)
+                        incomplete = sleep.Partial;
+                        foreach (var n in sleep.Nights)
                             remote[(n.Day, InsightMetric.Sleep)] = new(n.Hours, n.Session.Source.Name);
                     }
                     catch (Exception ex) when (ex is IOException or TimeoutException) { incomplete = true; }
@@ -162,10 +211,21 @@ public partial class PersonalInsightsPage : ContentPage
                 }
             }
             token.ThrowIfCancellationRequested();
-            if (source != Connection.SourceId || permitted.Values.Any(i => !provider.Allowed(i)))
+            if (plan != Connection.Plan || permitted.Values.Any(i => !provider.Allowed(i)))
             {
                 remote.Clear();
                 incomplete = true;
+            }
+            if (discovering)
+            {
+                var patterns = await Task.Run(() => window.Patterns(remote).ToArray(), token);
+                token.ThrowIfCancellationRequested();
+                if (plan != Connection.Plan || permitted.Values.Any(i => !provider.Allowed(i)))
+                {
+                    Status.Text = "Access or sources changed. Refresh to continue.";
+                    return;
+                }
+                ShowPatterns(patterns);
             }
             var result = window.Compare(x, y, remote);
             int matches = result.Pairs.Length;

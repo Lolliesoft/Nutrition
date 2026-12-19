@@ -50,15 +50,17 @@
                     <VerticalStackLayout Spacing="6">
                         <Grid ColumnDefinitions="2*,3*" ColumnSpacing="8">
                             <VerticalStackLayout Spacing="1" VerticalOptions="Center">
-                                <Label Text="Data source" FontAttributes="Bold" FontSize="15" />
+                                <Label Text="Default source" FontAttributes="Bold" FontSize="15" />
                                 <Label x:Name="SourceCount" Style="{StaticResource Caption}" FontSize="12" />
                             </VerticalStackLayout>
                             <Button x:Name="SourceButton" Grid.Column="1" AutomationId="ChooseHealthSource"
                                     BackgroundColor="{DynamicResource AccentSurface}" TextColor="{DynamicResource Accent}"
                                     Padding="8,4" FontSize="15" LineBreakMode="TailTruncation" Clicked="SourceClicked" />
                         </Grid>
+                        <Button x:Name="ByMeasure" AutomationId="HealthSourcesByMeasure" Text="Sources by measurement"
+                                Style="{StaticResource SecondaryButton}" Clicked="ByMeasureClicked" FontSize="14" />
                         <VerticalStackLayout x:Name="SourcePicker" IsVisible="False" Spacing="8" Padding="0,4,0,6">
-                            <Label Text="Sources for all screens" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label Text="Default for measurements and workouts" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                             <VerticalStackLayout x:Name="SourceOptions" Spacing="7" />
                             <Label x:Name="SourceNote" Style="{StaticResource Caption}" FontSize="13" />
                         </VerticalStackLayout>

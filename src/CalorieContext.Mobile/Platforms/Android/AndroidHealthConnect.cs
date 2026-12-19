@@ -221,7 +221,7 @@ internal sealed partial class AndroidHealthConnect : IHealthDataProvider
             HealthMeasure.Weight => await Latest<WeightRecord>(r => r.Weight.InGrams),
             HealthMeasure.BodyFat => await Latest<BodyFatRecord>(r => r.Percentage.Value),
             HealthMeasure.Steps => await Aggregate(StepsRecord.StepsCountTotal),
-            HealthMeasure.Sleep => await Aggregate(SleepSessionRecord.SleepDurationTotal),
+            HealthMeasure.Sleep => await SleepInsights.LatestAsync(this, day, DateTimeOffset.Now, TimeZoneInfo.Local, package, token),
             HealthMeasure.HeartRate => await Aggregate(HeartRateRecord.BpmAvg),
             HealthMeasure.Distance => await Aggregate(DistanceRecord.DistanceTotal),
             HealthMeasure.ActiveEnergy => await Aggregate(ActiveCaloriesBurnedRecord.ActiveCaloriesTotal),
@@ -230,7 +230,7 @@ internal sealed partial class AndroidHealthConnect : IHealthDataProvider
 
         async Task<HealthValue?> Aggregate(AggregationType type)
         {
-            // Let Android reconcile overlapping activity and sleep records. Never sum providers ourselves.
+            // Let Android reconcile overlapping activity records. Never sum providers ourselves.
             using var builder = new AggregateRecordsRequest.Builder(window);
             builder.AddAggregationType(type);
             if (source != null) builder.AddDataOriginsFilter(source);

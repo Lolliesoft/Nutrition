@@ -74,7 +74,10 @@ internal sealed record ActivityAllowance(int IncludedKcal, int MaxExtraKcal)
             : day;
 }
 
-internal sealed record ActivityReportRow(string Name, string Value, string Coverage, string Goal);
+internal sealed record ActivityReportRow(string Name, string Value, string Coverage, string Goal)
+{
+    public string Previous { get; init; } = "";
+}
 
 internal sealed record ActivityWeek(DateOnly End, IReadOnlyList<ConnectedSeries> Series, ActivityGoals Goals)
 {
@@ -94,6 +97,17 @@ internal sealed record ActivityWeek(DateOnly End, IReadOnlyList<ConnectedSeries>
             new ConnectedDay(date, rows.GetValueOrDefault(date)?.FirstOrDefault(x => x.Info == t))).ToArray())).ToArray(), goals);
     }
 
+    internal ActivityReportRow[] Compare(ActivityWeek? previous)
+    {
+        var before = previous?.Report().Select((row, i) => (previous.Series[i].Metric, row))
+            .ToDictionary(pair => pair.Metric, pair => pair.row);
+        return Report().Select((row, i) =>
+        {
+            var prior = before?.GetValueOrDefault(Series[i].Metric);
+            return row with { Previous = prior == null ? "—" : $"{prior.Value} · {prior.Coverage}" };
+        }).ToArray();
+    }
+
     internal ActivityReportRow[] Report() => Series.Select(series =>
     {
         var metric = series.Metric;
@@ -103,6 +117,7 @@ internal sealed record ActivityWeek(DateOnly End, IReadOnlyList<ConnectedSeries>
             HealthMeasure.Distance => "Total distance",
             HealthMeasure.Sleep => "Average sleep",
             HealthMeasure.ActiveEnergy => "Total active calories",
+            HealthMeasure.RestingHeartRate => "Average resting heart rate",
             _ => "Average heart rate"
         };
         double? value = series.Average;

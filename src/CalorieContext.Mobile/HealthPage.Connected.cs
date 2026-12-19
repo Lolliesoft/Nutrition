@@ -6,13 +6,14 @@ public partial class HealthPage
     {
         WatchTiles.Clear();
         WatchTiles.RowDefinitions.Clear();
+        WatchLegend.IsVisible = false;
         WatchStatus.Text = WatchSource.Text = "";
         if (snapshot == null || !WatchPanel.IsVisible) return;
 
         var connection = mainNavigation.Connection;
         var supported = connection.Provider.Available;
         bool inRange = HealthConnectSummary.InRange(mainNavigation.Day, DailyNavigation.Today);
-        WatchSource.Text = supported ? $"{connection.Source}  ›" : "Health Connect  ›";
+        WatchSource.Text = supported ? $"{connection.Label(snapshot.Layout.Connected.Select(ConnectedOverview.Info))}  ›" : "Health Connect  ›";
         SemanticProperties.SetDescription(WatchSource, $"Open Health Connect. {WatchSource.Text}");
         WatchRefresh.IsEnabled = WatchRefresh.IsVisible = supported && inRange;
         WatchRefresh.Text = connection.AutoRefresh ? "Refresh" : "Read now";
@@ -27,42 +28,54 @@ public partial class HealthPage
         if (WatchRefresh.IsEnabled && snapshot != null) connected.Refresh(manual: true);
     }
 
-    private async Task ReadWatchTilesAsync(DateOnly day, HealthMeasure[] chosen, CancellationToken token)
+    private async Task ReadWatchTilesAsync(DateOnly day, OverviewSettings layout, CancellationToken token)
     {
         var connection = mainNavigation.Connection;
         var provider = connection.Provider;
-        var source = connection.SourceId;
+        var source = connection.Plan;
         var today = DailyNavigation.Today;
         if (!HealthConnectSummary.InRange(day, today)) return;
         WatchRefresh.IsEnabled = false;
         WatchStatus.Text = "Checking Health Connect…";
         try
         {
-            var tiles = await ConnectedOverview.ReadAsync(day, DateTimeOffset.Now, TimeZoneInfo.Local, source, chosen, provider, token);
-            var unit = tiles.Any(t => t.Reading.Info == HealthMeasureInfo.Weight && t.Reading.Value != null)
-                ? await Task.Run(() => diary.ReadBodyProfile().Unit, token) : WeightUnit.Kilograms;
+            var tiles = await ConnectedOverview.ReadAsync(day, DateTimeOffset.Now, TimeZoneInfo.Local, source.Default,
+                layout.Connected, provider, token, layout.ConnectedTrends, layout.ConnectedChanges, source);
+            var (unit, goals) = await Task.Run(() => (
+                tiles.Any(t => t.Reading.Info == HealthMeasureInfo.Weight && t.Reading.Value != null)
+                    ? diary.ReadBodyProfile().Unit : WeightUnit.Kilograms,
+                diary.ReadActivityGoals()), token);
             token.ThrowIfCancellationRequested();
-            if (!provider.Available || tiles.Length == 0 || connection.SourceId != source ||
+            if (!provider.Available || tiles.Length == 0 || connection.Plan != source ||
                 day != mainNavigation.Day || today != DailyNavigation.Today)
             {
                 ClearWatchTiles();
                 return;
             }
 
-            int denied = 0;
+            int denied = 0, missing = 0, failed = 0;
             for (int i = 0; i < tiles.Length; i++)
             {
                 var tile = tiles[i];
                 if (!provider.Allowed(tile.Reading.Info))
                     tile = new(new(tile.Reading.Info, HealthReadState.NoPermission), day, false);
                 if (tile.Reading.State == HealthReadState.NoPermission) denied++;
+                if (tile.Reading.State == HealthReadState.Empty) missing++;
+                if (tile.Reading.State == HealthReadState.Failed) failed++;
                 if (i % 2 == 0) WatchTiles.RowDefinitions.Add(new(GridLength.Auto));
-                var card = CreateWatchTile(tile, unit, day, source);
+                var card = CreateWatchTile(tile, unit, day, source, goals, layout);
                 WatchTiles.Add(card, i % 2, i / 2);
                 if (i % 2 == 0 && i == tiles.Length - 1) Grid.SetColumnSpan(card, 2);
             }
-            WatchStatus.Text = denied == tiles.Length ? "Tap a tile to review read access in Health Connect."
-                : $"Checked {DateTime.Now:t} · Read only" + (denied > 0 ? $" · {denied} with access off" : "");
+            string hint = failed > 0 ? "Some reads failed. Tap a tile to check access."
+                : denied > 0 ? "Tap a tile with access off to review permissions."
+                : missing > 0 ? "Missing data? Sync your fitness app, then refresh." : "Read only";
+            WatchStatus.Text = denied == tiles.Length ? hint : $"Checked {DateTime.Now:t} · {hint}";
+            WatchLegend.IsVisible = denied + failed < tiles.Length && (layout.ConnectedTrends || layout.ConnectedChanges);
+            var legend = new List<string>();
+            if (layout.ConnectedTrends) legend.Add($"{DiaryWeek.FirstDay(day):MMM d} – {day:MMM d}");
+            if (layout.ConnectedChanges) legend.Add($"Change vs {day.AddDays(-1):MMM d}");
+            WatchLegend.Text = string.Join("  ·  ", legend);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or
             UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException or TimeoutException)
@@ -75,49 +88,18 @@ public partial class HealthPage
         }
     }
 
-    private Border CreateWatchTile(ConnectedTile tile, WeightUnit unit, DateOnly day, string? source)
+    private Border CreateWatchTile(ConnectedTile tile, WeightUnit unit, DateOnly day, HealthSourcePlan source,
+        ActivityGoals goals, OverviewSettings layout)
     {
-        var reading = tile.Reading;
-        var info = reading.Info;
-        var result = HealthResultRow.Create(reading, unit);
-        var grid = new Grid
-        {
-            ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto)],
-            RowDefinitions = [new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto)],
-            ColumnSpacing = 5, RowSpacing = 2
-        };
-        var icon = new GlyphView { Symbol = result.Icon, WidthRequest = 17, HeightRequest = 17, VerticalOptions = LayoutOptions.Center };
-        icon.SetDynamicResource(GlyphView.TintProperty, "WaterAccent");
-        grid.Add(icon);
-        var name = new Label { Text = result.Name, FontSize = 13, FontAttributes = FontAttributes.Bold, VerticalOptions = LayoutOptions.Center };
-        name.SetDynamicResource(Label.TextColorProperty, "WaterAccent");
-        grid.Add(name, 1);
-        var arrow = new Label { Text = "›", FontSize = 18, VerticalOptions = LayoutOptions.Center };
-        arrow.SetDynamicResource(Label.TextColorProperty, "WaterAccent");
-        grid.Add(arrow, 2);
-        var amount = new Label { Text = result.Amount, FontSize = 19, FontAttributes = FontAttributes.Bold };
-        grid.Add(amount, 0, 1);
-        Grid.SetColumnSpan(amount, 3);
-        var detail = new Label { Text = tile.Detail(TimeZoneInfo.Local), FontSize = 12 };
-        detail.SetDynamicResource(StyleProperty, "Caption");
-        grid.Add(detail, 0, 2);
-        Grid.SetColumnSpan(detail, 3);
-        var card = new Border
-        {
-            Content = grid, Padding = new Thickness(10, 7), StrokeThickness = 0,
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 12 },
-            AutomationId = $"HealthTile{info.Metric}"
-        };
-        card.SetDynamicResource(BackgroundColorProperty, "WaterSurface");
-        bool review = reading.State is HealthReadState.NoPermission or HealthReadState.Failed;
-        SemanticProperties.SetDescription(card, $"{result.Name}. {result.Amount}. {detail.Text}. " +
-            (review ? "Review Health Connect access" : "Open chart"));
+        var info = tile.Reading.Info;
+        var review = tile.Reading.State is HealthReadState.NoPermission or HealthReadState.Failed;
+        var card = WatchCard.Create(tile, unit, day, goals, layout.ConnectedTrends, layout.ConnectedChanges);
         var tap = new TapGestureRecognizer();
         tap.Tapped += async (_, _) =>
         {
             var connection = mainNavigation.Connection;
             if (opening || day != mainNavigation.Day || snapshot == null || !WatchTiles.Children.Contains(card)) return;
-            if (review || source != connection.SourceId || !connection.Provider.Available || !connection.Provider.Allowed(info))
+            if (review || source != connection.Plan || !connection.Provider.Available || !connection.Provider.Allowed(info))
             {
                 await OpenAsync(() => new HealthConnectPage(diary, day, connection));
                 return;

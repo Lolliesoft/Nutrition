@@ -27,6 +27,7 @@ internal sealed record SleepBatch(SleepSession[] Sessions, bool Partial);
 
 internal sealed record SleepNight(DateOnly Day, TimeOnly Bedtime, TimeOnly Wake, SleepSession Session)
 {
+    internal HealthValue Reading => new(Session.Duration.TotalMilliseconds, [Session.Source], Session.End);
     internal double Hours => Session.Duration.TotalHours;
     internal int BedMinute => Bedtime.Hour * 60 + Bedtime.Minute;
     internal int WakeMinute => Wake.Hour * 60 + Wake.Minute;
@@ -40,6 +41,33 @@ internal sealed record SleepNight(DateOnly Day, TimeOnly Bedtime, TimeOnly Wake,
 
 internal sealed record SleepInsights(SleepNight[] Nights)
 {
+    internal bool Partial { get; init; }
+
+    // Read the preceding evening too. Derive each day from the local wake date, including on DST changes.
+    internal static async Task<SleepInsights> ReadAsync(IHealthDataProvider provider, DateOnly first, DateOnly last,
+        DateTimeOffset now, TimeZoneInfo zone, string? sourceId, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!provider.Allowed(HealthMeasureInfo.Sleep)) throw new IOException("Sleep access is off.");
+        var start = HealthDay.For(first.AddDays(-1), zone).Start;
+        var earliest = HealthDay.For(first, zone).Start.AddHours(-24);
+        var range = new HealthDay(start < earliest ? start : earliest, HealthDay.For(last, zone).End);
+        var batch = await provider.ReadNightsAsync(range, sourceId, token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        if (!provider.Allowed(HealthMeasureInfo.Sleep)) throw new IOException("Sleep access changed.");
+        return Create(batch.Sessions, first, last, now, zone, sourceId) with { Partial = batch.Partial };
+    }
+
+    // Diagnostics can request a multi-day window. Return the latest main session in that window.
+    internal static async Task<HealthValue?> LatestAsync(IHealthDataProvider provider, HealthDay window,
+        DateTimeOffset now, TimeZoneInfo zone, string? sourceId, CancellationToken token)
+    {
+        DateOnly LocalDay(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, zone).DateTime);
+        var sleep = await ReadAsync(provider, LocalDay(window.Start), LocalDay(window.End.AddTicks(-1)),
+            now, zone, sourceId, token).ConfigureAwait(false);
+        return sleep.Nights.LastOrDefault()?.Reading;
+    }
+
     internal static SleepInsights Create(IEnumerable<SleepSession> sessions, DateOnly first, DateOnly end,
         DateTimeOffset now, TimeZoneInfo zone, string? sourceId)
     {

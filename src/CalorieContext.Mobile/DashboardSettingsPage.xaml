@@ -19,6 +19,13 @@
                         <Switch Grid.Row="3" Grid.Column="1" x:Name="Greet" SemanticProperties.Description="Show greeting" />
                     </Grid>
                 </Border>
+                <VerticalStackLayout Spacing="7" IsVisible="{Binding Source={x:Reference ActivityCard}, Path=IsToggled, x:DataType=Switch}">
+                    <Label Text="Watch measurements" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <Picker x:Name="WatchStyle" Title="Display" AutomationId="DashboardWatchStyle" />
+                    <Label Text="Choose up to four. Tap a name to replace it. Health Connect access and automatic refresh are required." Style="{StaticResource Caption}" />
+                    <VerticalStackLayout x:Name="WatchOrder" Spacing="4" />
+                    <Button x:Name="AddWatch" Text="+ Add measurement" Clicked="AddWatchClicked" Style="{StaticResource SecondaryButton}" />
+                </VerticalStackLayout>
                 <Label Text="Arrange shortcuts" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                 <Grid ColumnDefinitions="*,Auto">
                     <Label Text="Water by calories" VerticalOptions="Center" />

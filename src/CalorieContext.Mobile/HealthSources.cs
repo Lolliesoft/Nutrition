@@ -2,6 +2,12 @@ namespace CalorieContext.Mobile;
 
 // Identity is the provider's stable key. Labels can be localized, shared by two apps or renamed.
 internal sealed record HealthSource(string Id, string Name);
+// Missing choices inherit the default. An explicit null uses Health Connect's combined sources.
+internal sealed record HealthSourcePlan(string? Default, IReadOnlyDictionary<HealthMeasure, string?> Overrides)
+{
+    internal string? Id(HealthMeasure metric) => Overrides.TryGetValue(metric, out var id) ? id : Default;
+}
+
 internal sealed record HealthSourceBatch(HealthSource[] Sources, bool Incomplete = false);
 
 internal interface IHealthDataProvider

@@ -74,7 +74,7 @@
                     </VerticalStackLayout>
                 </Border>
             </VerticalStackLayout>
-            <Label Text="Each point uses the longest completed session ending on that local date, minus any recorded awake stages. Missing nights stay blank. Daily Health Connect totals can include naps or split a night at midnight." Style="{StaticResource Caption}" FontSize="13" />
+            <Label Text="Each point shows the longest completed session ending on that local date, minus recorded awake time. Dashboard, Health and Progress use the same wake date. Missing nights stay blank." Style="{StaticResource Caption}" FontSize="13" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

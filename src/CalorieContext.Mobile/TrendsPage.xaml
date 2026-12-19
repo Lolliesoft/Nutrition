@@ -55,6 +55,8 @@
         <ScrollView x:Name="OverviewScroll" Grid.Row="2">
             <VerticalStackLayout x:Name="WeeklyCards" Spacing="12">
                 <Label x:Name="Status" Text="Loading diary…" AutomationId="TrendStatus" Style="{StaticResource Caption}" />
+                <Button Text="Goal calendar" Clicked="GoalCalendarClicked" AutomationId="GoalCalendar"
+                        BackgroundColor="{DynamicResource WaterSurface}" TextColor="{DynamicResource WaterAccent}" />
                 <VerticalStackLayout x:Name="PinnedCards" Spacing="10" IsVisible="False" />
                 <Border x:Name="CalorieCard" Style="{StaticResource TrendCard}" IsVisible="False">
                     <VerticalStackLayout Spacing="8">

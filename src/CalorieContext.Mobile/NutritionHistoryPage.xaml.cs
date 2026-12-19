@@ -170,18 +170,18 @@ public partial class NutritionHistoryPage : ContentPage
             else
             {
                 var info = types[index];
-                var source = connection.SourceId;
+                var source = connection.Plan.Id(info.Metric);
                 var unit = info.Metric == HealthMeasure.Weight
                     ? await Task.Run(() => store.ReadBodyProfile().Unit, token) : WeightUnit.Kilograms;
                 var result = await HistoryComparison.ForConnectionAsync(date, length, DailyNavigation.Today, info, unit,
                     (day, metrics, ct) => connection.ReadAsync(day, metrics, ct), token);
                 if (token.IsCancellationRequested) return;
-                if (source != connection.SourceId || !connection.Provider.Allowed(info))
+                if (source != connection.Plan.Id(info.Metric) || !connection.Provider.Allowed(info))
                 {
                     Status.Text = "Access or source changed. Reopen history to refresh.";
                     return;
                 }
-                Status.Text = $"{connection.Source} · Read only · Last {HealthConnectSummary.HistoryDays} days available";
+                Status.Text = $"{connection.Label(info.Metric)} · Read only · Last {HealthConnectSummary.HistoryDays} days available";
                 Show(result, info.Name, (n, second) => new HealthValue(n, [], Diastolic: second).Format(info.Metric, unit),
                     info.Metric == HealthMeasure.BloodPressure);
             }

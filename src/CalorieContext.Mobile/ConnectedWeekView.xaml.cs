@@ -104,7 +104,7 @@ public partial class ConnectedWeekView : ContentView
             Metric.ItemsSource = names;
         Metric.SelectedIndex = Array.IndexOf(choices, info);
         binding = false;
-        SourceLabel.Text = $"{connection.Provider.Name} · {connection.Source}";
+        SourceLabel.Text = $"{connection.Provider.Name} · {connection.Label(info.Metric)}";
         Plot.Opacity = Selection.Opacity = Note.Opacity = 0;
         Plot.IsEnabled = false;
         Average.Text = "Loading readings…";
@@ -158,6 +158,7 @@ public partial class ConnectedWeekView : ContentView
         Chart.Invalidate();
         ShowDay(Array.FindLastIndex(result.Days, d => d.Reading?.Value != null));
         Note.Text = $"Dotted line · {result.Count} of 7 days with readings. Tap a day for details."
+            + (info.Metric == HealthMeasure.Sleep ? " Sleep is shown on the day you woke up." : "")
             + (failed ? " Some readings couldn’t load." : "");
     }
 

@@ -19,9 +19,11 @@ internal sealed record OverviewSettings
     public string[] Progress { get; init; } = [..ProgressCards];
     public string[] Health { get; init; } = [..HealthCards];
     public string[] Hidden { get; init; } = [];
-    // Only the requested metrics and their order travel with a backup.
+    // Only the layout preferences travel with a backup. Connected readings stay on the device.
     // Use a regular setter so source-generated JSON keeps the initializer when a v0.7.156 layout omits this key.
     public HealthMeasure[] Connected { get; set; } = [];
+    public bool ConnectedTrends { get; init; }
+    public bool ConnectedChanges { get; init; }
 
     internal bool Valid => Pins is { Length: <= PinLimit } && Pins.All(p => p is { Valid: true }) && Pins.Distinct().Count() == Pins.Length
         && Progress != null && Progress.Order().SequenceEqual(ProgressCards.Order())

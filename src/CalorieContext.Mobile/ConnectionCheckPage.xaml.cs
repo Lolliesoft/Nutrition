@@ -52,14 +52,14 @@ public partial class ConnectionCheckPage : ContentPage
         using var request = pending = new CancellationTokenSource();
         var token = request.Token;
         var provider = connection.Provider;
-        var source = connection.SourceId;
+        var plan = connection.Plan;
         var today = DailyNavigation.Today;
         var zone = TimeZoneInfo.Local;
         Check.IsEnabled = false;
         try
         {
             Manage.IsEnabled = provider.Available;
-            Source.Text = provider.Available ? connection.Source : provider.Name;
+            Source.Text = provider.Available ? connection.Label(HealthMeasureInfo.All.Where(provider.Allowed)) : provider.Name;
             if (!provider.Available)
             {
                 Summary.Text = "Unavailable";
@@ -67,11 +67,11 @@ public partial class ConnectionCheckPage : ContentPage
                 return;
             }
             Summary.Text = "Checking access…";
-            var readings = await HealthDiagnostics.InspectAsync(today, zone, source, provider.Allowed, provider.ReadAsync, token,
-                n => { if (!token.IsCancellationRequested) Summary.Text = $"Checking {n} of {HealthMeasureInfo.All.Length}…"; });
+            var readings = await HealthDiagnostics.InspectAsync(today, zone, plan.Default, provider.Allowed, provider.ReadAsync, token,
+                n => { if (!token.IsCancellationRequested) Summary.Text = $"Checking {n} of {HealthMeasureInfo.All.Length}…"; }, plan);
             var unit = await Task.Run(() => diary.ReadBodyProfile().Unit, token);
             token.ThrowIfCancellationRequested();
-            if (!provider.Available || connection.SourceId != source || today != DailyNavigation.Today)
+            if (!provider.Available || connection.Plan != plan || today != DailyNavigation.Today)
             {
                 Summary.Text = "Source or date changed. Check again.";
                 return;

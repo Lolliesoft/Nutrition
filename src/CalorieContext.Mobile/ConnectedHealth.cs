@@ -8,9 +8,22 @@ internal sealed class ConnectedHealth
 {
     private const string AutoKey = "health_connect_auto";
     private const string SourceKey = "health_connect_source";
-    private readonly Dictionary<(HealthDay, HealthMeasure, string?), (long At, HealthRead Row)> recent = new();
+    private readonly Dictionary<(HealthDay, HealthMeasure, string?), (long At, DateTime Checked, HealthRead Row)> recent = new();
     internal IHealthDataProvider Provider { get; }
-    internal string? SourceId { get; private set; }
+    internal HealthSourcePlan Plan { get; private set; }
+    internal string? SourceId => Plan.Default;
+    internal string Label(HealthMeasure metric) => Plan.Id(metric) is { } id ? Provider.Resolve(id).Name : HealthSources.All;
+    internal string Label(IEnumerable<HealthMeasureInfo> types)
+    {
+        var ids = types.Select(t => Plan.Id(t.Metric)).Distinct().Take(2).ToArray();
+        return ids.Length switch
+        {
+            0 => Source,
+            1 => ids[0] is { } id ? Provider.Resolve(id).Name : HealthSources.All,
+            _ => "Sources by measurement"
+        };
+    }
+    private static string Key(HealthMeasure metric) => $"{SourceKey}_{(int)metric}";
     internal string Source => SourceId == null ? HealthSources.All : Provider.Resolve(SourceId).Name;
 
     internal ConnectedHealth(IHealthDataProvider provider, Func<string> initialSelection)
@@ -19,13 +32,33 @@ internal sealed class ConnectedHealth
         // Resolve the migration before requesting access. A first grant must not change the default.
         if (!Preferences.Default.ContainsKey(SourceKey)) Preferences.Default.Set(SourceKey, initialSelection());
         string saved = Preferences.Default.Get(SourceKey, "");
-        SourceId = saved.Length == 0 ? null : saved;
+        var overrides = new Dictionary<HealthMeasure, string?>();
+        foreach (var info in HealthMeasureInfo.All)
+        {
+            var key = Key(info.Metric);
+            if (!Preferences.Default.ContainsKey(key)) continue;
+            var id = Preferences.Default.Get(key, "");
+            overrides[info.Metric] = id.Length == 0 ? null : id;
+        }
+        Plan = new(saved.Length == 0 ? null : saved, overrides);
     }
 
     internal void Select(string? sourceId)
     {
         Preferences.Default.Set(SourceKey, sourceId ?? "");
-        SourceId = sourceId;
+        Plan = Plan with { Default = sourceId };
+        Forget();
+    }
+
+    internal void SelectByMeasure(Dictionary<HealthMeasure, string?> choices)
+    {
+        foreach (var info in HealthMeasureInfo.All)
+        {
+            var key = Key(info.Metric);
+            if (choices.TryGetValue(info.Metric, out var id)) Preferences.Default.Set(key, id ?? "");
+            else Preferences.Default.Remove(key);
+        }
+        Plan = Plan with { Overrides = new Dictionary<HealthMeasure, string?>(choices) };
         Forget();
     }
 
@@ -41,13 +74,15 @@ internal sealed class ConnectedHealth
         set => Preferences.Default.Set("discover_connected_workouts", value);
     }
 
-    internal DateTime? LastRefresh { get; private set; }
-
-    internal void Forget()
+    // Use the oldest check contributing to this exact date, source and selection, even on a cache hit.
+    internal DateTime? CheckedAt(DateOnly date, HealthMeasureInfo[] types)
     {
-        recent.Clear();
-        LastRefresh = null;
+        var day = HealthDay.For(date, TimeZoneInfo.Local);
+        return types.Select(i => recent.TryGetValue((day, i.Metric, Plan.Id(i.Metric)), out var entry)
+            ? entry.Checked : (DateTime?)null).Min();
     }
+
+    internal void Forget() => recent.Clear();
 
     internal async Task<HealthRead[]> ReadAsync(DateOnly date, HealthMeasureInfo[] types, CancellationToken token,
         bool force = false)
@@ -55,33 +90,32 @@ internal sealed class ConnectedHealth
         token.ThrowIfCancellationRequested();
         if (!Provider.Available || !HealthConnectSummary.InRange(date, DailyNavigation.Today))
             return [];
-        var source = SourceId;
+        var plan = Plan;
         var window = HealthDay.For(date, TimeZoneInfo.Local);
         var now = Environment.TickCount64;
         // Reuse an open day's measurements when switching tabs. Never cache a failed request or a denial.
-        var missing = types.Where(i => force || !recent.TryGetValue((window, i.Metric, source), out var entry)
+        var missing = types.Where(i => force || !recent.TryGetValue((window, i.Metric, plan.Id(i.Metric)), out var entry)
             || now - entry.At >= 60_000 || !Provider.Allowed(i)).ToArray();
-        var fresh = await HealthConnectSummary.ReadAsync(window, source, Provider.Allowed,
-            Provider.ReadAsync, token, missing);
+        var fresh = await HealthConnectSummary.ReadAsync(window, plan.Default, Provider.Allowed,
+            Provider.ReadAsync, token, missing, plan);
         token.ThrowIfCancellationRequested();
+        if (plan != Plan) return [];
         var results = new List<HealthRead>(types.Length);
+        var checkedAt = DateTime.Now;
         foreach (var info in types)
         {
-            var key = (window, info.Metric, source);
+            var key = (window, info.Metric, plan.Id(info.Metric));
             var row = fresh.FirstOrDefault(x => x.Info == info);
             if (!Provider.Allowed(info)) row = new(info, HealthReadState.NoPermission);
             if (row != null)
             {
                 if (row.State is HealthReadState.Available or HealthReadState.Empty)
-                    recent[key] = (now, row);
+                    recent[key] = (now, checkedAt, row);
                 else recent.Remove(key);
             }
             else if (recent.TryGetValue(key, out var cached)) row = cached.Row;
             results.Add(row ?? new(info, HealthReadState.Failed));
         }
-        if (source != SourceId) return [];
-        if (fresh.Any(row => row.State is HealthReadState.Available or HealthReadState.Empty))
-            LastRefresh = DateTime.Now;
         return results.ToArray();
     }
 }
