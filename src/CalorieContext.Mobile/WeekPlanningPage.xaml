@@ -12,10 +12,26 @@
                         <Label x:Name="Dates" SemanticProperties.HeadingLevel="Level1" FontSize="21" FontAttributes="Bold"/>
                         <Label x:Name="Existing" FontSize="14" TextColor="{DynamicResource Accent}" FontAttributes="Bold"/>
                         <Label x:Name="Active" Style="{StaticResource Caption}"/>
-                        <Label Text="Nutrition and water apply for these seven days only. Your Profile targets resume afterward." FontSize="14"/>
+                        <Label x:Name="ScopeHint" FontSize="14"/>
+                        <Grid x:Name="Weekdays" ColumnDefinitions="*,*,*,*,*,*,*" ColumnSpacing="3" IsVisible="False"/>
+                        <Grid ColumnDefinitions="*,1.25*" ColumnSpacing="10">
+                            <Label Text="Apply for" VerticalOptions="Center" FontAttributes="Bold"/>
+                            <Picker Grid.Column="1" x:Name="Duration" AutomationId="TargetDuration" Title="Weeks"
+                                    SelectedIndexChanged="DurationChanged"/>
+                        </Grid>
+                        <Label x:Name="Preview" FontSize="13"/>
                     </VerticalStackLayout>
                 </Border>
-                <Border Style="{StaticResource ReviewCard}">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                    <Button Text="Templates" x:Name="Templates" AutomationId="TargetTemplates" Clicked="TemplatesClicked"
+                            BackgroundColor="{DynamicResource WaterSurface}" TextColor="{DynamicResource WaterAccent}"
+                            LineBreakMode="WordWrap" Padding="3,2" FontSize="14"/>
+                    <Button Grid.Column="1" Text="Save as template" x:Name="SaveTemplate" Clicked="SaveTemplateClicked"
+                            AutomationId="SaveTargetTemplate" Style="{StaticResource SecondaryButton}"
+                            BackgroundColor="{DynamicResource AccentSurface}" LineBreakMode="WordWrap" Padding="3,2" FontSize="14"/>
+                </Grid>
+                <Label x:Name="TemplateNote" Style="{StaticResource Caption}" IsVisible="False"/>
+                <Border x:Name="Recap" Style="{StaticResource ReviewCard}">
                     <VerticalStackLayout Spacing="5">
                         <Label Text="From your review" FontAttributes="Bold" FontSize="17"/>
                         <Label x:Name="SourceDates" Style="{StaticResource Caption}" />
@@ -25,7 +41,7 @@
                 <Border Style="{StaticResource ReviewCard}">
                     <VerticalStackLayout Spacing="6">
                         <Grid ColumnDefinitions="*,Auto">
-                            <Label Text="Set water for this week" FontAttributes="Bold" VerticalOptions="Center"/>
+                            <Label Text="Set water" FontAttributes="Bold" VerticalOptions="Center"/>
                             <Switch Grid.Column="1" x:Name="WaterSwitch" AutomationId="WeekWaterSwitch" Toggled="Changed"
                                     SemanticProperties.Description="Use a custom daily water target"/>
                         </Grid>
@@ -41,11 +57,11 @@
                                     SemanticProperties.Description="Use custom calories and macros"/>
                         </Grid>
                         <Label x:Name="ProfileFood" Style="{StaticResource Caption}"/>
-                        <Label x:Name="BlankHint" Text="A blank field turns off that target for the week." FontSize="13" IsVisible="False"/>
+                        <Label x:Name="BlankHint" Text="A blank field turns off that target on the selected dates." FontSize="13" IsVisible="False"/>
                         <local:DailyTargetsEditor x:Name="Targets" IsVisible="False"/>
                     </VerticalStackLayout>
                 </Border>
-                <Border Style="{StaticResource ReviewCard}">
+                <Border x:Name="ActivityCard" Style="{StaticResource ReviewCard}">
                     <VerticalStackLayout Spacing="4">
                         <Label Text="Activity, sleep and workouts" FontAttributes="Bold" />
                         <Label x:Name="ActivityHint" Style="{StaticResource Caption}"/>

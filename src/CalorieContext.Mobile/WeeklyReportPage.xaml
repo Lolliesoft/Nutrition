@@ -26,6 +26,8 @@
                         <Label x:Name="WeekDates" AutomationId="WeeklyReportDates" FontSize="22" FontAttributes="Bold"
                                SemanticProperties.HeadingLevel="Level1" />
                         <Label x:Name="FoodSummary" AutomationId="WeeklyReportFoodSummary" Style="{StaticResource Caption}" />
+                        <Button Text="Weekly budget &amp; results" AutomationId="ReviewTargetBudget" Clicked="BudgetClicked"
+                                BackgroundColor="{DynamicResource CardSurface}" TextColor="{DynamicResource Accent}" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="7" Margin="0,5,0,0">
                             <Button Text="Compare weeks" AutomationId="CompareWeeks" Clicked="CompareClicked" FontSize="14" Padding="3,0" LineBreakMode="WordWrap" />
                             <Button Grid.Column="1" Text="Monthly review" AutomationId="MonthlyReview" Clicked="MonthClicked" FontSize="14" Padding="3,0" LineBreakMode="WordWrap" />

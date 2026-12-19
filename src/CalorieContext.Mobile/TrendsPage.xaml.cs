@@ -17,7 +17,6 @@ public partial class TrendsPage : ContentPage
     private ReviewWeek? weekMode;
     private int loadVersion;
     private bool closing;
-    private bool showingNutrients;
 
     internal TrendsPage(DiaryStore diary, DailyNavigation mainNavigation, AdvisorNutrient? nutrient = null)
     {
@@ -26,6 +25,7 @@ public partial class TrendsPage : ContentPage
         anchor = mainNavigation.Day;
         end = DiaryWeek.ClampEnd(anchor);
         InitializeComponent();
+        TargetsCalendar.Attach(this, diary, mainNavigation);
         ConnectedWeek.Attach(this, mainNavigation.Connection, diary);
         Nutrients.Store = diary;
         Nutrients.Catalog = mainNavigation.Catalog;
@@ -83,27 +83,33 @@ public partial class TrendsPage : ContentPage
         if (selected != anchor)
         {
             anchor = selected;
+            TargetsCalendar.ResetSelection();
             end = ReviewPeriod.Week(anchor, weekMode ?? ReviewWeek.Rolling).Last;
         }
-        return showingNutrients ? LoadNutrientReportAsync(selected) : LoadWeekAsync(end);
+        if (TargetsCalendar.IsVisible) return TargetsCalendar.RefreshAsync(selected);
+        return Nutrients.IsVisible ? LoadNutrientReportAsync(selected) : LoadWeekAsync(end);
     }
 
     private async void ModeClicked(object? sender, EventArgs e)
     {
         bool showNutrients = sender == NutrientMode;
-        if (closing || showNutrients == showingNutrients)
+        bool targets = sender == TargetsMode;
+        if (closing || showNutrients == Nutrients.IsVisible && targets == TargetsCalendar.IsVisible)
             return;
-        ShowMode(showNutrients);
+        loadVersion++;
+        ShowMode(showNutrients, targets);
         await RefreshSelectedDayAsync();
     }
 
-    private void ShowMode(bool showNutrients)
+    private void ShowMode(bool showNutrients, bool targets = false)
     {
-        showingNutrients = Nutrients.IsVisible = showNutrients;
-        if (showNutrients) ConnectedWeek.SelectWeek(null);
-        OverviewRange.IsVisible = OverviewScroll.IsVisible = !showNutrients;
-        StyleModeButton(OverviewMode, !showNutrients);
+        Nutrients.IsVisible = showNutrients;
+        TargetsCalendar.IsVisible = targets;
+        if (showNutrients || targets) ConnectedWeek.SelectWeek(null);
+        OverviewRange.IsVisible = OverviewScroll.IsVisible = !showNutrients && !targets;
+        StyleModeButton(OverviewMode, OverviewRange.IsVisible);
         StyleModeButton(NutrientMode, showNutrients);
+        StyleModeButton(TargetsMode, targets);
     }
 
     private static void StyleModeButton(Button button, bool selected)
@@ -174,7 +180,7 @@ public partial class TrendsPage : ContentPage
 
     private async void CompareClicked(object? sender, EventArgs e)
     {
-        if (closing || showingNutrients) return;
+        if (closing || !OverviewRange.IsVisible) return;
         closing = true;
         try { await Navigation.PushAsync(new PlanComparisonPage(diary, new(DiaryWeek.FirstDay(end), end))); }
         finally { closing = false; }
@@ -260,7 +266,7 @@ public partial class TrendsPage : ContentPage
 
     private async void WeeklyReportClicked(object? sender, EventArgs e)
     {
-        if (closing || showingNutrients)
+        if (closing || !OverviewRange.IsVisible)
             return;
         closing = true;
         WeeklyReportButton.IsEnabled = false;

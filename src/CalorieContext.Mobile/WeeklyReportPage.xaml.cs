@@ -148,6 +148,14 @@ public partial class WeeklyReportPage : ContentPage
         finally { opening = false; }
     }
 
+    private async void BudgetClicked(object? sender, EventArgs e)
+    {
+        if (opening) return;
+        opening = true;
+        try { await Navigation.PushAsync(new TargetBudgetPage(diary, report.Summary.Period, navigation)); }
+        finally { opening = false; }
+    }
+
     private async void PlanClicked(object? sender, EventArgs e)
     {
         if (opening) return;

@@ -20,7 +20,8 @@ internal sealed partial class DiaryStore
             ? [] : ReadProblemFoods(command).Select(item => item.Key).ToHashSet(StringComparer.Ordinal);
         var markedEntries = marked.Count == 0 ? entries : entries.Select(entry =>
             ProblemFood.KeyFor(entry) is string key && marked.Contains(key) ? entry with { IsProblemFood = true } : entry).ToArray();
-        var plan = PlanFor(db, transaction, day);
+        var schedule = ScheduleFor(db, transaction, day, day)(day);
+        var plan = schedule.Effective;
         var targets = plan.Targets;
         var extras = ReadDiaryNutrients(db, transaction);
         var food = DiaryDaySummary.Create(markedEntries, targets, extras, drafts);
@@ -48,7 +49,8 @@ internal sealed partial class DiaryStore
         return new DailyOverview(food, ReadWaterDay(db, transaction, day, plan), streak, fasting,
             ReadDiaryNote(db, transaction, day), ReadMedicationLogs(db, transaction, day))
         {
-            CustomWeek = ReadWeekTargets(db, transaction, day, day).FirstOrDefault()?.Period,
+            CustomWeek = schedule.Week?.Period,
+            CustomDay = schedule.Override.HasValue,
             TargetUpdate = ReadNotice(db, transaction),
             FirstName = ReadPersonalGoals(db, transaction).FirstName,
             Dashboard = display,

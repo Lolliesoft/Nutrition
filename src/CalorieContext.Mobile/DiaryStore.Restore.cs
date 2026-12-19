@@ -16,7 +16,8 @@ internal sealed record AndroidBackupSummary(DateTimeOffset CreatedAt, DateOnly? 
     TargetAdjustmentMode? Adjustment = null, bool HasTargetUpdate = false,
     int RecipeDrafts = 0, int RecipeMatches = 0, bool RememberMatches = false, int RecipePhotos = 0, int RecipeFavorites = 0,
     int BiometricReadings = 0, int ScanLists = 0, int BarcodeChoices = 0, int ComparisonDays = 0,
-    int FoodSettings = 0, int ActivityGoalChanges = 0, int WorkoutGoalChanges = 0, int PlannedWeeks = 0)
+    int FoodSettings = 0, int ActivityGoalChanges = 0, int WorkoutGoalChanges = 0, int PlannedWeeks = 0,
+    int CustomTargetDays = 0, int TargetTemplates = 0)
 {
     internal DateOnly? LatestDiaryDay => new[] { LastDay, LastWaterDay, LastJournalDay }.Max();
 }
@@ -265,6 +266,8 @@ internal sealed partial class DiaryStore
         var notice = ReadNotice(source);
         int history = ValidateHistory(source, currentPlan, notice);
         int plannedWeeks = ReadWeekTargets(source, null, DateOnly.MinValue, DateOnly.MaxValue, validate: true).Length;
+        int customDays = ReadDateTargets(source, null, DateOnly.MinValue, DateOnly.MaxValue, validate: true).Count;
+        int templates = ReadTargetTemplates(source, null).Length;
         var unit = ReadWaterUnit(source);
         var water = version >= WaterSchemaVersion ? ReadBackupWater(command, version >= WaterTransferSchemaVersion) : default;
         long openFoodFactsLabels = version >= ProductSourceSchemaVersion ? ReadBackupFoodFacts(command) : 0;
@@ -318,7 +321,8 @@ internal sealed partial class DiaryStore
             leftovers.Sum(batch => batch.PlanCount), hasMealUndo, personalGoals != default, history, unit, currentPlan.Split,
             mode ?? (personalGoals.UseEstimates ? TargetAdjustmentMode.Ask : null), notice is not null,
             recipeDrafts, matches.Foods.Count, matches.Remember, photos, book.Count(r => r.Info.Favorite), biometrics,
-            scans.Lists, scans.Choices, comparisonDays, foodSettings, activityHistory.Changes.Length, activityHistory.Workouts.Length, plannedWeeks));
+            scans.Lists, scans.Choices, comparisonDays, foodSettings, activityHistory.Changes.Length, activityHistory.Workouts.Length,
+            plannedWeeks, customDays, templates));
     }
 
     private static (long Notes, long Saved, long Logs, DateOnly? LastDay) ReadBackupJournal(SqliteCommand command, bool hasNoteClears)

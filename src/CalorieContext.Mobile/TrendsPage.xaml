@@ -30,11 +30,13 @@
     </ContentPage.Resources>
 
     <Grid RowDefinitions="Auto,Auto,*" Padding="20,10,20,12" RowSpacing="12">
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
             <Button x:Name="OverviewMode" Text="Overview" AutomationId="TrendOverviewMode" Clicked="ModeClicked"
-                    Style="{StaticResource SecondaryButton}" />
+                    Style="{StaticResource SecondaryButton}" FontSize="15" Padding="1,0" LineBreakMode="WordWrap" />
             <Button x:Name="NutrientMode" Grid.Column="1" Text="Nutrients" AutomationId="TrendNutrientMode" Clicked="ModeClicked"
-                    Style="{StaticResource SecondaryButton}" />
+                    Style="{StaticResource SecondaryButton}" FontSize="15" Padding="1,0" LineBreakMode="WordWrap" />
+            <Button x:Name="TargetsMode" Grid.Column="2" Text="Targets" AutomationId="TrendTargetsMode" Clicked="ModeClicked"
+                    Style="{StaticResource SecondaryButton}" FontSize="15" Padding="1,0" LineBreakMode="WordWrap" />
         </Grid>
         <Grid x:Name="OverviewRange" Grid.Row="1" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="6">
             <Button x:Name="PreviousWeek" Text="‹" AutomationId="PreviousTrendWeek" Clicked="PreviousClicked"
@@ -190,5 +192,6 @@
             </VerticalStackLayout>
         </ScrollView>
         <local:NutrientTrendsView x:Name="Nutrients" Grid.Row="1" Grid.RowSpan="2" IsVisible="False" />
+        <local:TargetCalendarView x:Name="TargetsCalendar" Grid.Row="1" Grid.RowSpan="2" IsVisible="False" />
     </Grid>
 </ContentPage>

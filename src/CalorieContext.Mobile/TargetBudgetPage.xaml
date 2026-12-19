@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.TargetBudgetPage" Title="Weekly budget">
+    <Grid Padding="16,10,16,12" RowDefinitions="Auto,*" RowSpacing="10">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="5">
+            <Button x:Name="Previous" Style="{StaticResource DateStep}" Text="‹" Clicked="Move"
+                    SemanticProperties.Description="Previous week" />
+            <Label x:Name="Dates" Grid.Column="1" FontSize="17" FontAttributes="Bold"
+                   VerticalOptions="Center" HorizontalTextAlignment="Center"/>
+            <Button x:Name="Next" Grid.Column="2" Style="{StaticResource DateStep}" Text="›" Clicked="Move"
+                    SemanticProperties.Description="Next week"/>
+        </Grid>
+        <ScrollView x:Name="Scroll" Grid.Row="1">
+            <VerticalStackLayout Spacing="12">
+                <Label x:Name="Status" Style="{StaticResource Caption}" Text="Loading week…"/>
+                <VerticalStackLayout x:Name="Details" Spacing="12" IsVisible="False">
+                    <Border Style="{StaticResource ReviewCard}" BackgroundColor="{DynamicResource AccentSurface}">
+                        <VerticalStackLayout Spacing="9">
+                            <Label Text="Weekly calorie budget" FontSize="16" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2"/>
+                            <Label x:Name="Balance" AutomationId="WeeklyCalorieBalance" FontSize="25" FontAttributes="Bold"
+                                   TextColor="{DynamicResource Accent}"/>
+                            <ProgressBar x:Name="Bar" HeightRequest="8" ProgressColor="{DynamicResource Accent}"/>
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="3" ColumnSpacing="8">
+                                <Label x:Name="LoggedTitle" Text="Logged" Style="{StaticResource Caption}"/>
+                                <Label Text="Weekly target" Grid.Column="1" Style="{StaticResource Caption}"/>
+                                <Label x:Name="Logged" Grid.Row="1" FontAttributes="Bold" FontSize="18"/>
+                                <Label x:Name="Target" Grid.Row="1" Grid.Column="1" FontAttributes="Bold" FontSize="18"/>
+                            </Grid>
+                            <Label x:Name="Coverage" FontSize="13"/>
+                            <BoxView HeightRequest="1" Color="{DynamicResource CardStroke}"/>
+                            <Label Text="Daily average" FontAttributes="Bold" FontSize="15"/>
+                            <Label x:Name="Average" FontSize="14"/>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Label Text="Targets vs. logged" FontAttributes="Bold" FontSize="20" SemanticProperties.HeadingLevel="Level2"/>
+                    <Label Text="Averages compare dates with both a target and complete entries for that measure. Tap a row to see each day."
+                           Style="{StaticResource Caption}"/>
+                    <VerticalStackLayout x:Name="Metrics" Spacing="9"/>
+                    <Label Text="Food totals use logged entries only. Water uses your saved unit. The budget sums the seven daily targets before activity adjustments."
+                           Style="{StaticResource Caption}"/>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

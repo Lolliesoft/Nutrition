@@ -87,6 +87,8 @@
     <Compile Include="../../src/CalorieContext.Mobile/ReviewPeriods.cs" Link="Mobile/ReviewPeriods.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/ReviewDocument.cs" Link="Mobile/ReviewDocument.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/WeekTargets.cs" Link="Mobile/WeekTargets.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/TargetSchedule.cs" Link="Mobile/TargetSchedule.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/TargetPerformance.cs" Link="Mobile/TargetPerformance.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/WeeklyReport.cs" Link="Mobile/WeeklyReport.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.cs" Link="Mobile/DiaryStore.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.AdvisorCare.cs" Link="Mobile/DiaryStore.AdvisorCare.cs" />

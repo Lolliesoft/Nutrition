@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.TargetCalendarView">
+    <ScrollView x:Name="Scroll">
+        <VerticalStackLayout Spacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                <Button x:Name="Prev" Style="{StaticResource DateStep}" Text="‹" Clicked="MoveMonth"
+                        SemanticProperties.Description="Previous month" />
+                <Button x:Name="Heading" Grid.Column="1" Style="{StaticResource SecondaryButton}"
+                        FontSize="18" Padding="0,2" LineBreakMode="WordWrap" Clicked="GoToday" />
+                <Button x:Name="Next" Grid.Column="2" Style="{StaticResource DateStep}" Text="›" Clicked="MoveMonth"
+                        SemanticProperties.Description="Next month" />
+            </Grid>
+            <Label x:Name="Status" Style="{StaticResource Caption}" IsVisible="False"/>
+            <VerticalStackLayout x:Name="ContentStack" Spacing="10" IsVisible="False">
+                <Border Style="{StaticResource ReviewCard}" Padding="6,10">
+                    <VerticalStackLayout Spacing="6">
+                        <Grid x:Name="Month" ColumnDefinitions="*,*,*,*,*,*,*" ColumnSpacing="2" RowSpacing="1"/>
+                        <BoxView HeightRequest="1" Color="{DynamicResource CardStroke}" Margin="6,1"/>
+                        <HorizontalStackLayout Spacing="6" HorizontalOptions="Center">
+                            <Label Text="Profile" Style="{StaticResource Caption}" FontSize="12"/>
+                            <BoxView WidthRequest="16" HeightRequest="10" CornerRadius="3" VerticalOptions="Center"
+                                     Color="{DynamicResource AccentSurface}" Margin="8,0,0,0"/>
+                            <Label Text="Week" Style="{StaticResource Caption}" FontSize="12"/>
+                            <BoxView WidthRequest="7" HeightRequest="7" CornerRadius="4" VerticalOptions="Center"
+                                     Color="{DynamicResource WaterAccent}" Margin="8,0,0,0"/>
+                            <Label Text="Custom day" Style="{StaticResource Caption}" FontSize="12"/>
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource ReviewCard}">
+                    <VerticalStackLayout Spacing="7">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                            <Label x:Name="DayTitle" FontSize="18" FontAttributes="Bold" VerticalOptions="Center"
+                                   SemanticProperties.HeadingLevel="Level2"/>
+                            <Button Grid.Column="1" Text="Today" Clicked="GoToday" Style="{StaticResource SecondaryButton}"
+                                    FontSize="14" Padding="8,0" MinimumHeightRequest="40" AutomationId="TargetsToday"/>
+                        </Grid>
+                        <Label x:Name="Source" Style="{StaticResource Caption}" FontSize="13"/>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="5">
+                            <Label x:Name="Energy" FontAttributes="Bold" FontSize="21" TextColor="{DynamicResource Accent}"/>
+                            <HorizontalStackLayout Grid.Column="1" Spacing="4" HorizontalOptions="End">
+                                <local:GlyphView Symbol="Water" WidthRequest="19" HeightRequest="19" VerticalOptions="Center"
+                                                 Tint="{DynamicResource WaterAccent}"/>
+                                <Label x:Name="Water" FontSize="17" VerticalOptions="Center" FontAttributes="Bold"
+                                       TextColor="{DynamicResource WaterAccent}"/>
+                            </HorizontalStackLayout>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="5" RowSpacing="2">
+                            <Label Text="Protein" Style="{StaticResource Caption}" FontSize="13"/>
+                            <Label Text="Carbs" Grid.Column="1" Style="{StaticResource Caption}" FontSize="13"/>
+                            <Label Text="Fat" Grid.Column="2" Style="{StaticResource Caption}" FontSize="13"/>
+                            <Label x:Name="Protein" Grid.Row="1" FontAttributes="Bold"/>
+                            <Label x:Name="Carbs" Grid.Row="1" Grid.Column="1" FontAttributes="Bold"/>
+                            <Label x:Name="Fat" Grid.Row="1" Grid.Column="2" FontAttributes="Bold"/>
+                        </Grid>
+                        <Label x:Name="Dates" Style="{StaticResource Caption}" FontSize="13"/>
+                        <Grid x:Name="Actions" ColumnDefinitions="*,*" ColumnSpacing="7">
+                            <Button x:Name="Day" Text="Plan day" AutomationId="PlanTargetDay" Clicked="PlanClicked"
+                                    FontSize="14" Padding="4,2" LineBreakMode="WordWrap"/>
+                            <Button x:Name="Week" Grid.Column="1" Text="Plan week" AutomationId="PlanTargetWeek" Clicked="PlanClicked"
+                                    BackgroundColor="{DynamicResource AccentSurface}" TextColor="{DynamicResource Accent}"
+                                    FontSize="14" Padding="4,2" LineBreakMode="WordWrap"/>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+                <Button Text="Weekly budget &amp; results" AutomationId="OpenTargetBudget" Clicked="BudgetClicked"
+                        BackgroundColor="{DynamicResource WaterSurface}" TextColor="{DynamicResource WaterAccent}" />
+                <Label x:Name="BudgetPeriod" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" FontSize="13"/>
+                <Button Text="Open diary for this date" Clicked="OpenDiary" Style="{StaticResource SecondaryButton}"/>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentView>

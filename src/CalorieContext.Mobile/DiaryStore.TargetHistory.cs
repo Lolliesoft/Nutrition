@@ -141,6 +141,12 @@ internal sealed partial class DiaryStore
     // Existing undated diaries retain their first known plan for earlier days.
     private static Func<DateOnly, DayPlan> PlansFor(SqliteConnection db, SqliteTransaction tx, DateOnly start, DateOnly end)
     {
+        var schedule = ScheduleFor(db, tx, start, end);
+        return day => schedule(day).Effective;
+    }
+
+    private static Func<DateOnly, TargetDate> ScheduleFor(SqliteConnection db, SqliteTransaction tx, DateOnly start, DateOnly end)
+    {
         using var cmd = db.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = """
@@ -163,11 +169,12 @@ internal sealed partial class DiaryStore
         if (plans.Count == 0)
             plans.Add(new(DateOnly.MinValue, new DayPlan(DiaryTargets.Read(db, tx), ReadWaterGoal(db, tx))));
         var custom = ReadWeekTargets(db, tx, start, end);
+        var dates = ReadDateTargets(db, tx, start, end);
         return date =>
         {
             var baseline = (plans.LastOrDefault(row => row.Start <= date) ?? plans[0]).Plan;
             var week = custom.FirstOrDefault(w => w.Period.First <= date && date <= w.Period.Last);
-            return week?.Apply(baseline) ?? baseline;
+            return new TargetDate(date, baseline, week, dates.TryGetValue(date, out var value) ? value : null);
         };
     }
 
