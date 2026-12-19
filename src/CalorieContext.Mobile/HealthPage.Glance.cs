@@ -11,7 +11,7 @@ public partial class HealthPage
         {
             var layout = snapshot?.Layout ?? await Task.Run(diary.ReadOverviewSettings);
             if (Navigation.NavigationStack.LastOrDefault() == this)
-                await OpenAsync(() => new OverviewLayoutPage(diary, layout, health: true));
+                await OpenAsync(() => new OverviewLayoutPage(diary, layout, health: true, showConnected: sender == ChooseReadings));
         }
         catch (Exception ex) when (ex is InvalidDataException or SqliteException)
         { await DisplayAlertAsync("Health", "Could not load your layout.", "OK"); }
@@ -60,7 +60,10 @@ public partial class HealthPage
                     break;
             }
         }
-        GlanceCard.IsVisible = GlanceRows.Count > 0;
+        WatchPanel.IsVisible = health.Layout.Connected.Length > 0;
+        ChooseReadings.IsVisible = !WatchPanel.IsVisible && mainNavigation.Connection.Provider.Available;
+        GlanceDate.IsVisible = !ChooseReadings.IsVisible;
+        GlanceCard.IsVisible = GlanceRows.Count > 0 || WatchPanel.IsVisible;
 
         void Add(string name, AppGlyph icon, string summary, Func<Task> show)
         {

@@ -27,9 +27,22 @@
                 <Border x:Name="GlanceCard" Style="{StaticResource HealthCard}" Padding="14,10" IsVisible="False">
                     <VerticalStackLayout Spacing="4">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
-                            <Label Text="At a glance" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                            <Label Text="At a glance" FontSize="20" FontAttributes="Bold" VerticalOptions="Center" SemanticProperties.HeadingLevel="Level1" />
                             <Label Grid.Column="1" x:Name="GlanceDate" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                            <Button Grid.Column="1" x:Name="ChooseReadings" Text="+ Watch data" Style="{StaticResource SecondaryButton}"
+                                    IsVisible="False" Padding="6,0" FontSize="14" Clicked="ArrangeClicked" AutomationId="ChooseHealthTiles" />
                         </Grid>
+                        <VerticalStackLayout x:Name="WatchPanel" IsVisible="False" Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <Button x:Name="WatchSource" Style="{StaticResource SecondaryButton}" Clicked="HealthConnectClicked"
+                                        Padding="0" FontSize="14" HorizontalOptions="Start" LineBreakMode="WordWrap" AutomationId="HealthTileSource" />
+                                <Button x:Name="WatchRefresh" Grid.Column="1" Text="Refresh" Clicked="RefreshWatchClicked"
+                                        Padding="10,0" FontSize="14" Style="{StaticResource SecondaryButton}"
+                                        BackgroundColor="{DynamicResource AccentSurface}" AutomationId="RefreshHealthTiles" />
+                            </Grid>
+                            <Grid x:Name="WatchTiles" ColumnDefinitions="*,*" RowSpacing="6" ColumnSpacing="6" />
+                            <Label x:Name="WatchStatus" Style="{StaticResource Caption}" FontSize="13" AutomationId="HealthTileStatus" />
+                        </VerticalStackLayout>
                         <VerticalStackLayout x:Name="GlanceRows" Spacing="0" />
                     </VerticalStackLayout>
                 </Border>

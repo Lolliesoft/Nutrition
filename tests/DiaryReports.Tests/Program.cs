@@ -306,6 +306,7 @@ MobileNutritionLabelChecks.Run();
 MobileFoodCatalogChecks.Run();
 MobilePersonalDiaryChecks.Run();
 MobileRepeatAndHealthChecks.Run();
+await MobileConnectedOverviewChecks.RunAsync();
 MobileNutrientChecks.Run();
 MobileCarePlanChecks.Run();
 MobileRecentFoodsChecks.Run();

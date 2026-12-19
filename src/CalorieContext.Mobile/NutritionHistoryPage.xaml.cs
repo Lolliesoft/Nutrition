@@ -16,6 +16,7 @@ public partial class NutritionHistoryPage : ContentPage
     private readonly DiaryStore store;
     private readonly bool daily;
     private readonly ConnectedHealth? connection;
+    private readonly HealthMeasureInfo? initialReading;
     private readonly int[] lengths;
     private HealthMeasureInfo[] types = [];
     private CancellationTokenSource? pending;
@@ -24,9 +25,11 @@ public partial class NutritionHistoryPage : ContentPage
     private const string LengthKey = "history.period";
 
     private ChartPin? activePin;
-    internal NutritionHistoryPage(DiaryStore store, DateOnly end, bool daily = false, int? index = null, ConnectedHealth? connection = null, int? days = null)
+    internal NutritionHistoryPage(DiaryStore store, DateOnly end, bool daily = false, int? index = null, ConnectedHealth? connection = null, int? days = null,
+        HealthMeasureInfo? initialReading = null)
     {
         (this.store, this.daily, this.connection) = (store, daily, connection);
+        this.initialReading = initialReading;
         InitializeComponent();
         lengths = connection == null ? HistoryComparison.Lengths : [7, 14];
         SpanChoice.ItemsSource = lengths.Select(n => $"{n} days").ToArray();
@@ -86,10 +89,17 @@ public partial class NutritionHistoryPage : ContentPage
         if (connection != null)
         {
             ready = false;
-            var old = types.ElementAtOrDefault(Metric.SelectedIndex);
+            var old = types.ElementAtOrDefault(Metric.SelectedIndex) ?? initialReading;
             types = HealthMeasureInfo.All.Where(t => connection.Provider.Available && connection.Provider.Allowed(t)).ToArray();
             Metric.ItemsSource = types.Select(t => t.Name).ToArray();
             if (types.Length == 0) { Status.Text = "Allow read access in Health Connect to view history."; return; }
+            if (old != null && !types.Contains(old))
+            {
+                Metric.SelectedIndex = -1;
+                Status.Text = $"Access to {old.Name} is off. Choose another reading or review Health Connect permissions.";
+                ready = true;
+                return;
+            }
             Metric.SelectedIndex = Math.Max(0, Array.IndexOf(types, old));
         }
         ready = true;

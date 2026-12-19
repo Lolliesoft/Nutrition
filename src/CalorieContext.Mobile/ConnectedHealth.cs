@@ -143,10 +143,10 @@ internal sealed class ConnectedPanel
         if (!preserveLayout) clear();
     }
 
-    internal async void Refresh(bool preserveLayout = false)
+    internal async void Refresh(bool preserveLayout = false, bool manual = false)
     {
         if (!visible) return;
-        if (!connection.AutoRefresh || !connection.Provider.Available)
+        if ((!manual && !connection.AutoRefresh) || !connection.Provider.Available)
         {
             Reset();
             return;

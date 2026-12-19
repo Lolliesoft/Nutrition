@@ -6,6 +6,12 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.157 · Watch readings at a glance
+
+In **Health → Arrange → Health Connect**, add and reorder steps, distance, active calories, sleep, average heart rate, resting heart rate and latest weight. Tap **Save layout**, then tap a tile to open its chart or review access. The tiles use your selected Health Connect source. They leave your diary and calorie targets unchanged.
+
+See the [phone testing guide](docs/ANDROID_0.7.157.md) for the upgrade, sleep and weight dates, and permission checks.
+
 ## Android v0.7.151–v0.7.156 · Repeat meals and customize your overview
 
 - **Dashboard → meal +** gives you the last matching meal and frequent combinations from your history. Select the foods and tap a portion to change the amount before adding them. The preview recalculates calories, macros and your chosen nutrients.

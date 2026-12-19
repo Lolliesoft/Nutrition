@@ -19,11 +19,15 @@ internal sealed record OverviewSettings
     public string[] Progress { get; init; } = [..ProgressCards];
     public string[] Health { get; init; } = [..HealthCards];
     public string[] Hidden { get; init; } = [];
+    // Only the requested metrics and their order travel with a backup.
+    // Use a regular setter so source-generated JSON keeps the initializer when a v0.7.156 layout omits this key.
+    public HealthMeasure[] Connected { get; set; } = [];
 
     internal bool Valid => Pins is { Length: <= PinLimit } && Pins.All(p => p is { Valid: true }) && Pins.Distinct().Count() == Pins.Length
         && Progress != null && Progress.Order().SequenceEqual(ProgressCards.Order())
         && Health != null && Health.Order().SequenceEqual(HealthCards.Order())
-        && Hidden != null && Hidden.Distinct().Count() == Hidden.Length && Hidden.All(HealthCards.Contains);
+        && Hidden != null && Hidden.Distinct().Count() == Hidden.Length && Hidden.All(HealthCards.Contains)
+        && ConnectedOverview.ValidSelection(Connected);
     internal OverviewSettings TogglePin(ChartPin pin) => this with
     {
         Pins = Pins.Contains(pin) ? Pins.Where(p => p != pin).ToArray() : [..Pins, pin]

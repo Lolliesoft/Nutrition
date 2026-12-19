@@ -52,6 +52,7 @@ public partial class HealthPage : ContentPage
     protected override void OnDisappearing()
     {
         loadVersion++;
+        snapshot = null;
         base.OnDisappearing();
     }
 
@@ -59,13 +60,22 @@ public partial class HealthPage : ContentPage
     {
         ConnectedVitals.IsVisible = false;
         BindableLayout.SetItemsSource(Vitals, null);
+        ClearWatchTiles();
     }
 
     private async Task LoadVitalsAsync(CancellationToken token)
     {
+        if (snapshot?.Layout.Connected is not { } chosen) return;
         var day = mainNavigation.Day;
-        var types = HealthMeasureInfo.Biometrics;
-        var provider = mainNavigation.Connection.Provider;
+        var connection = mainNavigation.Connection;
+        if (chosen.Length > 0)
+        {
+            await ReadWatchTilesAsync(day, chosen, token);
+            token.ThrowIfCancellationRequested();
+        }
+        if (!connection.AutoRefresh || day != mainNavigation.Day) return;
+        var types = HealthMeasureInfo.Biometrics.Where(i => !chosen.Contains(i.Metric)).ToArray();
+        var provider = connection.Provider;
         if (!types.Any(provider.Allowed)) return;
         var rows = await mainNavigation.Connection.ReadAsync(day, types, token);
         if (!rows.Any(row => row.Value != null)) return;
@@ -82,11 +92,11 @@ public partial class HealthPage : ContentPage
     internal async Task RefreshSelectedDayAsync()
     {
         var day = mainNavigation.Day;
+        snapshot = null;
         connected.Refresh();
         DateButton.Text = $"{day:ddd, MMM d, yyyy}  ▾";
         SemanticProperties.SetDescription(DateButton, $"Choose health date, {day:D}");
         int request = ++loadVersion;
-        snapshot = null;
         ImpactButton.IsVisible = AdvisorButton.IsEnabled = Contributors.IsEnabled = false;
         SourceNote.Text = null;
         GlanceCard.IsVisible = SummaryCard.IsVisible = HistoryCard.IsVisible = BiometricCard.IsVisible = false;
@@ -98,6 +108,7 @@ public partial class HealthPage : ContentPage
                 return;
             snapshot = health;
             ShowGlance(health, day);
+            connected.Refresh();
             if (health.Biometrics is { } bio)
             {
                 Readings.Clear();
