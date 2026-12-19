@@ -7,6 +7,8 @@ public partial class DashboardSettingsPage : ContentPage
     private readonly DiaryStore diary;
     private readonly DashboardSettings settings;
     private readonly DashboardShortcut[] order;
+    private readonly DashboardSection[] cards;
+    private readonly DashboardLink[] links;
     private readonly List<HealthMeasure> watch;
     private readonly HashSet<DashboardShortcut> hidden;
 
@@ -15,6 +17,8 @@ public partial class DashboardSettingsPage : ContentPage
         this.diary = diary;
         this.settings = settings;
         order = [..settings.Order];
+        cards = [..settings.Sections];
+        links = [..settings.Links];
         watch = [..settings.Watch];
         hidden = [..settings.Hidden];
         InitializeComponent();
@@ -31,8 +35,77 @@ public partial class DashboardSettingsPage : ContentPage
         FocusChoice.SelectedIndex = (int)settings.Focus;
         WatchStyle.ItemsSource = new[] { "Standard · two columns", "Compact · single row", "Detailed · trends and goals" };
         WatchStyle.SelectedIndex = (int)settings.WatchStyle;
+        LinkStyleChoice.ItemsSource = new[] { "Icons and text", "Icons only", "Hide row · use the ••• menu" };
+        LinkStyleChoice.SelectedIndex = (int)settings.LinkStyle;
+        LinkStyleChoice.SelectedIndexChanged += (_, _) => ShowLayout();
+        ShowLayout();
         ShowWatch();
         ShowTools();
+    }
+
+    private void ResetLayoutClicked(object? sender, EventArgs e)
+    {
+        var defaults = new DashboardSettings();
+        defaults.Sections.CopyTo(cards, 0);
+        defaults.Links.CopyTo(links, 0);
+        LinkStyleChoice.SelectedIndex = 0;
+        ShowLayout();
+    }
+
+    private void ShowLayout()
+    {
+        Fill(CardOrder, cards, DashboardSettings.Label, null);
+        LinkOrder.IsVisible = LinkStyleChoice.SelectedIndex != (int)DashboardLinkStyle.MoreOnly;
+        Fill(LinkOrder, links, DashboardSettings.Label, ReplaceLink);
+
+        void Fill<T>(VerticalStackLayout container, T[] items, Func<T, string> label, Action<int>? choose)
+        {
+            container.Clear();
+            for (int i = 0; i < items.Length; i++)
+            {
+                int index = i;
+                string name = label(items[i]);
+                var line = new Grid { ColumnDefinitions = [new(GridLength.Star), new(44), new(44)], ColumnSpacing = 6 };
+                if (choose == null)
+                    line.Add(new Label { Text = name, FontSize = 15, VerticalOptions = LayoutOptions.Center });
+                else
+                {
+                    var pick = new Button { Text = name + "  ▾", AutomationId = $"DashboardLink{index}", FontSize = 15, Padding = 4 };
+                    pick.SetDynamicResource(StyleProperty, "SecondaryButton");
+                    SemanticProperties.SetDescription(pick, $"Shortcut {index + 1}, {name}. Change destination");
+                    pick.Clicked += (_, _) => choose(index);
+                    line.Add(pick);
+                }
+                foreach (int offset in new[] { -1, 1 })
+                {
+                    int other = index + offset;
+                    string direction = offset < 0 ? "Up" : "Down";
+                    var move = new Button { Text = offset < 0 ? "↑" : "↓", Padding = 0, FontSize = 19,
+                        MinimumWidthRequest = 0, MinimumHeightRequest = 44, IsVisible = other >= 0 && other < items.Length,
+                        AutomationId = $"Arrange{items[i]}{direction}" };
+                    move.SetDynamicResource(StyleProperty, "SecondaryButton");
+                    SemanticProperties.SetDescription(move, $"Move {name} {direction.ToLowerInvariant()}");
+                    move.Clicked += (_, _) =>
+                    {
+                        (items[index], items[other]) = (items[other], items[index]);
+                        ShowLayout();
+                    };
+                    line.Add(move, offset < 0 ? 1 : 2);
+                }
+                container.Add(line);
+            }
+        }
+    }
+
+    private async void ReplaceLink(int index)
+    {
+        var choices = Enum.GetValues<DashboardLink>().Except(links).ToArray();
+        var selected = await DisplayActionSheetAsync($"Replace {DashboardSettings.Label(links[index])}", "Cancel", null,
+            choices.Select(DashboardSettings.Label).ToArray());
+        int match = Array.FindIndex(choices, link => DashboardSettings.Label(link) == selected);
+        if (match < 0) return;
+        links[index] = choices[match];
+        ShowLayout();
     }
 
     private void ShowWatch()
@@ -133,6 +206,7 @@ public partial class DashboardSettingsPage : ContentPage
         SaveButton.IsEnabled = false;
         var edited = settings with
         {
+            Sections = [..cards], Links = [..links], LinkStyle = (DashboardLinkStyle)Math.Max(0, LinkStyleChoice.SelectedIndex),
             Order = [..order], Hidden = [..hidden], RememberNutrition = RememberNutrition.IsToggled,
             Focus = (DailyFocus)Math.Max(0, FocusChoice.SelectedIndex),
             Watch = [..watch], WatchStyle = (DashboardWatchStyle)WatchStyle.SelectedIndex,

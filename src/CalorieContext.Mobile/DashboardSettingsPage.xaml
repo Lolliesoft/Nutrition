@@ -6,6 +6,18 @@
     <Grid RowDefinitions="*,Auto" Padding="14,8,14,6" RowSpacing="8">
         <ScrollView>
             <VerticalStackLayout Spacing="10">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <Label Text="Dashboard layout" FontSize="20" FontAttributes="Bold" VerticalOptions="Center" SemanticProperties.HeadingLevel="Level2" />
+                    <Button Grid.Column="1" Text="Reset layout" Style="{StaticResource SecondaryButton}" FontSize="14" Clicked="ResetLayoutClicked" AutomationId="ResetDashboardLayout" />
+                </Grid>
+                <Label Text="Use the arrows to arrange cards above meals. Alerts, activity and fasting appear when available." Style="{StaticResource Caption}" />
+                <Border Style="{StaticResource ReviewCard}">
+                    <VerticalStackLayout x:Name="CardOrder" Spacing="4" />
+                </Border>
+                <Label Text="Bottom shortcuts" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                <Picker x:Name="LinkStyleChoice" Title="Shortcut display" AutomationId="DashboardLinkStyle" />
+                <Label Text="Tap a shortcut to replace it. The ••• menu keeps the other destinations available." Style="{StaticResource Caption}" />
+                <VerticalStackLayout x:Name="LinkOrder" Spacing="4" />
                 <Label Text="Summary cards" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                 <Border Style="{StaticResource ReviewCard}">
                     <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4">
@@ -54,7 +66,7 @@
                         <Label Grid.Row="2" Text="Health Advisor alerts" VerticalOptions="Center" />
                         <Switch x:Name="AdvisorAlerts" Grid.Column="1" Grid.Row="2" AutomationId="DashboardHealthAlerts"
                                 SemanticProperties.Description="Health Advisor alerts" />
-                        <Label Grid.Row="3" Grid.ColumnSpan="2" Text="Show a compact alert below your totals when a food or total needs review."
+                        <Label Grid.Row="3" Grid.ColumnSpan="2" Text="Show a compact alert when a food or total needs review."
                                Style="{StaticResource Caption}" />
                     </Grid>
                 </Border>

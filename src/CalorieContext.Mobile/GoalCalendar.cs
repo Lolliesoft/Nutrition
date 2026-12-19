@@ -61,3 +61,36 @@ internal sealed record GoalRow(string Name, GoalCell[] Cells)
         return rows.ToArray();
     }
 }
+
+internal readonly record struct GoalWindow(DateOnly End, bool FourWeeks)
+{
+    internal int Count => FourWeeks ? 4 : 1;
+    internal DateOnly First => End.AddDays(1 - 7 * Count);
+    internal string Label => FourWeeks
+        ? First.ToString(First.Year == End.Year ? "MMM d" : "MMM d, yyyy") + $" – {End:MMM d, yyyy}"
+        : DiaryWeek.FormatRange(End);
+
+    internal static GoalWindow Ending(DateOnly date, bool fourWeeks) =>
+        new(DateOnly.FromDayNumber(Math.Max(date.DayNumber, fourWeeks ? 27 : 6)), fourWeeks);
+
+    internal GoalWindow Shift(int direction, DateOnly today)
+    {
+        var next = DiaryWeek.Shift(End, direction * Count);
+        return Ending(next > today ? today : next, FourWeeks);
+    }
+
+    internal static GoalRow[] Combine(DiaryWeek[] weeks, ActivityWeek? activity) =>
+        weeks.SelectMany(w => GoalRow.Create(w, activity)).GroupBy(r => r.Name)
+            .Select(group => new GoalRow(group.Key, group.SelectMany(r => r.Cells).ToArray())).ToArray();
+}
+
+internal sealed partial class DiaryStore
+{
+    internal DiaryWeek[] ReadGoalWindow(GoalWindow window)
+    {
+        using var db = Open();
+        using var tx = db.BeginTransaction(deferred: true);
+        return Enumerable.Range(0, window.Count)
+            .Select(i => ReadWeek(db, tx, window.First.AddDays(i * 7 + 6))).ToArray();
+    }
+}

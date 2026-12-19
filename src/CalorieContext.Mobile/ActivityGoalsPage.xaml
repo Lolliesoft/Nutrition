@@ -6,14 +6,14 @@
              SafeAreaEdges="Container" HideSoftInputOnTapped="True">
     <Grid RowDefinitions="Auto,*,Auto" SafeAreaEdges="SoftInput">
         <Grid Padding="16,6,16,4" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <Label x:Name="SectionTitle" Text="Daily goals" FontSize="22" FontAttributes="Bold" VerticalOptions="Center"
+            <Label x:Name="SectionTitle" Text="Your goals" FontSize="22" FontAttributes="Bold" VerticalOptions="Center"
                    SemanticProperties.HeadingLevel="Level1" />
             <Button x:Name="HistoryButton" Grid.Column="1" Text="Goal history" AutomationId="ActivityGoalHistory" Clicked="HistoryClicked"
                     Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" />
         </Grid>
         <CollectionView x:Name="HistoryList" Grid.Row="1" IsVisible="False" SelectionMode="None" Margin="16,4">
             <CollectionView.Header>
-                <Label Text="Changes last until the next start date. Choose Review to edit a dated set."
+                <Label Text="Daily and weekly goals can change separately. Review a date to edit its goals."
                        Style="{StaticResource Caption}" Margin="0,4,0,12" />
             </CollectionView.Header>
             <CollectionView.ItemTemplate>
@@ -79,19 +79,17 @@
                         </Grid>
                     </VerticalStackLayout>
                 </Border>
-                <Label Text="Other settings" FontSize="18" FontAttributes="Bold" Margin="0,4,0,0" />
-                <Label Text="Workout goals and calorie adjustments take effect immediately, regardless of the start date." Style="{StaticResource Caption}" />
                 <Border BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16" Padding="14">
                     <VerticalStackLayout Spacing="6">
                         <Label Text="Weekly workout goals" FontSize="18" FontAttributes="Bold" />
-                        <Label Text="Use saved activities over seven days. Leave any goal blank to turn it off." Style="{StaticResource Caption}" />
+                        <Label Text="For each seven-day period, the last day sets the goals. Only saved activities count. Leave a goal blank to turn it off." Style="{StaticResource Caption}" />
                         <Grid ColumnDefinitions="1.6*,*" ColumnSpacing="8" RowDefinitions="Auto,Auto,Auto">
                             <Label Text="Exercise (min)" VerticalOptions="Center" />
-                            <Entry Grid.Column="1" x:Name="WeeklyMinutes" Keyboard="Numeric" ReturnType="Next" Placeholder="Optional" SemanticProperties.Description="Weekly exercise minutes" />
+                            <Entry Grid.Column="1" x:Name="WeeklyMinutes" AutomationId="GoalWeeklyMinutes" Keyboard="Numeric" ReturnType="Next" Placeholder="Optional" SemanticProperties.Description="Weekly exercise minutes" />
                             <Label Grid.Row="1" Text="Workouts" VerticalOptions="Center" />
-                            <Entry Grid.Row="1" Grid.Column="1" x:Name="WeeklySessions" Keyboard="Numeric" ReturnType="Next" Placeholder="Optional" SemanticProperties.Description="Weekly workout count" />
+                            <Entry Grid.Row="1" Grid.Column="1" x:Name="WeeklySessions" AutomationId="GoalWeeklySessions" Keyboard="Numeric" ReturnType="Next" Placeholder="Optional" SemanticProperties.Description="Weekly workout count" />
                             <Label Grid.Row="2" Text="Running (km)" VerticalOptions="Center" />
-                            <Entry Grid.Row="2" Grid.Column="1" x:Name="WeeklyRunning" Keyboard="Numeric" Placeholder="Optional" SemanticProperties.Description="Weekly running kilometres" />
+                            <Entry Grid.Row="2" Grid.Column="1" x:Name="WeeklyRunning" AutomationId="GoalWeeklyRunning" Keyboard="Numeric" Placeholder="Optional" SemanticProperties.Description="Weekly running kilometres" />
                         </Grid>
                     </VerticalStackLayout>
                 </Border>
@@ -102,7 +100,7 @@
                             <Switch x:Name="Adjust" AutomationId="AdjustDailyBudget" Grid.Column="1" Toggled="AdjustmentChanged"
                                     OnColor="{DynamicResource WaterAccent}" SemanticProperties.Description="Adjust today’s calorie budget" />
                         </Grid>
-                        <Label Text="Optional. Your calorie target may already include typical activity. Keep this off if you are unsure how much it covers." Style="{StaticResource Caption}" />
+                        <Label Text="Applies immediately. Your calorie target may already include typical activity. Keep this off if you are unsure how much it covers." Style="{StaticResource Caption}" />
                         <VerticalStackLayout x:Name="Rule" IsVisible="False" Spacing="6">
                             <Label Text="Activity already included (kcal)" FontAttributes="Bold" />
                             <Entry x:Name="Included" AutomationId="IncludedActivity" Keyboard="Numeric" ReturnType="Next" Placeholder="Required" SemanticProperties.Description="Activity calories already included" />

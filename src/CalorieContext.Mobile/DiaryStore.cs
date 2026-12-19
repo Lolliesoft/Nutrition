@@ -121,8 +121,15 @@ internal sealed partial class DiaryStore(string databasePath)
         var week = BuildWeek(db, transaction, end, entries);
         var history = ReadBiometrics(db, transaction, end, 14);
         var activity = ReadWeekCheckIns(db, transaction, history.First, end).ActivityDays;
+        var performance = ReadWorkoutPerformance(db, transaction, end);
+        int? previousLogged = first.DayNumber >= 7 ? entries.Where(e => e.Day < first).Select(e => e.Day).Distinct().Count() : null;
         return WeeklyReport.Create(week, entries, ReadDiaryNutrients(db, transaction), ReadBodySettings(db, transaction))
-            with { Health = HealthComparisonRow.Create(end, history, activity) };
+            with
+            {
+                Health = HealthComparisonRow.Create(end, history, activity),
+                Workouts = performance,
+                Recap = WeeklyRecap.Create(week, previousLogged, performance.Current)
+            };
     }
 
     private static DiaryWeek ReadWeek(SqliteConnection db, SqliteTransaction transaction, DateOnly end)

@@ -14,7 +14,7 @@
                                 AutomationId="MasterNotifications" Toggled="Changed" />
                     </Grid>
                     <BoxView HeightRequest="1" Color="{DynamicResource Divider}" />
-                    <Grid x:Name="Categories" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
+                    <Grid x:Name="Categories" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
                         <Label Text="Health schedule" VerticalOptions="Center" />
                         <Switch x:Name="Health" Grid.Column="1" SemanticProperties.Description="Health schedule"
                                 AutomationId="HealthNotifications" Toggled="Changed" />
@@ -30,8 +30,26 @@
                         <Label Grid.Row="4" Text="Pantry dates" VerticalOptions="Center" />
                         <Switch x:Name="Pantry" Grid.Column="1" Grid.Row="4" SemanticProperties.Description="Pantry dates"
                                 AutomationId="PantryNotifications" Toggled="Changed" />
+                        <Label Grid.Row="5" Text="Weekly recap" VerticalOptions="Center" />
+                        <Switch x:Name="Recap" Grid.Column="1" Grid.Row="5" SemanticProperties.Description="Weekly recap"
+                                AutomationId="WeeklyRecapNotifications" Toggled="Changed" />
                     </Grid>
                     <Label x:Name="Status" AutomationId="ReminderStatus" Style="{StaticResource Caption}" Margin="0,4" />
+                </VerticalStackLayout>
+            </Border>
+            <Border x:Name="RecapOptions" Style="{StaticResource ReviewCard}" IsVisible="False">
+                <VerticalStackLayout Spacing="7">
+                    <Label Text="Weekly recap" FontAttributes="Bold" FontSize="18" />
+                    <Label Text="Review the seven days ending yesterday. The notification contains no measurements. Android may delay delivery." Style="{StaticResource Caption}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Picker x:Name="RecapDay" Title="Day" AutomationId="RecapWeekday" SemanticProperties.Description="Recap day" />
+                        <TimePicker x:Name="RecapTime" Grid.Column="1" AutomationId="RecapTime" SemanticProperties.Description="Recap time" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Text="Send test" AutomationId="RecapTest" Clicked="TestRecapClicked" Style="{StaticResource SecondaryButton}" FontSize="14" />
+                        <Button Grid.Column="1" Text="Save time" AutomationId="RecapSave" Clicked="SaveRecapClicked" FontSize="14" />
+                    </Grid>
+                    <Label x:Name="RecapStatus" Style="{StaticResource Caption}" />
                 </VerticalStackLayout>
             </Border>
             <Button x:Name="SystemSettings" Text="Android notification settings" Style="{StaticResource SecondaryButton}"

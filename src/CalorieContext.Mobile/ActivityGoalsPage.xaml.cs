@@ -24,8 +24,9 @@ internal sealed record ActivityGoalPeriod(DateOnly? Start, DateOnly? Through, Ac
         if (goals.Kilometres is double km) values.Add($"{km:0.##} km");
         if (goals.ActiveKcal is int kcal) values.Add($"{kcal:N0} active kcal");
         if (goals.SleepMinutes is int sleep) values.Add($"{HealthValue.Duration(TimeSpan.FromMinutes(sleep))} sleep");
-        return values.Count == 0 ? "No daily goals" :
+        var daily = values.Count == 0 ? "No daily goals" :
             string.Join("\n", values.Chunk(2).Select(row => string.Join("  ·  ", row)));
+        return daily + "\nWeekly · " + (goals.Weekly?.Description ?? "No workout goals");
     }
 }
 
@@ -35,7 +36,7 @@ public partial class ActivityGoalsPage : ContentPage
     private readonly ActivityGoalHistory history;
     private DateOnly selected;
 
-    internal ActivityGoalsPage(DiaryStore diary, ActivityGoalHistory history)
+    internal ActivityGoalsPage(DiaryStore diary, ActivityGoalHistory history, DateOnly? date = null)
     {
         this.diary = diary;
         this.history = history;
@@ -44,14 +45,11 @@ public partial class ActivityGoalsPage : ContentPage
         ProfileKeyboard.SetOrder(Steps, Distance, Energy, Hours, Minutes);
         ProfileKeyboard.SetOrder(WeeklyMinutes, WeeklySessions, WeeklyRunning);
         ProfileKeyboard.SetOrder(Included, Cap);
-        selected = DailyNavigation.Today;
+        selected = date ?? DailyNavigation.Today;
         StartDay.Date = selected.ToDateTime(TimeOnly.MinValue);
         StartDay.DateSelected += DateChanged;
         DisplayDate(selected, false);
         var goals = history.Baseline;
-        WeeklyMinutes.Text = goals.Weekly?.Minutes?.ToString();
-        WeeklySessions.Text = goals.Weekly?.Sessions?.ToString();
-        WeeklyRunning.Text = goals.Weekly?.RunningKm?.ToString();
         Included.Text = goals.Allowance?.IncludedKcal.ToString();
         Cap.Text = goals.Allowance?.MaxExtraKcal.ToString();
         Adjust.IsToggled = Rule.IsVisible = goals.Allowance != null;
@@ -59,8 +57,8 @@ public partial class ActivityGoalsPage : ContentPage
 
     private string Range(DateOnly start)
     {
-        var next = history.Changes.FirstOrDefault(c => c.Start > start);
-        return next == null ? $"From {start:MMM d, yyyy}" : $"{start:MMM d, yyyy} through {next.Start.AddDays(-1):MMM d, yyyy}";
+        var next = history.Dates.FirstOrDefault(date => date > start);
+        return next == default ? $"From {start:MMM d, yyyy}" : $"{start:MMM d, yyyy} through {next.AddDays(-1):MMM d, yyyy}";
     }
 
     private void DisplayDate(DateOnly day, bool keepEdits)
@@ -78,12 +76,15 @@ public partial class ActivityGoalsPage : ContentPage
             Hours.Text = (goals.SleepMinutes / 60)?.ToString();
             Minutes.Text = (goals.SleepMinutes % 60)?.ToString();
         }
+        if (!keepEdits || Same(WeeklyMinutes, previous.Weekly?.Minutes?.ToString())) WeeklyMinutes.Text = goals.Weekly?.Minutes?.ToString();
+        if (!keepEdits || Same(WeeklySessions, previous.Weekly?.Sessions?.ToString())) WeeklySessions.Text = goals.Weekly?.Sessions?.ToString();
+        if (!keepEdits || Same(WeeklyRunning, previous.Weekly?.RunningKm?.ToString())) WeeklyRunning.Text = goals.Weekly?.RunningKm?.ToString();
         var today = DailyNavigation.Today;
-        var scheduled = history.Changes.FirstOrDefault(c => c.Start > day);
-        Period.Text = scheduled != null ? $"Changes apply through {scheduled.Start.AddDays(-1):MMM d}. Next goals start {scheduled.Start:MMM d, yyyy}."
+        var scheduled = history.Dates.FirstOrDefault(date => date > day);
+        Period.Text = scheduled != default ? $"Next saved change on {scheduled:MMM d, yyyy}. Daily and weekly goals update separately."
             : day > today ? "Earlier dates will keep their goals."
             : day < today ? "This update will also apply to earlier reports." : "Changes start today. Earlier days stay the same.";
-        CancelSchedule.IsVisible = day > today && history.Changes.Any(c => c.Start == day);
+        CancelSchedule.IsVisible = day > today && history.Dates.Contains(day);
         Save.Text = day > today ? "Schedule goals" : "Save goals";
         Error.IsVisible = false;
     }
@@ -105,18 +106,18 @@ public partial class ActivityGoalsPage : ContentPage
             var today = DailyNavigation.Today;
             var rows = new List<ActivityGoalPeriod>();
             DateOnly? through = null;
-            foreach (var change in history.Changes.Reverse())
+            foreach (var start in history.Dates.Reverse())
             {
-                rows.Add(new(change.Start, through, change.Daily, today));
-                through = change.Start == DateOnly.MinValue ? null : change.Start.AddDays(-1);
+                rows.Add(new(start, through, history.On(start), today));
+                through = start == DateOnly.MinValue ? null : start.AddDays(-1);
             }
-            if (rows.Count == 0 || through != null && (through >= today || history.Baseline.Daily != new ActivityGoals()))
+            if (rows.Count == 0 || through != null && (through >= today || history.Baseline.Daily != new ActivityGoals() || history.Baseline.Weekly != null))
                 rows.Add(new(null, through, history.Baseline, today));
             HistoryList.ItemsSource = rows;
         }
         HistoryList.IsVisible = visible;
         Editor.IsVisible = Actions.IsVisible = !visible;
-        SectionTitle.Text = visible ? "Goal history" : "Daily goals";
+        SectionTitle.Text = visible ? "Goal history" : "Your goals";
         HistoryButton.Text = visible ? "Edit goals" : "Goal history";
     }
 
@@ -132,8 +133,10 @@ public partial class ActivityGoalsPage : ContentPage
         if (sender is not Button { BindingContext: ActivityGoalPeriod { Start: { } start } }) return;
         var current = history.On(selected);
         if ((!ActivityGoals.TryRead(Steps.Text, Distance.Text, Energy.Text, Hours.Text, Minutes.Text,
-                false, "", "", out var fields, out _) || fields != current.Daily) &&
-            !await DisplayAlertAsync("Load saved goals?", "This will replace unsaved daily goal edits.", "Load", "Keep editing"))
+                false, "", "", out var fields, out _) || fields != current.Daily ||
+            !WeeklyWorkoutGoals.TryRead(WeeklyMinutes.Text, WeeklySessions.Text, WeeklyRunning.Text, out var weekly, out _) ||
+            weekly != current.Weekly) &&
+            !await DisplayAlertAsync("Load saved goals?", "This will replace unsaved daily and weekly edits.", "Load", "Keep editing"))
         {
             ShowHistory(false);
             return;
@@ -149,7 +152,7 @@ public partial class ActivityGoalsPage : ContentPage
         if (start <= DailyNavigation.Today || !Save.IsEnabled) return;
         var prior = ActivityGoalPeriod.Describe(history.On(start.AddDays(-1)));
         if (!await DisplayAlertAsync("Cancel scheduled change?",
-                $"{Range(start)}\n{prior}\n\nThese earlier goals will continue. Unsaved edits will be discarded.", "Cancel change", "Keep schedule")) return;
+                $"{Range(start)}\n{prior}\n\nThis cancels all changes on this date. The earlier goals above will continue. Unsaved edits will be discarded.", "Cancel change", "Keep schedule")) return;
         await SaveAsync(() => diary.CancelScheduledActivityGoals(start, history));
     }
 
@@ -176,20 +179,20 @@ public partial class ActivityGoalsPage : ContentPage
         var start = selected;
         goals = goals with { Weekly = weekly };
         var before = history.On(start);
-        bool globalChange = goals.Weekly != before.Weekly || goals.Allowance != before.Allowance;
-        bool dailyChange = goals.Daily != before.Daily;
-        if (!dailyChange && !globalChange && start > DailyNavigation.Today)
+        bool globalChange = goals.Allowance != before.Allowance;
+        bool targetsChanged = goals.Daily != before.Daily || goals.Weekly != before.Weekly;
+        if (!targetsChanged && start > DailyNavigation.Today && !globalChange)
         {
-            Error.Text = "These goals already apply on that date. Change a daily goal to schedule an update.";
+            Error.Text = "These goals already apply on that date. Change a target to schedule an update.";
             Error.IsVisible = true;
             return;
         }
-        if (start != DailyNavigation.Today && dailyChange)
+        if (start != DailyNavigation.Today && (targetsChanged || globalChange))
         {
             string notice = start < DailyNavigation.Today ? "Earlier reports will reflect this correction." : "Earlier dates will keep their goals.";
-            if (globalChange) notice += "\nWorkout and calorie adjustment changes apply immediately.";
-            if (!await DisplayAlertAsync(start < DailyNavigation.Today ? "Update previous goals?" : "Schedule daily goals?",
-                $"{Range(start)}\n{ActivityGoalPeriod.Describe(goals)}\n\n{notice}", "Confirm", "Cancel")) return;
+            if (globalChange) notice += "\nCalorie adjustments apply immediately.";
+            if (!await DisplayAlertAsync(!targetsChanged ? "Update calorie adjustment?" : start < DailyNavigation.Today ? "Update previous goals?" : "Schedule goals?",
+                $"{Range(start)}\n{ActivityGoalPeriod.Describe(goals)}\n\n{notice}\nDaily and weekly goals stay in effect until their own next change.", "Confirm", "Cancel")) return;
         }
         await SaveAsync(() => diary.SaveActivityGoals(goals, start, history));
     }

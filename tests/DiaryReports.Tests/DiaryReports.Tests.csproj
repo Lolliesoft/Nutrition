@@ -17,6 +17,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/WorkoutHistory.cs" Link="Mobile/WorkoutHistory.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/SleepInsights.cs" Link="Mobile/SleepInsights.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/WorkoutInsights.cs" Link="Mobile/WorkoutInsights.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/WorkoutPerformance.cs" Link="Mobile/WorkoutPerformance.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/WorkoutReview.cs" Link="Mobile/WorkoutReview.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.WorkoutHistory.cs" Link="Mobile/DiaryStore.WorkoutHistory.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/ConnectedWorkouts.cs" Link="Mobile/ConnectedWorkouts.cs" />
@@ -79,6 +80,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/DiaryLocation.cs" Link="Mobile/DiaryLocation.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryNutrient.cs" Link="Mobile/DiaryNutrient.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryWeek.cs" Link="Mobile/DiaryWeek.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/WeeklyRecap.cs" Link="Mobile/WeeklyRecap.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/WeeklyReport.cs" Link="Mobile/WeeklyReport.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.cs" Link="Mobile/DiaryStore.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.AdvisorCare.cs" Link="Mobile/DiaryStore.AdvisorCare.cs" />

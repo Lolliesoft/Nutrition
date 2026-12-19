@@ -21,6 +21,13 @@ public partial class WeeklyReportPage : ContentPage
         InitializeComponent();
         WeekDates.Text = report.DateRange;
         FoodSummary.Text = report.FoodSummary;
+        RecapCard.IsVisible = report.Recap != null;
+        if (report.Recap is { } recap)
+        {
+            RecapTitle.Text = recap.Headline;
+            Highlights.Text = string.Join("\n", recap.Highlights);
+        }
+        WorkoutCard.Show(report.Workouts);
         CoverageNote.Text = WeeklyReport.CoverageDescription;
         BindableLayout.SetItemsSource(NutritionRows, report.Nutrients);
         TargetSummary.Text = report.TargetSummary;
@@ -46,6 +53,8 @@ public partial class WeeklyReportPage : ContentPage
 
     private void ClearActivity()
     {
+        LiveHighlights.IsVisible = false;
+        LiveHighlights.Text = "";
         ActivityCard.IsVisible = IncludeActivity.IsToggled = false;
         allowed = [];
         shownPlan = null;
@@ -74,6 +83,8 @@ public partial class WeeklyReportPage : ContentPage
         allowed = types;
         ReadWeek.IsVisible = false;
         activityRows = week.Compare(previous);
+        LiveHighlights.Text = WeeklyRecap.Connected(week);
+        LiveHighlights.IsVisible = !string.IsNullOrEmpty(LiveHighlights.Text);
         BindableLayout.SetItemsSource(ActivityRows, activityRows);
         ActivitySource.Text = $"{connection.Provider.Name} · {connection.Label(types)}" +
             (types.Select(i => plan.Id(i.Metric)).Distinct().Count() > 1

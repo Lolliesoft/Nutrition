@@ -96,6 +96,15 @@ public sealed class MainActivity : MauiAppCompatActivity
             dates.RemoveExtra(PantryReminders.OpenDates);
             await current.OpenPantryDatesAsync();
         }
+        if (Intent is { } recap && recap.HasExtra(RecapReminders.OpenWeek)
+            && Microsoft.Maui.Controls.Application.Current is App owner)
+        {
+            int end = recap.GetIntExtra(RecapReminders.OpenWeek, -1);
+            recap.RemoveExtra(RecapReminders.OpenWeek);
+            if (end >= 6 && end < DailyNavigation.Today.DayNumber)
+                await owner.OpenWeeklyRecapAsync(DateOnly.FromDayNumber(end));
+        }
+        _ = RecapReminders.RefreshAsync();
         _ = PantryReminders.RefreshAsync();
         _ = HealthReminders.RefreshAsync();
         _ = FastingReminders.RefreshAsync();

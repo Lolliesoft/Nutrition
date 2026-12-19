@@ -137,6 +137,7 @@ public partial class BackupRestorePage : ContentPage
             ("Macro targets", summary.Split?.Summary ?? "Grams"),
             ("Target history", $"{summary.PlanCount} saved plans"),
             ("Dated activity and sleep changes", summary.ActivityGoalChanges.ToString("N0")),
+            ("Weekly workout goal changes", summary.WorkoutGoalChanges.ToString("N0")),
             ("Daily target updates", (summary.Adjustment ?? TargetAdjustmentMode.Fixed).Label() +
                 (summary.HasTargetUpdate ? " · Undo available" : "")),
             ("Water unit", WaterMeasure.Names[(int)summary.Unit]),

@@ -85,8 +85,31 @@ public partial class App : Application
         UserAppTheme = mode;
     }
 
-    protected override Window CreateWindow(IActivationState? activationState) =>
-        new DailyNavigation(diary, catalog).CreateWindow();
+    private DailyNavigation? daily;
+
+    protected override Window CreateWindow(IActivationState? activationState)
+    {
+        daily = new DailyNavigation(diary, catalog);
+        return daily.CreateWindow();
+    }
+
+    internal async Task OpenWeeklyRecapAsync(DateOnly end)
+    {
+        if (Windows.FirstOrDefault()?.Page is not NavigationPage window || daily == null ||
+            window.Navigation.ModalStack.Count > 0 || window.CurrentPage is WelcomePage) return;
+        var page = window.CurrentPage;
+        try
+        {
+            var report = await Task.Run(() => diary.ReadWeeklyReport(end));
+            if (window.CurrentPage == page && window.Navigation.ModalStack.Count == 0)
+                await window.PushAsync(new WeeklyReportPage(report, diary, daily.Connection));
+        }
+        catch (Exception error) when (error is Microsoft.Data.Sqlite.SqliteException or InvalidDataException or IOException)
+        {
+            if (window.CurrentPage == page)
+                await page.DisplayAlertAsync("Weekly recap", "Couldn’t load this week. Try again in Progress.", "OK");
+        }
+    }
 
     private void ApplyAppearance(AppTheme theme)
     {

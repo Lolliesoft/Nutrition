@@ -5,6 +5,7 @@ namespace CalorieContext.Mobile;
 
 internal sealed partial class DiaryStore
 {
+    private const string WorkoutDayPrefix = "workout_goal_";
     private const string ActivityDayPrefix = "activity_goal_";
 
     internal ActivityGoals ReadActivityGoals(DateOnly? date = null)
@@ -25,32 +26,42 @@ internal sealed partial class DiaryStore
     private static ActivityGoalHistory ReadActivityHistory(SqliteCommand command, DateOnly first, DateOnly last,
         bool validate = false)
     {
+        command.Parameters.Clear();
         command.CommandText = "SELECT value FROM settings WHERE key = 'connected_activity_goals';";
         var baseline = command.ExecuteScalar() is { } value ? DecodeGoals(value, false) : new ActivityGoals();
-        // Single-day tiles need only the most recent applicable row. A report also
-        // needs each change in its date range. Restore checks every key, even malformed dates.
-        command.CommandText = validate ? "SELECT key,value FROM settings WHERE key GLOB 'activity_goal_*' ORDER BY key;" : """
-            SELECT key,value FROM settings WHERE key BETWEEN
-                COALESCE((SELECT MAX(key) FROM settings WHERE key BETWEEN $low AND $first), $low)
-                AND $last ORDER BY key;
-            """;
-        if (!validate)
+        var days = ReadChanges(ActivityDayPrefix, true).Select(row => new DatedActivityGoals(row.Day, row.Value)).ToArray();
+        var workouts = ReadChanges(WorkoutDayPrefix, false).Select(row => new DatedWorkoutGoals(row.Day, row.Value.Weekly)).ToArray();
+        return new(baseline, days) { Workouts = workouts };
+
+        // A range needs one earlier change from each timeline. During restore,
+        // validate every key, including those with invalid date suffixes.
+        IEnumerable<(DateOnly Day, ActivityGoals Value)> ReadChanges(string prefix, bool daily)
         {
-            command.Parameters.AddWithValue("$low", ActivityDayPrefix + DayKey(DateOnly.MinValue));
-            command.Parameters.AddWithValue("$first", ActivityDayPrefix + DayKey(first));
-            command.Parameters.AddWithValue("$last", ActivityDayPrefix + DayKey(last));
+            command.Parameters.Clear();
+            command.CommandText = validate ? "SELECT key,value FROM settings WHERE key GLOB $pattern ORDER BY key;" : """
+                SELECT key,value FROM settings WHERE key BETWEEN
+                    COALESCE((SELECT MAX(key) FROM settings WHERE key BETWEEN $low AND $first), $low)
+                    AND $last ORDER BY key;
+                """;
+            if (validate) command.Parameters.AddWithValue("$pattern", prefix + "*");
+            else
+            {
+                command.Parameters.AddWithValue("$low", prefix + DayKey(DateOnly.MinValue));
+                command.Parameters.AddWithValue("$first", prefix + DayKey(first));
+                command.Parameters.AddWithValue("$last", prefix + DayKey(last));
+            }
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                string key = reader.GetString(0);
+                var start = ReadDayKey(key[prefix.Length..]);
+                var entry = DecodeGoals(reader.GetValue(1), daily);
+                if (key != prefix + DayKey(start) ||
+                    !daily && (entry.Allowance != null || entry.Daily != new ActivityGoals()))
+                    throw new InvalidDataException("Invalid dated activity goals.");
+                yield return (start, entry);
+            }
         }
-        List<DatedActivityGoals> entries = [];
-        using var reader = command.ExecuteReader();
-        while (reader.Read())
-        {
-            string key = reader.GetString(0);
-            var start = ReadDayKey(key[ActivityDayPrefix.Length..]);
-            if (key != ActivityDayPrefix + DayKey(start) || entries.Count > 0 && start <= entries[^1].Start)
-                throw new InvalidDataException("Invalid activity goal date.");
-            entries.Add(new(start, DecodeGoals(reader.GetValue(1), true)));
-        }
-        return new(baseline, entries.ToArray());
     }
 
     private static ActivityGoals DecodeGoals(object value, bool daily)
@@ -75,12 +86,14 @@ internal sealed partial class DiaryStore
         using var command = db.CreateCommand();
         command.Transaction = tx;
         var history = CheckActivityHistory(command, expected);
-        var globals = history.Baseline with { Weekly = goals.Weekly, Allowance = goals.Allowance };
+        var globals = history.Baseline with { Allowance = goals.Allowance };
         // Preserve legacy daily fields. A cleared set of targets is an explicit dated
         // row too, so a preceding goal cannot leak through an intentional gap.
         if (globals != history.Baseline) Write("connected_activity_goals", globals);
         if (goals.Daily != history.On(effective).Daily)
             Write(ActivityDayPrefix + DayKey(effective), goals.Daily);
+        if (goals.Weekly != history.WeeklyOn(effective))
+            Write(WorkoutDayPrefix + DayKey(effective), new ActivityGoals(Weekly: goals.Weekly));
         tx.Commit();
 
         void Write(string key, ActivityGoals settings)
@@ -105,16 +118,18 @@ internal sealed partial class DiaryStore
         CheckActivityHistory(command, expected);
         if (start <= PlanDay()) throw new InvalidOperationException("Only future changes can be cancelled.");
         command.Parameters.Clear();
-        command.CommandText = "DELETE FROM settings WHERE key = $date;";
+        command.CommandText = "DELETE FROM settings WHERE key IN ($date, $workout);";
         command.Parameters.AddWithValue("$date", ActivityDayPrefix + DayKey(start));
-        if (command.ExecuteNonQuery() != 1) throw new InvalidOperationException("This change is no longer scheduled.");
+        command.Parameters.AddWithValue("$workout", WorkoutDayPrefix + DayKey(start));
+        if (command.ExecuteNonQuery() == 0) throw new InvalidOperationException("This change is no longer scheduled.");
         tx.Commit();
     }
 
     private static ActivityGoalHistory CheckActivityHistory(SqliteCommand command, ActivityGoalHistory? expected)
     {
         var current = ReadActivityHistory(command, DateOnly.MinValue, DateOnly.MaxValue);
-        if (expected != null && (current.Baseline != expected.Baseline || !current.Changes.SequenceEqual(expected.Changes)))
+        if (expected != null && (current.Baseline != expected.Baseline || !current.Changes.SequenceEqual(expected.Changes) ||
+            !current.Workouts.SequenceEqual(expected.Workouts)))
             throw new InvalidOperationException("Goals changed. Reopen the editor to review them.");
         return current;
     }

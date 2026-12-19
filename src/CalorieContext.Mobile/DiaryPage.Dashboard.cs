@@ -58,13 +58,74 @@ public partial class DiaryPage
         MoreTools.IsVisible = true;
     }
 
+    private void ArrangeSections()
+    {
+        View[] sections = [NutritionSection, ConnectedActivity, AdvisorStrip, FastingTimer];
+        for (int i = 0; i < display.Sections.Length; i++)
+        {
+            var item = sections[(int)display.Sections[i]];
+            Grid.SetRow(item, i);
+            item.Margin = new Thickness(0, i == 0 ? 0 : 6, 0, 0);
+        }
+        LinkBar.IsVisible = display.LinkStyle != DashboardLinkStyle.MoreOnly;
+        Grid[] links = [RecipesLink, PlanLink, WorkoutsLink, ShoppingLink, GoalsLink, RecapLink, KitchenLink];
+        foreach (var link in Enum.GetValues<DashboardLink>())
+        {
+            var item = links[(int)link];
+            int slot = Array.IndexOf(display.Links, link);
+            item.IsVisible = slot >= 0;
+            if (slot < 0) continue;
+            Grid.SetColumn(item, slot);
+            foreach (var text in item.Children.OfType<HorizontalStackLayout>().SelectMany(row => row.Children.OfType<Label>()))
+                text.IsVisible = display.LinkStyle != DashboardLinkStyle.Icons;
+        }
+    }
+
+    private async void LinkClicked(object? sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: string key } && Enum.TryParse<DashboardLink>(key, out var link))
+            await OpenLinkAsync(link);
+    }
+
+    private async Task OpenLinkAsync(DashboardLink link)
+    {
+        switch (link)
+        {
+            case DashboardLink.Recipes: DashboardRecipesClicked(this, EventArgs.Empty); break;
+            case DashboardLink.MealPlan: DashboardPlanClicked(this, EventArgs.Empty); break;
+            case DashboardLink.Workouts: DashboardWorkoutsClicked(this, EventArgs.Empty); break;
+            case DashboardLink.Shopping: await OpenDiaryPageAsync(() => new ShoppingListPage(diary, catalog, day)); break;
+            case DashboardLink.Goals: await OpenDiaryPageAsync(() => new GoalCalendarPage(diary, mainNavigation, day)); break;
+            case DashboardLink.Kitchen: await OpenDiaryPageAsync(() => new KitchenPage(diary, catalog, day, dates: false)); break;
+            case DashboardLink.Recap:
+                if (opening) return;
+                opening = true;
+                try
+                {
+                    var selected = day;
+                    var report = await Task.Run(() => diary.ReadWeeklyReport(selected));
+                    if (selected == day && Navigation.NavigationStack.LastOrDefault() == this)
+                        await Navigation.PushAsync(new WeeklyReportPage(report, diary, mainNavigation.Connection));
+                }
+                catch (Exception error) when (error is SqliteException or InvalidDataException)
+                {
+                    await DisplayAlertAsync("Weekly recap", "Couldn’t open this week. Try again.", "OK");
+                }
+                finally { opening = false; }
+                break;
+        }
+    }
+
     private async void MoreToolsClicked(object? sender, EventArgs e)
     {
         if (opening || day != displayedDay) return;
         var hidden = display.Order.Except(visibleTools)
             .Where(tool => tool != DashboardShortcut.Water || !display.ShowWaterByCalories).ToArray();
         var choice = await DisplayActionSheetAsync("Diary shortcuts", "Cancel", null,
-            [..hidden.Select(DashboardSettings.Label), "Daily nutrition", "Manage foods", "Copy yesterday’s meal", "Arrange shortcuts"]);
+            [..hidden.Select(DashboardSettings.Label), "Daily nutrition", "Manage foods", "Copy yesterday’s meal", "Arrange shortcuts",
+                ..display.MoreLinks.Select(DashboardSettings.Label)]);
+        foreach (var link in display.MoreLinks)
+            if (choice == DashboardSettings.Label(link)) { await OpenLinkAsync(link); return; }
         if (choice == "Manage foods") { await ManageFoodsAsync(null); return; }
         if (choice == "Daily nutrition") { DailyNutritionClicked(sender, e); return; }
         if (choice == "Copy yesterday’s meal") await CopyYesterdayAsync(null);

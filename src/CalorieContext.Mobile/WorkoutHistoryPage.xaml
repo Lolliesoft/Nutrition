@@ -40,6 +40,7 @@
                             </VerticalStackLayout>
                         </VerticalStackLayout>
                     </Border>
+                    <local:WorkoutPerformanceView x:Name="Performance" IsVisible="False" />
                     <Border x:Name="Chart" StrokeThickness="0" StrokeShape="RoundRectangle 16" BackgroundColor="{DynamicResource WaterSurface}"
                             Padding="14" IsVisible="False">
                         <VerticalStackLayout Spacing="12">

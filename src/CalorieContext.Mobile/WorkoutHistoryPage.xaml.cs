@@ -64,14 +64,16 @@ public partial class WorkoutHistoryPage : ContentPage
         Reset.IsVisible = range.Anchor != DailyNavigation.Today;
         SetTab(Week, !range.Monthly);
         SetTab(Month, range.Monthly);
-        GoalCard.IsVisible = Chart.IsVisible = false;
+        GoalCard.IsVisible = Chart.IsVisible = Performance.IsVisible = false;
         Sessions.ItemsSource = null;
         Note.Text = "Loading activities…";
         try
         {
             var result = await Task.Run(() => diary.ReadWorkoutHistory(range.Start, range.End));
-            var goals = range.Monthly ? null : await Task.Run(() => diary.ReadActivityGoals().Weekly);
+            var comparison = range.Monthly ? null : await Task.Run(() => diary.ReadWorkoutPerformance(range.End));
             if (request != version) return;
+            Performance.Show(comparison);
+            var goals = comparison?.Current.Goals;
             if (goals != null)
             {
                 BindableLayout.SetItemsSource(Goals, goals.Progress(result).ToArray());
@@ -110,8 +112,16 @@ public partial class WorkoutHistoryPage : ContentPage
 
     private async void GoalsClicked(object? sender, EventArgs e)
     {
-        period = period with { Monthly = false };
-        await OpenAsync(new ActivityGoalsPage(diary, diary.ReadActivityHistory()));
+        try
+        {
+            var history = await Task.Run(() => diary.ReadActivityHistory());
+            period = period with { Monthly = false };
+            await OpenAsync(new ActivityGoalsPage(diary, history, period.End));
+        }
+        catch (Exception error) when (error is InvalidDataException or SqliteException)
+        {
+            await DisplayAlertAsync("Weekly goals", "Couldn’t load goals. Please try again.", "OK");
+        }
     }
 
     private async void InsightsClicked(object? sender, EventArgs e) =>

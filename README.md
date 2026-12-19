@@ -6,6 +6,12 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.166–170 · Workout goals and weekly progress
+
+Set a start date for weekly exercise minutes, workout count and running distance in **Profile → Activity & sleep goals**. Compare four weeks of saved workouts and see your best weeks in **Workouts → Details**. **Progress → Goal calendar → 4 weeks** shows 28 dates for a goal you choose.
+
+Use **Settings → Dashboard** to reorder the cards above meals and choose three shortcuts. Open **Progress → Weekly report** for your recap. An optional reminder in **Settings → Notifications** opens the last seven completed days. Android backups include the dated workout goals and Dashboard layout. Reminder preferences stay on the device. See the [v0.7.170 phone guide](docs/ANDROID_0.7.170.md).
+
 ## Android v0.7.165 · Activity and sleep goal history
 
 In **Profile → Activity & sleep goals**, choose the start date for steps, distance, active calories and sleep. **Goal history** shows previous, current and scheduled changes. Earlier installations keep their last undated values as a baseline. Changing a daily goal leaves earlier dates intact. Workout goals and the optional calorie adjustment still apply immediately.

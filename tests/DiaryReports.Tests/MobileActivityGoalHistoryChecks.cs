@@ -57,11 +57,11 @@ internal static class MobileActivityGoalHistoryChecks
         Check(old.On(D(-20)) == baseline && old.Changes.Length == 0, "undated baseline");
         store.SaveActivityGoals(revised, D(2), old);
         var upcoming = store.ReadActivityHistory();
-        Check(store.ReadActivityGoals() == (baseline with { Allowance = revised.Allowance, Weekly = revised.Weekly }) &&
-            store.ReadActivityGoals(D(2)) == revised && upcoming.Changes.Length == 1, "future date and immediate settings");
+        Check(store.ReadActivityGoals() == (baseline with { Allowance = revised.Allowance }) &&
+            store.ReadActivityGoals(D(2)) == revised && upcoming.Changes.Length == 1, "future daily and weekly goals, immediate allowance");
         Reject<InvalidOperationException>(() => store.SaveActivityGoals(baseline, Today, old));
         Reject<ArgumentException>(() => store.SaveActivityGoals(new(SleepMinutes: 1441), Today));
-        Check(store.ReadActivityGoals().Weekly == revised.Weekly, "no partial update on conflict");
+        Check(store.ReadActivityGoals().Weekly == baseline.Weekly, "no partial update on conflict");
         store.SaveActivityGoals(revised with { Steps = 8500 }, Today, upcoming);
         store.SaveActivityGoals(revised with { Steps = 8800 }, Today);
         store.SaveActivityGoals(revised with { Steps = 8800 }, D(1));

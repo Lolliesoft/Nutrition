@@ -72,6 +72,7 @@ internal static class MobileConnectedActivityChecks
             HealthFoodComparison.Compare(steps, days, ComparisonFood.Protein, history).Days.Length == 0,
             "same date complete nutrition and health pairs only");
         MobileActivityGoalHistoryChecks.Run();
+        MobileWeeklyProgressChecks.Run();
         Workouts();
         await MobileWorkoutHistoryChecks.RunAsync();
         await MobileFitnessChecks.RunAsync();

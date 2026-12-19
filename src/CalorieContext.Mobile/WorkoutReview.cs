@@ -4,6 +4,13 @@ namespace CalorieContext.Mobile;
 
 internal sealed record WeeklyWorkoutGoals(int? Minutes, int? Sessions, double? RunningKm)
 {
+    internal string Description => string.Join(" · ", new[]
+    {
+        Minutes is int m ? $"{m:N0} min" : null,
+        Sessions is int n ? n == 1 ? "1 workout" : $"{n} workouts" : null,
+        RunningKm is double km ? $"{km:0.##} km running" : null
+    }.OfType<string>());
+
     internal bool IsValid => Minutes is null or (> 0 and <= 10080) && Sessions is null or (> 0 and <= 1000)
         && RunningKm is null or (>= 0.01 and <= 7000);
 
@@ -41,7 +48,8 @@ internal sealed record WeeklyWorkoutGoals(int? Minutes, int? Sessions, double? R
 internal sealed record WorkoutGoalBar(string Name, double Amount, double Goal, string Unit, int Missing = 0)
 {
     public double Fraction => Math.Clamp(Amount / Goal, 0, 1);
-    public string Text => $"{Amount:0.##} / {Goal:0.##}{Unit} · {Math.Floor(Amount / Goal * 100):0}%";
+    public string Text => Missing > 0 && Amount == 0 ? $"— / {Goal:0.##}{Unit}" :
+        $"{Amount:0.##} / {Goal:0.##}{Unit} · {Math.Floor(Amount / Goal * 100):0}%";
     public string Note => Missing == 0 ? "" : $"{Missing} {(Missing == 1 ? "run has" : "runs have")} no distance. Only known distances count.";
     public bool HasNote => Missing > 0;
 }

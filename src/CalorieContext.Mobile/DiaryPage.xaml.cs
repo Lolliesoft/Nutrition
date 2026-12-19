@@ -277,6 +277,7 @@ public partial class DiaryPage : ContentPage
             bool refreshActivity = display.HideActivity != summary.Dashboard.HideActivity ||
                 display.WatchStyle != summary.Dashboard.WatchStyle || !display.Watch.SequenceEqual(summary.Dashboard.Watch);
             display = summary.Dashboard;
+            ArrangeSections();
             if (refreshActivity) activity.Refresh();
             showNutrients = display.RememberNutrition && display.ShowNutrients;
             ArrangeTools();

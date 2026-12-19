@@ -2,14 +2,24 @@ namespace CalorieContext.Mobile;
 
 internal sealed record DatedActivityGoals(DateOnly Start, ActivityGoals Daily);
 
+internal sealed record DatedWorkoutGoals(DateOnly Start, WeeklyWorkoutGoals? Weekly);
+
 // The undated settings from older installations are the only known goals before
-// the first change. Weekly workout goals and the calorie allowance stay global.
+// the first change. The optional calorie allowance still applies immediately.
 internal sealed record ActivityGoalHistory(ActivityGoals Baseline, DatedActivityGoals[] Changes)
 {
+    internal DatedWorkoutGoals[] Workouts { get; init; } = [];
+    internal IEnumerable<DateOnly> Dates => Changes.Select(c => c.Start).Union(Workouts.Select(c => c.Start)).Order();
+
+    // A workout week is the seven days ending on the selected day. A cleared goal
+    // is a dated entry with a null value, distinct from having no changes yet.
+    internal WeeklyWorkoutGoals? WeeklyOn(DateOnly end) =>
+        Workouts.LastOrDefault(w => w.Start <= end) is { } change ? change.Weekly : Baseline.Weekly;
+
     internal ActivityGoals On(DateOnly day)
     {
-        var daily = Changes.LastOrDefault(change => change.Start <= day)?.Daily;
-        return daily == null ? Baseline : daily with { Weekly = Baseline.Weekly, Allowance = Baseline.Allowance };
+        var daily = Changes.LastOrDefault(change => change.Start <= day)?.Daily ?? Baseline;
+        return daily with { Weekly = WeeklyOn(day), Allowance = Baseline.Allowance };
     }
 
     internal double? Goal(DateOnly day, HealthMeasure metric) => On(day).Goal(metric);

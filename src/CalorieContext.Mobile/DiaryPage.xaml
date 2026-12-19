@@ -175,32 +175,36 @@
                                     Clicked="UndoMealLogClicked" />
                         </Grid>
                     </Border>
-                    <local:DiaryProgressView x:Name="Progress" />
-                    <Button x:Name="DailyLink" IsVisible="False" Text="Daily nutrition  ›" AutomationId="DailyNutrition"
-                            Style="{StaticResource SecondaryButton}" Clicked="DailyNutritionClicked" />
-                    <Border x:Name="ConnectedActivity" IsVisible="False" StrokeThickness="0" StrokeShape="RoundRectangle 14"
-                            BackgroundColor="{DynamicResource WaterSurface}">
-                        <Grid>
-                            <VerticalStackLayout InputTransparent="True" Padding="10,8" Spacing="5">
-                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
-                                    <local:GlyphView Symbol="Steps" WidthRequest="18" HeightRequest="18" Tint="{DynamicResource WaterAccent}" VerticalOptions="Center" />
-                                    <Label Grid.Column="1" x:Name="ActivityOrigin" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource WaterAccent}" VerticalOptions="Center" />
-                                    <Label Grid.Column="2" Text="›" FontSize="17" TextColor="{DynamicResource WaterAccent}" />
-                                </Grid>
-                                <Grid x:Name="DashboardReadings" RowSpacing="6" ColumnSpacing="6" />
-                            </VerticalStackLayout>
-                            <Button x:Name="ActivityDetails" AutomationId="DashboardHealthConnect" Clicked="ActivityDetailsClicked"
-                                    BackgroundColor="Transparent" Padding="0" SemanticProperties.Hint="Open Health Connect" />
+                    <Grid RowDefinitions="Auto,Auto,Auto,Auto">
+                        <VerticalStackLayout x:Name="NutritionSection" Spacing="6">
+                            <local:DiaryProgressView x:Name="Progress" />
+                            <Button x:Name="DailyLink" IsVisible="False" Text="Daily nutrition  ›" AutomationId="DailyNutrition"
+                                    Style="{StaticResource SecondaryButton}" Clicked="DailyNutritionClicked" />
+                        </VerticalStackLayout>
+                        <Border Grid.Row="1" Margin="0,6,0,0" x:Name="ConnectedActivity" IsVisible="False" StrokeThickness="0" StrokeShape="RoundRectangle 14"
+                                BackgroundColor="{DynamicResource WaterSurface}">
+                            <Grid>
+                                <VerticalStackLayout InputTransparent="True" Padding="10,8" Spacing="5">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                        <local:GlyphView Symbol="Steps" WidthRequest="18" HeightRequest="18" Tint="{DynamicResource WaterAccent}" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" x:Name="ActivityOrigin" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource WaterAccent}" VerticalOptions="Center" />
+                                        <Label Grid.Column="2" Text="›" FontSize="17" TextColor="{DynamicResource WaterAccent}" />
+                                    </Grid>
+                                    <Grid x:Name="DashboardReadings" RowSpacing="6" ColumnSpacing="6" />
+                                </VerticalStackLayout>
+                                <Button x:Name="ActivityDetails" AutomationId="DashboardHealthConnect" Clicked="ActivityDetailsClicked"
+                                        BackgroundColor="Transparent" Padding="0" SemanticProperties.Hint="Open Health Connect" />
+                            </Grid>
+                        </Border>
+                        <Grid Grid.Row="2" Margin="0,6,0,0" x:Name="AdvisorStrip" IsVisible="False" BackgroundColor="{DynamicResource AccentSurface}">
+                            <Button x:Name="AlertSummary" AutomationId="DashboardAdvisorReview" FontSize="13" MinimumHeightRequest="44"
+                                    TextColor="{DynamicResource HealthAlert}" Style="{StaticResource SecondaryButton}" Padding="30,0,6,0"
+                                    Clicked="AdvisorReviewClicked" />
+                            <local:GlyphView Symbol="Alert" Tint="{DynamicResource HealthAlert}" WidthRequest="19" HeightRequest="19"
+                                             Margin="8,0,0,0" HorizontalOptions="Start" VerticalOptions="Center" />
                         </Grid>
-                    </Border>
-                    <Grid x:Name="AdvisorStrip" IsVisible="False" BackgroundColor="{DynamicResource AccentSurface}">
-                        <Button x:Name="AlertSummary" AutomationId="DashboardAdvisorReview" FontSize="13" MinimumHeightRequest="44"
-                                TextColor="{DynamicResource HealthAlert}" Style="{StaticResource SecondaryButton}" Padding="30,0,6,0"
-                                Clicked="AdvisorReviewClicked" />
-                        <local:GlyphView Symbol="Alert" Tint="{DynamicResource HealthAlert}" WidthRequest="19" HeightRequest="19"
-                                         Margin="8,0,0,0" HorizontalOptions="Start" VerticalOptions="Center" />
+                        <local:FastingTimerView Grid.Row="3" Margin="0,6,0,0" x:Name="FastingTimer" />
                     </Grid>
-                    <local:FastingTimerView x:Name="FastingTimer" />
                     <Label x:Name="DiaryStatus" Style="{StaticResource Caption}" IsVisible="False" />
                 </VerticalStackLayout>
             </CollectionView.Header>
@@ -348,8 +352,8 @@
                 </VerticalStackLayout>
             </CollectionView.Footer>
         </CollectionView>
-        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" ColumnSpacing="5" Padding="0,0,0,3">
-            <Grid>
+        <Grid x:Name="LinkBar" Grid.Row="2" ColumnDefinitions="*,*,*" ColumnSpacing="5" Padding="0,0,0,3">
+            <Grid x:Name="RecipesLink">
                 <Button AutomationId="DashboardRecipes" Style="{StaticResource DashboardShortcut}" Clicked="DashboardRecipesClicked"
                         SemanticProperties.Description="Recipes" />
                 <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
@@ -357,7 +361,7 @@
                     <Label Text="Recipes" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
                 </HorizontalStackLayout>
             </Grid>
-            <Grid Grid.Column="1">
+            <Grid Grid.Column="1" x:Name="PlanLink">
                 <Button AutomationId="DashboardMealPlan" Style="{StaticResource DashboardShortcut}" Clicked="DashboardPlanClicked"
                         SemanticProperties.Description="Meal plan" />
                 <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
@@ -365,7 +369,7 @@
                     <Label Text="Meal plan" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
                 </HorizontalStackLayout>
             </Grid>
-            <Grid Grid.Column="2">
+            <Grid Grid.Column="2" x:Name="WorkoutsLink">
                 <Button x:Name="WorkoutsShortcut" AutomationId="DashboardWorkouts" Style="{StaticResource DashboardShortcut}" Clicked="DashboardWorkoutsClicked"
                         SemanticProperties.Description="Workouts" />
                 <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
@@ -377,6 +381,38 @@
                         StrokeShape="RoundRectangle 10" MinimumWidthRequest="18" Padding="4,1" Margin="0,-4,-2,0">
                     <Label x:Name="WorkoutCount" HorizontalTextAlignment="Center" TextColor="{DynamicResource AccentText}" FontAttributes="Bold" FontSize="11" />
                 </Border>
+            </Grid>
+            <Grid x:Name="ShoppingLink" IsVisible="False">
+                <Button AutomationId="DashboardShopping" Style="{StaticResource DashboardShortcut}" Clicked="LinkClicked"
+                        CommandParameter="Shopping" SemanticProperties.Description="Shopping list" />
+                <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
+                    <local:GlyphView Symbol="CheckIn" Style="{StaticResource DashboardShortcutGlyph}" />
+                    <Label Text="Shopping" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+            </Grid>
+            <Grid x:Name="GoalsLink" IsVisible="False">
+                <Button AutomationId="DashboardGoals" Style="{StaticResource DashboardShortcut}" Clicked="LinkClicked"
+                        CommandParameter="Goals" SemanticProperties.Description="Goal calendar" />
+                <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
+                    <local:GlyphView Symbol="Target" Style="{StaticResource DashboardShortcutGlyph}" />
+                    <Label Text="Goals" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+            </Grid>
+            <Grid x:Name="RecapLink" IsVisible="False">
+                <Button AutomationId="DashboardRecap" Style="{StaticResource DashboardShortcut}" Clicked="LinkClicked"
+                        CommandParameter="Recap" SemanticProperties.Description="Weekly recap" />
+                <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
+                    <local:GlyphView Symbol="Trends" Style="{StaticResource DashboardShortcutGlyph}" />
+                    <Label Text="Recap" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+            </Grid>
+            <Grid x:Name="KitchenLink" IsVisible="False">
+                <Button AutomationId="DashboardKitchen" Style="{StaticResource DashboardShortcut}" Clicked="LinkClicked"
+                        CommandParameter="Kitchen" SemanticProperties.Description="Kitchen" />
+                <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
+                    <local:GlyphView Symbol="Food" Style="{StaticResource DashboardShortcutGlyph}" />
+                    <Label Text="Kitchen" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
+                </HorizontalStackLayout>
             </Grid>
         </Grid>
     </Grid>

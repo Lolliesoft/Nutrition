@@ -10,7 +10,7 @@ internal sealed record ActivityGoals(int? Steps = null, double? Kilometres = nul
 
     internal bool IsValid => Steps is null or (> 0 and <= 1_000_000) &&
         Kilometres is null or (>= 0.01 and <= 1000) && ActiveKcal is null or (> 0 and <= 100_000) &&
-        SleepMinutes is null or (> 0 and <= 1440) && Allowance is not { IsValid: false } && Weekly is not { IsValid: false };
+        SleepMinutes is null or (> 0 and <= 1440) && Allowance is not { IsValid: false } && Weekly is not { IsValid: false } and not { Minutes: null, Sessions: null, RunningKm: null };
 
     internal double? Goal(HealthMeasure metric) => metric switch
     {

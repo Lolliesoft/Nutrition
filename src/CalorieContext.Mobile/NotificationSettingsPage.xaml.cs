@@ -6,7 +6,14 @@ public partial class NotificationSettingsPage : ContentPage
 {
     private bool updating = true;
 
-    public NotificationSettingsPage() => InitializeComponent();
+    public NotificationSettingsPage()
+    {
+        InitializeComponent();
+        RecapDay.ItemsSource = Enum.GetNames<DayOfWeek>();
+        var schedule = RecapReminders.Current;
+        RecapDay.SelectedIndex = (int)schedule.Day;
+        RecapTime.Time = schedule.Time.ToTimeSpan();
+    }
 
     protected override void OnAppearing()
     {
@@ -36,11 +43,15 @@ public partial class NotificationSettingsPage : ContentPage
         Ends.IsToggled = ReminderPreferences.End;
         Advance.IsToggled = ReminderPreferences.Advance;
         Pantry.IsToggled = PantryReminders.Enabled;
+        Recap.IsToggled = RecapReminders.Enabled;
+        RecapOptions.IsVisible = Master.IsToggled && Recap.IsToggled;
+        var recap = RecapReminders.Current;
+        RecapStatus.Text = $"Saved · {recap.Day} at {recap.Time:t} local time";
         Categories.IsEnabled = PantryOptions.IsVisible = Master.IsToggled;
         Categories.Opacity = Master.IsToggled ? 1 : .55;
         bool blocked = Master.IsToggled && ((Health.IsToggled && !HealthReminders.Allowed)
             || ((Starts.IsToggled || Advance.IsToggled || Ends.IsToggled) && !FastingReminders.Allowed)
-            || (Pantry.IsToggled && !PantryReminders.Allowed));
+            || (Pantry.IsToggled && !PantryReminders.Allowed) || (Recap.IsToggled && !RecapReminders.Allowed));
         Status.Text = !allowed ? "Android notifications are off. Allow them on this device to receive reminders."
             : !Master.IsToggled ? "Reminders paused · choices saved"
             : blocked ? "Some reminders are blocked in Android notification settings."
@@ -69,6 +80,8 @@ public partial class NotificationSettingsPage : ContentPage
                 ReminderPreferences.Enabled = e.Value;
                 await ReminderPreferences.RefreshAllAsync();
             }
+            else if (sender == Recap)
+                await RecapReminders.SetAsync(e.Value, RecapReminders.Current);
             else if (sender == Pantry)
                 await PantryReminders.SetAsync(e.Value, PantryReminders.Current);
             else if (sender == Health)
@@ -97,6 +110,36 @@ public partial class NotificationSettingsPage : ContentPage
             Content.IsEnabled = true;
             LoadSwitches();
         }
+    }
+
+    private async void SaveRecapClicked(object? sender, EventArgs e)
+    {
+        if (updating || !Recap.IsToggled || RecapDay.SelectedIndex < 0 || RecapTime.Time is not TimeSpan time) return;
+        updating = true;
+        Content.IsEnabled = false;
+        try
+        {
+            await RecapReminders.SetAsync(true, new((DayOfWeek)RecapDay.SelectedIndex, TimeOnly.FromTimeSpan(time)));
+        }
+        catch (Java.Lang.RuntimeException)
+        {
+            await DisplayAlertAsync("Weekly recap", "Check notification access and try again.", "OK");
+        }
+        finally
+        {
+            Content.IsEnabled = true;
+            LoadSwitches();
+        }
+    }
+
+    private void TestRecapClicked(object? sender, EventArgs e)
+    {
+        try
+        {
+            RecapStatus.Text = RecapReminders.Test() ? "Test sent. Tap the notification to open your recap." :
+                "Check Android notification access.";
+        }
+        catch (Java.Lang.RuntimeException) { RecapStatus.Text = "Check Android notification access."; }
     }
 
     private async void TimingClicked(object? sender, EventArgs e)
