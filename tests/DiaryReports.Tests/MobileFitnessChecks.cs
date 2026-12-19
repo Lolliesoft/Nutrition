@@ -140,7 +140,7 @@ internal static class MobileFitnessChecks
         var empty = SleepInsights.Create([], Day, Day, Now, Zone, null);
         Check(empty.AverageHours == null && empty.Variation(n => n.BedMinute) == null, "no readings");
         TrendDay Meal(int ago, int known, int kcal) => new(Day.AddDays(-ago), new(kcal, known, 1), default, default, default);
-        var comparison = report.Compare([Meal(0, 1, 999), Meal(1, 1, 720), Meal(2, 0, 100)], ComparisonFood.Calories, new());
+        var comparison = report.Compare([Meal(0, 1, 999), Meal(1, 1, 720), Meal(2, 0, 100)], ComparisonFood.Calories, new(new(), []));
         Check(comparison.Days.Length == 1 && comparison.Days[0].Date == Day.AddDays(-1) &&
             comparison.Days[0].Food == "720 kcal" && comparison.Days[0].Reading == "7 h 30 min", "prior food date and complete values only");
         var ny = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");

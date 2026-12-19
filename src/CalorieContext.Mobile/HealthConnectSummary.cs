@@ -105,13 +105,8 @@ internal sealed record ConnectedSeries(HealthMeasure Metric, ConnectedDay[] Days
     internal double? Display(double? number) => Metric == HealthMeasure.Sleep ? number / 3600000 :
         Unit is "km" or "kcal" ? number / 1000 : number;
 
-    internal string GoalSummary(ActivityGoals goals)
-    {
-        if (goals.Goal(Metric) is not double goal) return "";
-        int met = Days.Count(d => d.Reading?.Value?.Number >= goal);
-        string target = ActivityGoals.Format(Metric, goal);
-        return Count == 0 ? $"Daily goal {target}" : $"Goal {target} · Met {met} of {Count} days";
-    }
+    internal string GoalSummary(ActivityGoalHistory history) =>
+        history.Summary(Metric, Days.Select(d => (d.Date, d.Reading?.Value?.Number)));
 
     internal static async Task<ConnectedSeries> LoadAsync(DateOnly end, DateOnly today, HealthMeasureInfo info,
         Func<DateOnly, HealthMeasureInfo[], CancellationToken, Task<HealthRead[]>> read, CancellationToken token)

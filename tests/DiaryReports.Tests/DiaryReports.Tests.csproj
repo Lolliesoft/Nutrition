@@ -11,6 +11,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/AdvisorCareSettings.cs" Link="Mobile/AdvisorCareSettings.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/CheckIn.cs" Link="Mobile/CheckIn.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/Biometrics.cs" Link="Mobile/Biometrics.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/ActivityGoalHistory.cs" Link="Mobile/ActivityGoalHistory.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/ActivityGoals.cs" Link="Mobile/ActivityGoals.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.ActivityGoals.cs" Link="Mobile/DiaryStore.ActivityGoals.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/WorkoutHistory.cs" Link="Mobile/WorkoutHistory.cs" />

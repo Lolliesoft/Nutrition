@@ -6,6 +6,12 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.165 · Activity and sleep goal history
+
+In **Profile → Activity & sleep goals**, choose the start date for steps, distance, active calories and sleep. **Goal history** shows previous, current and scheduled changes. Earlier installations keep their last undated values as a baseline. Changing a daily goal leaves earlier dates intact. Workout goals and the optional calorie adjustment still apply immediately.
+
+The Dashboard, Health, calendar, connected charts, insights, weekly report and its optional PDF section use each day’s goals. Sleep follows the wake date. Android backups include scheduled changes. See the [v0.7.165 phone guide](docs/ANDROID_0.7.165.md).
+
 ## Android v0.7.159–164 · Dashboard and weekly health review
 
 Choose up to four readings in **Settings → Dashboard**. The Standard layout keeps two columns, Compact uses one row and Detailed adds seven-day graphs and daily changes. In **Health → Arrange → Health Connect**, you can also pin blood pressure, blood glucose and body fat. Use **Sources by measurement** in Health Connect to keep steps from your watch and weight from a separate scale.

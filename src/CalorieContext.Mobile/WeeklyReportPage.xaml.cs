@@ -62,7 +62,8 @@ public partial class WeeklyReportPage : ContentPage
         var types = HealthMeasureInfo.ChartTypes.Where(connection.Provider.Allowed).ToArray();
         if (types.Length == 0 || !HealthConnectSummary.InRange(report.End, DailyNavigation.Today)
             && report.End < DailyNavigation.Today) return;
-        var goals = await Task.Run(diary.ReadActivityGoals, token);
+        var first = DateOnly.FromDayNumber(Math.Max(0, report.End.DayNumber - 13));
+        var goals = await Task.Run(() => diary.ReadActivityHistory(first, report.End), token);
         var week = await ActivityWeek.LoadAsync(report.End, DailyNavigation.Today, goals, types,
             (date, metrics, ct) => connection.ReadAsync(date, metrics, ct), token);
         var previous = DiaryWeek.FirstDay(report.End).DayNumber < 7 ? null :

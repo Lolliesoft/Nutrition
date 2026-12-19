@@ -9,14 +9,17 @@ internal sealed record HealthNutritionDay(DateOnly Date, string Reading, string 
 
 internal sealed record HealthFoodComparison(string Summary, string Groups, HealthNutritionDay[] Days)
 {
-    internal static HealthFoodComparison Compare(ConnectedSeries series, IEnumerable<TrendDay> diet, ComparisonFood food, ActivityGoals goals)
+    internal static HealthFoodComparison Compare(ConnectedSeries series, IEnumerable<TrendDay> diet, ComparisonFood food,
+        ActivityGoalHistory goals, bool previousFoodDay = false)
     {
         var lookup = diet.ToDictionary(d => d.Date);
-        var pairs = new List<(DateOnly Date, double Health, double Food)>();
+        var pairs = new List<(DateOnly Date, double Health, double Food, double? Goal)>();
         foreach (var date in series.Days)
         {
+            if (previousFoodDay && date.Date == DateOnly.MinValue) continue;
+            var foodDay = previousFoodDay ? date.Date.AddDays(-1) : date.Date;
             if (date.Reading is not { State: HealthReadState.Available, Value.Number: var health } ||
-                !lookup.TryGetValue(date.Date, out var day)) continue;
+                !lookup.TryGetValue(foodDay, out var day)) continue;
             var nutrition = food switch
             {
                 ComparisonFood.Calories => day.Calories,
@@ -26,7 +29,7 @@ internal sealed record HealthFoodComparison(string Summary, string Groups, Healt
                 _ => throw new ArgumentOutOfRangeException(nameof(food))
             };
             if (nutrition is { EntryCount: > 0, IsComplete: true, Subtotal: double amount })
-                pairs.Add((date.Date, health, amount));
+                pairs.Add((foodDay, health, amount, goals.Goal(date.Date, series.Metric)));
         }
         if (pairs.Count == 0) return new("No matching days in this period.", "", []);
         string Health(double n) => ActivityGoals.Format(series.Metric, n);
@@ -35,15 +38,11 @@ internal sealed record HealthFoodComparison(string Summary, string Groups, Healt
         summary += $" · Average {Health(pairs.Average(p => p.Health))} and {Food(pairs.Average(p => p.Food))}";
         double maxHealth = pairs.Max(p => p.Health);
         double maxFood = pairs.Max(p => p.Food);
-        double? goal = goals.Goal(series.Metric);
         var groups = "";
-        if (goal.HasValue)
-        {
-            var met = pairs.Where(p => p.Health >= goal.Value).Select(p => p.Food).ToArray();
-            var below = pairs.Where(p => p.Health < goal.Value).Select(p => p.Food).ToArray();
-            if (met.Length > 0 && below.Length > 0)
-                groups = $"Average {food.ToString().ToLowerInvariant()} when goal met ({met.Length}d) {Food(met.Average())} · Below goal ({below.Length}d) {Food(below.Average())}";
-        }
+        var met = pairs.Where(p => p.Health >= p.Goal).Select(p => p.Food).ToArray();
+        var below = pairs.Where(p => p.Health < p.Goal).Select(p => p.Food).ToArray();
+        if (met.Length > 0 && below.Length > 0)
+            groups = $"Average {food.ToString().ToLowerInvariant()} when goal met ({met.Length}d) {Food(met.Average())} · Below goal ({below.Length}d) {Food(below.Average())}";
         return new(summary, groups, pairs.Select(p => new HealthNutritionDay(p.Date, Health(p.Health), Food(p.Food),
             maxHealth > 0 ? p.Health / maxHealth : 0, maxFood > 0 ? p.Food / maxFood : 0)).ToArray());
     }

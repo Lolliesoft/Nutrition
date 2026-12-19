@@ -11,7 +11,7 @@ internal enum InsightMetric
 internal sealed record InsightValue(double Number, string Source);
 internal sealed record InsightPair(DateOnly Day, InsightValue First, InsightValue Second);
 internal sealed record InsightSummary(InsightMetric First, InsightMetric Second, string WeightUnit,
-    InsightPair[] Pairs, ActivityGoals Goals)
+    InsightPair[] Pairs, ActivityGoalHistory Goals)
 {
     internal static string Name(InsightMetric metric) => metric switch
     {
@@ -47,18 +47,37 @@ internal sealed record InsightSummary(InsightMetric First, InsightMetric Second,
         comparable = false;
         const string few = "A comparison needs at least two matching days in each group.";
         if (Pairs.Length < 4) return few;
-        var sorted = Pairs.Select(p => p.First.Number).Order().ToArray();
-        double? goal = First switch
+        double? Goal(InsightPair pair)
         {
-            InsightMetric.Sleep => Goals.SleepMinutes / 60.0,
-            InsightMetric.Steps => Goals.Steps,
-            InsightMetric.ActiveCalories => Goals.ActiveKcal,
-            _ => null
-        };
-        double split = goal ?? (sorted[(sorted.Length - 1) / 2] + sorted[sorted.Length / 2]) / 2;
-        var lower = Pairs.Where(p => p.First.Number < split).ToArray();
-        var higher = Pairs.Where(p => p.First.Number >= split).ToArray();
-        string level = $"{Name(First)} {(goal.HasValue ? "goal" : "median")} · {Format(First, split)}";
+            var goals = Goals.On(pair.Day);
+            return First switch
+            {
+                InsightMetric.Sleep => goals.SleepMinutes / 60.0,
+                InsightMetric.Steps => goals.Steps,
+                InsightMetric.ActiveCalories => goals.ActiveKcal,
+                _ => null
+            };
+        }
+        var dated = Pairs.Select(p => (Pair: p, Target: Goal(p))).ToArray();
+        var targets = dated.Select(p => p.Target).Distinct().ToArray();
+        InsightPair[] lower, higher;
+        string level;
+        if (targets.Any(n => n.HasValue))
+        {
+            // Never count an unconfigured date as missing a goal, or mix goals with medians.
+            lower = dated.Where(p => p.Pair.First.Number < p.Target).Select(p => p.Pair).ToArray();
+            higher = dated.Where(p => p.Pair.First.Number >= p.Target).Select(p => p.Pair).ToArray();
+            level = targets.Length == 1 ? $"{Name(First)} goal · {Format(First, targets[0]!.Value)}"
+                : $"{Name(First)} goals by date · Only days with a goal";
+        }
+        else
+        {
+            var sorted = Pairs.Select(p => p.First.Number).Order().ToArray();
+            double split = (sorted[(sorted.Length - 1) / 2] + sorted[sorted.Length / 2]) / 2;
+            lower = Pairs.Where(p => p.First.Number < split).ToArray();
+            higher = Pairs.Where(p => p.First.Number >= split).ToArray();
+            level = $"{Name(First)} median · {Format(First, split)}";
+        }
         if (lower.Length < 2 || higher.Length < 2) return $"{level}\n{few}";
         comparable = true;
         string Mean(InsightPair[] days) => $"{Format(Second, days.Average(p => p.Second.Number))} ({days.Length} days)";
@@ -70,7 +89,7 @@ internal sealed record InsightSummary(InsightMetric First, InsightMetric Second,
 internal sealed record InsightPattern(string Title, string Detail, InsightMetric Measure, InsightMetric? CompareWith);
 
 internal sealed record InsightWindow(BiometricHistory History, IReadOnlyList<DiaryEntry> Foods,
-    IReadOnlyList<ActivityDayTotal> Activity, ActivityGoals Goals, WeightUnit Unit)
+    IReadOnlyList<ActivityDayTotal> Activity, ActivityGoalHistory Goals, WeightUnit Unit)
 {
     internal static HealthMeasureInfo? ProviderType(InsightMetric metric)
     {
@@ -198,6 +217,7 @@ internal sealed partial class DiaryStore
         var activity = ReadWeekCheckIns(db, tx, history.First, end).ActivityDays;
         using var command = db.CreateCommand();
         command.Transaction = tx;
-        return new(history, foods, activity, ReadActivityGoals(command), ReadPreferredWeightUnit(db, tx));
+        return new(history, foods, activity, ReadActivityHistory(command, history.First, end),
+            ReadPreferredWeightUnit(db, tx));
     }
 }

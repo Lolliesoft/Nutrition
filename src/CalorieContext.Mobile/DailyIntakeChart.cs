@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace CalorieContext.Mobile;
 
-internal readonly record struct DailyBar(DateOnly Date, double? Amount, TrendCoverage Coverage);
+internal readonly record struct DailyBar(DateOnly Date, double? Amount, TrendCoverage Coverage, double? Goal = null);
 
 internal sealed class DailyIntakeChart(Func<double, string> formatValue) : IDrawable
 {
@@ -38,7 +38,7 @@ internal sealed class DailyIntakeChart(Func<double, string> formatValue) : IDraw
         float plotHeight = baseline - dirtyRect.Top - 18;
         float slot = dirtyRect.Width / Days.Count;
         double peak = Math.Max(1, Days.Max(day => day.Amount.GetValueOrDefault()));
-        double scale = Math.Max(peak, Reference.GetValueOrDefault());
+        double scale = Math.Max(peak, Math.Max(Reference.GetValueOrDefault(), Days.Max(day => day.Goal.GetValueOrDefault())));
         canvas.Antialias = true;
         canvas.FontColor = ink;
         canvas.FontSize = labelSize;
@@ -61,6 +61,10 @@ internal sealed class DailyIntakeChart(Func<double, string> formatValue) : IDraw
             var day = Days[index];
             float x = dirtyRect.Left + index * slot;
             var coverage = day.Coverage;
+            // A daily goal may change or disappear partway through the week.
+            var dayTargetY = day.Goal.HasValue ? GuideY(day.Goal) : targetY;
+            if (day.Goal.HasValue)
+                DrawGuide(canvas, new RectF(x, dirtyRect.Top, slot, dirtyRect.Height), dayTargetY, reference, [4, 4]);
             if (coverage is TrendCoverage.Complete or TrendCoverage.Partial)
             {
                 double amount = day.Amount.GetValueOrDefault();
@@ -72,8 +76,8 @@ internal sealed class DailyIntakeChart(Func<double, string> formatValue) : IDraw
                 {
                     // Work upwards so clearing the lower guide cannot put text through the higher one.
                     float y = baseline - height - 17;
-                    y = AboveGuide(y, Math.Max(targetY, averageY));
-                    y = AboveGuide(y, Math.Min(targetY, averageY));
+                    y = AboveGuide(y, Math.Max(dayTargetY, averageY));
+                    y = AboveGuide(y, Math.Min(dayTargetY, averageY));
                     DrawLabel(canvas, text, x, y, slot);
                 }
             }

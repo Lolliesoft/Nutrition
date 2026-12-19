@@ -6,6 +6,8 @@ namespace CalorieContext.Mobile;
 internal sealed record ActivityGoals(int? Steps = null, double? Kilometres = null, int? ActiveKcal = null,
     int? SleepMinutes = null, ActivityAllowance? Allowance = null, WeeklyWorkoutGoals? Weekly = null)
 {
+    internal ActivityGoals Daily => Weekly == null && Allowance == null ? this : this with { Weekly = null, Allowance = null };
+
     internal bool IsValid => Steps is null or (> 0 and <= 1_000_000) &&
         Kilometres is null or (>= 0.01 and <= 1000) && ActiveKcal is null or (> 0 and <= 100_000) &&
         SleepMinutes is null or (> 0 and <= 1440) && Allowance is not { IsValid: false } && Weekly is not { IsValid: false };
@@ -79,9 +81,9 @@ internal sealed record ActivityReportRow(string Name, string Value, string Cover
     public string Previous { get; init; } = "";
 }
 
-internal sealed record ActivityWeek(DateOnly End, IReadOnlyList<ConnectedSeries> Series, ActivityGoals Goals)
+internal sealed record ActivityWeek(DateOnly End, IReadOnlyList<ConnectedSeries> Series, ActivityGoalHistory Goals)
 {
-    internal static async Task<ActivityWeek> LoadAsync(DateOnly end, DateOnly today, ActivityGoals goals,
+    internal static async Task<ActivityWeek> LoadAsync(DateOnly end, DateOnly today, ActivityGoalHistory goals,
         HealthMeasureInfo[] types, Func<DateOnly, HealthMeasureInfo[], CancellationToken, Task<HealthRead[]>> read,
         CancellationToken token)
     {
@@ -104,7 +106,8 @@ internal sealed record ActivityWeek(DateOnly End, IReadOnlyList<ConnectedSeries>
         return Report().Select((row, i) =>
         {
             var prior = before?.GetValueOrDefault(Series[i].Metric);
-            return row with { Previous = prior == null ? "—" : $"{prior.Value} · {prior.Coverage}" };
+            return row with { Previous = prior == null ? "—" : $"{prior.Value} · {prior.Coverage}" +
+                (prior.Goal.Length > 0 ? $" · {prior.Goal}" : "") };
         }).ToArray();
     }
 

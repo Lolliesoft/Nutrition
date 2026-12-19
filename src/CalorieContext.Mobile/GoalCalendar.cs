@@ -53,7 +53,7 @@ internal sealed record GoalRow(string Name, GoalCell[] Cells)
                 rows.Add(new(name, week.Days.Select(d =>
                 {
                     var read = byDate.GetValueOrDefault(d.Date);
-                    return GoalCell.Create(d.Date, read?.Value?.Number, activity.Goals.Goal(metric),
+                    return GoalCell.Create(d.Date, read?.Value?.Number, activity.Goals.Goal(d.Date, metric),
                         n => ActivityGoals.Format(metric, n), read?.State == HealthReadState.Failed ? "Read failed" : "No data");
                 }).ToArray()));
             }

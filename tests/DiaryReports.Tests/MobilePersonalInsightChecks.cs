@@ -37,7 +37,7 @@ internal static class MobilePersonalInsightChecks
             var matched = history.Compare(M.Sleep, M.Calories, connected);
             Check(matched.PriorFood && matched.Pairs.Length == 6 && matched.Pairs[0].Second.Number == 100 &&
                 matched.Pairs[1].Day == day.AddDays(2) && matched.Pairs[0].First.Number == 5, "Wake day, prior food, incomplete data and precedence");
-            var movement = (history with { Goals = new(SleepMinutes: 420) }).Compare(M.Sleep, M.Steps, connected);
+            var movement = (history with { Goals = new(new(SleepMinutes: 420), []) }).Compare(M.Sleep, M.Steps, connected);
             Check(movement.Pairs.Length == 7 && movement.Pairs[0].Second.Number == 0 &&
                 movement.Observation().Contains("5 days") && movement.Observation().Contains("2 days"), "Paired sleep goal groups and recorded zero");
             Check(history.Compare(M.Weight, M.Protein, connected).Pairs is [{ First.Number: > 69 and < 71, Second.Number: 2 }, { First.Number: 70 }],

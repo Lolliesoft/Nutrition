@@ -14,7 +14,7 @@ internal static class MobileHealthReviewChecks
             new(ago, D(ago), "Breakfast", name, 100, null, new Nutrition(calories, 10, 20, 5));
         DiaryEntry[] foods = [Food(1, "Pears"), Food(1, "pears"), Food(2, "Pears"), Food(3, "Rice"), Food(4, "Rice"),
             Food(0, "Toast", null)];
-        var goals = new ActivityGoals(8000, 4, 300, 480);
+        var goals = new ActivityGoalHistory(new(8000, 4, 300, 480), []);
         var week = DiaryWeek.Create(today, foods, default, water: [new(D(1), 1500), new(today, 2000)],
             plans: day => new(new(day == D(1) ? 600 : 250, 100, 70, null), day == D(1) ? 1700 : 2000));
         var steps = ConnectedOverview.Info(HealthMeasure.Steps);

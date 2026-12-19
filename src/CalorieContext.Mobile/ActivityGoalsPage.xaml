@@ -2,12 +2,55 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:CalorieContext.Mobile"
-             x:Class="CalorieContext.Mobile.ActivityGoalsPage" Title="Activity &amp; sleep goals" SafeAreaEdges="All">
-    <Grid RowDefinitions="*,Auto">
-        <ScrollView>
-            <VerticalStackLayout Padding="16,12,16,20" Spacing="12">
-                <Label Text="Daily goals" FontSize="22" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
-                <Label Text="Leave any goal blank to track without a target. These goals apply to your Health Connect readings." Style="{StaticResource Caption}" />
+             x:Class="CalorieContext.Mobile.ActivityGoalsPage" Title="Activity &amp; sleep goals"
+             SafeAreaEdges="Container" HideSoftInputOnTapped="True">
+    <Grid RowDefinitions="Auto,*,Auto" SafeAreaEdges="SoftInput">
+        <Grid Padding="16,6,16,4" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Label x:Name="SectionTitle" Text="Daily goals" FontSize="22" FontAttributes="Bold" VerticalOptions="Center"
+                   SemanticProperties.HeadingLevel="Level1" />
+            <Button x:Name="HistoryButton" Grid.Column="1" Text="Goal history" AutomationId="ActivityGoalHistory" Clicked="HistoryClicked"
+                    Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" />
+        </Grid>
+        <CollectionView x:Name="HistoryList" Grid.Row="1" IsVisible="False" SelectionMode="None" Margin="16,4">
+            <CollectionView.Header>
+                <Label Text="Changes last until the next start date. Choose Review to edit a dated set."
+                       Style="{StaticResource Caption}" Margin="0,4,0,12" />
+            </CollectionView.Header>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:ActivityGoalPeriod">
+                    <Border Style="{StaticResource ReviewCard}" Margin="0,0,0,10">
+                        <VerticalStackLayout Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <VerticalStackLayout VerticalOptions="Center" Spacing="3">
+                                    <Label Text="{Binding Status}" FontSize="14" FontAttributes="Bold" TextColor="{DynamicResource WaterAccent}" />
+                                    <Label Text="{Binding Dates}" FontAttributes="Bold" />
+                                </VerticalStackLayout>
+                                <Button Grid.Column="1" Text="Review" IsVisible="{Binding CanReview}" Clicked="ReviewClicked"
+                                        SemanticProperties.Description="{Binding ReviewLabel}" Style="{StaticResource SecondaryButton}" />
+                            </Grid>
+                            <Label Text="{Binding Amounts}" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <ScrollView x:Name="Editor" Grid.Row="1">
+            <VerticalStackLayout Padding="16,6,16,20" Spacing="12">
+                <Border BackgroundColor="{DynamicResource WaterSurface}" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="14,6,14,12">
+                    <VerticalStackLayout Spacing="4">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <Label Text="Start date" FontAttributes="Bold" VerticalOptions="Center" />
+                            <DatePicker x:Name="StartDay" Grid.Column="1" AutomationId="ActivityGoalStart" Format="MMM d, yyyy"
+                                        SemanticProperties.Description="Daily goals start date" MinimumHeightRequest="48"
+                                        TextColor="{DynamicResource WaterAccent}" FontAttributes="Bold" />
+                            <Button Grid.Column="2" Text="Today" Style="{StaticResource SecondaryButton}" Clicked="TodayClicked" Padding="4,0" MinimumWidthRequest="52" FontSize="14" />
+                        </Grid>
+                        <Label x:Name="Period" FontSize="14" TextColor="{DynamicResource WaterAccent}" />
+                        <Button x:Name="CancelSchedule" Text="Cancel scheduled change" IsVisible="False" AutomationId="CancelActivitySchedule"
+                                Clicked="CancelScheduleClicked" Style="{StaticResource SecondaryButton}" />
+                    </VerticalStackLayout>
+                </Border>
+                <Label Text="Leave a goal blank to track without a target. Sleep uses the day you wake up." Style="{StaticResource Caption}" />
                 <Border BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16" Padding="12,6">
                     <VerticalStackLayout Spacing="6">
                         <Grid ColumnDefinitions="Auto,1.5*,*" ColumnSpacing="10">
@@ -36,6 +79,8 @@
                         </Grid>
                     </VerticalStackLayout>
                 </Border>
+                <Label Text="Other settings" FontSize="18" FontAttributes="Bold" Margin="0,4,0,0" />
+                <Label Text="Workout goals and calorie adjustments take effect immediately, regardless of the start date." Style="{StaticResource Caption}" />
                 <Border BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16" Padding="14">
                     <VerticalStackLayout Spacing="6">
                         <Label Text="Weekly workout goals" FontSize="18" FontAttributes="Bold" />
@@ -70,7 +115,7 @@
                 </Border>
             </VerticalStackLayout>
         </ScrollView>
-        <VerticalStackLayout Grid.Row="1" Spacing="6" Padding="16,4,16,10">
+        <VerticalStackLayout x:Name="Actions" Grid.Row="2" Spacing="6" Padding="16,4,16,10">
             <Label x:Name="Error" IsVisible="False" TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
             <Button x:Name="Save" Text="Save goals" AutomationId="SaveActivityGoals" Clicked="SaveClicked" />
         </VerticalStackLayout>

@@ -158,7 +158,7 @@ public partial class DiaryPage : ContentPage
         if (!HealthConnectSummary.InRange(selected, DailyNavigation.Today)) return;
         var requested = configuration.HideActivity ? Array.Empty<HealthMeasure>() : configuration.Watch
             .Where(m => connection.Provider.Allowed(ConnectedOverview.Info(m))).ToArray();
-        var (goals, unit) = await Task.Run(() => (diary.ReadActivityGoals(), requested.Contains(HealthMeasure.Weight)
+        var (goals, unit) = await Task.Run(() => (diary.ReadActivityGoals(selected), requested.Contains(HealthMeasure.Weight)
             ? diary.ReadBodyProfile().Unit : WeightUnit.Kilograms), token);
         bool detailed = configuration.WatchStyle == DashboardWatchStyle.Detailed;
         var tiles = requested.Length == 0 ? Array.Empty<ConnectedTile>() :

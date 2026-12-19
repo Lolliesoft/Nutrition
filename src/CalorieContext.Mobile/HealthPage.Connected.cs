@@ -44,7 +44,7 @@ public partial class HealthPage
             var (unit, goals) = await Task.Run(() => (
                 tiles.Any(t => t.Reading.Info == HealthMeasureInfo.Weight && t.Reading.Value != null)
                     ? diary.ReadBodyProfile().Unit : WeightUnit.Kilograms,
-                diary.ReadActivityGoals()), token);
+                diary.ReadActivityGoals(day)), token);
             token.ThrowIfCancellationRequested();
             if (!provider.Available || tiles.Length == 0 || connection.Plan != source ||
                 day != mainNavigation.Day || today != DailyNavigation.Today)

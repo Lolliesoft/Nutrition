@@ -48,7 +48,8 @@ internal static class MobileConnectedActivityChecks
             "display-only adjustment and no invented target");
 
         int calls = 0;
-        var week = await ActivityWeek.LoadAsync(Today, Today, Goals, HealthMeasureInfo.Dashboard, (date, types, _) =>
+        var history = new ActivityGoalHistory(Goals, []);
+        var week = await ActivityWeek.LoadAsync(Today, Today, history, HealthMeasureInfo.Dashboard, (date, types, _) =>
         {
             calls++;
             int ago = Today.DayNumber - date.DayNumber;
@@ -61,15 +62,16 @@ internal static class MobileConnectedActivityChecks
         var steps = week.Series.Single(s => s.Metric == HealthMeasure.Steps);
         var report = week.Report();
         Check(calls == 7 && steps.Count == 3 && steps.Average == 6000 && sleep.Display(sleep.Average) == 7 &&
-            sleep.GoalSummary(Goals).Contains("Met 1 of 3") && report[1].Value == "6 km" &&
+            sleep.GoalSummary(history).Contains("Met 1 of 3") && report[1].Value == "6 km" &&
             report[2].Value == "300 kcal" && report[3].Coverage == "3 / 7 days", "weekly totals, zero vs missing, hours");
         TrendDay Food(int ago, LoggedNutrient calories) => new(Today.AddDays(-ago), calories, default, default, default);
         TrendDay[] days = [Food(0, new(0, 1, 1)), Food(1, new(200, 1, 2)), Food(2, new(800, 1, 1)), Food(3, new(600, 1, 1))];
-        var pairs = HealthFoodComparison.Compare(steps, days, ComparisonFood.Calories, Goals);
+        var pairs = HealthFoodComparison.Compare(steps, days, ComparisonFood.Calories, history);
         Check(pairs.Days.Length == 2 && pairs.Days[0].HealthFraction == 1 && pairs.Days[1].FoodFraction == 0 &&
             pairs.Summary.Contains("400 kcal") && pairs.Groups.Contains("800 kcal") &&
-            HealthFoodComparison.Compare(steps, days, ComparisonFood.Protein, Goals).Days.Length == 0,
+            HealthFoodComparison.Compare(steps, days, ComparisonFood.Protein, history).Days.Length == 0,
             "same date complete nutrition and health pairs only");
+        MobileActivityGoalHistoryChecks.Run();
         Workouts();
         await MobileWorkoutHistoryChecks.RunAsync();
         await MobileFitnessChecks.RunAsync();

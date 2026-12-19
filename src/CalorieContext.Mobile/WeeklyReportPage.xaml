@@ -129,7 +129,7 @@
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
                         </VerticalStackLayout>
-                        <Label Text="Only days with readings count. Goals use your current Profile settings." Style="{StaticResource Caption}" />
+                        <Label Text="Goal counts use days with both a reading and a target for that date. Sleep uses the wake date." Style="{StaticResource Caption}" />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <Label Text="Include connected data in PDF" VerticalOptions="Center" />
                             <Switch Grid.Column="1" x:Name="IncludeActivity" AutomationId="IncludeActivityPdf" SemanticProperties.Description="Include connected data in PDF" Toggled="SectionsChanged" />

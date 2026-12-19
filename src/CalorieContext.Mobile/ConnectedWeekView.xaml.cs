@@ -12,7 +12,7 @@ public partial class ConnectedWeekView : ContentView
     private bool binding;
     private bool compare;
     private DiaryWeek? nutrition;
-    private ActivityGoals goals = new();
+    private ActivityGoalHistory goals = new(new(), []);
 
     public ConnectedWeekView()
     {
@@ -111,7 +111,7 @@ public partial class ConnectedWeekView : ContentView
         GoalNote.IsVisible = false;
         IsVisible = true;
         HideComparison();
-        var context = await Task.Run(() => (Goals: diary.ReadActivityGoals(), Week: diary.ReadWeek(last)), token);
+        var context = await Task.Run(() => (Goals: diary.ReadActivityHistory(DiaryWeek.FirstDay(last), last), Week: diary.ReadWeek(last)), token);
         var result = await ConnectedSeries.LoadAsync(last, today, info,
             (date, types, ct) => connection.ReadAsync(date, types, ct), token);
         if (token.IsCancellationRequested) return;
@@ -125,7 +125,6 @@ public partial class ConnectedWeekView : ContentView
         series = result;
         CompareButton.IsVisible = result.Count > 0;
         ShowComparison();
-        chart.Reference = result.Display(goals.Goal(info.Metric));
         GoalNote.Text = result.GoalSummary(goals);
         GoalNote.IsVisible = GoalNote.Text.Length > 0;
         Plot.Opacity = Selection.Opacity = Note.Opacity = 1;
@@ -147,17 +146,19 @@ public partial class ConnectedWeekView : ContentView
             ? $"{HealthValue.Duration(TimeSpan.FromHours(average))} daily average"
             : $"{amount} {result.Unit} daily average";
         chart.Days = result.Days.Select(d => new DailyBar(d.Date, result.Display(d.Reading?.Value?.Number),
-            d.Reading?.Value == null ? TrendCoverage.Unlogged : TrendCoverage.Complete)).ToArray();
+            d.Reading?.Value == null ? TrendCoverage.Unlogged : TrendCoverage.Complete,
+            result.Display(goals.Goal(d.Date, info.Metric)))).ToArray();
         chart.Average = average;
         for (int i = 0; i < buttons.Length; i++)
         {
             var d = result.Days[i];
-            SemanticProperties.SetDescription(buttons[i], $"{d.Date:D}. {d.Detail}.");
+            SemanticProperties.SetDescription(buttons[i], $"{d.Date:D}. {d.Detail}{Target(d)}.");
         }
         Plot.IsEnabled = Plot.IsVisible = true;
         Chart.Invalidate();
         ShowDay(Array.FindLastIndex(result.Days, d => d.Reading?.Value != null));
-        Note.Text = $"Dotted line · {result.Count} of 7 days with readings. Tap a day for details."
+        Note.Text = $"{result.Count} of 7 days with readings. Dotted line shows the average." +
+            (GoalNote.IsVisible ? " Dashes show daily goals." : "") + " Tap a day for details."
             + (info.Metric == HealthMeasure.Sleep ? " Sleep is shown on the day you woke up." : "")
             + (failed ? " Some readings couldn’t load." : "");
     }
@@ -193,11 +194,15 @@ public partial class ConnectedWeekView : ContentView
         GroupMeans.IsVisible = result.Groups.Length > 0;
     }
 
+    private string Target(ConnectedDay day) =>
+        series != null && goals.Goal(day.Date, series.Metric) is double target
+            ? $" · Goal {ActivityGoals.Format(series.Metric, target)}" : "";
+
     private void ShowDay(int index)
     {
         if (series == null || index < 0) return;
         var d = series.Days[index];
-        Selection.Text = $"{d.Date:ddd, MMM d} · {d.Detail}";
+        Selection.Text = $"{d.Date:ddd, MMM d} · {d.Detail}{Target(d)}";
         Selection.IsVisible = true;
     }
 }

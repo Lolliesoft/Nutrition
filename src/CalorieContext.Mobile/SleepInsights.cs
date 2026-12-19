@@ -100,12 +100,12 @@ internal sealed record SleepInsights(SleepNight[] Nights)
         return differences.Average();
     }
 
-    internal HealthFoodComparison Compare(IEnumerable<TrendDay> diet, ComparisonFood nutrient, ActivityGoals goals)
+    internal HealthFoodComparison Compare(IEnumerable<TrendDay> diet, ComparisonFood nutrient, ActivityGoalHistory goals)
     {
         var sleep = HealthMeasureInfo.All.Single(i => i.Metric == HealthMeasure.Sleep);
         // The food day precedes the wake date, even for a bedtime just after midnight.
-        var days = Nights.Select(n => new ConnectedDay(n.Day.AddDays(-1),
+        var days = Nights.Select(n => new ConnectedDay(n.Day,
             new(sleep, HealthReadState.Available, new(n.Session.Duration.TotalMilliseconds, [n.Session.Source])))).ToArray();
-        return HealthFoodComparison.Compare(new(HealthMeasure.Sleep, days), diet, nutrient, goals);
+        return HealthFoodComparison.Compare(new(HealthMeasure.Sleep, days), diet, nutrient, goals, previousFoodDay: true);
     }
 }

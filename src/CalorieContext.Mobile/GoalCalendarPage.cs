@@ -103,7 +103,7 @@ internal sealed class GoalCalendarPage : ContentPage
         var types = HealthMeasureInfo.Dashboard.Where(connection.Provider.Allowed).ToArray();
         if (current == null || types.Length == 0 || !InRange()) return;
         note.Text = "Checking activity and sleep…";
-        var goals = await Task.Run(diary.ReadActivityGoals, token);
+        var goals = await Task.Run(() => diary.ReadActivityHistory(DiaryWeek.FirstDay(end), end), token);
         var live = await ActivityWeek.LoadAsync(end, DailyNavigation.Today, goals, types,
             (date, metrics, ct) => connection.ReadAsync(date, metrics, ct), token);
         if (!token.IsCancellationRequested && current == week && plan == connection.Plan && types.All(connection.Provider.Allowed))
@@ -143,9 +143,9 @@ internal sealed class GoalCalendarPage : ContentPage
             button.Clicked += (_, _) => { day = index; Show(live); };
             matrix.Add(button, i + 1);
         }
-        note.Text = "Food and water use that day’s saved targets. Calories exclude activity adjustments." +
+        note.Text = "Each day uses its saved targets. Calories exclude activity adjustments." +
             (!InRange() ? " Connected data is limited to the last 28 days." : live == null ? " Activity and sleep require Health Connect." :
-                $" Current activity and sleep goals · {connection.Label(live.Series.Select(s => ConnectedOverview.Info(s.Metric)))}");
+                $" Activity and sleep · {connection.Label(live.Series.Select(s => ConnectedOverview.Info(s.Metric)))}");
         selected.Text = week.Days[day].Date.ToString("dddd, MMM d");
         foreach (var row in rows)
         {

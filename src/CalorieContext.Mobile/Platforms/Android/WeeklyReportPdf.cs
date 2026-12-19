@@ -49,8 +49,8 @@ internal static class WeeklyReportPdf
                     ["Daily average", "Previous", "Selected", "Days"], [170, 145, 145, 68],
                     report.Health.Select(r => new[] { r.Name, r.Previous, r.Current, r.Coverage }).ToArray());
             if (activity.Length > 0)
-                DrawTable("Activity, sleep & heart rate", $"{source}\nOnly days with readings count. Daily goals use your current settings.",
-                    ["Measurement", "Previous", "Selected", "Goal"], [132, 123, 123, 150],
+                DrawTable("Activity, sleep & heart rate", $"{source}\nGoal counts use days with both a reading and a target for that date. Sleep uses the wake date.",
+                    ["Measurement", "Previous", "Selected", "Selected goals"], [132, 123, 123, 150],
                     activity.Select(r => new[] { r.Name, r.Previous, $"{r.Value} · {r.Coverage}", r.Goal }).ToArray());
             if (includeWater)
                 DrawTable("Water", report.WaterSummary, ["Date", "Water logged"], CheckInColumns,

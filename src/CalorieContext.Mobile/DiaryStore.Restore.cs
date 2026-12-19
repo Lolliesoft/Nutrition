@@ -16,7 +16,7 @@ internal sealed record AndroidBackupSummary(DateTimeOffset CreatedAt, DateOnly? 
     TargetAdjustmentMode? Adjustment = null, bool HasTargetUpdate = false,
     int RecipeDrafts = 0, int RecipeMatches = 0, bool RememberMatches = false, int RecipePhotos = 0, int RecipeFavorites = 0,
     int BiometricReadings = 0, int ScanLists = 0, int BarcodeChoices = 0, int ComparisonDays = 0,
-    int FoodSettings = 0)
+    int FoodSettings = 0, int ActivityGoalChanges = 0)
 {
     internal DateOnly? LatestDiaryDay => new[] { LastDay, LastWaterDay, LastJournalDay }.Max();
 }
@@ -292,7 +292,7 @@ internal sealed partial class DiaryStore
         int medicationChanges = version >= MedicationChangesSchemaVersion ? ReadMedicationChanges(command).Count : 0;
         int healthDocuments = version >= HealthDocumentsSchemaVersion ? ReadHealthDocuments(command).Count : 0;
         int biometrics = version >= BiometricsSchemaVersion ? ValidateBiometrics(command) : 0;
-        ReadActivityGoals(command, validate: true);
+        int activityChanges = ReadActivityHistory(command, DateOnly.MinValue, DateOnly.MaxValue, validate: true).Changes.Length;
         int? waterGoal = version >= WaterSchemaVersion ? ReadWaterGoal(source) : null;
         command.CommandText = """
             SELECT COUNT(*), MIN(day), MAX(day),
@@ -317,7 +317,7 @@ internal sealed partial class DiaryStore
             leftovers.Sum(batch => batch.PlanCount), hasMealUndo, personalGoals != default, history, unit, currentPlan.Split,
             mode ?? (personalGoals.UseEstimates ? TargetAdjustmentMode.Ask : null), notice is not null,
             recipeDrafts, matches.Foods.Count, matches.Remember, photos, book.Count(r => r.Info.Favorite), biometrics,
-            scans.Lists, scans.Choices, comparisonDays, foodSettings));
+            scans.Lists, scans.Choices, comparisonDays, foodSettings, activityChanges));
     }
 
     private static (long Notes, long Saved, long Logs, DateOnly? LastDay) ReadBackupJournal(SqliteCommand command, bool hasNoteClears)

@@ -12,7 +12,7 @@ public partial class SleepInsightsPage : ContentPage
     private int days = 7;
     private SleepInsights? insights;
     private TrendDay[] diet = [];
-    private ActivityGoals goals = new();
+    private ActivityGoalHistory goals = new(new(), []);
     private CancellationTokenSource? pending;
     private bool visible;
 
@@ -126,7 +126,7 @@ public partial class SleepInsightsPage : ContentPage
                     token.ThrowIfCancellationRequested();
                     foodDays.AddRange(diary.ReadWeek(last).Days);
                 }
-                return (Goals: diary.ReadActivityGoals(), Days: foodDays.ToArray());
+                return (Goals: diary.ReadActivityHistory(from, end), Days: foodDays.ToArray());
             }, token);
             token.ThrowIfCancellationRequested();
             if (source != connection.Plan.Id(HealthMeasure.Sleep) || !provider.Allowed(HealthMeasureInfo.Sleep))
@@ -146,9 +146,9 @@ public partial class SleepInsightsPage : ContentPage
             goals = context.Goals;
             Report.IsVisible = true;
             Average.Text = HealthValue.Duration(TimeSpan.FromHours(result.AverageHours!.Value));
-            Goal.IsVisible = goals.SleepMinutes != null;
-            if (goals.SleepMinutes is int goal)
-                Goal.Text = $"{result.Nights.Count(n => n.Session.Duration.TotalMinutes >= goal)} of {count} reached {HealthValue.Duration(TimeSpan.FromMinutes(goal))}";
+            Goal.Text = goals.Summary(HealthMeasure.Sleep,
+                result.Nights.Select(n => (n.Day, (double?)n.Session.Duration.TotalMilliseconds)));
+            Goal.IsVisible = Goal.Text.Length > 0;
             static string Minutes(double? diff) => diff is double n ? $"{n:0} min" : "—";
             double? bedtime = result.Variation(n => n.BedMinute);
             Variation.Text = bedtime == null ? "Two consecutive nights are needed." :
@@ -176,6 +176,8 @@ public partial class SleepInsightsPage : ContentPage
         {
             var night = report.Nights[index];
             FocusValue.Text = $"{night.Day:ddd, MMM d} · {HealthValue.Duration(night.Session.Duration)}";
+            if (goals.On(night.Day).SleepMinutes is int minutes)
+                FocusValue.Text += $" · Goal {HealthValue.Duration(TimeSpan.FromMinutes(minutes))}";
             NightDetails.Text = $"{night.Session.Start.LocalDateTime:MMM d} {night.Session.Start.LocalDateTime:t} – {night.Session.End.LocalDateTime:MMM d} {night.Session.End.LocalDateTime:t}\n{night.Session.Source.Name}";
         }, mode == 0 ? hours => $"{(int)Math.Round(hours * 60) / 60}:{(int)Math.Round(hours * 60) % 60:00}"
                      : minutes => TimeOnly.MinValue.AddMinutes(Math.Round(minutes)).ToString("HH:mm"));

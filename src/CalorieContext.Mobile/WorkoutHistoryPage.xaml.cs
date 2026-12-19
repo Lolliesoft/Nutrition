@@ -111,7 +111,7 @@ public partial class WorkoutHistoryPage : ContentPage
     private async void GoalsClicked(object? sender, EventArgs e)
     {
         period = period with { Monthly = false };
-        await OpenAsync(new ActivityGoalsPage(diary, diary.ReadActivityGoals()));
+        await OpenAsync(new ActivityGoalsPage(diary, diary.ReadActivityHistory()));
     }
 
     private async void InsightsClicked(object? sender, EventArgs e) =>
