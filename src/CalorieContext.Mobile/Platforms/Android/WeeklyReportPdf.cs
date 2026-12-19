@@ -15,11 +15,7 @@ internal static class WeeklyReportPdf
     private const int ContentWidth = PageWidth - 2 * Margin;
     private const int ContentBottom = 730;
     private const int TableHeaderHeight = 22;
-    private static readonly int[] NutritionColumns = [228, 150, 150];
-    private static readonly int[] CheckInColumns = [228, 300];
-
-    internal static void Write(WeeklyReport report, bool includeWater, bool includeWeight,
-        bool includeHealth, ActivityReportRow[] activity, string? source, Stream output)
+    internal static void Write(ReviewDocument report, Stream output)
     {
         var plum = AColor.Rgb(66, 34, 69);
         var ink = AColor.Rgb(36, 30, 38);
@@ -39,26 +35,8 @@ internal static class WeeklyReportPdf
         try
         {
             StartPage();
-            DrawTable("Daily averages", WeeklyReport.CoverageDescription, ["Nutrient", "Average", "Complete days"],
-                NutritionColumns, report.Nutrients.Select(row => new[] { row.Name, row.Value, row.Coverage }).ToArray());
-            DrawTable("Week over week", string.Join("\n", new[] { report.TargetSummary, report.ComparisonSummary }.OfType<string>()),
-                ["Daily average", "Previous", "Change", "Days"], [184, 130, 132, 82],
-                report.Changes.Select(row => new[] { row.Name, row.PreviousValue, row.Change, row.Coverage }).ToArray());
-            if (includeHealth && report.Health.Length > 0)
-                DrawTable("Health & activity logs", WeeklyReport.HealthDescription,
-                    ["Daily average", "Previous", "Selected", "Days"], [170, 145, 145, 68],
-                    report.Health.Select(r => new[] { r.Name, r.Previous, r.Current, r.Coverage }).ToArray());
-            if (activity.Length > 0)
-                DrawTable("Activity, sleep & heart rate", $"{source}\nGoal counts use days with both a reading and a target for that date. Sleep uses the wake date.",
-                    ["Measurement", "Previous", "Selected", "Selected goals"], [132, 123, 123, 150],
-                    activity.Select(r => new[] { r.Name, r.Previous, $"{r.Value} · {r.Coverage}", r.Goal }).ToArray());
-            if (includeWater)
-                DrawTable("Water", report.WaterSummary, ["Date", "Water logged"], CheckInColumns,
-                    report.Water.Select(row => new[] { row.Date, row.Value }).ToArray());
-            if (includeWeight)
-                DrawTable("Weight", string.Join("\n", new[] { report.WeightSummary, report.WeightTarget, report.WeightGoalProgress }
-                    .OfType<string>()), ["Date", "Weight check-in"], CheckInColumns,
-                    report.Weights.Select(row => new[] { row.Date, row.Value }).ToArray());
+            foreach (var table in report.Tables)
+                DrawTable(table.Name, table.Note, table.Labels, table.Widths, table.Rows);
             FinishPage();
             document.WriteTo(output);
         }
@@ -87,9 +65,9 @@ internal static class WeeklyReportPdf
             page = document.StartPage(info);
             var canvas = Canvas();
             canvas.DrawColor(AColor.White);
-            canvas.DrawText("Weekly health review", Margin, 58, title);
-            canvas.DrawText(report.DateRange, Margin, 80, caption);
-            canvas.DrawText(report.FoodSummary, Margin, 98, caption);
+            canvas.DrawText(report.Title, Margin, 58, title);
+            canvas.DrawText(report.Dates, Margin, 80, caption);
+            canvas.DrawText(report.Subtitle, Margin, 98, caption);
             brush.Color = AColor.Rgb(221, 210, 223);
             canvas.DrawLine(Margin, 111, PageWidth - Margin, 111, brush);
             string footer = $"Page {number}";

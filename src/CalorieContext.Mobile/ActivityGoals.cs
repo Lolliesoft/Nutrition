@@ -83,11 +83,16 @@ internal sealed record ActivityReportRow(string Name, string Value, string Cover
 
 internal sealed record ActivityWeek(DateOnly End, IReadOnlyList<ConnectedSeries> Series, ActivityGoalHistory Goals)
 {
-    internal static async Task<ActivityWeek> LoadAsync(DateOnly end, DateOnly today, ActivityGoalHistory goals,
+    internal static Task<ActivityWeek> LoadAsync(DateOnly end, DateOnly today, ActivityGoalHistory goals,
+        HealthMeasureInfo[] types, Func<DateOnly, HealthMeasureInfo[], CancellationToken, Task<HealthRead[]>> read,
+        CancellationToken token) =>
+        LoadRangeAsync(DiaryWeek.FirstDay(end), DiaryWeek.ClampEnd(end), today, goals, types, read, token);
+
+    internal static async Task<ActivityWeek> LoadRangeAsync(DateOnly first, DateOnly end, DateOnly today, ActivityGoalHistory goals,
         HealthMeasureInfo[] types, Func<DateOnly, HealthMeasureInfo[], CancellationToken, Task<HealthRead[]>> read,
         CancellationToken token)
     {
-        var dates = Enumerable.Range(0, DiaryWeek.DaysInWeek).Select(i => DiaryWeek.FirstDay(end).AddDays(i)).ToArray();
+        var dates = Enumerable.Range(0, end.DayNumber - first.DayNumber + 1).Select(first.AddDays).ToArray();
         var rows = new Dictionary<DateOnly, HealthRead[]>();
         foreach (var date in dates)
         {

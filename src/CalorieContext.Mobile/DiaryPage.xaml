@@ -144,6 +144,8 @@
                                     AutomationId="UndoFoodBatch" Clicked="UndoFoodChangeClicked" />
                         </Grid>
                     </Border>
+                    <Label x:Name="WeekNotice" IsVisible="False" FontSize="13" FontAttributes="Bold"
+                           TextColor="{DynamicResource Accent}" AutomationId="WeekTargetNotice" />
                     <Border x:Name="TargetNoticePanel" IsVisible="False" StrokeThickness="0" StrokeShape="RoundRectangle 16"
                             Padding="14,8,6,2" BackgroundColor="{DynamicResource AccentSurface}">
                         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="4">

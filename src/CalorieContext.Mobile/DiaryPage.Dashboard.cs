@@ -103,9 +103,9 @@ public partial class DiaryPage
                 try
                 {
                     var selected = day;
-                    var report = await Task.Run(() => diary.ReadWeeklyReport(selected));
+                    var report = await Task.Run(() => diary.ReadRecapWeek(selected));
                     if (selected == day && Navigation.NavigationStack.LastOrDefault() == this)
-                        await Navigation.PushAsync(new WeeklyReportPage(report, diary, mainNavigation.Connection));
+                        await Navigation.PushAsync(new WeeklyReportPage(report, diary, mainNavigation));
                 }
                 catch (Exception error) when (error is SqliteException or InvalidDataException)
                 {

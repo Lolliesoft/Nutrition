@@ -6,6 +6,12 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.171–176 · Weekly and monthly reviews
+
+In **Progress**, tap the date range to choose rolling, Monday or Sunday weeks. Open **Weekly report** to explore daily values, jump to a diary date, compare two completed weeks or review a month. Choose the sections to include when saving a weekly or monthly PDF. Saved workouts, weight, health logs and Health Connect readings are optional where available.
+
+**Plan next week** sets temporary nutrition and water targets for seven days. Profile targets resume afterward. Android backups include the week preference and temporary targets. See the [v0.7.176 phone guide](docs/ANDROID_0.7.176.md).
+
 ## Android v0.7.166–170 · Workout goals and weekly progress
 
 Set a start date for weekly exercise minutes, workout count and running distance in **Profile → Activity & sleep goals**. Compare four weeks of saved workouts and see your best weeks in **Workouts → Details**. **Progress → Goal calendar → 4 weeks** shows 28 dates for a goal you choose.

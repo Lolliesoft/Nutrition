@@ -24,12 +24,13 @@ internal sealed record OverviewSettings
     public HealthMeasure[] Connected { get; set; } = [];
     public bool ConnectedTrends { get; init; }
     public bool ConnectedChanges { get; init; }
+    public ReviewWeek Week { get; set; }
 
     internal bool Valid => Pins is { Length: <= PinLimit } && Pins.All(p => p is { Valid: true }) && Pins.Distinct().Count() == Pins.Length
         && Progress != null && Progress.Order().SequenceEqual(ProgressCards.Order())
         && Health != null && Health.Order().SequenceEqual(HealthCards.Order())
         && Hidden != null && Hidden.Distinct().Count() == Hidden.Length && Hidden.All(HealthCards.Contains)
-        && ConnectedOverview.ValidSelection(Connected);
+        && ConnectedOverview.ValidSelection(Connected) && Enum.IsDefined(Week);
     internal OverviewSettings TogglePin(ChartPin pin) => this with
     {
         Pins = Pins.Contains(pin) ? Pins.Where(p => p != pin).ToArray() : [..Pins, pin]

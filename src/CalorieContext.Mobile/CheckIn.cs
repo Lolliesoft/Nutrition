@@ -33,7 +33,7 @@ internal sealed record CheckInDay(WeightCheckIn? Weight, IReadOnlyList<ActivityC
     internal double ActivityMinutes => Activities.Sum(static activity => activity.Minutes);
 }
 
-internal readonly record struct ActivityDayTotal(DateOnly Day, double Minutes);
+internal readonly record struct ActivityDayTotal(DateOnly Day, double Minutes, int Sessions = 1);
 
 internal sealed record DatedSummaryRow(DateOnly Day, string Value)
 {

@@ -100,9 +100,9 @@ public partial class App : Application
         var page = window.CurrentPage;
         try
         {
-            var report = await Task.Run(() => diary.ReadWeeklyReport(end));
+            var report = await Task.Run(() => diary.ReadRecapWeek(end, completed: true));
             if (window.CurrentPage == page && window.Navigation.ModalStack.Count == 0)
-                await window.PushAsync(new WeeklyReportPage(report, diary, daily.Connection));
+                await window.PushAsync(new WeeklyReportPage(report, diary, daily));
         }
         catch (Exception error) when (error is Microsoft.Data.Sqlite.SqliteException or InvalidDataException or IOException)
         {

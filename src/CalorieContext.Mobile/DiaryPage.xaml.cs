@@ -286,6 +286,8 @@ public partial class DiaryPage : ContentPage
         Greeting.IsVisible = !display.HideGreeting && !string.IsNullOrWhiteSpace(Greeting.Text);
         DailyLink.IsVisible = summary?.Dashboard.DailyNutritionButton == true;
         Progress.ShowDashboard(summary, showNutrients);
+        WeekNotice.Text = summary?.CustomWeek is { } custom ? $"Custom week targets · {custom.Label}" : null;
+        WeekNotice.IsVisible = summary?.CustomWeek != null;
         ShowTargetNotice(summary?.TargetUpdate);
         displayedUndo = summary?.Undo;
         UndoPanel.IsVisible = displayedUndo is not null;

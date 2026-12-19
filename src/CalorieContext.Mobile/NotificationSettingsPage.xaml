@@ -40,7 +40,7 @@
             <Border x:Name="RecapOptions" Style="{StaticResource ReviewCard}" IsVisible="False">
                 <VerticalStackLayout Spacing="7">
                     <Label Text="Weekly recap" FontAttributes="Bold" FontSize="18" />
-                    <Label Text="Review the seven days ending yesterday. The notification contains no measurements. Android may delay delivery." Style="{StaticResource Caption}" />
+                    <Label Text="Review your last completed week using the week setting in Progress. The notification contains no measurements. Android may delay delivery." Style="{StaticResource Caption}" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                         <Picker x:Name="RecapDay" Title="Day" AutomationId="RecapWeekday" SemanticProperties.Description="Recap day" />
                         <TimePicker x:Name="RecapTime" Grid.Column="1" AutomationId="RecapTime" SemanticProperties.Description="Recap time" />

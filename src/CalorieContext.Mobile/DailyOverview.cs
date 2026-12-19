@@ -33,6 +33,7 @@ internal sealed record DailyOverview(DiaryDaySummary Food, WaterDay Water, Diary
     internal bool CanProject => Projection != null;
     internal string? PlannedEnergy { get; init; }
     internal MealLogUndo? Undo { get; init; }
+    internal ReviewPeriod? CustomWeek { get; init; }
     internal TargetNotice? TargetUpdate { get; init; }
     internal string? FirstName { get; init; }
     internal string? GreetingAt(TimeOnly localTime)

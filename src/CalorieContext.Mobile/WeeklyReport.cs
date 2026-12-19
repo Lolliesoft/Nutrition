@@ -58,6 +58,7 @@ internal sealed record WeeklyReport(DateOnly End, int LoggedDays, IReadOnlyList<
     string? WeightTarget, string? WeightGoalProgress)
 {
     internal WeeklyRecap? Recap { get; init; }
+    internal required RecapData Summary { get; init; }
     internal WorkoutPerformance? Workouts { get; init; }
     internal string DateRange => DiaryWeek.FormatRange(End);
     internal HealthComparisonRow[] Health { get; init; } = [];
@@ -108,6 +109,7 @@ internal sealed record WeeklyReport(DateOnly End, int LoggedDays, IReadOnlyList<
             body.TargetText is string target ? $"Current target {target}" : null, progress)
         {
             Unit = week.Unit,
+            Summary = new RecapData(week.Days, week.Water, week.CheckIns.ActivityDays, week.Unit),
             TargetSummary = week.CalorieTargetSummary,
             Changes = changes
         };

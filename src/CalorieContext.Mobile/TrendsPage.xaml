@@ -39,9 +39,9 @@
         <Grid x:Name="OverviewRange" Grid.Row="1" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="6">
             <Button x:Name="PreviousWeek" Text="‹" AutomationId="PreviousTrendWeek" Clicked="PreviousClicked"
                     SemanticProperties.Description="Previous seven days" Style="{StaticResource WeekArrow}" />
-            <Label x:Name="WeekRange" Grid.Column="1" AutomationId="TrendWeekRange" FontAttributes="Bold"
-                   FontSize="17" HorizontalTextAlignment="Center" VerticalOptions="Center"
-                   SemanticProperties.HeadingLevel="Level1" />
+            <Button x:Name="WeekRange" Grid.Column="1" AutomationId="TrendWeekRange" Clicked="WeekModeClicked"
+                    Style="{StaticResource SecondaryButton}" BackgroundColor="Transparent"
+                    Padding="0,2" FontSize="16" LineBreakMode="WordWrap" />
             <Button x:Name="NextWeek" Grid.Column="2" Text="›" AutomationId="NextTrendWeek" Clicked="NextClicked"
                     SemanticProperties.Description="Next seven days" Style="{StaticResource WeekArrow}" />
             <Grid Grid.Row="1" Grid.ColumnSpan="3" ColumnDefinitions="*,*" ColumnSpacing="6">

@@ -48,6 +48,7 @@ internal sealed partial class DiaryStore
         return new DailyOverview(food, ReadWaterDay(db, transaction, day, plan), streak, fasting,
             ReadDiaryNote(db, transaction, day), ReadMedicationLogs(db, transaction, day))
         {
+            CustomWeek = ReadWeekTargets(db, transaction, day, day).FirstOrDefault()?.Period,
             TargetUpdate = ReadNotice(db, transaction),
             FirstName = ReadPersonalGoals(db, transaction).FirstName,
             Dashboard = display,

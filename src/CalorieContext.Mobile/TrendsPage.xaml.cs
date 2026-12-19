@@ -14,6 +14,7 @@ public partial class TrendsPage : ContentPage
     private readonly Button[] dayButtons = new Button[DiaryWeek.DaysInWeek];
     private DateOnly end;
     private DateOnly anchor;
+    private ReviewWeek? weekMode;
     private int loadVersion;
     private bool closing;
     private bool showingNutrients;
@@ -82,7 +83,7 @@ public partial class TrendsPage : ContentPage
         if (selected != anchor)
         {
             anchor = selected;
-            end = DiaryWeek.ClampEnd(anchor);
+            end = ReviewPeriod.Week(anchor, weekMode ?? ReviewWeek.Rolling).Last;
         }
         return showingNutrients ? LoadNutrientReportAsync(selected) : LoadWeekAsync(end);
     }
@@ -136,6 +137,28 @@ public partial class TrendsPage : ContentPage
         closing = true;
         try { await Navigation.PushAsync(new DiaryCalendarPage(diary, mainNavigation.Day, mainNavigation.SelectDay)); }
         finally { closing = false; }
+    }
+
+    private async void WeekModeClicked(object? sender, EventArgs e)
+    {
+        if (closing || weekMode == null) return;
+        var choices = ReviewPeriod.Choices;
+        var selected = await DisplayActionSheetAsync("Progress weeks", "Cancel", null, choices);
+        int index = Array.IndexOf(choices, selected);
+        if (index < 0 || index == (int)weekMode.Value) return;
+        var focus = anchor <= end && anchor >= DiaryWeek.FirstDay(end) ? anchor : end;
+        OverviewRange.IsEnabled = false;
+        try
+        {
+            var saved = await Task.Run(() => diary.ChangeOverview(s => s with { Week = (ReviewWeek)index }));
+            weekMode = saved.Week;
+            await LoadWeekAsync(ReviewPeriod.Week(focus, saved.Week).Last);
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException or IOException)
+        {
+            await DisplayAlertAsync("Progress weeks", "Couldn’t save your week preference.", "OK");
+        }
+        finally { OverviewRange.IsEnabled = true; }
     }
 
     private async void PreviousClicked(object? sender, EventArgs e) => await LoadWeekAsync(DiaryWeek.Shift(end, -1));
@@ -247,7 +270,7 @@ public partial class TrendsPage : ContentPage
         {
             var report = await Task.Run(() => diary.ReadWeeklyReport(selectedEnd));
             if (request == loadVersion)
-                await Navigation.PushAsync(new WeeklyReportPage(report, diary, mainNavigation.Connection));
+                await Navigation.PushAsync(new WeeklyReportPage(report, diary, mainNavigation));
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
@@ -266,9 +289,27 @@ public partial class TrendsPage : ContentPage
         if (closing)
             return;
         int request = ++loadVersion;
+        if (weekMode == null)
+        {
+            OverviewRange.IsEnabled = false;
+            try
+            {
+                var mode = await Task.Run(() => diary.ReadOverviewSettings().Week);
+                if (request != loadVersion) return;
+                weekMode = mode;
+                requestedEnd = ReviewPeriod.Week(anchor, mode).Last;
+            }
+            catch (Exception error) when (error is InvalidDataException or SqliteException or IOException)
+            {
+                if (request != loadVersion) return;
+                weekMode = ReviewWeek.Rolling;
+            }
+            finally { OverviewRange.IsEnabled = true; }
+        }
         end = requestedEnd;
         ConnectedWeek.SelectWeek(end);
-        WeekRange.Text = DiaryWeek.FormatRange(end);
+        WeekRange.Text = DiaryWeek.FormatRange(end) + "  ▾";
+        SemanticProperties.SetDescription(WeekRange, $"{DiaryWeek.FormatRange(end)}, {ReviewPeriod.Choices[(int)weekMode.Value]}. Choose week start");
         PreviousWeek.IsEnabled = end > DiaryWeek.FirstWeekEnd;
         NextWeek.IsEnabled = end < DateOnly.MaxValue;
         ComparisonCard.IsVisible = CalorieCard.IsVisible = MacroCard.IsVisible = WeightCard.IsVisible = WaterCard.IsVisible = false;

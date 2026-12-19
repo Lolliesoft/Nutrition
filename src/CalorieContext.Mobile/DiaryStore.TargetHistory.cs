@@ -122,12 +122,16 @@ internal sealed partial class DiaryStore
 
     private static DatedPlan DecodePlan(SqliteDataReader row)
     {
-        var start = ReadDayKey(row.GetString(0)[PlanPrefix.Length..]);
+        return new(ReadDayKey(row.GetString(0)[PlanPrefix.Length..]), DecodePlanValue(row.GetValue(1)));
+    }
+
+    private static DayPlan DecodePlanValue(object value)
+    {
         try
         {
-            if (row.GetValue(1) is string text && text.Length <= 2048 && text.StartsWith('{')
+            if (value is string text && text.Length <= 2048 && text.StartsWith('{')
                 && JsonSerializer.Deserialize(text, DiaryJsonContext.Default.DayPlan) is { IsValid: true } plan)
-                return new(start, plan);
+                return plan;
         }
         catch (JsonException error) { throw new InvalidDataException("Invalid target history.", error); }
         throw new InvalidDataException("Invalid target history.");
@@ -157,11 +161,14 @@ internal sealed partial class DiaryStore
                 if (rows.Read()) plans.Add(DecodePlan(rows));
         }
         if (plans.Count == 0)
+            plans.Add(new(DateOnly.MinValue, new DayPlan(DiaryTargets.Read(db, tx), ReadWaterGoal(db, tx))));
+        var custom = ReadWeekTargets(db, tx, start, end);
+        return date =>
         {
-            var current = new DayPlan(DiaryTargets.Read(db, tx), ReadWaterGoal(db, tx));
-            return _ => current;
-        }
-        return date => (plans.LastOrDefault(row => row.Start <= date) ?? plans[0]).Plan;
+            var baseline = (plans.LastOrDefault(row => row.Start <= date) ?? plans[0]).Plan;
+            var week = custom.FirstOrDefault(w => w.Period.First <= date && date <= w.Period.Last);
+            return week?.Apply(baseline) ?? baseline;
+        };
     }
 
     private static DayPlan PlanFor(SqliteConnection db, SqliteTransaction tx, DateOnly day) =>

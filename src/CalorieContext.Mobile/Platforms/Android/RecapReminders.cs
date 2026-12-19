@@ -88,7 +88,7 @@ internal static class RecapReminders
         using var builder = new NotificationCompat.Builder(context, Channel);
         builder.SetSmallIcon(Resource.Drawable.ic_health_schedule_notification);
         builder.SetContentTitle(test ? "Weekly recap test" : "Your weekly recap is ready");
-        builder.SetContentText("Tap to review the past seven days.");
+        builder.SetContentText("Tap to review your last completed week.");
         builder.SetContentIntent(tap);
         builder.SetAutoCancel(true);
         using var notice = builder.Build();

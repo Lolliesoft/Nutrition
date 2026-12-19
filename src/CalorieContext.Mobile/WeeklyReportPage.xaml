@@ -19,21 +19,16 @@
         </DataTemplate>
     </ContentPage.Resources>
     <Grid RowDefinitions="*,Auto" Padding="20,10,20,12" RowSpacing="8">
-        <ScrollView>
+        <ScrollView x:Name="ReviewScroll">
             <VerticalStackLayout Spacing="12">
                 <Border Style="{StaticResource ReportCard}" BackgroundColor="{DynamicResource AccentSurface}">
                     <VerticalStackLayout Spacing="4">
                         <Label x:Name="WeekDates" AutomationId="WeeklyReportDates" FontSize="22" FontAttributes="Bold"
                                SemanticProperties.HeadingLevel="Level1" />
                         <Label x:Name="FoodSummary" AutomationId="WeeklyReportFoodSummary" Style="{StaticResource Caption}" />
-                        <Label Text="PDF options" Style="{StaticResource Caption}" FontAttributes="Bold" Margin="0,6,0,0" />
-                        <Grid x:Name="Options" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                            <Label Text="Include water" VerticalOptions="Center" />
-                            <Switch Grid.Column="1" x:Name="IncludeWater" AutomationId="WeeklyReportIncludeWater" IsToggled="True"
-                                    Toggled="SectionsChanged" SemanticProperties.Description="Include water in report" />
-                            <Label Grid.Row="1" Text="Include weight" VerticalOptions="Center" />
-                            <Switch Grid.Row="1" Grid.Column="1" x:Name="IncludeWeight" AutomationId="WeeklyReportIncludeWeight" IsToggled="True"
-                                    Toggled="SectionsChanged" SemanticProperties.Description="Include weight in report" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="7" Margin="0,5,0,0">
+                            <Button Text="Compare weeks" AutomationId="CompareWeeks" Clicked="CompareClicked" FontSize="14" Padding="3,0" LineBreakMode="WordWrap" />
+                            <Button Grid.Column="1" Text="Monthly review" AutomationId="MonthlyReview" Clicked="MonthClicked" FontSize="14" Padding="3,0" LineBreakMode="WordWrap" />
                         </Grid>
                     </VerticalStackLayout>
                 </Border>
@@ -46,8 +41,9 @@
                         </Grid>
                         <Label x:Name="RecapTitle" AutomationId="WeeklyRecapTitle" FontAttributes="Bold" TextColor="{DynamicResource WaterAccent}" />
                         <Label x:Name="Highlights" AutomationId="RecapHighlights" FontSize="15" />
-                        <Label x:Name="LiveHighlights" IsVisible="False" FontSize="15" />
-                        <Label Text="Only days with a goal and a complete reading count toward daily goals. The PDF excludes this recap." Style="{StaticResource Caption}" />
+                        <Label Text="Tap an average or workout total for daily values. Goal counts use complete days with targets." FontSize="13" />
+                        <local:RecapView x:Name="DailyStats" AutomationId="WeeklyRecapStats" />
+                        <Button Text="Plan next week" Clicked="PlanClicked" AutomationId="PlanNextWeek" />
                     </VerticalStackLayout>
                 </Border>
                 <local:WorkoutPerformanceView x:Name="WorkoutCard" IsVisible="False" />
@@ -119,10 +115,6 @@
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
                         </VerticalStackLayout>
-                        <Grid ColumnDefinitions="*,Auto">
-                            <Label Text="Include health logs in PDF" VerticalOptions="Center" />
-                            <Switch Grid.Column="1" x:Name="IncludeHealth" AutomationId="IncludeHealthPdf" SemanticProperties.Description="Include health logs in PDF" />
-                        </Grid>
                     </VerticalStackLayout>
                 </Border>
                 <Button x:Name="ReadWeek" Text="Read Health Connect for this review" Style="{StaticResource SecondaryButton}" Clicked="ReadWeekClicked" IsVisible="False" />
@@ -144,10 +136,6 @@
                             </BindableLayout.ItemTemplate>
                         </VerticalStackLayout>
                         <Label Text="Goal counts use days with both a reading and a target for that date. Sleep uses the wake date." Style="{StaticResource Caption}" />
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <Label Text="Include connected data in PDF" VerticalOptions="Center" />
-                            <Switch Grid.Column="1" x:Name="IncludeActivity" AutomationId="IncludeActivityPdf" SemanticProperties.Description="Include connected data in PDF" Toggled="SectionsChanged" />
-                        </Grid>
                     </VerticalStackLayout>
                 </Border>
 
@@ -170,9 +158,6 @@
                 </Border>
             </VerticalStackLayout>
         </ScrollView>
-        <VerticalStackLayout Grid.Row="1" Spacing="5">
-            <Label x:Name="Notice" AutomationId="WeeklyReportNotice" IsVisible="False" Style="{StaticResource Caption}" />
-            <Button x:Name="SavePdf" Text="Save PDF" AutomationId="SaveWeeklyReportPdf" Clicked="SaveClicked" />
-        </VerticalStackLayout>
+        <local:ReportExportView Grid.Row="1" x:Name="Export" />
     </Grid>
 </ContentPage>

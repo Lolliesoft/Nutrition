@@ -121,14 +121,14 @@ internal sealed partial class DiaryStore
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
-            SELECT day, SUM(minutes) FROM activity_checkins
+            SELECT day, SUM(minutes), COUNT(*) FROM activity_checkins
             WHERE day BETWEEN $first AND $last GROUP BY day ORDER BY day;
             """;
         BindDateRange(command, first, last);
         using var reader = command.ExecuteReader();
         var totals = new List<ActivityDayTotal>();
         while (reader.Read())
-            totals.Add(new ActivityDayTotal(ReadDayKey(reader.GetString(0)), reader.GetDouble(1)));
+            totals.Add(new ActivityDayTotal(ReadDayKey(reader.GetString(0)), reader.GetDouble(1), reader.GetInt32(2)));
         return new WeekCheckIns(weights, totals);
     }
 

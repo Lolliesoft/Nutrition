@@ -134,7 +134,7 @@ internal static class MobileCheckInChecks
         var reopened = new DiaryStore(path);
         var week = reopened.ReadWeek(last);
         Require(week.CheckIns.Weights.SequenceEqual([kilos, pounds])
-            && week.CheckIns.ActivityDays.SequenceEqual([new ActivityDayTotal(first, 45), new ActivityDayTotal(last, 45)])
+            && week.CheckIns.ActivityDays.SequenceEqual([new ActivityDayTotal(first, 45, 2), new ActivityDayTotal(last, 45, 1)])
             && week.CheckIns.ActivityMinutes == 90 && week.LoggedDays == 1 && week.Calories.Amount == 325
             && week.CalorieTarget == 2100 && reopened.ReadCheckInDays(last).SetEquals([last, outside]),
             "Weekly check-ins include both boundary dates, exclude other weeks, and leave food totals and targets intact.");

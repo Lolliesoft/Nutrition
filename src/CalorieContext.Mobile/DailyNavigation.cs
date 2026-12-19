@@ -75,6 +75,15 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
     internal Task OpenDiaryAsync(ContentPage from, DateOnly day) =>
         SelectTabAsync(from, DailyTab.Diary, day);
 
+    internal async Task OpenRecapDayAsync(ContentPage from, DateOnly day)
+    {
+        if (opening || navigation?.CurrentPage != from || navigation.Navigation.NavigationStack.FirstOrDefault() is not ContentPage root
+            || root is WelcomePage || navigation.Navigation.ModalStack.Count != 0) return;
+        if (root is DiaryPage) SelectDay(day);
+        await navigation.PopToRootAsync(false);
+        if (root is not DiaryPage) await OpenDiaryAsync(root, day);
+    }
+
     internal Task OpenNutrientTrendsAsync(ContentPage from, AdvisorNutrient nutrient) =>
         SelectTabAsync(from, DailyTab.Trends, nutrient: nutrient);
 

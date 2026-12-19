@@ -73,6 +73,7 @@ internal static class MobileConnectedActivityChecks
             "same date complete nutrition and health pairs only");
         MobileActivityGoalHistoryChecks.Run();
         MobileWeeklyProgressChecks.Run();
+        MobileRecapChecks.Run();
         Workouts();
         await MobileWorkoutHistoryChecks.RunAsync();
         await MobileFitnessChecks.RunAsync();

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.PeriodReviewPage">
+    <Grid RowDefinitions="*,Auto" Padding="16,10,16,12" RowSpacing="6">
+        <ScrollView x:Name="ReviewScroll">
+            <VerticalStackLayout Spacing="12">
+                <Border Style="{StaticResource ReviewCard}" BackgroundColor="{DynamicResource AccentSurface}">
+                    <VerticalStackLayout Spacing="6">
+                        <Grid x:Name="MonthNav" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                            <Button x:Name="BackMonth" Text="‹" Style="{StaticResource DateStep}" Clicked="MoveMonth" SemanticProperties.Description="Previous month"/>
+                            <DatePicker Grid.Column="1" x:Name="MonthDate" AutomationId="MonthDate" Format="MMMM yyyy" FontSize="18" FontAttributes="Bold" HorizontalOptions="Center" SemanticProperties.Description="Select any day in a month"/>
+                            <Button Grid.Column="2" x:Name="ForwardMonth" Text="›" Style="{StaticResource DateStep}" Clicked="MoveMonth" SemanticProperties.Description="Next month"/>
+                        </Grid>
+                        <Grid x:Name="WeekNav" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+                            <Label Text="Week A" FontAttributes="Bold" TextColor="{DynamicResource WaterAccent}" />
+                            <Label Grid.Column="1" Text="Week B" FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
+                            <DatePicker Grid.Row="1" x:Name="Earlier" Format="MMM d, yyyy" AutomationId="WeekA" SemanticProperties.Description="Choose week A" />
+                            <DatePicker Grid.Row="1" Grid.Column="1" x:Name="Later" Format="MMM d, yyyy" AutomationId="WeekB" SemanticProperties.Description="Choose week B" />
+                        </Grid>
+                        <Label x:Name="Dates" FontAttributes="Bold" FontSize="15" AutomationId="ReviewPeriods"/>
+                        <Label x:Name="Hint" Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+                </Border>
+                <Label x:Name="Status" Style="{StaticResource Caption}" IsVisible="False"/>
+                <Border x:Name="Report" Style="{StaticResource ReviewCard}" IsVisible="False">
+                    <VerticalStackLayout Spacing="6">
+                        <Label x:Name="TitleLabel" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                        <Label x:Name="Food" TextColor="{DynamicResource WaterAccent}" FontAttributes="Bold"/>
+                        <Label x:Name="Consistency" FontSize="14"/>
+                        <Label x:Name="Explanation" Style="{StaticResource Caption}" FontSize="13"/>
+                        <local:RecapView x:Name="MonthRows" />
+                        <VerticalStackLayout x:Name="ComparisonRows" Spacing="7" AutomationId="CompletedWeeks"/>
+                    </VerticalStackLayout>
+                </Border>
+                <Label x:Name="Availability" Style="{StaticResource Caption}" FontSize="13"/>
+                <Button x:Name="Read" Text="Read activity and sleep" Clicked="ReadClicked" IsVisible="False"
+                        Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource WaterSurface}" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <local:ReportExportView x:Name="Export" Grid.Row="1" IsVisible="False" />
+    </Grid>
+</ContentPage>

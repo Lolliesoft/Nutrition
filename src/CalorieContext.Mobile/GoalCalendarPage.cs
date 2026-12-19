@@ -25,6 +25,8 @@ internal sealed class GoalCalendarPage : ContentPage
     private string metric = "Calories";
     private int day = 6, generation;
     private GoalWindow window;
+    private ReviewWeek? weekMode;
+    private DateOnly Latest => ReviewPeriod.Week(DailyNavigation.Today, weekMode ?? ReviewWeek.Rolling).Last;
     private DiaryWeek[]? weeks;
     private ActivityWeek? activity;
 
@@ -49,8 +51,8 @@ internal sealed class GoalCalendarPage : ContentPage
         var top = new Grid { ColumnDefinitions = [new(48), new(GridLength.Star), new(48)] };
         previous.SetDynamicResource(StyleProperty, "DateStep");
         next.SetDynamicResource(StyleProperty, "DateStep");
-        previous.Clicked += async (_, _) => await LoadAsync(window.Shift(-1, DailyNavigation.Today));
-        next.Clicked += async (_, _) => await LoadAsync(window.Shift(1, DailyNavigation.Today));
+        previous.Clicked += async (_, _) => await LoadAsync(window.Shift(-1, Latest));
+        next.Clicked += async (_, _) => await LoadAsync(window.Shift(1, Latest));
         top.Add(previous);
         top.Add(range, 1);
         top.Add(next, 2);
@@ -86,6 +88,21 @@ internal sealed class GoalCalendarPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (weekMode == null)
+        {
+            int request = ++generation;
+            try
+            {
+                var mode = await Task.Run(() => diary.ReadOverviewSettings().Week);
+                if (generation != request) return;
+                weekMode = mode;
+                var selectedDate = window.End;
+                window = GoalWindow.Ending(ReviewPeriod.Week(selectedDate, mode).Last, false);
+                day = selectedDate.DayNumber - window.First.DayNumber;
+            }
+            catch (Exception error) when (error is SqliteException or IOException or InvalidDataException)
+            { weekMode = ReviewWeek.Rolling; }
+        }
         await LoadAsync(window);
     }
 
@@ -111,7 +128,7 @@ internal sealed class GoalCalendarPage : ContentPage
             SemanticProperties.SetDescription(tab, tab.Text + (active ? ", selected" : ""));
         }
         previous.IsEnabled = period.First > DateOnly.MinValue;
-        next.IsEnabled = period.End < DailyNavigation.Today;
+        next.IsEnabled = period.End < Latest;
         SemanticProperties.SetDescription(previous, $"Previous {period.Count * 7} days");
         SemanticProperties.SetDescription(next, $"Next {period.Count * 7} days");
         Show(null);
