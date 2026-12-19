@@ -13,8 +13,8 @@
     <ApplicationId>com.lolliesoft.caloriecontext</ApplicationId>
     <AndroidLaunchActivity>com.lolliesoft.caloriecontext.MainActivity</AndroidLaunchActivity>
     <RunActivity>$(AndroidLaunchActivity)</RunActivity>
-    <ApplicationDisplayVersion>0.7.176</ApplicationDisplayVersion>
-    <ApplicationVersion>177</ApplicationVersion>
+    <ApplicationDisplayVersion>0.7.177</ApplicationDisplayVersion>
+    <ApplicationVersion>178</ApplicationVersion>
     <!-- Keep the seekable, already compressed USDA blocks in the APK. -->
     <AndroidStoreUncompressedFileExtensions>$(AndroidStoreUncompressedFileExtensions);.ccb</AndroidStoreUncompressedFileExtensions>
   </PropertyGroup>
@@ -35,8 +35,11 @@
     <ProjectReference Include="../CalorieContext.Core/CalorieContext.Core.csproj" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="Xamarin.Google.AI.Edge.LiteRT" Version="1.4.0.1" />
     <PackageReference Include="Xamarin.Google.MLKit.TextRecognition" Version="116.0.1.5" />
     <PackageReference Include="ZXing.Net.Maui.Controls" Version="0.10.4" />
+    <MauiAsset Include="Resources/Raw/aiy-food-v1.tflite" LogicalName="aiy-food-v1.tflite" />
+    <MauiAsset Include="Resources/Raw/aiy-food-v1.en.txt" LogicalName="aiy-food-v1.en.txt" />
     <MauiAsset Include="Resources/Raw/usda-branded.ccb" LogicalName="usda-branded.ccb" />
     <MauiAsset Include="Resources/Raw/usda-sr-legacy.tsv" LogicalName="usda-sr-legacy.tsv" />
     <MauiAsset Include="Resources/Raw/usda-sr-legacy-facts.tsv" LogicalName="usda-sr-legacy-facts.tsv" />

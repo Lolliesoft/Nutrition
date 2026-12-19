@@ -42,6 +42,14 @@ and usage metrics when a connection is available. See ML Kit Terms & Privacy abo
 The .NET bindings are copyright (c) .NET Foundation Contributors and use the
 MIT License printed above.
 
+Google AIY food classifier v1 and Google AI Edge LiteRT
+https://www.kaggle.com/models/google/aiy/tfLite/vision-classifier-food-v1/1
+https://github.com/google-ai-edge/LiteRT
+The original 1.tflite model and its English labels (probability-labels-en.txt)
+are distributed under Apache License 2.0, as is the LiteRT runtime.
+See apache-2.0.txt. The Microsoft .NET bindings use the MIT License above.
+The model only suggests dish names for an offline search.
+
 USDA FoodData Central
 USDA Agricultural Research Service, FoodData Central. SR Legacy, the Food and Nutrient Database for Dietary Studies 2021–2023, and Foundation Foods (October 2026).
 https://fdc.nal.usda.gov/download-datasets/

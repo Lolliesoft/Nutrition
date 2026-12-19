@@ -67,6 +67,9 @@
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.ScanSessions.cs" Link="Mobile/DiaryStore.ScanSessions.cs" />
     <Content Include="../../src/CalorieContext.Mobile/Resources/Raw/usda-branded.ccb" Link="usda-branded.ccb" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../src/CalorieContext.Mobile/FoodCatalog.cs" Link="Mobile/FoodCatalog.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/PhotoFoodSearch.cs" Link="Mobile/PhotoFoodSearch.cs" />
+    <None Include="../../src/CalorieContext.Mobile/Resources/Raw/aiy-food-v1.*"
+          TargetPath="CatalogData/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../src/CalorieContext.Mobile/FoodDiscovery.cs" Link="Mobile/FoodDiscovery.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/HistoryComparison.cs" Link="Mobile/HistoryComparison.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.QuickFoods.cs" Link="Mobile/DiaryStore.QuickFoods.cs" />

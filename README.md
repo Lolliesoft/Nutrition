@@ -6,6 +6,10 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.177
+
+**Foods → ⋮ → Find food by photo** suggests names for one dish on the device. Choose a name to search the offline catalog and verify the food and portion before logging. See the [phone guide](docs/ANDROID_0.7.177.md).
+
 ## Android v0.7.171–176 · Weekly and monthly reviews
 
 In **Progress**, tap the date range to choose rolling, Monday or Sunday weeks. Open **Weekly report** to explore daily values, jump to a diary date, compare two completed weeks or review a month. Choose the sections to include when saving a weekly or monthly PDF. Saved workouts, weight, health logs and Health Connect readings are optional where available.

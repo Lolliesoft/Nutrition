@@ -50,6 +50,7 @@ public partial class FoodSearchPage : ContentPage
         this.scanPicker = builder != null || scanPicker;
         this.importedLine = importedLine;
         InitializeComponent();
+        if (!CanLogHere) ToolbarItems.Remove(PhotoSearchAction);
         quickMeal = meal ?? Preferences.Default.Get(QuickMealPreference, "");
         if (!DiaryEntry.Meals.Contains(quickMeal) && meal == null) quickMeal = "";
         FoodSourcePicker.ItemsSource = new[] { "All sources" }.Concat(Sources.Select(source => source.Label()))
@@ -182,7 +183,7 @@ public partial class FoodSearchPage : ContentPage
 
     private async void QueryChanged(object? sender, TextChangedEventArgs e)
     {
-        if (initialized)
+        if (initialized && !settingPhotoQuery)
             await RefreshResultsAsync();
     }
 
@@ -228,7 +229,7 @@ public partial class FoodSearchPage : ContentPage
 
     private async void SourceFilterChanged(object? sender, EventArgs e)
     {
-        if (initialized && scope == FoodScope.All)
+        if (initialized && !settingPhotoQuery && scope == FoodScope.All)
         {
             int index = FoodSourcePicker.SelectedIndex;
             if (ingredientSelected == null && index >= 0 && index < SourceIds.Length)

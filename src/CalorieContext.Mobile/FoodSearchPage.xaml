@@ -6,6 +6,7 @@
              Title="Foods">
     <ContentPage.ToolbarItems>
         <ToolbarItem x:Name="RecipesAction" Text="Recipes" AutomationId="OpenRecipes" Order="Primary" Clicked="RecipesClicked" />
+        <ToolbarItem x:Name="PhotoSearchAction" Text="Find food by photo" AutomationId="FindByPhoto" Order="Secondary" Clicked="PhotoSearchClicked" />
         <ToolbarItem x:Name="SavedLabelsAction" Text="Saved labels" AutomationId="OpenSavedLabels" Order="Secondary" Clicked="SavedLabelsClicked" />
         <ToolbarItem x:Name="ProblemFoodsAction" Text="Problem Foods" Order="Secondary" Clicked="ProblemFoodsClicked" />
     </ContentPage.ToolbarItems>
@@ -171,6 +172,14 @@
                     FontSize="14" Padding="6,0" />
             <Button x:Name="CreateCustomButton" Grid.Column="1" Text="Create custom food" AutomationId="CreateCustomFood"
                     Clicked="CreateCustomClicked" FontSize="14" Padding="6,0" IsVisible="False" />
+        </Grid>
+        <Grid x:Name="PhotoBusy" IsVisible="False" Grid.RowSpan="5" BackgroundColor="#66000000">
+            <Border Style="{StaticResource ReviewCard}" HorizontalOptions="Center" VerticalOptions="Center">
+                <HorizontalStackLayout Spacing="12">
+                    <ActivityIndicator IsRunning="{Binding IsVisible, Source={x:Reference PhotoBusy}}" Color="{DynamicResource Accent}" />
+                    <Label Text="Looking for a match…" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+            </Border>
         </Grid>
     </Grid>
 </ContentPage>

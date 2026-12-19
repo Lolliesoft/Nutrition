@@ -1,0 +1,3 @@
+# Preserve the model and its extracted English label map byte for byte.
+aiy-food-v1.tflite binary
+aiy-food-v1.en.txt -text
