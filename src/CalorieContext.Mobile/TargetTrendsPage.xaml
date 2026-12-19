@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.TargetTrendsPage" Title="Target trends">
+    <Grid Padding="16,10,16,12" RowDefinitions="Auto,Auto,*" RowSpacing="10">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+            <Button x:Name="Prev" Style="{StaticResource DateStep}" Text="‹" Clicked="Shift" SemanticProperties.Description="One week earlier"/>
+            <Label x:Name="Range" Grid.Column="1" FontSize="16" FontAttributes="Bold" VerticalOptions="Center" HorizontalTextAlignment="Center"/>
+            <Button x:Name="Later" Grid.Column="2" Style="{StaticResource DateStep}" Text="›" Clicked="Shift" SemanticProperties.Description="One week later"/>
+        </Grid>
+        <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="6">
+            <Button x:Name="Four" Text="4 weeks" Padding="2" FontSize="14" Clicked="ChooseSpan" />
+            <Button x:Name="Eight" Grid.Column="1" Text="8 weeks" Padding="2" FontSize="14" Clicked="ChooseSpan" />
+            <Button x:Name="Twelve" Grid.Column="2" Text="12 weeks" Padding="2" FontSize="14" Clicked="ChooseSpan" />
+        </Grid>
+        <ScrollView Grid.Row="2" x:Name="Scroll">
+            <VerticalStackLayout Spacing="10">
+                <Label x:Name="Status" Text="Loading trends…" Style="{StaticResource Caption}"/>
+                <VerticalStackLayout x:Name="Details" Spacing="10" IsVisible="False">
+                    <Border Style="{StaticResource ReviewCard}" BackgroundColor="{DynamicResource AccentSurface}">
+                        <VerticalStackLayout Spacing="5">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Picker x:Name="Metric" Title="Measure" AutomationId="TargetTrendMetric" FontSize="18" FontAttributes="Bold"/>
+                                <Label x:Name="Percent" Grid.Column="1" FontSize="27" FontAttributes="Bold" VerticalOptions="Center" TextColor="{DynamicResource Accent}"/>
+                            </Grid>
+                            <Label x:Name="Summary" FontAttributes="Bold" FontSize="15" />
+                            <Label x:Name="Coverage" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Label Text="Weeks ending" FontSize="18" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                    <Label Text="Each bar shows the share of comparable days meeting the target. Tap a week to see its results." Style="{StaticResource Caption}" />
+                    <Border Style="{StaticResource ReviewCard}" Padding="6,4">
+                        <VerticalStackLayout x:Name="Bars" Spacing="1"/>
+                    </Border>
+                    <Label Text="Only days with a target and a complete logged value count. A dash means there are no comparable days." Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

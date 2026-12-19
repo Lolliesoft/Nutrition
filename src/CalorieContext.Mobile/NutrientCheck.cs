@@ -42,6 +42,10 @@ internal readonly record struct LoggedNutrient(double KnownTotal, int KnownEntri
     internal bool IsComplete => KnownEntries == EntryCount;
     internal double? Subtotal => IsComplete || KnownEntries > 0 ? EnergyBalance.Known(KnownTotal) : null;
 
+    internal LoggedNutrient Include(double? value) => EnergyBalance.Known(value) is double amount && amount >= 0
+        ? new(KnownTotal + amount, KnownEntries + 1, EntryCount + 1)
+        : new(KnownTotal, KnownEntries, EntryCount + 1);
+
     internal static LoggedNutrient ForDay(IEnumerable<DiaryEntry> entries, AdvisorNutrient nutrient, long? replacingId = null) =>
         ForDay(entries, nutrient.Read, replacingId);
 
@@ -50,22 +54,15 @@ internal readonly record struct LoggedNutrient(double KnownTotal, int KnownEntri
 
     internal static LoggedNutrient ForDay(IEnumerable<DiaryEntry> entries, Func<Nutrition, double?> read, long? replacingId = null)
     {
-        double total = 0;
-        int known = 0;
-        int count = 0;
+        LoggedNutrient logged = default;
         foreach (var entry in entries)
         {
             if (entry.Id == replacingId)
                 continue;
 
-            count++;
-            if (EnergyBalance.Known(read(entry.Nutrition)) is double amount && amount >= 0)
-            {
-                total += amount;
-                known++;
-            }
+            logged = logged.Include(read(entry.Nutrition));
         }
-        return new(total, known, count);
+        return logged;
     }
 }
 

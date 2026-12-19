@@ -45,7 +45,7 @@ internal readonly record struct ReviewPeriod(DateOnly First, DateOnly Last)
 }
 
 [Flags]
-internal enum RecapSections { Nutrition = 1, Water = 2, Workouts = 4, Connected = 8, Weight = 16, Health = 32, All = 63 }
+internal enum RecapSections { Nutrition = 1, Water = 2, Workouts = 4, Connected = 8, Weight = 16, Health = 32, Targets = 64, All = 127 }
 
 internal sealed record RecapStat(string Name, string Value, string Coverage, string Goal, GoalCell[] Days, RecapSections Section)
 {

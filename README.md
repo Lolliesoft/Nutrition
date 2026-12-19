@@ -6,6 +6,12 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.185–191 · Reviewing and moving targets
+
+Turn on **Settings → Dashboard → Weekly calorie budget** for a compact shortcut. Tap a custom target on the Dashboard to open the calendar. **Progress → Targets** now includes a before-and-after review, one-step undo, schedule copying and moving, and 4-, 8- and 12-week charts. Weekly projections keep planned food separate from logged food. Weekly and monthly PDF exports offer an optional target schedule and calorie budget.
+
+See the [v0.7.191 phone guide](docs/ANDROID_0.7.191.md) for examples, date limits and backup behavior.
+
 ## Android v0.7.178–184 · Target calendar and weekly budget
 
 Open **Progress → Targets** to review dated nutrition and water targets, plan up to 12 weeks at a time or select repeating weekdays. Save reusable templates in the day or week editor. A custom day takes precedence over a week, then the dated Profile supplies any remaining groups.

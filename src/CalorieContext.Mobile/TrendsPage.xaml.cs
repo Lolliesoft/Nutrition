@@ -18,7 +18,7 @@ public partial class TrendsPage : ContentPage
     private int loadVersion;
     private bool closing;
 
-    internal TrendsPage(DiaryStore diary, DailyNavigation mainNavigation, AdvisorNutrient? nutrient = null)
+    internal TrendsPage(DiaryStore diary, DailyNavigation mainNavigation, AdvisorNutrient? nutrient = null, bool targets = false)
     {
         this.diary = diary;
         this.mainNavigation = mainNavigation;
@@ -32,7 +32,7 @@ public partial class TrendsPage : ContentPage
         Nutrients.SelectNutrient(nutrient);
         Nutrients.EndDateRequested += NutrientEndDateRequested;
         Nutrients.DiaryRequested += OpenDayAsync;
-        ShowMode(showNutrients: nutrient is not null);
+        ShowMode(showNutrients: nutrient is not null, targets: targets);
         Chart.Drawable = drawable;
         WeightChart.Drawable = weightPlot;
         WeightChart.HandlerChanged += WeightHandlerChanged;

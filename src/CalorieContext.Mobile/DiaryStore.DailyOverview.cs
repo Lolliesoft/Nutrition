@@ -51,6 +51,7 @@ internal sealed partial class DiaryStore
         {
             CustomWeek = schedule.Week?.Period,
             CustomDay = schedule.Override.HasValue,
+            WeeklyBudget = display.WeeklyBudgetButton ? DashboardBudget(db, transaction, schedule) : null,
             TargetUpdate = ReadNotice(db, transaction),
             FirstName = ReadPersonalGoals(db, transaction).FirstName,
             Dashboard = display,

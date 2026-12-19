@@ -24,7 +24,7 @@ internal sealed record TargetDate(DateOnly Date, DayPlan Profile, WeekTargets? W
     };
 }
 
-internal sealed record TargetMonth(ReviewWeek Mode, WaterUnit Unit, TargetDate[] Dates);
+internal sealed record TargetMonth(ReviewWeek Mode, WaterUnit Unit, TargetDate[] Dates, bool CanUndo);
 internal sealed record TargetTemplate(string Name, DayPlan Values)
 {
     internal const int MaxLength = 40;
@@ -76,7 +76,8 @@ internal sealed partial class DiaryStore
         cmd.Transaction = tx;
         var schedule = ScheduleFor(db, tx, start, start.AddDays(count - 1));
         return new(ReadOverviewSettings(cmd).Week, ReadWaterUnit(db, tx),
-            Enumerable.Range(0, count).Select(i => schedule(start.AddDays(i))).ToArray());
+            Enumerable.Range(0, count).Select(i => schedule(start.AddDays(i))).ToArray(),
+            ReadTargetUndo(db, tx)?.Editable(PlanDay()) == true);
     }
 
     private static Dictionary<DateOnly, DayPlan> ReadDateTargets(SqliteConnection db, SqliteTransaction? tx,
@@ -152,18 +153,21 @@ internal sealed partial class DiaryStore
             ReadWeekTargets(db, tx, start, last), ReadDateTargets(db, tx, start, last), ReadTargetTemplates(db, tx));
     }
 
-    internal void SaveTargetSchedule(WeekPlanning expected, DayPlan? change, int repeat, int mask)
+    internal void SaveTargetSchedule(WeekPlanning expected, DayPlan? change, int repeat, int mask) =>
+        CommitTargetReview(PreviewTargetSchedule(expected, change, repeat, mask));
+
+    internal TargetReview PreviewTargetSchedule(WeekPlanning expected, DayPlan? change, int repeat, int mask)
     {
         var dates = expected.Selection(repeat, mask);
         if (change is { } plan && !TargetDate.Valid(plan) || change == null && expected.ExistingCount(dates) == 0)
             throw new ArgumentException("Choose at least one target.");
         using var db = Open();
-        using var tx = db.BeginTransaction();
+        using var tx = db.BeginTransaction(deferred: true);
         var today = PlanDay();
         if (dates[0] < today || !expected.IsDay && dates[0] == today)
             throw new InvalidOperationException("Choose today or later for days, or a future start for a week.");
 
-        // Check the complete affected range inside the write transaction before replacing any values.
+        // Check the editor's original snapshot. Commit also verifies every date shown in the preview.
         var last = expected.IsDay ? dates[^1] : dates[^1].AddDays(6);
         var weeks = ReadWeekTargets(db, tx, dates[0], last);
         var days = ReadDateTargets(db, tx, dates[0], last);
@@ -174,9 +178,11 @@ internal sealed partial class DiaryStore
         if (!expected.IsDay && weeks.FirstOrDefault(w => !dates.Contains(w.Period.First)) is { } conflict)
             throw new InvalidOperationException($"Overlaps {conflict.Period.Label}. Select that week or choose a different start.");
 
-        var prefix = expected.IsDay ? DateTargetsPrefix : WeekTargetsPrefix;
-        foreach (var date in dates) WriteTemporaryTargets(db, tx, prefix + DayKey(date), change);
-        tx.Commit();
+        var edits = dates.Select(date => new TargetSlot(date, !expected.IsDay,
+            expected.IsDay ? days.TryGetValue(date, out var old) ? old : null :
+                weeks.FirstOrDefault(w => w.Period.First == date)?.Values, change));
+        var action = change == null ? "Remove targets" : "Save targets";
+        return BuildTargetReview(db, tx, action, edits, [new(dates[0], last)]);
     }
 
     private static void WriteTemporaryTargets(SqliteConnection db, SqliteTransaction tx, string key, DayPlan? values)

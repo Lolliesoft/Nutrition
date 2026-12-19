@@ -66,7 +66,7 @@ public partial class WeekPlanningPage : ContentPage
         Water.Placeholder = $"Daily water ({plan.Unit.Symbol()})";
         SemanticProperties.SetDescription(Water, Water.Placeholder);
         CancelPlan.Text = plan.IsDay ? "Remove selected day targets" : "Remove selected week targets";
-        Save.Text = plan.IsDay ? "Save day targets" : "Save week targets";
+        Save.Text = plan.IsDay ? "Review day targets" : "Review week targets";
         LoadValues(plan.Existing);
     }
 
@@ -231,20 +231,9 @@ public partial class WeekPlanningPage : ContentPage
         try
         {
             int repeat = Repeat, selected = mask;
-            var dates = plan.Selection(repeat, selected);
-            string type = plan.IsDay ? "day" : "week";
-            string title = (change.HasValue ? "Save " : "Remove ") + type + " targets?";
-            var preview = plan.IsDay ? string.Join(", ", dates.TakeWhile(d => d.DayNumber - plan.Period.First.DayNumber < 7)
-                .Select(d => d.ToString("ddd, MMM d"))) +
-                (repeat > 1 ? $"\nRepeating for {repeat} weeks through {dates[^1]:MMM d, yyyy}" : "") : Dates.Text;
-            int removed = plan.ExistingCount(dates);
-            string changes = change.HasValue ? Describe(change.Value) :
-                $"Remove {removed} saved {type} {(removed == 1 ? "plan" : "plans")}. Other targets stay in place.";
-            string count = change.HasValue && (dates.Length > 1 || removed > 0) ? $"\n{Preview.Text}" : "";
-            if (!await DisplayAlertAsync(title, $"{preview}{count}\n\n{changes}",
-                    change.HasValue ? "Save" : "Remove", "Cancel")) return;
-            await Task.Run(() => diary.SaveTargetSchedule(plan, change, repeat, selected));
-            await Navigation.PopAsync();
+            var review = await Task.Run(() => diary.PreviewTargetSchedule(plan, change, repeat, selected));
+            if (Navigation.NavigationStack.LastOrDefault() == this)
+                await Navigation.PushAsync(new TargetReviewPage(diary, review, this));
         }
         catch (Exception ex) when (ex is SqliteException or IOException or InvalidDataException or ArgumentException or InvalidOperationException)
         { ShowError(ex is InvalidOperationException or ArgumentException ? ex.Message : "Couldn’t save these targets. Check the values and try again."); }

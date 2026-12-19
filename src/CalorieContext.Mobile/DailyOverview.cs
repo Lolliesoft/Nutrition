@@ -44,6 +44,7 @@ internal sealed record DailyOverview(DiaryDaySummary Food, WaterDay Water, Diary
         return $"Good {period}, {FirstName}";
     }
     internal DashboardSettings Dashboard { get; init; } = new();
+    internal WeeklyBalance? WeeklyBudget { get; init; }
     internal PlanReview? ConsumedReview { get; init; }
     internal PlanReview? ProjectedReview { get; init; }
     internal IReadOnlySet<string> YesterdayMeals { get; init; } = new HashSet<string>();

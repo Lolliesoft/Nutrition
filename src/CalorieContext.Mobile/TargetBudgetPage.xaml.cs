@@ -49,9 +49,20 @@ public partial class TargetBudgetPage : ContentPage
         Details.IsVisible = false;
         try
         {
-            var data = await Task.Run(() => TargetPerformance.From(diary.ReadRecap(window)));
+            var data = await Task.Run(() => diary.ReadTargetBudget(window));
             if (version != request) return;
             ShowBudget(data.Budget);
+            Projection.IsVisible = data.Drafts.EntryCount > 0;
+            if (Projection.IsVisible)
+            {
+                Forecast.Text = data.ProjectedBalance is double left
+                    ? $"{WeeklyBalance.Kcal(Math.Abs(left))} {(left < 0 ? "over" : "left")}"
+                    : "Projection unavailable";
+                DraftDetail.Text = !data.Drafts.IsComplete ? "Some planned foods have no calorie value." :
+                    data.ProjectedTotal is double total
+                        ? $"{WeeklyBalance.Kcal(data.Drafts.KnownTotal)} planned · {WeeklyBalance.Kcal(total)} projected total"
+                        : "Some logged foods have no calorie value.";
+            }
             Metrics.Children.Clear();
             foreach (var metric in data.Comparisons) Metrics.Add(BuildCard(metric));
             Details.IsVisible = true;
@@ -64,15 +75,20 @@ public partial class TargetBudgetPage : ContentPage
         }
     }
 
+    private async void OpenTrends(object? sender, EventArgs args)
+    {
+        if (opening) return;
+        opening = true;
+        try { await Navigation.PushAsync(new TargetTrendsPage(diary, period.Last, navigation)); }
+        finally { opening = false; }
+    }
+
     private void ShowBudget(CalorieBudget budget)
     {
-        static string Calories(double? value) => value is double kcal ? $"{kcal:#,##0.#} kcal" : "—";
-        Target.Text = Calories(budget.Target);
-        Logged.Text = Calories(budget.Logged);
+        Target.Text = WeeklyBalance.Kcal(budget.Target);
+        Logged.Text = WeeklyBalance.Kcal(budget.Logged);
         LoggedTitle.Text = budget.PartialDays > 0 ? "Known calories" : "Logged";
-        Balance.Text = budget.Target == null ? "Set all seven targets" :
-            budget.Balance is not double left ? "Incomplete entries" :
-            $"{Calories(Math.Abs(left))} {(left < 0 ? "over" : period.Last < diary.PlanDay() ? "under" : "left")}";
+        Balance.Text = new WeeklyBalance(period, budget).Label(diary.PlanDay());
         Bar.IsVisible = budget.Balance.HasValue;
         Bar.Progress = budget.Target is > 0 ? Math.Clamp((budget.Logged ?? 0) / budget.Target.Value, 0, 1) : 0;
         var coverage = $"{budget.LoggedDays}/7 days logged · {budget.TargetDays}/7 targets";
@@ -80,7 +96,7 @@ public partial class TargetBudgetPage : ContentPage
         if (budget.PartialDays > 0) coverage += "\nSome foods have no calorie value. The balance is unavailable.";
         Coverage.Text = coverage;
         Average.Text = budget.Average.Amount == null ? "No complete calorie entries yet." :
-            $"{Calories(budget.Average.Amount)} · {budget.Average.Days}/7 days with complete values";
+            $"{WeeklyBalance.Kcal(budget.Average.Amount)} · {budget.Average.Days}/7 days with complete values";
     }
 
     private Border BuildCard(TargetWeekMetric metric)

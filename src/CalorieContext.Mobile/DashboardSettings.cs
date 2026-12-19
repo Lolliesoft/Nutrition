@@ -29,6 +29,7 @@ internal sealed record DashboardSettings
     internal static readonly HealthMeasureInfo[] WatchOptions = [.. HealthMeasureInfo.ChartTypes, HealthMeasureInfo.Weight];
     public bool HideGreeting { get; init; }
     public bool DailyNutritionButton { get; init; }
+    public bool WeeklyBudgetButton { get; init; }
     public DailyFocus Focus { get; init; }
     // Null means no explicit choice yet. An empty list means all meals collapsed.
     public string[]? ExpandedMeals { get; init; }

@@ -33,6 +33,15 @@
                             <Label x:Name="Average" FontSize="14"/>
                         </VerticalStackLayout>
                     </Border>
+                    <Border x:Name="Projection" Style="{StaticResource ReviewCard}" BackgroundColor="{DynamicResource WaterSurface}" IsVisible="False">
+                        <VerticalStackLayout Spacing="5">
+                            <Label Text="Projected · with planned meals" FontSize="15" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2"/>
+                            <Label x:Name="Forecast" TextColor="{DynamicResource WaterAccent}" FontSize="21" FontAttributes="Bold" AutomationId="ProjectedWeeklyBalance"/>
+                            <Label x:Name="DraftDetail" FontSize="14"/>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Button Text="Target trends  ›" AutomationId="ViewBudgetTrends" Clicked="OpenTrends"
+                            Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"/>
                     <Label Text="Targets vs. logged" FontAttributes="Bold" FontSize="20" SemanticProperties.HeadingLevel="Level2"/>
                     <Label Text="Averages compare dates with both a target and complete entries for that measure. Tap a row to see each day."
                            Style="{StaticResource Caption}"/>

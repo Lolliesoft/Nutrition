@@ -144,8 +144,12 @@
                                     AutomationId="UndoFoodBatch" Clicked="UndoFoodChangeClicked" />
                         </Grid>
                     </Border>
-                    <Label x:Name="WeekNotice" IsVisible="False" FontSize="13" FontAttributes="Bold"
-                           TextColor="{DynamicResource Accent}" AutomationId="WeekTargetNotice" />
+                    <Grid x:Name="PlanShortcuts" ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="False">
+                        <Button x:Name="WeekNotice" FontSize="13" Padding="6,2" LineBreakMode="WordWrap" Clicked="OpenCalendarTargets"
+                                TextColor="{DynamicResource Accent}" BackgroundColor="{DynamicResource AccentSurface}" AutomationId="WeekTargetNotice" />
+                        <Button x:Name="BudgetShortcut" FontSize="13" Padding="5,2" LineBreakMode="WordWrap" Clicked="OpenWeeklyBudget"
+                                TextColor="{DynamicResource WaterAccent}" BackgroundColor="{DynamicResource WaterSurface}" AutomationId="DashboardBudget" />
+                    </Grid>
                     <Border x:Name="TargetNoticePanel" IsVisible="False" StrokeThickness="0" StrokeShape="RoundRectangle 16"
                             Padding="14,8,6,2" BackgroundColor="{DynamicResource AccentSurface}">
                         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="4">

@@ -37,6 +37,7 @@ public partial class TargetCalendarView : ContentView
             var data = await Task.Run(() => diary.ReadTargetMonth(date));
             if (request != version) return;
             month = data;
+            Undo.IsVisible = data.CanUndo;
             Heading.Text = date.ToString("MMMM yyyy");
             SemanticProperties.SetDescription(Heading, Heading.Text + ", go to today");
             Prev.IsEnabled = date.Year > 1 || date.Month > 1;
@@ -165,6 +166,41 @@ public partial class TargetCalendarView : ContentView
         }
         catch (Exception ex) when (ex is SqliteException or InvalidDataException or IOException or ArgumentException)
         { await owner.DisplayAlertAsync("Targets", "Couldn’t open these dates. Try again.", "OK"); }
+        finally { opening = false; }
+    }
+
+    private async void TransferClicked(object? sender, EventArgs e)
+    {
+        if (opening || selected is not { } date || month == null) return;
+        opening = true;
+        try
+        {
+            var source = month.Dates[date.Day - 1].Week?.Period.First ?? date;
+            await owner.Navigation.PushAsync(new TargetTransferPage(diary, source, day => selected = day));
+        }
+        finally { opening = false; }
+    }
+
+    private async void UndoClicked(object? sender, EventArgs e)
+    {
+        if (opening) return;
+        opening = true;
+        try
+        {
+            var undo = await Task.Run(diary.PreviewTargetUndo);
+            if (owner.Navigation.NavigationStack.LastOrDefault() == owner)
+                await owner.Navigation.PushAsync(new TargetReviewPage(diary, undo));
+        }
+        catch (Exception ex) when (ex is SqliteException or InvalidDataException or IOException or InvalidOperationException)
+        { await owner.DisplayAlertAsync("Undo targets", ex is InvalidOperationException ? ex.Message : "Couldn’t read the last change.", "OK"); }
+        finally { opening = false; }
+    }
+
+    private async void TrendsClicked(object? sender, EventArgs e)
+    {
+        if (opening) return;
+        opening = true;
+        try { await owner.Navigation.PushAsync(new TargetTrendsPage(diary, review.Last, navigation)); }
         finally { opening = false; }
     }
 

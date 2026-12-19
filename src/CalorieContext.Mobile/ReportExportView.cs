@@ -37,6 +37,8 @@ internal sealed class ReportExportView : ContentView
         options.Add(top);
         AddOption(RecapSections.Nutrition, "Food and nutrition", true);
         AddOption(RecapSections.Water, "Water", true);
+        AddOption(RecapSections.Targets, "Daily targets & calorie budget");
+        options.Add(new Label { Text = "Includes calorie totals and macro targets. Select Water to include water targets.", FontSize = 13 });
         AddOption(RecapSections.Workouts, "Saved workouts");
         AddOption(RecapSections.Weight, "Weight and target");
         AddOption(RecapSections.Health, "Health logs");

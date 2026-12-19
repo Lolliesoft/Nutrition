@@ -268,6 +268,7 @@ internal sealed partial class DiaryStore
         int plannedWeeks = ReadWeekTargets(source, null, DateOnly.MinValue, DateOnly.MaxValue, validate: true).Length;
         int customDays = ReadDateTargets(source, null, DateOnly.MinValue, DateOnly.MaxValue, validate: true).Count;
         int templates = ReadTargetTemplates(source, null).Length;
+        _ = ReadTargetUndo(source, null);
         var unit = ReadWaterUnit(source);
         var water = version >= WaterSchemaVersion ? ReadBackupWater(command, version >= WaterTransferSchemaVersion) : default;
         long openFoodFactsLabels = version >= ProductSourceSchemaVersion ? ReadBackupFoodFacts(command) : 0;

@@ -27,6 +27,8 @@ internal sealed record ReviewDocument(string Title, string Dates, string Subtitl
             }
             tables.Add(Summary(weekly == null ? "Monthly summary" : "Weekly recap", note, summary));
         }
+        if (Has(RecapSections.Targets))
+            AddTargets(tables, data, weekly != null, mode, Has(RecapSections.Water));
         if (Has(RecapSections.Connected) && connected != null)
         {
             string note = source + "\nSleep uses the wake date. Only available days with a target count toward goals.";
@@ -83,5 +85,39 @@ internal sealed record ReviewDocument(string Title, string Dates, string Subtitl
         static ReviewTable Summary(string title, string note, RecapStat[] items) =>
             new(title, note, ["Measure", "Daily avg. / total", "Coverage", "Targets / sessions"], [118, 120, 104, 186],
                 items.Select(s => new[] { s.Name, s.Value, s.Coverage, s.Goal }).ToArray());
+    }
+
+    private static void AddTargets(List<ReviewTable> tables, RecapData data, bool weekly, ReviewWeek mode, bool water)
+    {
+        var ranges = new List<IReadOnlyList<TrendDay>> { data.Days };
+        if (!weekly && data.Days.Count > 7)
+            ranges.AddRange(data.Weeks(mode).Select(group => group.ToArray()));
+        static string Number(double? value) => value?.ToString("#,##0.##") ?? "—";
+        string[] BudgetRow(IReadOnlyList<TrendDay> days)
+        {
+            var budget = CalorieBudget.ForPeriod(days);
+            string coverage = $"{budget.LoggedDays}/{days.Count}";
+            string label = days == data.Days ? (weekly ? "Week" : "Month to date") :
+                $"{days[0].Date:MMM d} – {days[^1].Date:MMM d}";
+            string difference = budget.LoggedDays == 0 ? "No logs" : budget.Target == null ? "Missing targets" :
+                budget.Balance is not double left ? "Incomplete" : left == 0 ? "On target" :
+                $"{Number(Math.Abs(left))} {(left > 0 ? "under" : "over")}";
+            return [label, coverage, Number(budget.Target), budget.PartialDays > 0 ? "Incomplete" : Number(budget.Logged), difference];
+        }
+        tables.Add(new("Calorie budget", "Values in kcal. The target sums daily targets before activity adjustments. " +
+            "Only logged food counts. Check days logged before comparing totals.",
+            ["Period", "Days logged", "Target", "Logged", "Difference"], [118, 84, 86, 98, 142],
+            ranges.Select(BudgetRow).ToArray()));
+
+        string[] Row(TrendDay day)
+        {
+            var t = day.Plan.Targets;
+            string[] values = [day.Date.ToString("ddd, MMM d"), Number(t.Calories), Number(t.Protein), Number(t.Carbs), Number(t.Fat)];
+            return water ? [.. values, day.Plan.Water is int ml ? data.Unit.Format(ml) : "—"] : values;
+        }
+        string[] columns = ["Date", "Calories", "Protein", "Carbs", "Fat"];
+        tables.Add(new("Daily target schedule", "Calories in kcal and macros in grams. A dash means no target for that date.",
+            water ? [.. columns, "Water"] : columns, water ? [110, 83, 76, 72, 72, 115] : [132, 112, 98, 96, 90],
+            data.Days.Select(Row).ToArray()));
     }
 }

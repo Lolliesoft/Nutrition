@@ -31,6 +31,7 @@ public partial class DashboardSettingsPage : ContentPage
         ActivityCard.IsToggled = !settings.HideActivity;
         Greet.IsToggled = !settings.HideGreeting;
         DailyLink.IsToggled = settings.DailyNutritionButton;
+        BudgetLink.IsToggled = settings.WeeklyBudgetButton;
         FocusChoice.ItemsSource = Enum.GetNames<DailyFocus>();
         FocusChoice.SelectedIndex = (int)settings.Focus;
         WatchStyle.ItemsSource = new[] { "Standard · two columns", "Compact · single row", "Detailed · trends and goals" };
@@ -212,6 +213,7 @@ public partial class DashboardSettingsPage : ContentPage
             Watch = [..watch], WatchStyle = (DashboardWatchStyle)WatchStyle.SelectedIndex,
             CompactSummary = Compact.IsToggled, HideActivity = !ActivityCard.IsToggled,
             HideGreeting = !Greet.IsToggled, DailyNutritionButton = DailyLink.IsToggled,
+            WeeklyBudgetButton = BudgetLink.IsToggled,
             WaterInShortcutRow = !WaterByCalories.IsToggled,
             RememberMeals = RememberMeals.IsToggled, AdvisorAlerts = AdvisorAlerts.IsToggled,
             ExpandedMeals = RememberMeals.IsToggled ? settings.ExpandedMeals : null,

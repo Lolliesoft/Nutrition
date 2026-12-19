@@ -261,6 +261,15 @@ public partial class DiaryPage : ContentPage
         finally { opening = false; }
     }
 
+    private async void OpenCalendarTargets(object? sender, EventArgs args) =>
+        await mainNavigation.OpenTargetCalendarAsync(this);
+
+    private async void OpenWeeklyBudget(object? sender, EventArgs args)
+    {
+        if (BudgetShortcut.BindingContext is WeeklyBalance current)
+            await OpenDiaryPageAsync(() => new TargetBudgetPage(diary, current.Period, mainNavigation));
+    }
+
     private void ShowDiary(DailyOverview? summary, string? status)
     {
         scanReminders = summary?.ScanReminders ?? [];
@@ -286,9 +295,21 @@ public partial class DiaryPage : ContentPage
         Greeting.IsVisible = !display.HideGreeting && !string.IsNullOrWhiteSpace(Greeting.Text);
         DailyLink.IsVisible = summary?.Dashboard.DailyNutritionButton == true;
         Progress.ShowDashboard(summary, showNutrients);
-        WeekNotice.Text = summary?.CustomDay == true ? "Custom day targets" :
-            summary?.CustomWeek is { } custom ? $"Custom week targets · {custom.Label}" : null;
-        WeekNotice.IsVisible = WeekNotice.Text != null;
+        var budget = summary?.WeeklyBudget;
+        BudgetShortcut.BindingContext = budget;
+        WeekNotice.IsVisible = summary?.CustomDay == true || summary?.CustomWeek != null;
+        WeekNotice.Text = summary?.CustomDay == true ? "Custom day targets ›" :
+            budget == null && summary?.CustomWeek is { } custom ? $"Week targets · {custom.Label} ›" : "Custom week targets ›";
+        PlanShortcuts.IsVisible = WeekNotice.IsVisible || budget != null;
+        Grid.SetColumnSpan(WeekNotice, budget == null ? 2 : 1);
+        BudgetShortcut.IsVisible = budget != null;
+        if (budget != null)
+        {
+            Grid.SetColumn(BudgetShortcut, WeekNotice.IsVisible ? 1 : 0);
+            Grid.SetColumnSpan(BudgetShortcut, WeekNotice.IsVisible ? 1 : 2);
+            BudgetShortcut.Text = $"Week · {budget.Label(DailyNavigation.Today)} ›";
+            SemanticProperties.SetDescription(BudgetShortcut, $"Weekly calorie budget, {budget.Period.Label}, {budget.Label(DailyNavigation.Today)}");
+        }
         ShowTargetNotice(summary?.TargetUpdate);
         displayedUndo = summary?.Undo;
         UndoPanel.IsVisible = displayedUndo is not null;

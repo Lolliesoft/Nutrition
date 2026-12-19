@@ -20,7 +20,7 @@
                 <VerticalStackLayout x:Name="LinkOrder" Spacing="4" />
                 <Label Text="Summary cards" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                 <Border Style="{StaticResource ReviewCard}">
-                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="4">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
                         <Label Text="Compact calorie summary" VerticalOptions="Center" />
                         <Switch Grid.Column="1" x:Name="Compact" SemanticProperties.Description="Compact calorie summary" AutomationId="CompactSummary" />
                         <Label Grid.Row="1" Text="Daily nutrition shortcut" VerticalOptions="Center" />
@@ -29,6 +29,8 @@
                         <Switch Grid.Row="2" Grid.Column="1" x:Name="ActivityCard" SemanticProperties.Description="Show connected activity" />
                         <Label Grid.Row="3" Text="Profile greeting" VerticalOptions="Center" />
                         <Switch Grid.Row="3" Grid.Column="1" x:Name="Greet" SemanticProperties.Description="Show greeting" />
+                        <Label Grid.Row="4" Text="Weekly calorie budget" VerticalOptions="Center" />
+                        <Switch Grid.Row="4" Grid.Column="1" x:Name="BudgetLink" SemanticProperties.Description="Show weekly calorie budget" AutomationId="ShowWeeklyBudget" />
                     </Grid>
                 </Border>
                 <VerticalStackLayout Spacing="7" IsVisible="{Binding Source={x:Reference ActivityCard}, Path=IsToggled, x:DataType=Switch}">
