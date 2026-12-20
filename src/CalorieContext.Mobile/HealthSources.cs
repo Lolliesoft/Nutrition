@@ -36,6 +36,11 @@ internal sealed record HealthSources(HealthSourceOption[] Options, bool Incomple
 {
     internal const string All = "All sources";
 
+    // Prepare a draft only for measures this app supplies and the user has allowed.
+    internal HealthMeasure[] Supported(string source, Func<HealthMeasureInfo, bool> allowed) =>
+        Options.Where(o => o.Source.Id == source).SelectMany(o => o.Types)
+            .Where(allowed).Select(info => info.Metric).Distinct().ToArray();
+
     // An explicit choice takes precedence. Earlier releases implicitly selected one app on first grant.
     internal static string InitialSelection(bool? legacyOnly, bool alreadyConnected, string legacyId) =>
         (legacyOnly ?? alreadyConnected) ? legacyId : "";

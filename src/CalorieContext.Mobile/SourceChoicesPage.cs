@@ -15,6 +15,43 @@ internal sealed class SourceChoicesPage : ContentPage
         help.SetDynamicResource(StyleProperty, "Caption");
         rows.Add(help);
         var choices = new List<(HealthMeasure Metric, Picker Picker, List<string?> Ids)>();
+        var summary = new Label();
+        summary.SetDynamicResource(StyleProperty, "Caption");
+        rows.Add(summary);
+        var apps = discovered.Options.Where(o => discovered.Supported(o.Source.Id, connection.Provider.Allowed).Length > 0).ToArray();
+        if (apps.Length > 0)
+        {
+            var prefer = new Button { Text = "Prefer one app…", AutomationId = "PreferHealthSource" };
+            prefer.SetDynamicResource(StyleProperty, "SecondaryButton");
+            prefer.Clicked += async (_, _) =>
+            {
+                if (!prefer.IsEnabled) return;
+                prefer.IsEnabled = false;
+                try
+                {
+                    var labels = apps.Select(o => apps.Count(a => a.Source.Name == o.Source.Name) > 1
+                        ? $"{o.Source.Name} ({o.Source.Id})" : o.Source.Name).ToArray();
+                    var result = await DisplayActionSheetAsync("Use for supported measurements", "Cancel", null, labels);
+                    var index = Array.IndexOf(labels, result);
+                    if (index < 0 || result == "Cancel") return;
+                    var source = apps[index].Source;
+                    var supported = discovered.Supported(source.Id, connection.Provider.Allowed);
+                    foreach (var choice in choices.Where(c => supported.Contains(c.Metric)))
+                        {
+                            int pos = choice.Ids.IndexOf(source.Id);
+                            if (pos >= 2) choice.Picker.SelectedIndex = pos;
+                        }
+                }
+                finally { prefer.IsEnabled = true; }
+            };
+            rows.Add(prefer);
+        }
+        void Describe()
+        {
+            int overrides = choices.Count(c => c.Picker.SelectedIndex > 0);
+            summary.Text = $"{overrides} of {choices.Count} measurements override the default. " +
+                "A preferred app changes only supported measurements. Review below, then save.";
+        }
         foreach (var info in HealthMeasureInfo.All)
         {
             bool saved = connection.Plan.Overrides.TryGetValue(info.Metric, out var selected);
@@ -30,7 +67,7 @@ internal sealed class SourceChoicesPage : ContentPage
                     ? $"{app.Name} ({app.Id})" : app.Name;
                 names.Add(name + (discovered.Options.Any(o => o.Source.Id == app.Id && o.Types.Contains(info)) ? "" : " · no recent data"));
             }
-            rows.Add(new Label { Text = info.Name, FontAttributes = FontAttributes.Bold });
+            rows.Add(new Label { Text = info.Name + (connection.Provider.Allowed(info) ? "" : " · access off"), FontAttributes = FontAttributes.Bold });
             var picker = new Picker
             {
                 Title = info.Name, ItemsSource = names, AutomationId = $"Source{info.Metric}",
@@ -39,7 +76,9 @@ internal sealed class SourceChoicesPage : ContentPage
             SemanticProperties.SetHint(picker, $"Data source for {info.Name}");
             rows.Add(picker);
             choices.Add((info.Metric, picker, ids));
+            picker.SelectedIndexChanged += (_, _) => Describe();
         }
+        Describe();
         var reset = new Button { Text = "Use default for all" };
         reset.SetDynamicResource(StyleProperty, "SecondaryButton");
         reset.Clicked += (_, _) => choices.ForEach(item => item.Picker.SelectedIndex = 0);

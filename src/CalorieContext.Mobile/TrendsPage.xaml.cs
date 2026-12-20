@@ -264,6 +264,14 @@ public partial class TrendsPage : ContentPage
         finally { closing = false; }
     }
 
+    private async void TrainingClicked(object? sender, EventArgs e)
+    {
+        if (closing) return;
+        closing = true;
+        try { await Navigation.PushAsync(new TrainingPage(diary, mainNavigation, end)); }
+        finally { closing = false; }
+    }
+
     private async void GoalCalendarClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { IsEnabled: true } button) return;

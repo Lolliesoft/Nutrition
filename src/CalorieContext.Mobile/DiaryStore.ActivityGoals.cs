@@ -5,6 +5,7 @@ namespace CalorieContext.Mobile;
 
 internal sealed partial class DiaryStore
 {
+    private const string AllowanceDayPrefix = "allowance_goal_";
     private const string WorkoutDayPrefix = "workout_goal_";
     private const string ActivityDayPrefix = "activity_goal_";
 
@@ -31,7 +32,8 @@ internal sealed partial class DiaryStore
         var baseline = command.ExecuteScalar() is { } value ? DecodeGoals(value, false) : new ActivityGoals();
         var days = ReadChanges(ActivityDayPrefix, true).Select(row => new DatedActivityGoals(row.Day, row.Value)).ToArray();
         var workouts = ReadChanges(WorkoutDayPrefix, false).Select(row => new DatedWorkoutGoals(row.Day, row.Value.Weekly)).ToArray();
-        return new(baseline, days) { Workouts = workouts };
+        var allowances = ReadChanges(AllowanceDayPrefix, false).Select(row => new DatedAllowance(row.Day, row.Value.Allowance)).ToArray();
+        return new(baseline, days) { Workouts = workouts, Allowances = allowances };
 
         // A range needs one earlier change from each timeline. During restore,
         // validate every key, including those with invalid date suffixes.
@@ -57,7 +59,8 @@ internal sealed partial class DiaryStore
                 var start = ReadDayKey(key[prefix.Length..]);
                 var entry = DecodeGoals(reader.GetValue(1), daily);
                 if (key != prefix + DayKey(start) ||
-                    !daily && (entry.Allowance != null || entry.Daily != new ActivityGoals()))
+                    !daily && (entry.Daily != new ActivityGoals() ||
+                        (prefix == AllowanceDayPrefix ? entry.Weekly != null : entry.Allowance != null)))
                     throw new InvalidDataException("Invalid dated activity goals.");
                 yield return (start, entry);
             }
@@ -86,10 +89,12 @@ internal sealed partial class DiaryStore
         using var command = db.CreateCommand();
         command.Transaction = tx;
         var history = CheckActivityHistory(command, expected);
-        var globals = history.Baseline with { Allowance = goals.Allowance };
+        var today = PlanDay();
         // Preserve legacy daily fields. A cleared set of targets is an explicit dated
         // row too, so a preceding goal cannot leak through an intentional gap.
-        if (globals != history.Baseline) Write("connected_activity_goals", globals);
+        // A rule takes effect now even when weekly goals start on a different day.
+        if (history.AllowanceChange(today) == null || goals.Allowance != history.On(today).Allowance)
+            Write(AllowanceDayPrefix + DayKey(today), new ActivityGoals(Allowance: goals.Allowance));
         if (goals.Daily != history.On(effective).Daily)
             Write(ActivityDayPrefix + DayKey(effective), goals.Daily);
         if (goals.Weekly != history.WeeklyOn(effective))
@@ -129,7 +134,7 @@ internal sealed partial class DiaryStore
     {
         var current = ReadActivityHistory(command, DateOnly.MinValue, DateOnly.MaxValue);
         if (expected != null && (current.Baseline != expected.Baseline || !current.Changes.SequenceEqual(expected.Changes) ||
-            !current.Workouts.SequenceEqual(expected.Workouts)))
+            !current.Workouts.SequenceEqual(expected.Workouts) || !current.Allowances.SequenceEqual(expected.Allowances)))
             throw new InvalidOperationException("Goals changed. Reopen the editor to review them.");
         return current;
     }

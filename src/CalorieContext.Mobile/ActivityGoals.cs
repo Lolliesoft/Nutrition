@@ -63,8 +63,12 @@ internal sealed record ActivityAllowance(int IncludedKcal, int MaxExtraKcal)
     internal bool IsValid => IncludedKcal is >= 0 and <= 100_000 && MaxExtraKcal is > 0 and <= 100_000;
 
     internal int? Extra(HealthRead? active, DateOnly date, DateOnly today)
+        => date == today ? Estimate(active) : null;
+
+    // Historical estimates are for display only. Keep the dashboard's today-only guard.
+    internal int? Estimate(HealthRead? active)
     {
-        if (date != today || !IsValid ||
+        if (!IsValid ||
             active is not { State: HealthReadState.Available, Info.Metric: HealthMeasure.ActiveEnergy, Value.Number: var amount }
             || !double.IsFinite(amount) || amount < 0) return null;
         return (int)Math.Clamp(Math.Floor(amount / 1000) - IncludedKcal, 0, MaxExtraKcal);

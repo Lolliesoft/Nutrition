@@ -55,7 +55,7 @@ internal static class WaterMeasure
         WaterUnit.Litres => "L", WaterUnit.FluidOunces => "fl oz", WaterUnit.Cups => "cups", _ => "mL"
     };
 
-    private static decimal Factor(this WaterUnit unit) => unit switch
+    internal static decimal Factor(this WaterUnit unit) => unit switch
     {
         WaterUnit.Millilitres => 1m, WaterUnit.Litres => 1000m,
         WaterUnit.FluidOunces => 29.5735295625m, WaterUnit.Cups => 236.5882365m,

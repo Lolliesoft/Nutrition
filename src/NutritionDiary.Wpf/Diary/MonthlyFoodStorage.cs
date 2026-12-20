@@ -12,6 +12,29 @@ internal static class MonthlyFoodStorage
     private static readonly string Totals = string.Join(", ", new[] { "calories", "protein", "carbs", "fat" }
         .Select(field => $"CASE WHEN count({field})=count(*) AND min({field})>=0 THEN sum({field}) END"));
 
+    internal static TrainingReport ReadTraining(SqliteTransaction tx, DateOnly end, int length,
+        IReadOnlyDictionary<DateOnly, long> water, IEnumerable<(DateOnly Date, TrainingSession Session)> activities)
+    {
+        var first = TrainingReport.Earliest(end, length);
+        using var cmd = tx.Connection!.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = $"SELECT day,{Totals} FROM entries WHERE day BETWEEN $first AND $last GROUP BY day";
+        BindRange(cmd, first, end);
+        var meals = new Dictionary<DateOnly, ScheduledMacros>();
+        using (var row = cmd.ExecuteReader())
+            while (row.Read())
+                meals.Add(Day(row), new(Amount(row, 1), Amount(row, 2), Amount(row, 3), Amount(row, 4)));
+        var byDate = activities.ToLookup(item => item.Date, item => item.Session);
+        var days = new List<TrainingDay>();
+        for (int i = first.DayNumber; i <= end.DayNumber; i++)
+        {
+            var date = DateOnly.FromDayNumber(i);
+            days.Add(new(date, meals.GetValueOrDefault(date),
+                water.TryGetValue(date, out long ml) && ml > 0 ? ml : null, byDate[date].ToArray()));
+        }
+        return new(days.ToArray(), length);
+    }
+
     internal static void RecordWindowsPlan(SqliteTransaction tx, string day)
     {
         // Create this optional table lazily to keep older Windows diaries readable.

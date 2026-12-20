@@ -49,7 +49,7 @@ public partial class ActivityGoalsPage : ContentPage
         StartDay.Date = selected.ToDateTime(TimeOnly.MinValue);
         StartDay.DateSelected += DateChanged;
         DisplayDate(selected, false);
-        var goals = history.Baseline;
+        var goals = history.On(DailyNavigation.Today);
         Included.Text = goals.Allowance?.IncludedKcal.ToString();
         Cap.Text = goals.Allowance?.MaxExtraKcal.ToString();
         Adjust.IsToggled = Rule.IsVisible = goals.Allowance != null;
@@ -179,7 +179,7 @@ public partial class ActivityGoalsPage : ContentPage
         var start = selected;
         goals = goals with { Weekly = weekly };
         var before = history.On(start);
-        bool globalChange = goals.Allowance != before.Allowance;
+        bool globalChange = goals.Allowance != history.On(DailyNavigation.Today).Allowance;
         bool targetsChanged = goals.Daily != before.Daily || goals.Weekly != before.Weekly;
         if (!targetsChanged && start > DailyNavigation.Today && !globalChange)
         {

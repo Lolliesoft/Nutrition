@@ -330,6 +330,7 @@ MobileWeekReviewChecks.Run();
 MobilePortionAdjustmentChecks.Run();
 MobileDailyBalanceChecks.Run();
 MobilePlanComparisonChecks.Run();
+MobileTrainingChecks.Run();
 MobileVisitReportChecks.Run();
 MobileNutritionQualityChecks.Run();
 MobilePersonalInsightChecks.Run();

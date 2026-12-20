@@ -117,6 +117,7 @@
     <MenuItem Header="Set daily _targets…" Click="Target_Click"/>
     <MenuItem Header="_Health Advisor…" Click="HealthAdvisor_Click"/>
     <MenuItem Header="_Nutrition review…" Click="NutritionReview_Click"/>
+    <MenuItem Header="_Workout vs. rest…" Click="Training_Click"/>
     <MenuItem Header="Health _Dashboard…" Click="HealthDashboard_Click"/>
     <MenuItem x:Name="HealthScheduleMenu" Header="Health _schedule…" Click="HealthSchedule_Click"/>
     <MenuItem Header="_Update database…" Click="UpdateCatalog_Click"/>

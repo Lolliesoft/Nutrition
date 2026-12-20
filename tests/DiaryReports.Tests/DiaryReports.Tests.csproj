@@ -20,6 +20,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/WorkoutPerformance.cs" Link="Mobile/WorkoutPerformance.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/WorkoutReview.cs" Link="Mobile/WorkoutReview.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.WorkoutHistory.cs" Link="Mobile/DiaryStore.WorkoutHistory.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Training.cs" Link="Mobile/DiaryStore.Training.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/ConnectedWorkouts.cs" Link="Mobile/ConnectedWorkouts.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Workouts.cs" Link="Mobile/DiaryStore.Workouts.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/HealthNutrition.cs" Link="Mobile/HealthNutrition.cs" />
