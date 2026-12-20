@@ -57,9 +57,10 @@ public static class DiaryTargetTransfer
 }
 
 public sealed record DiaryExportContent(string Label, bool IncludeDiary, bool IncludeTargets, bool IncludeCustomFoods = false,
-    bool IncludeSavedMeals = false, bool IncludeMealDrafts = false)
+    bool IncludeSavedMeals = false, bool IncludeMealDrafts = false,
+    bool IncludeCalendar = false, bool IncludeTemplates = false)
 {
-    public bool HasDateRange => IncludeDiary || IncludeMealDrafts;
+    public bool HasDateRange => IncludeDiary || IncludeMealDrafts || IncludeCalendar;
 
     public static IReadOnlyList<DiaryExportContent> Options { get; } = Array.AsReadOnly<DiaryExportContent>(
     [
@@ -68,7 +69,9 @@ public sealed record DiaryExportContent(string Label, bool IncludeDiary, bool In
         new("Daily targets only", false, true),
         new("Custom foods only", false, false, IncludeCustomFoods: true),
         new("Saved meals only", false, false, IncludeSavedMeals: true),
-        new("Meal Planner drafts only", false, false, IncludeMealDrafts: true)
+        new("Meal Planner drafts only", false, false, IncludeMealDrafts: true),
+        new("Target schedule", false, false, IncludeCalendar: true),
+        new("Target templates", false, false, IncludeTemplates: true)
     ]);
 
     public override string ToString() => Label;

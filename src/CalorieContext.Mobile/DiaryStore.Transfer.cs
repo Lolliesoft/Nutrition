@@ -36,7 +36,8 @@ internal sealed partial class DiaryStore
 
     internal AndroidDiaryFile ReadDiaryTransfer(DateOnly from, DateOnly through, bool includeDailyDetails = false,
         bool includeTargets = false, bool includeDiary = true, bool includeCustomFoods = false, bool includeSavedMeals = false,
-        bool includeMealDrafts = false)
+        bool includeMealDrafts = false,
+        bool includeCalendar = false, bool includeTemplates = false)
     {
         if (from > through)
             throw new ArgumentException("Choose an end date on or after the start date.");
@@ -44,6 +45,7 @@ internal sealed partial class DiaryStore
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: !includeCustomFoods && !includeSavedMeals && !includeMealDrafts &&
             (!includeDailyDetails || !includeDiary));
+        var calendar = TargetCalendarStorage.Export(transaction, from, through, includeCalendar, includeTemplates);
         var targets = includeTargets ? DiaryTargetStorage.Read(db, transaction) : null;
         var customFoods = includeCustomFoods ? CustomFoodSyncStorage.Export(transaction, ReadCustomFoodTransfers(transaction)) : [];
         var savedMeals = includeSavedMeals ? SavedMealSyncStorage.Export(transaction, ReadSavedMealTransfers(transaction)) : [];
@@ -51,7 +53,7 @@ internal sealed partial class DiaryStore
         if (!includeDiary)
         {
             transaction.Commit();
-            return new(from, through, []) { Targets = targets, CustomFoods = customFoods, SavedMeals = savedMeals, MealDrafts = mealDrafts };
+            return new(from, through, []) { Calendar = calendar, Targets = targets, CustomFoods = customFoods, SavedMeals = savedMeals, MealDrafts = mealDrafts };
         }
 
         using var command = db.CreateCommand();
@@ -77,7 +79,7 @@ internal sealed partial class DiaryStore
             Notes = includeDailyDetails ? ReadNoteTransfer(db, transaction, from, through) : [],
             Weights = includeDailyDetails ? ReadWeightTransfer(db, transaction, from, through) : [],
             Activities = includeDailyDetails ? ActivityDiaryStorage.Export(transaction, ActivityTable, from, through) : [],
-            Targets = targets,
+            Calendar = calendar, Targets = targets,
             CustomFoods = customFoods,
             SavedMeals = savedMeals,
             MealDrafts = mealDrafts
@@ -116,6 +118,7 @@ internal sealed partial class DiaryStore
     private static WindowsDiaryItem[] PlanWindowsDiaryImport(SqliteConnection db, SqliteTransaction transaction,
         IReadOnlyList<BackupEntry> entries, IReadOnlySet<string> history)
     {
+        if (entries.Count == 0) return [];
         var keys = entries.Select(entry => entry.TransferId).OfType<Guid>().ToHashSet();
         var matches = new Dictionary<Guid, DiaryEntry>();
         var origins = entries.Select(entry => entry.PriorWindowsOrigin).OfType<string>()

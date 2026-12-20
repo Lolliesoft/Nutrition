@@ -12,6 +12,7 @@ internal static partial class AndroidDiaryTransferChecks
         var workspace = Directory.CreateTempSubdirectory("cc-diary-transfer-");
         try
         {
+            CheckCalendarExchange(workspace.FullName);
             CheckTransfer(workspace.FullName);
             CheckReturn(workspace.FullName);
             CheckLegacyLink(workspace.FullName);

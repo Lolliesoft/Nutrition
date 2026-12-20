@@ -163,6 +163,20 @@
                                     Style="{StaticResource SecondaryButton}" Clicked="ReviewMealDraftsClicked" />
                         </VerticalStackLayout>
                     </Border>
+                    <Border x:Name="CalendarSection" IsVisible="False" BackgroundColor="{DynamicResource AccentSurface}"
+                            StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Target schedule and templates" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                            <Label x:Name="CalendarCounts" AutomationId="WindowsCalendarCounts" Style="{StaticResource Caption}" />
+                            <Grid x:Name="CalendarOption" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="Include targets" VerticalOptions="Center" />
+                                <Switch x:Name="UseCalendar" Grid.Column="1" AutomationId="ImportWindowsCalendar"
+                                        Toggled="SelectionChanged" SemanticProperties.Description="Include targets" />
+                            </Grid>
+                            <Button x:Name="ReviewCalendar" Text="Review targets" AutomationId="ReviewWindowsCalendar"
+                                    Style="{StaticResource SecondaryButton}" Clicked="ReviewCalendarClicked" />
+                        </VerticalStackLayout>
+                    </Border>
                     <Border x:Name="HealthSections" BackgroundColor="{DynamicResource AccentSurface}"
                             StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16">
                         <VerticalStackLayout Spacing="12">
@@ -227,6 +241,7 @@
                     <Label x:Name="DailyTargetsSummary" AutomationId="WindowsDailyTargetsImported" IsVisible="False" />
                     <Label x:Name="CustomFoodsSummary" AutomationId="WindowsCustomFoodsImported" IsVisible="False" />
                     <Label x:Name="SavedMealsSummary" AutomationId="WindowsSavedMealsImported" IsVisible="False" />
+                    <Label x:Name="CalendarSummary" IsVisible="False" />
                     <Label x:Name="MealDraftsSummary" AutomationId="WindowsMealDraftsImported" IsVisible="False" />
                     <Label x:Name="HealthSummary" AutomationId="WindowsHealthImported" IsVisible="False" />
                     <Label x:Name="TargetsSummary" Text="Nutrition targets imported." Style="{StaticResource Caption}" IsVisible="False" />

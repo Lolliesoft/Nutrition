@@ -33,7 +33,8 @@ internal sealed class WindowsBackup(IReadOnlyList<BackupEntry> entries, DiaryTar
     internal IReadOnlyList<CustomFoodTransfer> CustomFoods { get; init; } = [];
     internal IReadOnlyList<SavedMealTransfer> SavedMeals { get; init; } = [];
     internal IReadOnlyList<MealDraftTransfer> MealDrafts { get; init; } = [];
-    internal bool HasUndatedContents => TransferTargets is not null || CustomFoods.Count > 0 || SavedMeals.Count > 0;
+    internal ScheduledTarget[] Calendar { get; init; } = [];
+    internal bool HasUndatedContents => Calendar.Length > 0 || TransferTargets is not null || CustomFoods.Count > 0 || SavedMeals.Count > 0;
     internal DirectoryInfo? DocumentWorkspace { get; init; }
     internal DateOnly? FirstDay => DetailDays.Append(Entries.FirstOrDefault()?.Entry.Day).Min();
     internal DateOnly? LastDay => DetailDays.Append(Entries.LastOrDefault()?.Entry.Day).Max();
@@ -46,7 +47,7 @@ internal sealed class WindowsBackup(IReadOnlyList<BackupEntry> entries, DiaryTar
         new(diary.Entries.OrderBy(food => food.Day).Select(ToBackupEntry).ToArray(), default)
         {
             Water = diary.Water, Notes = diary.Notes, Weights = diary.Weights, Activities = diary.Activities, TransferTargets = diary.Targets,
-            CustomFoods = diary.CustomFoods, SavedMeals = diary.SavedMeals, MealDrafts = diary.MealDrafts
+            CustomFoods = diary.CustomFoods, SavedMeals = diary.SavedMeals, MealDrafts = diary.MealDrafts, Calendar = diary.Calendar
         };
 
     private static BackupEntry ToBackupEntry(AndroidDiaryFood food)
@@ -93,7 +94,8 @@ internal enum WindowsImportSections
     CustomFoods = 512,
     SavedMeals = 1024,
     MealDrafts = 2048,
-    All = Diary | Labs | MedicationNotes | Documents | Water | Notes | Weights | Activities | DailyTargets | CustomFoods | SavedMeals | MealDrafts
+    Calendar = 4096,
+    All = Diary | Labs | MedicationNotes | Documents | Water | Notes | Weights | Activities | DailyTargets | CustomFoods | SavedMeals | MealDrafts | Calendar
 }
 
 internal readonly record struct ImportCounts(int Added, int Skipped)
@@ -112,6 +114,7 @@ internal sealed record ImportPreview(int NewEntries, int AlreadyImported, DiaryT
     internal IReadOnlyList<CustomFoodChange> CustomFoodChanges { get; init; } = [];
     internal IReadOnlyList<SavedMealChange> SavedMealChanges { get; init; } = [];
     internal IReadOnlyList<MealDraftChange> MealDraftChanges { get; init; } = [];
+    internal CalendarDifference[] CalendarChanges { get; init; } = [];
     internal int EntriesToLink { get; init; }
     internal ImportCounts Labs { get; init; }
     internal ImportCounts MedicationNotes { get; init; }
@@ -139,6 +142,7 @@ internal sealed record ImportResult(int AddedEntries, int AlreadyImported, bool 
     internal int TargetsKept { get; init; }
     internal CustomFoodImportCounts CustomFoods { get; init; }
     internal SavedMealImportCounts SavedMeals { get; init; }
+    internal CalendarResult Calendar { get; init; }
     internal MealDraftImportCounts MealDrafts { get; init; }
     internal DateOnly? LatestActivityDay { get; init; }
     internal DateOnly? LatestDiaryDay => new[] { LatestAddedDay, LatestUpdatedDay, LatestWaterDay, LatestNoteDay, LatestWeightDay, LatestActivityDay }.Max();

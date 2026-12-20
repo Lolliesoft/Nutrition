@@ -17,7 +17,7 @@ internal sealed record AndroidDiaryPreviewRow(AndroidDiaryFood Food, AndroidDiar
 
 internal sealed record AndroidDiaryTransferPreview(AndroidDiaryPreviewRow[] Foods, WaterDiaryChange[] Water,
     DiaryNoteChange[] Notes, WeightDiaryChange[] Weights, ActivityDiaryChange[] Activities, TargetDiaryChange[] Targets,
-    CustomFoodChange[] CustomFoods, SavedMealChange[] SavedMeals, MealDraftChange[] MealDrafts);
+    CustomFoodChange[] CustomFoods, SavedMealChange[] SavedMeals, MealDraftChange[] MealDrafts, CalendarDifference[] Calendar);
 
 internal sealed class AndroidDiaryReviewRequiredException() : Exception("Review the diary differences again before importing.");
 
@@ -42,6 +42,7 @@ internal readonly record struct AndroidDiaryImportResult(int Added, int AlreadyI
     internal int TargetsKept { get; init; }
     internal CustomFoodImportCounts CustomFoods { get; init; }
     internal SavedMealImportCounts SavedMeals { get; init; }
+    internal CalendarResult Calendar { get; init; }
     internal MealDraftImportCounts MealDrafts { get; init; }
     internal DateOnly? LatestActivityDay { get; init; }
     internal DateOnly? LatestDiaryDay => new[] { LatestAddedDay, LatestUpdatedDay, LatestWaterDay, LatestNoteDay, LatestWeightDay, LatestActivityDay }.Max();
@@ -125,13 +126,15 @@ internal sealed class AndroidDiaryImport(string diaryPath)
     }
 
     internal AndroidDiaryFile ReadForExport(DateOnly from, DateOnly through, bool includeTargets = false, bool includeDiary = true,
-        bool includeCustomFoods = false, bool includeSavedMeals = false, bool includeMealDrafts = false)
+        bool includeCustomFoods = false, bool includeSavedMeals = false, bool includeMealDrafts = false,
+        bool includeCalendar = false, bool includeTemplates = false)
     {
         if (from > through)
             throw new ArgumentException("Choose an end date on or after the start date.");
 
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: !includeDiary && !includeCustomFoods && !includeSavedMeals && !includeMealDrafts);
+        var calendar = TargetCalendarStorage.Export(transaction, from, through, includeCalendar, includeTemplates);
         var targets = includeTargets ? DiaryTargetStorage.Read(db, transaction) : null;
         var customFoods = includeCustomFoods ? CustomFoodSyncStorage.Export(transaction, WindowsCustomFoodStorage.ReadForTransfer(transaction)) : [];
         var savedMeals = includeSavedMeals ? SavedMealSyncStorage.Export(transaction, WindowsSavedMealStorage.ReadForTransfer(transaction)) : [];
@@ -139,7 +142,7 @@ internal sealed class AndroidDiaryImport(string diaryPath)
         if (!includeDiary)
         {
             transaction.Commit();
-            return new(from, through, []) { Targets = targets, CustomFoods = customFoods, SavedMeals = savedMeals, MealDrafts = mealDrafts };
+            return new(from, through, []) { Calendar = calendar, Targets = targets, CustomFoods = customFoods, SavedMeals = savedMeals, MealDrafts = mealDrafts };
         }
 
         using var command = db.CreateCommand();
@@ -198,7 +201,7 @@ internal sealed class AndroidDiaryImport(string diaryPath)
         transaction.Commit();
         return new(from, through, entries.ToArray())
         {
-            Water = water, Notes = notes, Weights = weights, Activities = activities, Targets = targets, CustomFoods = customFoods,
+            Water = water, Notes = notes, Weights = weights, Activities = activities, Calendar = calendar, Targets = targets, CustomFoods = customFoods,
             SavedMeals = savedMeals, MealDrafts = mealDrafts
         };
     }
@@ -227,11 +230,12 @@ internal sealed class AndroidDiaryImport(string diaryPath)
         var notes = PlanNotes(transaction, file);
         var weights = PlanWeights(transaction, file);
         var activities = ActivityDiaryStorage.Plan(transaction, ExerciseTable, file.Activities);
+        var calendar = TargetCalendarStorage.Compare(transaction, file.Calendar);
         var targets = DiaryTargetStorage.Plan(transaction, file.Targets);
         var customFoods = WindowsCustomFoodStorage.Plan(transaction, file.CustomFoods);
         var savedMeals = WindowsSavedMealStorage.Plan(transaction, file.SavedMeals);
         var mealDrafts = MealDraftSyncStorage.Plan(transaction, file.MealDrafts, WindowsMealDraftStorage.Read);
-        if (sharedFileFingerprint is not null && water.Length == 0 && notes.Length == 0 && weights.Length == 0 && activities.Length == 0 &&
+        if (sharedFileFingerprint is not null && calendar.Length == 0 && water.Length == 0 && notes.Length == 0 && weights.Length == 0 && activities.Length == 0 &&
             targets.Length == 0 && customFoods.Changes.Length == 0 && savedMeals.Changes.Length == 0 && mealDrafts.Changes.Length == 0 &&
             rows.All(row => row.Disposition is AndroidDiaryDisposition.AlreadyInWindows or AndroidDiaryDisposition.Reviewed))
         {
@@ -241,7 +245,7 @@ internal sealed class AndroidDiaryImport(string diaryPath)
             RememberSharedFile(transaction, sharedFileFingerprint);
             transaction.Commit();
         }
-        return new(rows, water, notes, weights, activities, targets, customFoods.Changes, savedMeals.Changes, mealDrafts.Changes);
+        return new(rows, water, notes, weights, activities, targets, customFoods.Changes, savedMeals.Changes, mealDrafts.Changes, calendar);
     }
 
     internal AndroidDiaryImportResult Apply(AndroidDiaryFile file, IReadOnlySet<Guid> selected,
@@ -253,7 +257,8 @@ internal sealed class AndroidDiaryImport(string diaryPath)
         IReadOnlyDictionary<DiaryTargetKind, TargetDiaryChoice>? targetChoices = null,
         IReadOnlyDictionary<Guid, CustomFoodChoice>? customFoodChoices = null,
         IReadOnlyDictionary<Guid, SavedMealChoice>? savedMealChoices = null,
-        IReadOnlyDictionary<DateOnly, MealDraftChoice>? mealDraftChoices = null)
+        IReadOnlyDictionary<DateOnly, MealDraftChoice>? mealDraftChoices = null,
+        IReadOnlyList<CalendarChoice>? calendarChoices = null)
     {
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: false);
@@ -262,11 +267,13 @@ internal sealed class AndroidDiaryImport(string diaryPath)
         var notes = PlanNotes(transaction, file);
         var weights = PlanWeights(transaction, file);
         var activities = ActivityDiaryStorage.Plan(transaction, ExerciseTable, file.Activities);
+        var calendar = TargetCalendarStorage.Compare(transaction, file.Calendar);
         var targets = DiaryTargetStorage.Plan(transaction, file.Targets);
         var customFoods = WindowsCustomFoodStorage.Plan(transaction, file.CustomFoods);
         var savedMeals = WindowsSavedMealStorage.Plan(transaction, file.SavedMeals);
         var mealDrafts = MealDraftSyncStorage.Plan(transaction, file.MealDrafts, WindowsMealDraftStorage.Read);
-        if (includeWater && !WaterDiaryTransfer.ChoicesMatch(water, waterChoices) ||
+        if (calendarChoices is not null && !TargetCalendarStorage.Matches(calendar, calendarChoices) ||
+            includeWater && !WaterDiaryTransfer.ChoicesMatch(water, waterChoices) ||
             includeNotes && !DiaryNoteTransfer.ChoicesMatch(notes, noteChoices) ||
             weightChoices is not null && !WeightDiaryTransfer.ChoicesMatch(weights, weightChoices) ||
             activityChoices is not null && !ActivityDiaryTransfer.ChoicesMatch(activities, activityChoices) ||
@@ -414,7 +421,8 @@ internal sealed class AndroidDiaryImport(string diaryPath)
             ? MealDraftSyncStorage.Apply(transaction, mealDrafts, mealDraftChoices, WindowsMealDraftStorage.Write) : default;
         if (mealDraftChoices is null)
             MealDraftSyncStorage.RememberMatches(transaction, mealDrafts);
-        if (sharedFileFingerprint is not null && (includeWater || water.Length == 0) && (includeNotes || notes.Length == 0) &&
+        var calendarResult = calendarChoices == null ? default : TargetCalendarStorage.Apply(transaction, calendarChoices);
+        if (sharedFileFingerprint is not null && (calendarChoices != null || calendar.Length == 0) && (includeWater || water.Length == 0) && (includeNotes || notes.Length == 0) &&
             (weightChoices is not null || weights.Length == 0) && (activityChoices is not null || activities.Length == 0) &&
             (targetChoices is not null || targets.Length == 0) &&
             (customFoodChoices is not null || customFoods.Changes.Length == 0) &&
@@ -430,6 +438,7 @@ internal sealed class AndroidDiaryImport(string diaryPath)
             NotesUpdated = notesUpdated, NotesKept = notesKept, LatestNoteDay = latestNoteDay,
             WeightsUpdated = weightsUpdated, WeightsKept = weightsKept, LatestWeightDay = latestWeightDay,
             ActivitiesUpdated = activityResult.Updated, ActivitiesKept = activityResult.Kept, LatestActivityDay = activityResult.LatestDay,
+            Calendar = calendarResult,
             TargetsUpdated = targetResult.Updated, TargetsKept = targetResult.Kept, CustomFoods = foodResult, SavedMeals = mealResult, MealDrafts = draftResult
         };
 
@@ -512,6 +521,7 @@ internal sealed class AndroidDiaryImport(string diaryPath)
 
     private static ImportItem[] Plan(SqliteTransaction transaction, AndroidDiaryFile file)
     {
+        if (file.Entries.Length == 0) return [];
         using var command = transaction.Connection!.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = "SELECT transfer_id, entry_id, link_recorded FROM android_diary_imports;";

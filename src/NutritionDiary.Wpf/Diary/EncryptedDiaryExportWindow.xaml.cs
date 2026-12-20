@@ -47,23 +47,26 @@ internal partial class EncryptedDiaryExportWindow : Window
         if (DateFields is null || SaveButton is null) return;
         var selection = ContentToSend;
         DateFields.Visibility = selection.HasDateRange ? Visibility.Visible : Visibility.Collapsed;
-        if (selection.IncludeMealDrafts && diaryDates is null)
+        if ((selection.IncludeMealDrafts || selection.IncludeCalendar) && diaryDates is null)
         {
             diaryDates = (From.SelectedDate, Through.SelectedDate);
-            var range = ReportRange.StartingOn(day, 7);
+            var range = ReportRange.StartingOn(day, selection.IncludeCalendar ? 28 : 7);
             From.SelectedDate = range.Start.ToDateTime(TimeOnly.MinValue);
             Through.SelectedDate = range.End.ToDateTime(TimeOnly.MinValue);
         }
-        else if (!selection.IncludeMealDrafts && diaryDates is { } dates)
+        else if (!selection.IncludeMealDrafts && !selection.IncludeCalendar && diaryDates is { } dates)
         {
             (From.SelectedDate, Through.SelectedDate) = dates;
             diaryDates = null;
         }
-        Instructions.Text = selection.IncludeMealDrafts ? "Choose the dates with the drafts you want to send." :
+        Instructions.Text = selection.IncludeCalendar ? "Send custom days and complete weeks, including water goals. Profile defaults stay on each device." :
+            selection.IncludeTemplates ? "Send reusable target templates. This leaves scheduled dates unchanged." :
+            selection.IncludeMealDrafts ? "Choose the dates with the drafts you want to send." :
             selection.IncludeSavedMeals ? "Saved meals carry each food’s recorded portion and nutrition." :
             selection.IncludeCustomFoods ? "This sends the foods saved in Custom Foods." :
             selection.IncludeDiary ? "The date range applies to diary records." : "Daily targets reflect your current settings.";
-        string contents = selection.IncludeMealDrafts ? "meal drafts" : selection.IncludeSavedMeals ? "saved meals" :
+        string contents = selection.IncludeCalendar ? "schedule" : selection.IncludeTemplates ? "templates" :
+            selection.IncludeMealDrafts ? "meal drafts" : selection.IncludeSavedMeals ? "saved meals" :
             selection.IncludeCustomFoods ? "custom foods" : selection.IncludeDiary ? "diary" : "daily targets";
         SaveButton.Content = sharedFolder is null ? $"_Save encrypted {contents}…" : $"_Send {contents}";
         Status.Text = "";
@@ -118,7 +121,7 @@ internal partial class EncryptedDiaryExportWindow : Window
             SavedContents = await Task.Run(() =>
             {
                 var diary = transfer.ReadForExport(from, through, selection.IncludeTargets, selection.IncludeDiary,
-                    selection.IncludeCustomFoods, selection.IncludeSavedMeals, selection.IncludeMealDrafts);
+                    selection.IncludeCustomFoods, selection.IncludeSavedMeals, selection.IncludeMealDrafts, selection.IncludeCalendar, selection.IncludeTemplates);
                 if (!diary.HasContents)
                     return null;
                 string destination = fileName ?? Path.Combine(sharedFolder!,
@@ -128,7 +131,9 @@ internal partial class EncryptedDiaryExportWindow : Window
                 return diary.DescribeContents();
             });
             if (SavedContents is null)
-                Status.Text = selection.IncludeMealDrafts ? "There are no Meal Planner drafts to send in this date range." :
+                Status.Text = selection.IncludeCalendar ? "There are no custom targets in this range." :
+                    selection.IncludeTemplates ? "Save a target template first." :
+                    selection.IncludeMealDrafts ? "There are no Meal Planner drafts to send in this date range." :
                     selection.IncludeSavedMeals ? "There are no saved meals to send." :
                     selection.IncludeCustomFoods ? "There are no custom foods to send." : "There are no diary records to send in this date range.";
         }

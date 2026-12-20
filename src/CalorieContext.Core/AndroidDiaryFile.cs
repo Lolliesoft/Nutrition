@@ -17,6 +17,7 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
     private const int CustomFoodsVersion = 7;
     private const int SavedMealsVersion = 8;
     private const int MealDraftVersion = 9;
+    private const int CalendarVersion = 10;
     private const long MaxFileBytes = 64 * 1024 * 1024;
     private const int MaxEntries = 100_000;
 
@@ -28,20 +29,22 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
     public CustomFoodTransfer[] CustomFoods { get; init; } = [];
     public SavedMealTransfer[] SavedMeals { get; init; } = [];
     public MealDraftTransfer[] MealDrafts { get; init; } = [];
+    public ScheduledTarget[] Calendar { get; init; } = [];
     public bool HasDiaryContents => Entries.Length > 0 || Water.Length > 0 || Notes.Length > 0 || Weights.Length > 0 || Activities.Length > 0;
-    public bool HasContents => HasDiaryContents || Targets is not null || CustomFoods.Length > 0 || SavedMeals.Length > 0 || MealDrafts.Length > 0;
+    public bool HasContents => HasDiaryContents || Targets is not null || CustomFoods.Length > 0 || SavedMeals.Length > 0 || MealDrafts.Length > 0 || Calendar.Length > 0;
 
     public void Write(Stream output)
     {
         Validate();
-        int version = MealDrafts.Length > 0 ? MealDraftVersion : SavedMeals.Length > 0 ? SavedMealsVersion
+        int version = Calendar.Length > 0 ? CalendarVersion : MealDrafts.Length > 0 ? MealDraftVersion : SavedMeals.Length > 0 ? SavedMealsVersion
             : CustomFoods.Length > 0 ? CustomFoodsVersion : Targets is not null ? TargetsVersion
             : Activities.Length > 0 ? ActivitiesVersion : Weights.Length > 0 ? WeightsVersion
             : Notes.Length > 0 ? NotesVersion : Water.Length > 0 ? WaterVersion : FoodOnlyVersion;
         JsonSerializer.Serialize(output, new AndroidDiaryDocument(FileKind, version, Start, End, Entries,
                 Water.Length == 0 ? null : Water, Notes.Length == 0 ? null : Notes, Weights.Length == 0 ? null : Weights,
                 Activities.Length == 0 ? null : Activities, Targets, CustomFoods.Length == 0 ? null : CustomFoods,
-                SavedMeals.Length == 0 ? null : SavedMeals, MealDrafts.Length == 0 ? null : MealDrafts),
+                SavedMeals.Length == 0 ? null : SavedMeals, MealDrafts.Length == 0 ? null : MealDrafts,
+                Calendar.Length == 0 ? null : Calendar),
             AndroidDiaryJsonContext.Default.AndroidDiaryDocument);
         if (output.CanSeek && output.Length > MaxFileBytes)
             throw new InvalidDataException("This diary export is too large. Choose a shorter date range.");
@@ -69,7 +72,7 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
         }
         if (document?.Kind != FileKind)
             throw new InvalidDataException("On Android, use Export diary to Windows to create the diary file.");
-        if (document.Version is < FoodOnlyVersion or > MealDraftVersion)
+        if (document.Version is < FoodOnlyVersion or > CalendarVersion)
             throw new InvalidDataException("This diary file requires a newer version of CalorieContext.");
         if (document.Version == FoodOnlyVersion && document.Water is { Length: > 0 })
             throw new InvalidDataException("This diary file has an invalid water section.");
@@ -88,6 +91,10 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
         if (document.Version < MealDraftVersion && document.MealDrafts is { Length: > 0 })
             throw new InvalidDataException("This diary file has an invalid Meal Planner section.");
 
+        if (document.Version < CalendarVersion && document.Calendar is not null ||
+            document.Version == CalendarVersion && document.Calendar is not { Length: > 0 })
+            throw new InvalidDataException("This diary file has an invalid target calendar.");
+
         var file = new AndroidDiaryFile(document.Start, document.End, document.Entries)
         {
             Water = document.Water ?? [],
@@ -97,7 +104,8 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
             Targets = document.Targets,
             CustomFoods = document.CustomFoods ?? [],
             SavedMeals = document.SavedMeals ?? [],
-            MealDrafts = document.MealDrafts ?? []
+            MealDrafts = document.MealDrafts ?? [],
+            Calendar = document.Calendar ?? []
         };
         file.Validate();
         return file;
@@ -110,6 +118,7 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
         if (Entries.Length > MaxEntries)
             throw new InvalidDataException("This file has too many diary entries. Choose a shorter date range.");
 
+        ScheduledTarget.Validate(Calendar, Start, End);
         var ids = new HashSet<Guid>();
         foreach (var entry in Entries)
         {
@@ -212,6 +221,9 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
             parts.Add($"{SavedMeals.Length:N0} saved {(SavedMeals.Length == 1 ? "meal" : "meals")}");
         if (MealDrafts.Length > 0)
             parts.Add($"{MealDrafts.Length:N0} Meal Planner {(MealDrafts.Length == 1 ? "update" : "updates")}");
+        int templates = Calendar.Count(item => item.Template != null);
+        if (templates > 0) parts.Add($"{templates:N0} target template{(templates == 1 ? "" : "s")}");
+        if (Calendar.Length > templates) parts.Add($"{Calendar.Count(t => t.Week)} target weeks and {Calendar.Count(t => t.Start != null && !t.Week)} custom days");
         return parts.Count switch
         {
             0 => "an empty diary",
@@ -305,7 +317,8 @@ internal sealed record AndroidDiaryDocument(
     [property: JsonRequired] DateOnly Start, [property: JsonRequired] DateOnly End,
     [property: JsonRequired] AndroidDiaryFood[] Entries, DiaryTransferWater[]? Water = null, DiaryTransferNote[]? Notes = null,
     DiaryTransferWeight[]? Weights = null, DiaryTransferActivity[]? Activities = null, DiaryTransferTargets? Targets = null,
-    CustomFoodTransfer[]? CustomFoods = null, SavedMealTransfer[]? SavedMeals = null, MealDraftTransfer[]? MealDrafts = null);
+    CustomFoodTransfer[]? CustomFoods = null, SavedMealTransfer[]? SavedMeals = null, MealDraftTransfer[]? MealDrafts = null,
+    ScheduledTarget[]? Calendar = null);
 
 [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, IgnoreReadOnlyProperties = true)]
 [JsonSerializable(typeof(AndroidDiaryDocument))]

@@ -126,7 +126,7 @@ public partial class MainWindow
             Day.SelectedDate = latest.ToDateTime(TimeOnly.MinValue);
             RefreshDay();
         }
-        else if (result.TargetsUpdated > 0)
+        else if (result.TargetsUpdated > 0 || result.Calendar.Applied > 0)
             RefreshTargets();
         if (result.CustomFoods.LibraryChanged && Library == "food")
             Search();
@@ -166,6 +166,7 @@ public partial class MainWindow
             summary += customFoods.Replace('\n', ' ') + " ";
         if (result.SavedMeals.Summary is { Length: > 0 } savedMeals)
             summary += savedMeals.Replace('\n', ' ') + " ";
+        if (result.Calendar.Summary.Length > 0) summary += result.Calendar.Summary + " ";
         if (result.MealDrafts.Summary is { Length: > 0 } mealDrafts)
             summary += mealDrafts.Replace('\n', ' ') + " ";
         Status.Text = summary.Length == 0 ? "The selected food entries are already in Windows." : summary.TrimEnd();

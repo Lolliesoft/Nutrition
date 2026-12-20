@@ -108,7 +108,7 @@ internal sealed class DiaryReport
         using (var command = connection.CreateCommand())
         {
             command.Transaction = transaction;
-            command.CommandText = "SELECT key, value FROM settings";
+            command.CommandText = "SELECT key, value FROM settings WHERE typeof(value) IN ('integer','real')";
             using var rows = command.ExecuteReader();
             while (rows.Read()) report.targets.Add(rows.GetString(0), rows.GetDouble(1));
         }

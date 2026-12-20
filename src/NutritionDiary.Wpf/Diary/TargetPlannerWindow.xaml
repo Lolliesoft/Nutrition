@@ -1,0 +1,131 @@
+<Window x:Class="NutritionDiary.Wpf.TargetPlannerWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CalorieContext — Target calendar" Style="{StaticResource AppWindow}" Width="1070" Height="728"
+        MinWidth="920" MinHeight="540" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Window.Resources>
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="18"/><Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,6"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="18,14,18,16">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Open _diary date" Click="OpenDate_Click"/>
+                <Button Content="Save _PDF…" Click="SavePdf_Click" Margin="8,0,0,0"
+                        ToolTip="Export this week's results and the selected trend chart"/>
+            </StackPanel>
+            <TextBlock Text="Target calendar" FontSize="25" VerticalAlignment="Center" FontWeight="SemiBold"/>
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button DockPanel.Dock="Right" Content="Close" IsCancel="True" MinWidth="86"/>
+            <TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0" AutomationProperties.LiveSetting="Polite"/>
+        </DockPanel>
+        <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Panel}" Padding="14">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <DockPanel>
+                            <Button x:Name="Back" Content="‹" MinWidth="32" FontSize="18" Padding="3" Click="Previous_Click" AutomationProperties.Name="Previous month"/>
+                            <Button x:Name="Forward" DockPanel.Dock="Right" Content="›" MinWidth="32" FontSize="18" Padding="3" Click="Next_Click" AutomationProperties.Name="Next month"/>
+                            <TextBlock x:Name="Month" FontWeight="SemiBold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <UniformGrid x:Name="CalendarCells" Columns="7" Margin="0,6,0,0"/>
+                        <DockPanel Margin="0,3,0,5">
+                            <Button Content="_Today" DockPanel.Dock="Right" Click="Today_Click"/>
+                            <TextBlock Style="{StaticResource Hint}" Text="Shaded week   •   Custom day"/>
+                        </DockPanel>
+                        <Border Background="{DynamicResource AlternateSurface}" CornerRadius="10" Padding="12,7" ToolTip="A custom day takes priority over a week. Remaining targets come from your daily settings.">
+                            <StackPanel>
+                                <TextBlock x:Name="SelectedDateLabel" Style="{StaticResource Heading}" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="TotalCalories" FontSize="25" FontWeight="Bold" Foreground="{DynamicResource Accent}"/>
+                                <TextBlock x:Name="Macros" Margin="0,5,0,9" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="Water" FontSize="16" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="Sources" Style="{StaticResource Hint}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+            <TabControl Grid.Column="2" x:Name="Sections">
+                <TabItem Header="Plan targets">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="16,10">
+                            <TextBlock x:Name="PlanHeading" Style="{StaticResource Heading}"/>
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="Single" Content="One day" GroupName="Length" Margin="0,0,24,0" Checked="ModeChanged" IsChecked="True"/>
+                                <RadioButton x:Name="FullWeek" Content="Seven days" GroupName="Length" Margin="0" Checked="ModeChanged"/>
+                            </StackPanel>
+                            <TextBlock x:Name="EditHint" Style="{StaticResource Hint}"/>
+                            <Grid Margin="0,3,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <StackPanel><TextBlock Text="Calories (kcal)"/><TextBox x:Name="Calories" AutomationProperties.Name="Calories in kcal"/></StackPanel>
+                                <StackPanel Grid.Column="2"><TextBlock Text="Water (mL)"/><TextBox x:Name="WaterMl" AutomationProperties.Name="Water in millilitres"/></StackPanel>
+                            </Grid>
+                            <UniformGrid Columns="3" Margin="0,4,0,0">
+                                <StackPanel Margin="0,0,8,0"><TextBlock Text="Protein (g)"/><TextBox x:Name="Protein" AutomationProperties.Name="Protein in grams"/></StackPanel>
+                                <StackPanel Margin="4,0,4,0"><TextBlock Text="Carbs (g)"/><TextBox x:Name="Carbs" AutomationProperties.Name="Carbohydrates in grams"/></StackPanel>
+                                <StackPanel Margin="8,0,0,0"><TextBlock Text="Fat (g)"/><TextBox x:Name="Fat" AutomationProperties.Name="Fat in grams"/></StackPanel>
+                            </UniformGrid>
+                            <TextBlock Text="Leave all four nutrition fields blank to inherit nutrition. Once you set one, any blank nutrient is unset. Water is independent." Style="{StaticResource Hint}"/>
+                            <WrapPanel Margin="0,6">
+                                <Button x:Name="SaveTargets" Content="_Review targets…" Style="{StaticResource Primary}" Click="SaveTargets_Click" Margin="0,0,8,0"/>
+                                <Button x:Name="ClearTargets" Content="_Remove override…" Click="Remove_Click"/>
+                            </WrapPanel>
+                            <Separator Margin="0"/>
+                            <TextBlock Text="Reusable templates" Style="{StaticResource Heading}"/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Delete…" Margin="6,0,0,0" Click="DeleteTemplate_Click"/>
+                                <Button DockPanel.Dock="Right" Content="_Use" ToolTip="Load the template into the fields above and review before saving." Margin="6,0,0,0" Click="Use_Click"/>
+                                <ComboBox x:Name="Templates" DisplayMemberPath="Template" AutomationProperties.Name="Saved target templates"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,6,0,0">
+                                <Button DockPanel.Dock="Right" Content="Save as template" Margin="6,0,0,0" Click="SaveTemplate_Click"/>
+                                <TextBlock Text="New name" VerticalAlignment="Center" Margin="3,0,6,0"/>
+                                <TextBox x:Name="TemplateName" MaxLength="40" AutomationProperties.Name="New template name" ToolTip="Name for the current form values"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Weekly budget">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="16,10">
+                            <TextBlock x:Name="WeekHeading" Style="{StaticResource Heading}"/>
+                            <Border Background="{DynamicResource AlternateSurface}" Padding="14,8" CornerRadius="10">
+                                <StackPanel>
+                                    <TextBlock Text="From logged food" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="Balance" FontSize="26" Foreground="{DynamicResource Accent}" FontWeight="Bold"/>
+                                    <TextBlock x:Name="BudgetDetail" Style="{StaticResource Hint}"/>
+                                    <TextBlock x:Name="Projection" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Style="{StaticResource Hint}" Text="Calories before activity adjustments. Select a day to view its targets."/>
+                            <StackPanel x:Name="Results" AutomationProperties.Name="Weekly target results"/>
+                            <TextBlock x:Name="WeekNote" Style="{StaticResource Hint}"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Trends">
+                    <DockPanel Margin="16">
+                        <StackPanel DockPanel.Dock="Top">
+                            <TextBlock Text="Days meeting target" Style="{StaticResource Heading}"/>
+                            <UniformGrid Columns="2">
+                                <ComboBox x:Name="TrendMetric" AutomationProperties.Name="Measure" Margin="0,0,6,0" SelectionChanged="TrendsChanged"/>
+                                <ComboBox x:Name="Duration" AutomationProperties.Name="Duration" Margin="6,0,0,0" SelectionChanged="TrendsChanged"/>
+                            </UniformGrid>
+                            <TextBlock x:Name="TrendSummary" FontSize="17" FontWeight="SemiBold" Margin="0,12,0,0"/>
+                            <TextBlock x:Name="Rule" Style="{StaticResource Hint}"/>
+                        </StackPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Bars" Margin="0,0,12,0"/></ScrollViewer>
+                    </DockPanel>
+                </TabItem>
+            </TabControl>
+        </Grid>
+    </DockPanel>
+</Window>

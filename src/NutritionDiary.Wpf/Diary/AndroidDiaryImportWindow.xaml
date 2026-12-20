@@ -85,6 +85,14 @@
                     <Button x:Name="ReviewMealDraftsButton" Content="Review meal _drafts…" Click="ReviewMealDrafts_Click" />
                 </WrapPanel>
             </StackPanel>
+            <StackPanel x:Name="CalendarSection" Visibility="Collapsed" Margin="0,8,0,0">
+                <TextBlock x:Name="CalendarStatus" TextWrapping="Wrap" />
+                <WrapPanel x:Name="CalendarActions">
+                    <CheckBox x:Name="UseCalendar" Content="Include targets" VerticalAlignment="Center"
+                              Margin="0,0,8,0" Checked="InclusionChanged" Unchecked="InclusionChanged" />
+                    <Button x:Name="ReviewCalendarButton" Content="Review _targets…" Click="ReviewCalendar_Click" />
+                </WrapPanel>
+            </StackPanel>
           </StackPanel>
         </ScrollViewer>
         <StackPanel x:Name="UnlockPanel" Grid.Row="1" Visibility="Collapsed" MaxWidth="440" HorizontalAlignment="Left">

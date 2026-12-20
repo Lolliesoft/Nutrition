@@ -164,7 +164,9 @@
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryNoteStorage.cs" Link="DiaryNoteStorage.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryWeightStorage.cs" Link="DiaryWeightStorage.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/ActivityDiaryStorage.cs" Link="ActivityDiaryStorage.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/WindowsTargetCalendar.cs" Link="WindowsTargetCalendar.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryTargetStorage.cs" Link="DiaryTargetStorage.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/TargetCalendarStorage.cs" Link="TargetCalendarStorage.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/CustomFoodSyncStorage.cs" Link="CustomFoodSyncStorage.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/LibraryTransferRevisions.cs" Link="LibraryTransferRevisions.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/SavedMealSyncStorage.cs" Link="SavedMealSyncStorage.cs" />

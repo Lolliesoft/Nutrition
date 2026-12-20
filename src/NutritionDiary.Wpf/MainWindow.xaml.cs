@@ -802,6 +802,18 @@ public partial class MainWindow : Window
         });
     }
     static readonly IReadOnlyList<DailyTargetDefinition> Goals = DailyTargetDefinition.All;
+    void TargetCalendar_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ready) return;
+        Run(() =>
+        {
+            var dialog = new TargetPlannerWindow(this, S.TargetDatabase, DateOnly.FromDateTime(Day.SelectedDate ?? DateTime.Today));
+            dialog.ShowDialog();
+            if (dialog.DiaryDate is DateOnly chosen) Day.SelectedDate = chosen.ToDateTime(TimeOnly.MinValue);
+            RefreshDay();
+        });
+    }
+
     void Target_Click(object sender, RoutedEventArgs e)
     {
         if (!ready) return;
@@ -851,7 +863,8 @@ public partial class MainWindow : Window
         var exercises = S.Exercises(date);
         long water = S.WaterMillilitres(date);
         WaterCount.Text = DiaryWaterStorage.Format(water);
-        RefreshCalorieBudget(nutrition.Calories, S.Goal("calorie_target"), exercises);
+        var calendar = S.TargetsFor(date);
+        RefreshCalorieBudget(nutrition.Calories, calendar.Effective.Targets.Calories, exercises);
 
         var fibre = DiaryFibreTotal.From(entries);
         double?[] current = [nutrition.Calories, nutrition.Carbs, nutrition.Fat, nutrition.Protein, fibre.Grams,
@@ -865,7 +878,7 @@ public partial class MainWindow : Window
                     ? new DailyTargetTile(goal.Label, goal.Unit, WaterMinus_Click, WaterPlus_Click)
                     : new DailyTargetTile(goal.Label, goal.Unit));
             var tile = (DailyTargetTile)TargetTiles.Children[index - 1];
-            tile.Show(DailyTargetReading.Create(current[index], S.Goal(goal.Key), goal.Minimum, coverage));
+            tile.Show(DailyTargetReading.Create(current[index], calendar.Goal(goal.Key, S.Goal), goal.Minimum, coverage));
         }
     }
     double? ExerciseWeight(){var current=S.CheckInFor(DateKey).Weight;if(current is >0)return current;return S.CheckIns().Where(x=>string.CompareOrdinal(x.Date,DateKey)<=0&&x.Weight is >0).Select(x=>x.Weight).FirstOrDefault();}

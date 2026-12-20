@@ -53,26 +53,29 @@ public partial class DiaryTransferPage : ContentPage
             return;
         var selection = ContentToSend;
         DateRangeCard.IsVisible = selection.HasDateRange;
-        if (selection.IncludeMealDrafts && diaryDates is null)
+        if ((selection.IncludeMealDrafts || selection.IncludeCalendar) && diaryDates is null)
         {
             diaryDates = (From.Date, Through.Date);
-            var range = ReportRange.StartingOn(day, 7);
+            var range = ReportRange.StartingOn(day, selection.IncludeCalendar ? 28 : 7);
             From.Date = range.Start.ToDateTime(TimeOnly.MinValue);
             Through.Date = range.End.ToDateTime(TimeOnly.MinValue);
         }
-        else if (!selection.IncludeMealDrafts && diaryDates is { } dates)
+        else if (!selection.IncludeMealDrafts && !selection.IncludeCalendar && diaryDates is { } dates)
         {
             (From.Date, Through.Date) = dates;
             diaryDates = null;
         }
         if (Encrypted)
         {
-            Instructions.Text = selection.IncludeMealDrafts ? "Choose the dates with the drafts you want to send." :
+            Instructions.Text = selection.IncludeCalendar ? "Send custom days and complete weeks, including water goals. Profile defaults stay on each device." :
+            selection.IncludeTemplates ? "Send reusable target templates. This leaves scheduled dates unchanged." :
+            selection.IncludeMealDrafts ? "Choose the dates with the drafts you want to send." :
                 sharedFolder is not null ? $"Send to {sharedFolder.Name}." :
                 selection.IncludeSavedMeals ? "Saved meals carry each food’s recorded portion and nutrition." :
                 selection.IncludeCustomFoods ? "This sends the foods saved in Custom Foods." :
                 selection.IncludeDiary ? "The date range applies to diary records." : "Daily targets reflect your current settings.";
-            string contents = selection.IncludeMealDrafts ? "meal drafts" : selection.IncludeSavedMeals ? "saved meals" : selection.IncludeCustomFoods ? "custom foods" :
+            string contents = selection.IncludeCalendar ? "schedule" : selection.IncludeTemplates ? "templates" :
+            selection.IncludeMealDrafts ? "meal drafts" : selection.IncludeSavedMeals ? "saved meals" : selection.IncludeCustomFoods ? "custom foods" :
                 selection.IncludeDiary ? "diary" : "daily targets";
             SaveButton.Text = sharedFolder is null ? $"Save encrypted {contents}" : $"Send {contents}";
         }
@@ -133,12 +136,16 @@ public partial class DiaryTransferPage : ContentPage
                 includeTargets: passphrase is not null && selection.IncludeTargets, includeDiary: selection.IncludeDiary,
                 includeCustomFoods: passphrase is not null && selection.IncludeCustomFoods,
                 includeSavedMeals: passphrase is not null && selection.IncludeSavedMeals,
-                includeMealDrafts: passphrase is not null && selection.IncludeMealDrafts));
+                includeMealDrafts: passphrase is not null && selection.IncludeMealDrafts,
+                includeCalendar: passphrase is not null && selection.IncludeCalendar,
+                includeTemplates: passphrase is not null && selection.IncludeTemplates));
             if (!IsTopPage)
                 return;
             if (!file.HasContents)
             {
-                ShowStatus(selection.IncludeMealDrafts ? "There are no Meal Planner drafts to send in this date range." :
+                ShowStatus(selection.IncludeCalendar ? "There are no custom targets in this range." :
+                    selection.IncludeTemplates ? "Save a target template first." :
+                    selection.IncludeMealDrafts ? "There are no Meal Planner drafts to send in this date range." :
                     selection.IncludeSavedMeals ? "There are no saved meals to send." :
                     selection.IncludeCustomFoods ? "There are no custom foods to send." :
                     Encrypted ? "There are no diary records to send in this date range."

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:core="clr-namespace:CalorieContext.Core;assembly=CalorieContext.Core"
+             x:Class="CalorieContext.Mobile.CalendarReviewPage" Title="Review targets">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="16,12" RowSpacing="10">
+        <Label Text="New items are selected. Turn on a switch to replace a local target. Importing dates clears the last schedule undo." Style="{StaticResource Caption}" />
+        <CollectionView Grid.Row="1" x:Name="Rows" SelectionMode="None">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="core:CalendarReviewRow">
+                    <Border BackgroundColor="{DynamicResource AccentSurface}" StrokeThickness="0" StrokeShape="RoundRectangle 16"
+                            Padding="14" Margin="0,0,0,10">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{Binding Change.Label}" FontAttributes="Bold" FontSize="18"/>
+                            <Label Text="Android" Style="{StaticResource Caption}"/>
+                            <Label Text="{Binding Change.LocalText}" />
+                            <Label Text="Windows" Style="{StaticResource Caption}"/>
+                            <Label Text="{Binding Change.IncomingText}" />
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="Use Windows targets" VerticalOptions="Center" FontAttributes="Bold" />
+                                <Switch Grid.Column="1" IsEnabled="{Binding Change.Allowed}" IsToggled="{Binding Take, Mode=TwoWay}"
+                                        SemanticProperties.Description="{Binding Change.Label}" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <Button Grid.Row="2" Text="Confirm choices" Clicked="ConfirmClicked"/>
+    </Grid>
+</ContentPage>
