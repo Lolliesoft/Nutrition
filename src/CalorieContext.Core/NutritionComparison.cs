@@ -72,10 +72,11 @@ public readonly record struct MonthWindow(DateOnly Start, DateOnly End, DateOnly
 
 public sealed record MissingFood(string Meal, string Name, string[] Missing)
 {
+    public long EntryId { get; init; }
     public bool Lacks(string measure) => Array.IndexOf(Missing, measure) >= 0;
 }
 
-public sealed record NutritionField(string Name, string Unit, string Property, string? WindowsColumn = null, bool AndroidOnly = false)
+public sealed record NutritionField(string Name, string Unit, string Property, string? WindowsColumn = null)
 {
     // Names match the saved nutrition_details and additional_nutrients JSON snapshots.
     public static IReadOnlyList<NutritionField> Additional { get; } = [
@@ -86,9 +87,28 @@ public sealed record NutritionField(string Name, string Unit, string Property, s
         new("Potassium", "mg", "Potassium", "potassium"), new("Phosphorus", "mg", "Phosphorus", "phosphorus"),
         new("Iron", "mg", "Iron"), new("Magnesium", "mg", "Magnesium"), new("Zinc", "mg", "Zinc"),
         new("Selenium", "mcg", "Selenium"), new("Vitamin D", "mcg", "VitaminD"),
-        new("Vitamin C", "mg", "VitaminC", AndroidOnly: true), new("Vitamin B12", "mcg", "VitaminB12", AndroidOnly: true),
-        new("Total folate", "mcg", "TotalFolate", AndroidOnly: true), new("Copper", "mg", "Copper", AndroidOnly: true), new("Manganese", "mg", "Manganese", AndroidOnly: true)
+        new("Vitamin C", "mg", "VitaminC"), new("Vitamin B12", "mcg", "VitaminB12"),
+        new("Total folate", "mcg", "TotalFolate"), new("Copper", "mg", "Copper"), new("Manganese", "mg", "Manganese")
     ];
+
+    // Bit positions in the saved Corrections mask are permanent. Only append new fields.
+    public static IReadOnlyList<NutritionField> Food { get; } = [
+        new("Calories", "kcal", "Calories", "calories"), new("Protein", "g", "Protein", "protein"),
+        new("Carbs", "g", "Carbs", "carbs"), new("Fat", "g", "Fat", "fat"), .. Additional
+    ];
+    public int Flag => 1 << Index;
+    public int Index { get; } = Property switch
+    {
+        "Calories" => 0, "Protein" => 1, "Carbs" => 2, "Fat" => 3, "Sodium" => 4, "SaturatedFat" => 5,
+        "Cholesterol" => 6, "Fiber" => 7, "TotalSugars" => 8, "AddedSugars" => 9, "TransFat" => 10,
+        "Calcium" => 11, "Potassium" => 12, "Phosphorus" => 13, "Iron" => 14, "Magnesium" => 15,
+        "Zinc" => 16, "Selenium" => 17, "VitaminD" => 18, "VitaminC" => 19, "VitaminB12" => 20,
+        "TotalFolate" => 21, "Copper" => 22, "Manganese" => 23,
+        _ => throw new ArgumentException("Unknown nutrient.")
+    };
+    public static string CorrectedNames(int mask) =>
+        string.Join(", ", Food.Where(f => (f.Flag & mask) != 0).Select(f => f.Name));
+    public override string ToString() => $"{Name} ({Unit})";
 }
 
 public sealed record NutritionDate(DateOnly Date, ScheduledMacros? Logged, ScheduledMacros? Plan, bool Saved,
@@ -96,6 +116,7 @@ public sealed record NutritionDate(DateOnly Date, ScheduledMacros? Logged, Sched
 {
     public IReadOnlyDictionary<string, double?> Nutrients { get; init; } = new Dictionary<string, double?>();
     public MissingFood[] Gaps { get; init; } = [];
+    public RecordedPortion[] Portions { get; init; } = [];
     public bool HasData => Logged != null || Plan != null || Water != null;
     public string Source => Saved ? "Saved" : Plan != null ? "Draft" : "—";
 }

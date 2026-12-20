@@ -44,6 +44,10 @@ Larger target rings fit longer percentages. Use **Help** or **F1** for the offli
 
 Use **Update app** on the ribbon for Windows application releases. The updater checks the public release feed, verifies the package against its published SHA-256 digest, and stages each installation in a separate per-user version folder. The existing diary and food catalog open from the usual location after restart. [CalorieContext releases](https://github.com/Lolliesoft/Nutrition/releases) · [GitHub release asset fields](https://docs.github.com/en/rest/releases/assets#get-a-release-asset)
 
+### Android and Windows v0.7.212–220 · Diary corrections and nutrient reports
+
+Correct missing or inaccurate amounts on logged portions, review earlier matches and undo the last batch from the confirmation screen. Open **Progress → Targets → Monthly nutrition** on Android or **Tools → Target calendar → Monthly** on Windows for **Quality**, **Top foods** and **Trends**. Update both apps before exchanging corrected entries. See the [v0.7.220 testing guide](docs/ANDROID_0.7.220.md).
+
 ### Android and Windows v0.7.208–211 · Interactive nutrition comparisons
 
 Open **Progress → Targets → Monthly nutrition** on Android or **Tools → Target calendar → Monthly** on Windows. Choose **Compare dates** for full months, recent days or two custom periods. Inspect individual diary dates, see additional nutrients and find foods missing a value. The PDF includes day counts and omits food names. See the [v0.7.211 testing guide](docs/ANDROID_0.7.211.md).

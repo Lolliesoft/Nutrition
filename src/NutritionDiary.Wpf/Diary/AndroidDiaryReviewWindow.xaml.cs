@@ -53,7 +53,12 @@ internal partial class AndroidDiaryReviewWindow : Window
             ("Iron", "mg", n => n.Additional.Iron),
             ("Magnesium", "mg", n => n.Additional.Magnesium),
             ("Zinc", "mg", n => n.Additional.Zinc),
-            ("Selenium", "mcg", n => n.Additional.Selenium)
+            ("Selenium", "mcg", n => n.Additional.Selenium),
+            ("Vitamin C", "mg", n => n.Additional.VitaminC),
+            ("Vitamin B12", "mcg", n => n.Additional.VitaminB12),
+            ("Total folate", "mcg", n => n.Additional.TotalFolate),
+            ("Copper", "mg", n => n.Additional.Copper),
+            ("Manganese", "mg", n => n.Additional.Manganese)
         ];
         private int selectedIndex;
 

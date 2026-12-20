@@ -38,6 +38,13 @@ public record Nutrients(double? Calories, double? Carbs, double? Fat, double? Pr
                 SumKnown(nutrition.Select(item => item.Additional.Magnesium)),
                 SumKnown(nutrition.Select(item => item.Additional.Zinc)),
                 SumKnown(nutrition.Select(item => item.Additional.Selenium)))
+            {
+                VitaminC = SumKnown(nutrition.Select(item => item.Additional.VitaminC)),
+                VitaminB12 = SumKnown(nutrition.Select(item => item.Additional.VitaminB12)),
+                TotalFolate = SumKnown(nutrition.Select(item => item.Additional.TotalFolate)),
+                Copper = SumKnown(nutrition.Select(item => item.Additional.Copper)),
+                Manganese = SumKnown(nutrition.Select(item => item.Additional.Manganese))
+            }
         };
     }
 

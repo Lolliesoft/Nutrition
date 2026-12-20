@@ -18,6 +18,13 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
     private const int SavedMealsVersion = 8;
     private const int MealDraftVersion = 9;
     private const int CalendarVersion = 10;
+    // Older readers must explicitly decline transfers with nutrients they would silently lose.
+    private const int ExtendedNutritionVersion = 11;
+    private bool HasExtendedNutrition =>
+        Entries.Any(e => e.Nutrition.Additional.Extended) ||
+        CustomFoods.Any(x => x.Food.Nutrition.Additional.Extended) ||
+        SavedMeals.Any(x => x.Meal.Foods.Any(f => f.Nutrition.Additional.Extended)) ||
+        MealDrafts.Any(x => x.Draft.Foods.Any(f => f.Food.Nutrition.Additional.Extended));
     private const long MaxFileBytes = 64 * 1024 * 1024;
     private const int MaxEntries = 100_000;
 
@@ -36,7 +43,7 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
     public void Write(Stream output)
     {
         Validate();
-        int version = Calendar.Length > 0 ? CalendarVersion : MealDrafts.Length > 0 ? MealDraftVersion : SavedMeals.Length > 0 ? SavedMealsVersion
+        int version = HasExtendedNutrition ? ExtendedNutritionVersion : Calendar.Length > 0 ? CalendarVersion : MealDrafts.Length > 0 ? MealDraftVersion : SavedMeals.Length > 0 ? SavedMealsVersion
             : CustomFoods.Length > 0 ? CustomFoodsVersion : Targets is not null ? TargetsVersion
             : Activities.Length > 0 ? ActivitiesVersion : Weights.Length > 0 ? WeightsVersion
             : Notes.Length > 0 ? NotesVersion : Water.Length > 0 ? WaterVersion : FoodOnlyVersion;
@@ -72,7 +79,7 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
         }
         if (document?.Kind != FileKind)
             throw new InvalidDataException("On Android, use Export diary to Windows to create the diary file.");
-        if (document.Version is < FoodOnlyVersion or > CalendarVersion)
+        if (document.Version is < FoodOnlyVersion or > ExtendedNutritionVersion)
             throw new InvalidDataException("This diary file requires a newer version of CalorieContext.");
         if (document.Version == FoodOnlyVersion && document.Water is { Length: > 0 })
             throw new InvalidDataException("This diary file has an invalid water section.");
@@ -108,6 +115,8 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
             Calendar = document.Calendar ?? []
         };
         file.Validate();
+        if (file.HasExtendedNutrition != (document.Version == ExtendedNutritionVersion))
+            throw new InvalidDataException("The diary file has an invalid nutrient section.");
         return file;
     }
 
@@ -261,7 +270,12 @@ public sealed record DiaryTransferNutrition(double? Calories, double? Protein, d
         ("Calcium", "mg", n => n.Calcium), ("Iron", "mg", n => n.Additional.Iron),
         ("Potassium", "mg", n => n.Potassium), ("Phosphorus", "mg", n => n.Phosphorus),
         ("Magnesium", "mg", n => n.Additional.Magnesium), ("Zinc", "mg", n => n.Additional.Zinc),
-        ("Selenium", "mcg", n => n.Additional.Selenium)
+        ("Selenium", "mcg", n => n.Additional.Selenium),
+        ("Vitamin C", "mg", n => n.Additional.VitaminC),
+        ("Vitamin B12", "mcg", n => n.Additional.VitaminB12),
+        ("Total folate", "mcg", n => n.Additional.TotalFolate),
+        ("Copper", "mg", n => n.Additional.Copper),
+        ("Manganese", "mg", n => n.Additional.Manganese)
     ];
 
     internal static string DisplayAmount(double? amount, string unit) => amount is double value ? $"{value:G} {unit}" : "—";
@@ -274,10 +288,26 @@ public sealed record DiaryTransferNutrition(double? Calories, double? Protein, d
 public readonly record struct AdditionalDiaryNutrients(double? TransFat, double? VitaminD, double? Iron,
     double? Magnesium, double? Zinc, double? Selenium)
 {
-    public AdditionalDiaryNutrients Scale(double factor) => new(TransFat * factor, VitaminD * factor, Iron * factor,
-        Magnesium * factor, Zinc * factor, Selenium * factor);
+    public double? VitaminC { get; init; }
+    public double? VitaminB12 { get; init; }
+    public double? TotalFolate { get; init; }
+    public double? Copper { get; init; }
+    public double? Manganese { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Corrections { get; init; }
+    internal bool Extended => Corrections != 0 || VitaminC.HasValue || VitaminB12.HasValue ||
+        TotalFolate.HasValue || Copper.HasValue || Manganese.HasValue;
 
-    public bool IsFinite => new[] { TransFat, VitaminD, Iron, Magnesium, Zinc, Selenium }
+    public AdditionalDiaryNutrients Scale(double factor) => new(TransFat * factor, VitaminD * factor, Iron * factor,
+        Magnesium * factor, Zinc * factor, Selenium * factor)
+    {
+        VitaminC = VitaminC * factor, VitaminB12 = VitaminB12 * factor, TotalFolate = TotalFolate * factor,
+        Copper = Copper * factor, Manganese = Manganese * factor, Corrections = Corrections
+    };
+
+    public bool IsFinite => Corrections is >= 0 and <= 0xFFFFFF &&
+        new[] { VitaminC, VitaminB12, TotalFolate, Copper, Manganese }.All(n => n is null or >= 0 && (n == null || double.IsFinite(n.Value))) &&
+        new[] { TransFat, VitaminD, Iron, Magnesium, Zinc, Selenium }
         .All(amount => amount is null || double.IsFinite(amount.Value));
 }
 
