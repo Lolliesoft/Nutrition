@@ -11,6 +11,8 @@
     <Compile Include="../../src/NutritionDiary.Wpf/Models.cs" Link="Models.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryLayout.cs" Link="DiaryLayout.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryBackup.cs" Link="DiaryBackup.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryCorrections.cs" Link="DiaryCorrections.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/ReportStorage.cs" Link="ReportStorage.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/HealthProfileStorage.cs" Link="HealthProfileStorage.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Diary/DailyTargetReading.cs" Link="DailyTargetReading.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/Reports/DiaryReport.cs" Link="DiaryReport.cs" />

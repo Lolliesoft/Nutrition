@@ -8,7 +8,7 @@ namespace NutritionDiary.Wpf;
 
 internal static class TargetReport
 {
-    internal static void SaveMonth(CalorieContext.Core.NutritionComparison report, string path)
+    internal static void SaveMonth(CalorieContext.Core.NutritionComparison report, string path, CalorieContext.Core.PersonalGoal[]? goals = null)
     {
         var plum = new SolidColorBrush(Color.FromRgb(91, 12, 54));
         var light = new SolidColorBrush(Color.FromRgb(247, 241, 244));
@@ -56,6 +56,9 @@ internal static class TargetReport
         WriteTable(detail with { Rows = detail.Rows.Take(firstRows).ToArray() }, false);
         foreach (var rows in detail.Rows.Skip(firstRows).Chunk(32))
             WriteTable(detail with { Rows = rows, Title = "Daily detail (continued)" }, true);
+        if (goals != null)
+            foreach (var section in CalorieContext.Core.GoalReview.Printable(report, goals))
+                WriteTable(section, true);
         var paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
         paginator.PageSize = new Size(816, 1056);
         paginator.ComputePageCount();

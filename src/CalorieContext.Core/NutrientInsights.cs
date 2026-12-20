@@ -1,7 +1,7 @@
 namespace CalorieContext.Core;
 
 // Amounts are the values for the logged portion, including real zeroes.
-public sealed record RecordedPortion(long Id, string Meal, string Name, double?[] Amounts, int Corrections);
+public sealed record RecordedPortion(long Id, string Meal, string Name, double?[] Amounts, int Corrections, string Portion = "Logged portion");
 public sealed record NutrientReading(DateOnly Day, double Amount);
 public sealed record FoodContribution(string Name, double Amount, int Count, double Share);
 public sealed record MissingSource(string Name, int Entries, int Days);
