@@ -53,6 +53,18 @@ internal static class Program
                     cmd.Parameters.AddWithValue("$calories", i < 0 ? 1760 + (-i * 41) % 540 : new[] { 1680, 2180, 1750, 2240, 1950, 1540, 2080 }[i]);
                     cmd.ExecuteNonQuery();
                 }
+                cmd.Parameters.Clear();
+                cmd.CommandText = """
+                    UPDATE entries SET sodium=1100+id*4,fiber=19+id%7,cholesterol=60+id%12,
+                       satfat=7+id%7,calcium=760,potassium=2580,phosphorus=1140,
+                       sugar=48,added_sugars=12,
+                       additional_nutrients='{"Iron":12.8,"VitaminD":7.4,"Selenium":51,"TransFat":0,"Zinc":10,"Magnesium":290}';
+                    UPDATE entries SET name='Homemade lentil soup',sodium=NULL
+                        WHERE day IN ('2027-01-05','2026-12-15','2026-12-18');
+                    UPDATE entries SET name='Spinach and walnut salad',sodium=NULL,cholesterol=NULL
+                        WHERE day IN ('2027-01-08','2026-12-17');
+                    """;
+                cmd.ExecuteNonQuery();
                 var snapshot = WindowsTargetCalendar.Snapshot(db, first);
                 if (snapshot.Current.Budget != 15530 || snapshot.Current.Planned != 530 ||
                     store.TargetsFor(ReportRange.Key(first)).Goal("water_target", store.Goal) != 10.8)
@@ -64,7 +76,8 @@ internal static class Program
                 {
                     var source = preview ?? window;
                     var content = (FrameworkElement)source.Content;
-                    var size = preview == null ? new Size(1050, 685) : new Size(895, 510);
+                    var size = source is TargetPlannerWindow ? new Size(1050, 685) :
+                        source is NutritionDatesWindow ? new Size(498, 483) : new Size(895, 510);
                     content.Measure(size);
                     content.Arrange(new Rect(size));
                     content.UpdateLayout();
@@ -85,6 +98,39 @@ internal static class Program
                 tabs.SelectedIndex = 3;
                 Render("Monthly");
                 TargetReport.SaveMonth(compare, Path.Combine(output, "Monthly-nutrition.pdf"));
+                var controls = (Panel)window.FindName("ReportTabs");
+                var contents = (Panel)window.FindName("MonthlyTables");
+                void OpenSection(int index) =>
+                    ((Button)controls.Children[index]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                OpenSection(4);
+                Render("Nutrients");
+                var nutrientTable = contents.Children.OfType<Grid>().Single();
+                var sodiumLink = nutrientTable.Children.OfType<Button>().First();
+                sodiumLink.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Render("Missing");
+                if (contents.Children.OfType<Border>().Count() != 2 ||
+                    compare.GapDays("Sodium", false).First().Gaps.Single().Name != "Homemade lentil soup")
+                    throw new InvalidOperationException("Missing food links do not match the stored entries.");
+                OpenSection(3);
+                Render("Daily");
+                if (contents.Children.OfType<Grid>().Single().Children.OfType<Button>().Count() != 10)
+                    throw new InvalidOperationException("Diary dates are missing.");
+                var range = MonthWindow.Custom(first.AddDays(-6), first, first.AddDays(-27), first.AddDays(-21));
+                var picker = new NutritionDatesWindow(null, range);
+                Render("CompareDates", picker);
+                picker.Close();
+                var resume = new TargetPlannerWindow(null, db, first);
+                resume.ResumeReport(new(first, range, 4, "Sodium", false, 0));
+                if (((TextBlock)resume.FindName("MonthlyHeading")).Text != range.Period ||
+                    ((Panel)resume.FindName("MonthlyTables")).Children.OfType<Grid>().Single().RowDefinitions.Count != 16)
+                    throw new InvalidOperationException("The date comparison was lost after returning.");
+                Render("Custom", resume);
+                resume.Close();
+                TargetReport.SaveMonth(WindowsTargetCalendar.NutritionReport(db, range), Path.Combine(output, "Custom-nutrition.pdf"));
+                var longRange = MonthWindow.Custom(first.AddDays(-365), first, first.AddYears(-3), first.AddYears(-3).AddDays(365));
+                if (WindowsTargetCalendar.NutritionReport(db, longRange).Days.Length != 366)
+                    throw new InvalidOperationException("A full leap year must fit.");
+                Console.WriteLine("v0.7.208–211 interactive dates, nutrient gaps, restored report and annual comparisons passed.");
                 tabs.SelectedIndex = 4;
                 Render("CopyMove");
                 var changes = CalendarEdits.Transfer(db, monday, monday.AddDays(21), 1, true, monday.AddDays(-2));
@@ -115,13 +161,19 @@ internal static class Program
                 app.Resources.MergedDictionaries.Add(AppearancePalette.Create(true, AppearanceSkin.Plum, false));
                 Render("Dark");
                 tabs.SelectedIndex = 3;
+                OpenSection(4);
                 Render("DarkMonthly");
+                OpenSection(5);
+                Render("DarkGaps");
                 tabs.SelectedIndex = 1;
                 Render("DarkBudget");
                 window.Close();
                 TargetReport.Save(snapshot, 0, 12, Path.Combine(output, "Weekly-targets.pdf"));
                 if (args.Length == 1)
                 {
+                    var entries = new AndroidDiaryImport(store.LocalPath).ReadForExport(monday.AddDays(-49), monday.AddDays(-15));
+                    using (var diarySample = File.Create(Path.Combine(output, "Report-example.ccdiary")))
+                        EncryptedDiaryFile.Write(diarySample, entries, DiaryTransferSource.Windows, "sampledates211");
                     var schedule = new AndroidDiaryImport(store.LocalPath).ReadForExport(monday, monday.AddDays(6),
                         includeDiary: false, includeCalendar: true, includeTemplates: true);
                     using var sample = File.Create(Path.Combine(output, "Schedule.ccdiary"));
@@ -144,6 +196,12 @@ internal static class Program
                     SELECT date('2026-10-01','-'||i||' days'),'Lunch','Historical meal','g',100,500,20,70,16 FROM n;
                     """;
                 cmd.ExecuteNonQuery();
+                var period = MonthWindow.Recent(new DateOnly(2026, 9, 30), 90);
+                var longReport = WindowsTargetCalendar.NutritionReport(db, period);
+                if (longReport.Metrics[0] is not { LoggedDays: 90, PreviousDays: 90, Logged: 500 })
+                    throw new InvalidOperationException("Daily comparison counts changed across the page boundary.");
+                if (args.Length == 1)
+                    TargetReport.SaveMonth(longReport, Path.Combine(output, "Quarter-nutrition.pdf"));
                 var watch = System.Diagnostics.Stopwatch.StartNew();
                 for (int i = 0; i < 12; i++)
                 {

@@ -105,6 +105,7 @@ internal partial class TargetPlannerWindow : Window
                 " A dash means missing or incomplete data.";
             DrawBudget(week);
             DrawTrends();
+            customWindow = null;
             monthly = null;
             RefreshReport();
             ShowStatus(message ?? "Use File → Encrypted diary transfer to exchange schedules or templates with Android.");
@@ -366,59 +367,6 @@ internal partial class TargetPlannerWindow : Window
         if (!updating && snapshot != null && e.OriginalSource == Sections) Run(RefreshReport);
     }
 
-    private void RefreshReport()
-    {
-        ExportPdf.Content = MonthTab.IsSelected ? "Save monthly _PDF…" : "Save _PDF…";
-        ExportPdf.ToolTip = MonthTab.IsSelected ? "Export all four monthly sections" : "Export this week's results and the selected trend chart";
-        if (!MonthTab.IsSelected || monthly != null) return;
-        MonthlyTables.Children.Clear();
-        MonthlyHeading.Text = PriorPeriod.Text = "";
-        var report = WindowsTargetCalendar.MonthReport(database, Selection.Date, Today);
-        MonthlyHeading.Text = report.Window.Period;
-        PriorPeriod.Text = report.Window.Against;
-        foreach (var table in report.Tables())
-        {
-            var heading = new TextBlock { Text = table.Title, FontSize = 17, FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(0, 12, 0, 4) };
-            System.Windows.Automation.AutomationProperties.SetHeadingLevel(heading, System.Windows.Automation.AutomationHeadingLevel.Level2);
-            MonthlyTables.Children.Add(heading);
-            if (table.Rows.Length != 0)
-            {
-                var grid = new Grid();
-                foreach (int width in table.Widths)
-                    grid.ColumnDefinitions.Add(new() { Width = new GridLength(width, GridUnitType.Star) });
-                foreach (var row in table.Rows.Prepend(table.Headers))
-                {
-                    int i = grid.RowDefinitions.Count;
-                    grid.RowDefinitions.Add(new() { Height = GridLength.Auto });
-                    var background = new Border();
-                    background.SetResourceReference(Border.BackgroundProperty, i == 0 ? "HeadingBackground" :
-                        i % 2 == 1 ? "AlternateSurface" : "Surface");
-                    Grid.SetRow(background, i);
-                    Grid.SetColumnSpan(background, row.Length);
-                    grid.Children.Add(background);
-                    for (int j = 0; j < row.Length; j++)
-                    {
-                        var label = new TextBlock { Text = row[j], TextWrapping = TextWrapping.Wrap, FontSize = 13,
-                            FontWeight = i == 0 || j == 0 ? FontWeights.SemiBold : FontWeights.Normal,
-                            Margin = new Thickness(4, 6, 4, 6), TextAlignment = j == 0 ? TextAlignment.Left : TextAlignment.Right };
-                        label.SetResourceReference(TextBlock.ForegroundProperty, "Ink");
-                        if (i != 0) System.Windows.Automation.AutomationProperties.SetName(label, $"{row[0]}, {table.Headers[j]}, {row[j]}");
-                        Grid.SetColumn(label, j);
-                        Grid.SetRow(label, i);
-                        grid.Children.Add(label);
-                    }
-                }
-                MonthlyTables.Children.Add(grid);
-            }
-            var note = new TextBlock { Text = table.Note, TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 6, 0, 6) };
-            note.SetResourceReference(TextBlock.ForegroundProperty, "MutedText");
-            MonthlyTables.Children.Add(note);
-        }
-        MonthlyScroll.ScrollToTop();
-        monthly = report;
-    }
-
     private void Run(Action action)
     {
         try { action(); }
@@ -437,12 +385,12 @@ internal partial class TargetPlannerWindow : Window
     {
         if (MonthTab.IsSelected && monthly == null) RefreshReport();
         var dialog = new SaveFileDialog { Filter = "PDF document (*.pdf)|*.pdf", DefaultExt = ".pdf",
-            FileName = MonthTab.IsSelected ? $"Nutrition-{Selection.Date:yyyy-MM}.pdf" :
+            FileName = MonthTab.IsSelected ? monthly!.Window.FileName :
                 $"CalorieContext-targets-{snapshot.Current.Start:yyyy-MM-dd}.pdf" };
         if (dialog.ShowDialog(this) != true) return;
         if (MonthTab.IsSelected) TargetReport.SaveMonth(monthly!, dialog.FileName);
         else TargetReport.Save(snapshot, TrendMetric.SelectedIndex, WeekCount, dialog.FileName);
-        ShowStatus(MonthTab.IsSelected ? "Monthly nutrition report saved." : "Target report saved.");
+        ShowStatus(MonthTab.IsSelected ? "Nutrition report saved. Individual foods are excluded." : "Target report saved.");
     });
 
     private void OpenDate_Click(object sender, RoutedEventArgs e) { DiaryDate = Selection.Date; DialogResult = true; }

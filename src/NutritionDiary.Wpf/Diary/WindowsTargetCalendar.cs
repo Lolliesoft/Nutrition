@@ -135,17 +135,20 @@ internal static class WindowsTargetCalendar
         }).ToArray());
     }
 
-    internal static NutritionComparison MonthReport(SqliteConnection db, DateOnly selected, DateOnly today)
+    internal static NutritionComparison MonthReport(SqliteConnection db, DateOnly selected, DateOnly today) =>
+        NutritionReport(db, MonthWindow.For(selected, today));
+
+    internal static NutritionComparison NutritionReport(SqliteConnection db, MonthWindow window)
     {
+        window.Validate();
         using var tx = db.BeginTransaction(deferred: true);
-        var window = MonthWindow.For(selected, today);
-        var first = window.Previous ?? window.Start;
-        var records = TargetCalendarStorage.Read(tx, first, window.End, true, false);
+        var records = TargetCalendarStorage.Read(tx, window.Start, window.End, true, false);
         var profile = Profile(tx);
         ScheduledValues Plan(DateOnly day) => new CalendarDay(day, profile,
             records.SingleOrDefault(t => t.Week && t.Start <= day && t.End >= day),
             records.SingleOrDefault(t => !t.Week && t.Start == day)).Effective;
-        var water = DiaryWaterStorage.ReadRange(tx, first, window.End).ToDictionary(d => d.Day, d => (long)d.Millilitres);
+        var water = window.Ranges().SelectMany(r => DiaryWaterStorage.ReadRange(tx, r.First, r.Last))
+            .ToDictionary(d => d.Day, d => (long)d.Millilitres);
         return MonthlyFoodStorage.Read(tx, window, false, Plan, water);
     }
 

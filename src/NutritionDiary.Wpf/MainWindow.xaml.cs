@@ -802,13 +802,23 @@ public partial class MainWindow : Window
         });
     }
     static readonly IReadOnlyList<DailyTargetDefinition> Goals = DailyTargetDefinition.All;
+    private NutritionLocation? reportReturn;
+
     void TargetCalendar_Click(object sender, RoutedEventArgs e)
     {
         if (!ready) return;
         Run(() =>
         {
-            var dialog = new TargetPlannerWindow(this, S.TargetDatabase, DateOnly.FromDateTime(Day.SelectedDate ?? DateTime.Today), sender == WeekBudgetLink);
+            var resume = sender == ReturnNutrition ? reportReturn : null;
+            var dialog = new TargetPlannerWindow(this, S.TargetDatabase,
+                resume?.Anchor ?? DateOnly.FromDateTime(Day.SelectedDate ?? DateTime.Today), sender == WeekBudgetLink);
+            if (resume != null) dialog.ResumeReport(resume);
             dialog.ShowDialog();
+            if (resume != null || dialog.DiaryDate.HasValue)
+            {
+                reportReturn = dialog.ReturnTo;
+                ReturnNutrition.Visibility = reportReturn == null ? Visibility.Collapsed : Visibility.Visible;
+            }
             if (dialog.DiaryDate is DateOnly chosen) Day.SelectedDate = chosen.ToDateTime(TimeOnly.MinValue);
             RefreshDay();
         });
