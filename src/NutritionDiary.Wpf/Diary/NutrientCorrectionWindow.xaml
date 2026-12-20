@@ -31,6 +31,7 @@
                         <TextBlock x:Name="Summary" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
                     </Border>
                     <TextBlock x:Name="Hint" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <CheckBox x:Name="Remember" Margin="0,6,0,8"><TextBlock x:Name="RememberHint" TextWrapping="Wrap"/></CheckBox>
                     <StackPanel x:Name="Choices"/>
                 </StackPanel>
             </StackPanel>

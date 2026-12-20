@@ -63,6 +63,9 @@ internal partial class NutrientCorrectionWindow : Window
             EditPanel.Visibility = Visibility.Collapsed;
             Back.Visibility = ReviewPanel.Visibility = Visibility.Visible;
             Back.Content = "Edit";
+            RememberHint.Text = ReportStorage.RememberHelp;
+            Remember.Visibility = Template(review) == null ? Visibility.Collapsed : Visibility.Visible;
+            Remember.IsChecked = false;
             Save.Content = "Save correction";
             Summary.Text = $"{field.Name} · {Recorded(row, field)} → {amount:G} {field.Unit}";
             Hint.Text = Earlier.IsChecked != true ? "Only this diary entry will change." :
@@ -76,7 +79,8 @@ internal partial class NutrientCorrectionWindow : Window
         else
         {
             var ids = Choices.Children.OfType<CheckBox>().Where(x => x.IsChecked == true).Select(x => (long)x.Tag).ToArray();
-            undo = storage.Apply(review, ids);
+            undo = storage.Apply(review, ids, Remember.IsChecked == true);
+            Remember.Visibility = Visibility.Collapsed;
             Choices.Children.Clear();
             Marker.Text = undo.Edits[0].After.Marker;
             Back.Content = "Undo correction";

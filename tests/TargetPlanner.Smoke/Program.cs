@@ -81,6 +81,7 @@ internal static class Program
                     var source = preview ?? window;
                     var content = (FrameworkElement)source.Content;
                     var size = source is TargetPlannerWindow ? new Size(1050, 685) :
+                        source is ReportSettingsWindow ? new Size(640, 550) :
                         source is NutrientCorrectionWindow ? new Size(490, 470) :
                         source is NutritionDatesWindow ? new Size(498, 483) : new Size(895, 510);
                     content.Measure(size);
@@ -133,6 +134,7 @@ internal static class Program
                 ((TextBox)correction.FindName("Amount")).Text = "380";
                 void ActionOn(string name) => ((Button)correction.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 ActionOn("Save");
+                ((CheckBox)correction.FindName("Remember")).IsChecked = true;
                 Render("Review", correction);
                 ActionOn("Save");
                 var corrections = new DiaryCorrections(db, false);
@@ -150,6 +152,48 @@ internal static class Program
                     WindowsTargetCalendar.MonthReport(db, first, first.AddMonths(1)).GapDays("Sodium", false).Count() != 2)
                     throw new InvalidOperationException("Undo did not restore the original nutrition.");
                 correction.Close();
+                var reportStore = new ReportStorage(db);
+                var options = new ReportSettingsWindow(null, db);
+                void SetGoal(string name, string text, bool maximum)
+                {
+                    var field = NutritionField.Food.Single(f => f.Name == name);
+                    ((ComboBox)options.FindName("Field")).SelectedIndex = field.Index - 4;
+                    ((ComboBox)options.FindName("Kind")).SelectedIndex = maximum ? 1 : 0;
+                    ((TextBox)options.FindName("Amount")).Text = text;
+                    ((Button)options.FindName("Save")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }
+                SetGoal("Calcium", "900", false);
+                SetGoal("Iron", "12", false);
+                SetGoal("Sodium", "1300", true);
+                SetGoal("Vitamin C", "50", false);
+                Render("ReportSettings", options);
+                options.Close();
+                var personal = reportStore.Read();
+                if (personal.Goals.Length != 4 || reportStore.History().Length != 0 || personal.Saved.Length != 0)
+                    throw new InvalidOperationException("Saving targets or undoing corrections failed.");
+                ((Panel)window.FindName("CalendarCells")).Children.OfType<Button>().First()
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                OpenSection(9);
+                Render("DailyGoals");
+                if (contents.Children.OfType<Border>().Count() != 4)
+                    throw new InvalidOperationException("Daily goals were not refreshed.");
+                OpenSection(10);
+                for (int step = 0; step < 3; step++)
+                    contents.Children.OfType<DockPanel>().Single().Children.OfType<Button>().First()
+                        .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Render("Consistency");
+                OpenSection(11);
+                Render("Ideas");
+                if (reportStore.Read().View != 11) throw new InvalidOperationException("Last report not remembered.");
+                TargetReport.SaveMonth(compare, Path.Combine(output, "Goal-report.pdf"), personal.Goals);
+                var remembered = new TargetPlannerWindow(null, db, first);
+                ((TabControl)remembered.FindName("Sections")).SelectedIndex = 3;
+                if (((Panel)remembered.FindName("MonthlyTables")).Children.OfType<DockPanel>().Count() != 1)
+                    throw new InvalidOperationException("Could not reopen the last report.");
+                ((Button)remembered.FindName("SevenDays")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (((TextBlock)remembered.FindName("MonthlyHeading")).Text != MonthWindow.Recent(DateOnly.FromDateTime(DateTime.Today), 7).Period)
+                    throw new InvalidOperationException("Recent days required manual dates.");
+                remembered.Close();
                 OpenSection(3);
                 Render("Daily");
                 if (contents.Children.OfType<Grid>().Single().Children.OfType<Button>().Count() != 10)
@@ -206,6 +250,8 @@ internal static class Program
                 Render("DarkGaps");
                 OpenSection(8);
                 Render("DarkNutrientTrend");
+                OpenSection(9);
+                Render("DarkDailyGoals");
                 tabs.SelectedIndex = 1;
                 Render("DarkBudget");
                 window.Close();
@@ -230,7 +276,16 @@ internal static class Program
                     throw new InvalidOperationException("Saved plan or actual intake changed after logging.");
                 var vitamin = NutritionField.Food.Single(f => f.Name == "Vitamin C");
                 var toSave = corrections.Read(gapSample.EntryId);
-                corrections.Apply(corrections.Review(toSave, vitamin, 4.75, false), []);
+                var original = new AndroidDiaryImport(store.LocalPath).ReadForExport(first, first).Entries.Single();
+                corrections.Apply(corrections.Review(toSave, vitamin, 4.75, false), [], remember: true);
+                using var prefsStream = new MemoryStream();
+                var toExport = reportStore.Read();
+                toExport.Export(prefsStream, DiaryTransferSource.Windows, "test-report-file");
+                if (args.Length == 1) File.WriteAllBytes(Path.Combine(output, "Report-example.ccreports"), prefsStream.ToArray());
+                prefsStream.Position = 0;
+                var settings = ReportPreferences.Import(prefsStream, DiaryTransferSource.Windows, "test-report-file");
+                if (settings.Goals.Length != 4 || settings.Saved.Single().Amount != 4.75 || settings.View != 9)
+                    throw new InvalidOperationException("Report preferences did not survive exchange.");
                 using var protectedFile = new MemoryStream();
                 var corrected = new AndroidDiaryImport(store.LocalPath).ReadForExport(first, first);
                 EncryptedDiaryFile.Write(protectedFile, corrected, DiaryTransferSource.Windows, "test-only-portion");
@@ -240,6 +295,20 @@ internal static class Program
                     corrected.Entries.Single().Nutrition.Additional)
                     throw new InvalidOperationException("Encrypted transfer lost the corrected value.");
                 new DiaryBackup(store.LocalPath).Create(zip);
+                var offeredDay = first.AddYears(2);
+                var originalValues = AndroidDiaryImport.FromTransferNutrition(original.Nutrition) with { Oxalate = 6 };
+                var testFood = new Food(1, original.Name, "USDA", "g", 100, originalValues);
+                var testPortion = new Serving(original.Serving, 1);
+                foreach (var confirm in new[] { true, false })
+                {
+                    bool offered = false;
+                    store.AddEntry(ReportRange.Key(offeredDay), "Lunch", testFood, testPortion, original.Quantity,
+                        originalValues, values => { offered = values.Single().Amount == 4.75; return confirm; });
+                    var entry = new AndroidDiaryImport(store.LocalPath).ReadForExport(offeredDay, offeredDay).Entries.Single();
+                    if (!offered || entry.Nutrition.Additional.VitaminC != (confirm ? 4.75 : original.Nutrition.Additional.VitaminC))
+                        throw new InvalidOperationException("Saved corrections must be optional when logging.");
+                    offeredDay = offeredDay.AddDays(1);
+                }
                 // A larger history stresses the bounded queries without changing the exported sample or backup.
                 cmd.Parameters.Clear();
                 cmd.CommandText = """
@@ -277,6 +346,11 @@ internal static class Program
             using (var prepared = DiaryBackup.Prepare(zip))
                 new DiaryBackup(Path.Combine(restoredDir.FullName, "diary.sqlite")).Restore(prepared);
             using var reopened = new Store(restoredDir.FullName);
+            var recovered = new ReportStorage(reopened.TargetDatabase);
+            if (recovered.Read().Goals.Length != 4 || recovered.Read().Saved.Single().Amount != 4.75 ||
+                recovered.History().Single().DiaryDay != ReportRange.Key(first))
+                throw new InvalidOperationException("Backup lost report settings or correction history.");
+            Console.WriteLine("v0.7.221–230 Windows report settings, daily goals, consistency, ideas, transfer and backup passed.");
             var restored = WindowsTargetCalendar.Snapshot(reopened.TargetDatabase, first);
             if (restored.Templates.Length != 1 || restored.Selected.Effective.Water != 2700 ||
                 restored.Current.Budget != 15530) throw new InvalidOperationException("Restored targets changed.");

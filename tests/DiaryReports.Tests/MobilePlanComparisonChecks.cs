@@ -100,7 +100,7 @@ internal static class MobilePlanComparisonChecks
         Check(preview.Candidates.Length == 2, "Exact matches only");
         try { diary.WithCorrections(c => c.Apply(preview, [id])); Check(false, "Invalid selection accepted"); }
         catch (ArgumentException) { }
-        var undo = diary.WithCorrections(c => c.Apply(preview, [preview.Candidates[0].Id]));
+        var undo = diary.WithCorrections(c => c.Apply(preview, [preview.Candidates[0].Id], remember: true));
         var after = diary.ReadNutritionReport(window);
         var updated = NutrientInsights.For(after.Days, field);
         Check(updated.Coverage.Percent == 50 && updated.KnownTotal == 290 && updated.Contributors[0].Amount == 240 &&
@@ -113,6 +113,62 @@ internal static class MobilePlanComparisonChecks
         var file = AndroidDiaryFile.Read(transferPath);
         Check(WindowsBackup.ToNutrition(file.Entries.Single().Nutrition).Details == expected &&
             diary.ReadDay(day).Single().Nutrition.Scale(.5).Details.Corrections == field.Flag, "Transfer and scale");
+        var prefs = diary.WithReports(x => x.Read());
+        Check(prefs.Saved.Length == 1 && diary.WithReports(x => x.History()).Length == 2, "Record only approved rows");
+        var saved = prefs.WithGoal(4, "100", true).WithGoal(19, "15", false).WithGoal(20, "1.4", false);
+        diary.WithReports(x => x.Save(saved, prefs));
+        diary.WithReports(x => { x.Remember(10, 19); return true; });
+        saved = diary.WithReports(x => x.Read());
+        try { diary.WithReports(x => x.Save(prefs, prefs)); Check(false, "Stale preferences accepted"); }
+        catch (InvalidOperationException) { }
+        Check(saved.View == 10 && saved.Measure == 19 && saved.WithoutGoal(4).Goals.Length == 2, "Remember reports and units");
+        var offers = diary.SavedOffers(food);
+        Check(offers.Length == 1 && diary.SavedOffers(food with { Grams = 126 }).Length == 0 &&
+            diary.SavedOffers(food with { Name = "Other" }).Length == 0 &&
+            diary.SavedOffers(food with { Nutrition = body with { Carbs = 2 } }).Length == 0 &&
+            diary.SavedOffers(diary.ReadDay(day).Single()).Length == 0, "Only exact, uncorrected portions match");
+        Check(DiaryStore.WithCorrections(food, offers).Nutrition.Details == expected, "Reapply saved value with correction marker");
+        for (int i = 0; i < NutritionField.Food.Count; i++)
+        {
+            var result = (offers[0] with { Field = i, Amount = 505 }).Apply(file.Entries.Single().Nutrition);
+            Check(PortionFix.Values(result)[i] == 505 && (result.Additional.Corrections & (1 << i)) != 0,
+                "Remembered field " + i);
+        }
+        var stats = GoalReview.Week(after.Days, saved.Goals);
+        Check(stats[0] is { Met: 1, Complete: 3, Logged: 6, Days: 6 } && stats[1].Complete == 6, "Zero vs missing");
+        var blank = GoalReview.On(after.ComparisonDays[0], saved.Goals);
+        Check(blank.All(g => g.Success == null && !g.Logged), "Unlogged days are unrated");
+        var daily = GoalReview.On(after.Days.Last(), saved.Goals);
+        Check(daily[0].Success == false && daily[0].Status.Contains("over limit") && daily[1].Success == false,
+            "Daily minimums and maximums");
+        var ideas = GoalReview.Ideas(after.Days, day, daily[1]);
+        Check(ideas.Length == 2 && ideas[0].Name == "Test soup" && ideas[0].Portion == "125 g" && ideas[0].Day < day &&
+            GoalReview.Ideas(after.Days, day, daily[0]).Length == 0 && GoalReview.Ideas(after.Days, day, blank[1]).Length == 0 &&
+            GoalReview.Ideas(after.Days, day, daily[1] with { Amount = 15 }).Length == 0, "Ideas require an unmet and complete daily minimum");
+        var weeks = after.ComparisonDays.Concat(after.Days).ToArray();
+        Check(GoalPeriod.Select(weeks, 0, true).Days.Length == 7 && GoalPeriod.Select(weeks, 1, true).Days.Length == 5,
+            "Weeks clipped to report range");
+        var summary = ReviewDocument.Monthly(after, saved.Goals);
+        Check(summary.Tables.Length == 7 && !summary.Tables.SelectMany(t => t.Rows).SelectMany(r => r).Contains(food.Name),
+            "Summary tables exclude individual foods");
+        foreach (var source in new[] { DiaryTransferSource.Windows, DiaryTransferSource.Android })
+        {
+            const string pass = "report-test-only";
+            using var encrypted = new MemoryStream();
+            saved.Export(encrypted, source, pass);
+            encrypted.Position = 0;
+            var incoming = ReportPreferences.Import(encrypted, source, pass);
+            Check(incoming.Describe() == saved.Describe() && incoming.Saved[0].SameSlot(saved.Saved[0]), "Report settings exchange");
+            encrypted.Position = 0;
+            try { ReportPreferences.Import(encrypted, source, "not-the-right-pass"); Check(false, "Wrong passphrase accepted"); }
+            catch (InvalidDataException) { }
+        }
+        foreach (var bad in new[] { saved with { Measure = 28 }, saved with { Goals = [saved.Goals[0], saved.Goals[0]] },
+            saved with { Saved = [offers[0] with { Before = [] }] }, saved with { View = -1 } })
+        {
+            try { bad.Validate(); Check(false, "Invalid settings accepted"); }
+            catch (InvalidDataException) { }
+        }
         using var copy = new MemoryStream();
         diary.ExportBackup(copy, folder, DateTimeOffset.UtcNow);
         copy.Position = 0;
@@ -120,7 +176,17 @@ internal static class MobilePlanComparisonChecks
         var restored = new DiaryStore(Path.Combine(folder, "recovered.db"));
         restored.RestoreAndroidBackup(prepared, folder, null);
         Check(restored.ReadDay(day).Single().Nutrition.Details == expected, "Restored all five fields and correction");
+        Check(prepared.Summary is { NutrientGoals: 3, CorrectionRules: 1, CorrectionEdits: 2 } &&
+            restored.WithReports(x => x.Read()).Describe() == saved.Describe() &&
+            restored.SavedOffers(food).Length == 1 && restored.WithReports(x => x.History()).Length == 2,
+            "Restored preferences, rules and correction history");
+        restored.WithReports(x => { x.Forget(x.History()[0]); return true; });
+        Check(restored.WithReports(x => x.History()).Length == 1 && restored.ReadDay(day).Single().Nutrition.Details == expected,
+            "Removing history does not change food");
         diary.WithCorrections(c => { c.Revert(undo); return true; });
+        Check(diary.WithReports(x => x.History()).Length == 0 && diary.SavedOffers(food).Length == 0 &&
+            diary.WithReports(x => x.Read()).Goals.Length == 3, "Undo removes only this edit and its remembered rule");
+        Console.WriteLine("v0.7.221–230 nutrient targets, complete days, ideas, correction reuse, exchange and restore passed.");
         Check(diary.ReadDay(day).Single().Nutrition == body, "Undo restores unknowns and metadata");
         diary.Save(diary.ReadDay(day.AddDays(-1)).Single() with { Name = "Changed soup" });
         try { diary.WithCorrections(c => c.Apply(preview, [preview.Candidates[0].Id])); Check(false, "Stale update accepted"); }
@@ -135,12 +201,57 @@ internal static class MobilePlanComparisonChecks
         Console.WriteLine("Nutrient corrections, review, undo, reports, transfer and Android restore passed.");
     }
 
+    private static void CheckReportUpgrade(string folder)
+    {
+        var path = Path.Combine(folder, "old-report.db");
+        var stamp = new DateOnly(2026, 12, 15);
+        var source = new DiaryStore(path);
+        source.Save(new DiaryEntry(0, stamp, "Lunch", "Legacy entry", 80, null, new(80, 1, null, 2)));
+        void Alter(string sql)
+        {
+            SqliteConnection.ClearAllPools();
+            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = sql;
+            command.ExecuteNonQuery();
+        }
+
+        PreparedAndroidBackup Preview()
+        {
+            using var db = File.OpenRead(path);
+            using var archive = new MemoryStream();
+            DiaryBackupArchive.WriteAndroid(db, archive, DateTimeOffset.UtcNow);
+            archive.Position = 0;
+            return DiaryStore.PrepareAndroidBackup(archive, folder);
+        }
+
+        Alter("DROP TABLE nutrient_correction_history; DROP TABLE nutrient_report_preferences; PRAGMA user_version=41;");
+        using (var older = Preview())
+        {
+            var restored = new DiaryStore(Path.Combine(folder, "legacy-restore.db"));
+            restored.RestoreAndroidBackup(older, folder, null);
+            Check(restored.ReadDay(stamp).Single().Name == "Legacy entry" &&
+                restored.WithReports(x => x.Read()).Goals.Length == 0, "Restore previous Android format");
+        }
+        Check(source.ReadDay(stamp).Single().Name == "Legacy entry" && source.WithReports(x => x.History()).Length == 0,
+            "Upgrade without changing previous entries");
+        Alter("INSERT INTO nutrient_report_preferences VALUES(1, '{}')");
+        try { using var invalid = Preview(); Check(false, "Damaged report settings accepted"); }
+        catch (InvalidDataException) { }
+        Alter("DELETE FROM nutrient_report_preferences; INSERT INTO nutrient_correction_history(id) VALUES(1)");
+        try { using var invalid = Preview(); Check(false, "Damaged history accepted"); }
+        catch (InvalidDataException) { }
+        Console.WriteLine("Previous Android format, report upgrade and damaged backup checks passed.");
+    }
+
     internal static void Run()
     {
         var folder = Directory.CreateTempSubdirectory("cc-planned-actual-");
         try
         {
             CheckCorrections(folder.FullName);
+            CheckReportUpgrade(folder.FullName);
             CheckMonthlyDiary(Path.Combine(folder.FullName, "nutrition.db"));
             string path = Path.Combine(folder.FullName, "diary.db");
             var diary = new DiaryStore(path) { PlanDay = () => new DateOnly(2026, 12, 31) };

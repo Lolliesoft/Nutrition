@@ -144,10 +144,12 @@ internal sealed class NutrientCorrectionPage : ContentPage
                 (preview.Limited ? " Showing the latest 100 matches." : "") });
             foreach (var row in preview.Candidates) choices.Add((row.Id, Option(row.Caption)));
         }
+        var remember = Template(preview) == null ? null : Option(ReportStorage.RememberHelp);
         Add("Save correction", async () =>
         {
             var ids = choices.Where(x => x.Box.IsChecked).Select(x => x.Id).ToArray();
-            await Run(session => session.Apply(preview, ids), Saved);
+            var saveRule = remember?.IsChecked == true;
+            await Run(session => session.Apply(preview, ids, saveRule), Saved);
         });
         Add("Back to editing", () => { Edit(preview.Original); return Task.CompletedTask; }, true);
     }

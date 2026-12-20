@@ -74,7 +74,7 @@ internal partial class TargetPlannerWindow
             Note("Health Advisor · " + summary);
     }
 
-    private Grid AddMeter(string title, string detail, double fraction, string? end = null)
+    private Grid AddMeter(string title, string detail, double fraction, string? end = null, bool empty = false)
     {
         var grid = new Grid { Margin = new Thickness(0, 0, 0, 5), MinHeight = 40 };
         foreach (int width in new[] { 30, 23, 12, 17, 18 })
@@ -87,11 +87,11 @@ internal partial class TargetPlannerWindow
             grid.Children.Add(child);
         }
         Add(0, new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold });
-        var bar = new ProgressBar { Maximum = 1, Value = fraction, Height = 8, BorderThickness = new Thickness(0) };
+        var bar = new ProgressBar { Maximum = 1, Value = Math.Clamp(fraction, 0, 1), Height = 8, BorderThickness = new Thickness(0) };
         bar.SetResourceReference(ProgressBar.ForegroundProperty, "Accent");
         AutomationProperties.SetName(bar, title);
         Add(1, bar);
-        Add(2, new TextBlock { Text = $"{fraction * 100:0.#}%", TextAlignment = TextAlignment.Right });
+        Add(2, new TextBlock { Text = empty ? "—" : $"{fraction * 100:0.#}%", TextAlignment = TextAlignment.Right });
         Add(3, new TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Right });
         if (end != null) Add(4, new TextBlock { Text = end, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap });
         var panel = new Border { Child = grid, Padding = new Thickness(5, 0, 5, 0), CornerRadius = new CornerRadius(6) };

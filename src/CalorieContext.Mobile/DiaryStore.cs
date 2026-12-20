@@ -51,7 +51,8 @@ internal sealed partial class DiaryStore(string databasePath)
     private const long ScanListsSchemaVersion = 39;
     private const long PantryBarcodeSchemaVersion = 40;
     private const long PlanComparisonSchemaVersion = 41;
-    private const long SchemaVersion = PlanComparisonSchemaVersion;
+    private const long ReportSchemaVersion = 42;
+    private const long SchemaVersion = ReportSchemaVersion;
     private const int RecentFoodLimit = 30;
     private const string DayFormat = "yyyy-MM-dd";
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
@@ -1081,6 +1082,11 @@ internal sealed partial class DiaryStore(string databasePath)
             AddPantryBarcodes(command);
         if (version < PlanComparisonSchemaVersion)
             CreatePlanReferences(command);
+        if (version < ReportSchemaVersion)
+        {
+            command.CommandText = ReportStorage.Schema;
+            command.ExecuteNonQuery();
+        }
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();

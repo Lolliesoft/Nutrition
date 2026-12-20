@@ -419,7 +419,10 @@ public partial class MainWindow : Window
     }
     void SaveFoodEntry(string date, string meal, Food food, Serving serving, double quantity, Nutrients referenceNutrition)
     {
-        S.AddEntry(date, meal, food, serving, quantity, referenceNutrition);
+        S.AddEntry(date, meal, food, serving, quantity, referenceNutrition, fixes =>
+            MessageBox.Show(this, string.Join("\n\n", fixes.Select(f => f.Description)) +
+                "\n\nChoose No to keep the original values.", "Use saved corrections?",
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes);
         foreach (ComboBoxItem item in MealBox.Items)
         {
             if ((string)item.Content != meal) continue;

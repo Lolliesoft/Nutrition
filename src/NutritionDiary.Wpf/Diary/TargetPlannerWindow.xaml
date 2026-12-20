@@ -140,17 +140,23 @@
                         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Bars" Margin="0,0,12,0"/></ScrollViewer>
                     </DockPanel>
                 </TabItem>
-                <TabItem x:Name="MonthTab" Header="Monthly" ToolTip="Monthly nutrition and meal plan comparisons">
+                <TabItem x:Name="MonthTab" Header="Reports" ToolTip="Nutrition, goals and meal plan comparisons">
                     <DockPanel Margin="12,10">
                         <StackPanel DockPanel.Dock="Top">
                             <DockPanel>
-                                <Button Content="Compare dates…" DockPanel.Dock="Right" Padding="8,3" Click="OpenRanges_Click" VerticalAlignment="Top"/>
+                                <Button Content="Goals &amp; corrections…" DockPanel.Dock="Right" Padding="8,3" Click="ReportSettings_Click" VerticalAlignment="Top"/>
                                 <StackPanel>
                                     <TextBlock x:Name="MonthlyHeading" Style="{StaticResource Heading}" TextWrapping="Wrap" Margin="0"/>
                                     <TextBlock x:Name="PriorPeriod" Style="{StaticResource Hint}" Margin="0,3,0,8"/>
                                 </StackPanel>
                             </DockPanel>
-                            <UniformGrid x:Name="ReportTabs" Columns="3">
+                            <UniformGrid Columns="4" Margin="0,0,0,4">
+                                <Button x:Name="SevenDays" Content="7 days" Tag="7" Click="RecentReport_Click" Margin="2" Padding="3"/>
+                                <Button Content="30 days" Tag="30" Click="RecentReport_Click" Margin="2" Padding="3"/>
+                                <Button Content="90 days" Tag="90" Click="RecentReport_Click" Margin="2" Padding="3"/>
+                                <Button Content="Custom…" Click="OpenRanges_Click" Margin="2" Padding="3"/>
+                            </UniformGrid>
+                            <UniformGrid x:Name="ReportTabs" Columns="4">
                                 <Button Content="Averages" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
                                 <Button Content="Meal plans" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
                                 <Button Content="Targets" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
@@ -160,6 +166,9 @@
                                 <Button Content="Quality" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
                                 <Button Content="Top foods" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
                                 <Button Content="Trends" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
+                                <Button Content="Daily goals" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
+                                <Button Content="Consistency" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
+                                <Button Content="Food ideas" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
                             </UniformGrid>
                             <Grid x:Name="GapOptions" Visibility="Collapsed" Margin="0,8,0,0">
                                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>

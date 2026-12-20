@@ -965,6 +965,13 @@ public partial class EntryPage : ContentPage
                 await Navigation.PopAsync();
                 return;
             }
+            if (!Planning && !customEditor && entry.Id == 0)
+            {
+                var fixes = await Task.Run(() => diary.SavedOffers(entry));
+                if (fixes.Length > 0 && await DisplayAlertAsync("Use saved corrections?",
+                    string.Join("\n\n", fixes.Select(f => f.Description)), "Use corrections", "Keep original"))
+                    entry = DiaryStore.WithCorrections(entry, fixes);
+            }
             if (libraryItem is not null)
                 diary.SaveCustomFood(libraryItem, editing: customEditor && custom is not null,
                     entry: customEditor ? null : entry, destination: destination);

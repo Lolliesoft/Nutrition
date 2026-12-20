@@ -1,0 +1,83 @@
+<Window x:Class="NutritionDiary.Wpf.ReportSettingsWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource AppWindow}" Title="Goals &amp; corrections" Width="660" Height="590"
+        MinWidth="570" MinHeight="420" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Window.Resources>
+        <Style x:Key="ReportHelp" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource MutedText}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,6,0,12"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="18">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button DockPanel.Dock="Right" Content="Close" IsCancel="True" Margin="12,0,0,0"/>
+            <TextBlock x:Name="Status" Foreground="{DynamicResource Accent}" TextWrapping="Wrap"
+                       VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+        </DockPanel>
+        <TabControl x:Name="Options">
+            <TabItem Header="Daily targets">
+                <DockPanel Margin="12">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="Nutrient targets" FontSize="21" FontWeight="SemiBold"/>
+                        <TextBlock Style="{StaticResource ReportHelp}" Text="Choose a daily minimum or an upper limit for reports. These optional targets leave your calorie and Health Advisor settings unchanged."/>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.25*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="0.8*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <TextBlock Text="Nutrient" Margin="2,0,0,5"/>
+                            <TextBlock Grid.Column="1" Text="Target type" Margin="2,0,0,5"/>
+                            <TextBlock Grid.Column="2" x:Name="Unit" Text="Daily amount" Margin="2,0,0,5"/>
+                            <ComboBox Grid.Row="1" x:Name="Field" SelectionChanged="SelectField" Margin="0,0,8,0" AutomationProperties.Name="Nutrient"/>
+                            <ComboBox Grid.Row="1" Grid.Column="1" x:Name="Kind" Margin="0,0,8,0" AutomationProperties.Name="Target type">
+                                <ComboBoxItem Content="At least"/><ComboBoxItem Content="At most"/>
+                            </ComboBox>
+                            <TextBox Grid.Row="1" Grid.Column="2" x:Name="Amount" AutomationProperties.LabeledBy="{Binding ElementName=Unit}"/>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,15">
+                            <Button x:Name="Save" Content="Save target" Click="Save_Click" Style="{StaticResource Primary}"/>
+                            <Button x:Name="Remove" Content="Remove target" Click="Remove_Click" Margin="8,0,0,0"/>
+                        </StackPanel>
+                        <TextBlock Text="Select a target to edit" FontWeight="SemiBold" Margin="0,4,0,7"/>
+                    </StackPanel>
+                    <ListBox x:Name="Goals" SelectionChanged="SelectGoal" AutomationProperties.Name="Your nutrient targets"/>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Saved corrections">
+                <DockPanel Margin="12">
+                    <TextBlock x:Name="SavedHelp" Style="{StaticResource ReportHelp}" DockPanel.Dock="Top"/>
+                    <Button DockPanel.Dock="Bottom" Content="Remove saved correction" HorizontalAlignment="Left"
+                            Margin="0,8,0,0" Click="Forget_Click"/>
+                    <ListBox x:Name="Saved" AutomationProperties.Name="Saved corrections"/>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Edit history">
+                <DockPanel Margin="12">
+                    <TextBlock x:Name="HistoryHelp" Style="{StaticResource ReportHelp}" DockPanel.Dock="Top"/>
+                    <Button DockPanel.Dock="Bottom" Content="Remove history item" HorizontalAlignment="Left"
+                            Margin="0,8,0,0" Click="History_Click"/>
+                    <ListBox x:Name="History" AutomationProperties.Name="Manual edits"/>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Android transfer">
+                <DockPanel Margin="12">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock x:Name="TransferHelp" Style="{StaticResource ReportHelp}"/>
+                        <TextBlock Text="Passphrase · 12–256 characters" Margin="0,0,0,4"/>
+                        <PasswordBox x:Name="Password" MaxLength="256" Padding="6,5" AutomationProperties.Name="Passphrase"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,8">
+                            <Button x:Name="Export" Content="Export for Android…" Click="Transfer_Click" Style="{StaticResource Primary}"/>
+                            <Button Content="Review Android file…" Click="Transfer_Click" Margin="8,0,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <Button DockPanel.Dock="Bottom" x:Name="Replace" Content="Replace report settings" Visibility="Collapsed"
+                            Click="Replace_Click" Margin="0,10,0,0" HorizontalAlignment="Left"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <TextBlock x:Name="Preview" TextWrapping="Wrap"/>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

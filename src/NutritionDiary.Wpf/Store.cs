@@ -222,9 +222,21 @@ public sealed partial class Store : IDisposable
     public void AddEntry(string date, string meal, Food food, Serving serving, double quantity) =>
         AddEntry(date, meal, food, serving, quantity, HealthFacts(food).Nutrition);
 
-    internal void AddEntry(string date, string meal, Food food, Serving serving, double quantity, Nutrients referenceNutrition)
+    internal void AddEntry(string date, string meal, Food food, Serving serving, double quantity, Nutrients referenceNutrition,
+        Func<PortionFix[], bool>? confirmCorrections = null)
     {
         var entry = SnapshotFood(date, meal, food, serving, quantity, referenceNutrition);
+        if (confirmCorrections != null)
+        {
+            var snapshot = AndroidDiaryImport.Snapshot(entry.Nutrition);
+            var offers = new ReportStorage(local).Read().Offers(entry.Name, entry.Serving, entry.Quantity, snapshot);
+            if (offers.Length > 0 && confirmCorrections(offers))
+            {
+                var corrected = offers.Aggregate(snapshot, (values, fix) => fix.Apply(values));
+                entry = entry with { Nutrition = AndroidDiaryImport.CarryWindowsNutrients(entry.Nutrition,
+                    AndroidDiaryImport.FromTransferNutrition(corrected)) };
+            }
+        }
         using var transaction = local.BeginTransaction();
         InsertEntry(transaction, entry);
 

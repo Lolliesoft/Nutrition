@@ -17,7 +17,7 @@ internal sealed record AndroidBackupSummary(DateTimeOffset CreatedAt, DateOnly? 
     int RecipeDrafts = 0, int RecipeMatches = 0, bool RememberMatches = false, int RecipePhotos = 0, int RecipeFavorites = 0,
     int BiometricReadings = 0, int ScanLists = 0, int BarcodeChoices = 0, int ComparisonDays = 0,
     int FoodSettings = 0, int ActivityGoalChanges = 0, int WorkoutGoalChanges = 0, int PlannedWeeks = 0,
-    int CustomTargetDays = 0, int TargetTemplates = 0)
+    int CustomTargetDays = 0, int TargetTemplates = 0, int NutrientGoals = 0, int CorrectionRules = 0, int CorrectionEdits = 0)
 {
     internal DateOnly? LatestDiaryDay => new[] { LastDay, LastWaterDay, LastJournalDay }.Max();
 }
@@ -61,11 +61,15 @@ internal sealed partial class DiaryStore
     private const string BackupIdTablesWithHealthDocuments = BackupIdTablesWithMedicationChanges + ", '" + HealthDocumentsTable + "'";
     private const string BackupIdTablesWithBiometrics = BackupIdTablesWithHealthDocuments + ", '" + BiometricsTable + "'";
 
+    private const string BackupIdTablesWithReports = BackupIdTablesWithBiometrics + ", 'nutrient_correction_history'";
+
     // The parent table precedes its items so both inserts and reverse-order deletes satisfy foreign keys.
     private static readonly (string Name, string Columns)[] BackupTables =
     [
         ("entries", DiaryTransferColumns),
         (ReferenceTable, EntryColumns),
+        ("nutrient_report_preferences", "id,payload"),
+        ("nutrient_correction_history", "id,batch,edited,day,meal,description"),
         ("settings", "key, value"),
         ("windows_imports", "fingerprint"),
         ("saved_meals", SavedMealSyncStorage.TransferColumns),
@@ -117,6 +121,7 @@ internal sealed partial class DiaryStore
 
     private static IEnumerable<(string Name, string Columns)> BackupSourceTables(long version) =>
         BackupTables.Where(table => (table.Name != WaterTable || version >= WaterSchemaVersion)
+            && (table.Name is not ("nutrient_report_preferences" or "nutrient_correction_history") || version >= ReportSchemaVersion)
             && (table.Name != ReferenceTable || version >= PlanComparisonSchemaVersion)
             && (table.Name is not ("scan_pending" or "scan_defaults") || version >= ScanListsSchemaVersion)
             && (table.Name is not (BiometricsTable or BiometricPins) || version >= BiometricsSchemaVersion)
@@ -225,6 +230,8 @@ internal sealed partial class DiaryStore
             command.CommandText = $"SELECT {columns} FROM main.{table} LIMIT 0;";
             command.ExecuteNonQuery();
         }
+        var (nutrientGoals, correctionRules, correctionEdits) = version >= ReportSchemaVersion
+            ? new ReportStorage(source).ValidateBackup() : (0, 0, 0);
         ValidateBackupRecords(command);
         int foodSettings = ReadFoodPreferences(command).Items.Count;
         _ = ReadOverviewSettings(command);
@@ -323,7 +330,7 @@ internal sealed partial class DiaryStore
             mode ?? (personalGoals.UseEstimates ? TargetAdjustmentMode.Ask : null), notice is not null,
             recipeDrafts, matches.Foods.Count, matches.Remember, photos, book.Count(r => r.Info.Favorite), biometrics,
             scans.Lists, scans.Choices, comparisonDays, foodSettings, activityHistory.Changes.Length, activityHistory.Workouts.Length,
-            plannedWeeks, customDays, templates));
+            plannedWeeks, customDays, templates, nutrientGoals, correctionRules, correctionEdits));
     }
 
     private static (long Notes, long Saved, long Logs, DateOnly? LastDay) ReadBackupJournal(SqliteCommand command, bool hasNoteClears)
@@ -585,6 +592,7 @@ internal sealed partial class DiaryStore
         // Keep the original counters for deleted records as well as those still in the archive.
         string sourceIdTables = backup.SchemaVersion switch
         {
+            >= ReportSchemaVersion => BackupIdTablesWithReports,
             >= BiometricsSchemaVersion => BackupIdTablesWithBiometrics,
             >= HealthDocumentsSchemaVersion => BackupIdTablesWithHealthDocuments,
             >= MedicationChangesSchemaVersion => BackupIdTablesWithMedicationChanges,
@@ -593,7 +601,7 @@ internal sealed partial class DiaryStore
             _ => BackupIdTables
         };
         command.CommandText = $"""
-            DELETE FROM main.sqlite_sequence WHERE name IN ({BackupIdTablesWithBiometrics});
+            DELETE FROM main.sqlite_sequence WHERE name IN ({BackupIdTablesWithReports});
             INSERT INTO main.sqlite_sequence (name, seq)
                 SELECT name, MAX(seq) FROM backup.sqlite_sequence
                 WHERE name IN ({sourceIdTables})

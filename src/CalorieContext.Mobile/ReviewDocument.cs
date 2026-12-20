@@ -6,9 +6,11 @@ internal sealed record ReviewTable(string Name, string Note, string[] Labels, in
 // the original diary, a raw watch reading or any unselected data.
 internal sealed record ReviewDocument(string Title, string Dates, string Subtitle, ReviewTable[] Tables)
 {
-    internal static ReviewDocument Monthly(CalorieContext.Core.NutritionComparison report) =>
+    internal static ReviewDocument Monthly(CalorieContext.Core.NutritionComparison report,
+        CalorieContext.Core.PersonalGoal[]? goals = null) =>
         new(report.Window.IsCustom ? "Nutrition comparison" : "Monthly nutrition", report.Window.Period, report.Window.Against,
-            report.Tables().Select(t => new ReviewTable(t.Title, t.Note, t.Headers, t.Widths, t.Rows)).ToArray());
+            report.Tables().Concat(goals == null ? [] : CalorieContext.Core.GoalReview.Printable(report, goals))
+                .Select(t => new ReviewTable(t.Title, t.Note, t.Headers, t.Widths, t.Rows)).ToArray());
 
     internal static ReviewDocument Build(RecapData data, RecapSections include, WeeklyReport? weekly = null,
         ReviewWeek mode = ReviewWeek.Rolling, ActivityWeek? connected = null, string? source = null,

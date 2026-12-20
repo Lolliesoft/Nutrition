@@ -129,7 +129,17 @@ internal static class MonthlyFoodStorage
             int mask = details?.RootElement is { ValueKind: JsonValueKind.Object } obj &&
                 obj.TryGetProperty("Corrections", out var flags) && flags.ValueKind == JsonValueKind.Number &&
                 flags.TryGetInt32(out int bits) && bits is >= 0 and <= 0xFFFFFF ? bits : 0;
-            Portions.Add(new(id, meal, name, amounts, mask));
+            var unit = row.FieldCount - 4;
+            var portion = "Logged portion";
+            if (!row.IsDBNull(unit + 2)) portion = $"{row.GetDouble(unit + 2):G} g";
+            else if (!row.IsDBNull(unit) && !row.IsDBNull(unit + 1))
+            {
+                var count = row.GetDouble(unit + 1);
+                var label = row.GetString(unit);
+                portion = label is "g" or "mL" or "oz" ? $"{count:G} {label}" :
+                    count == 1 ? label : $"{count:G} × {label}";
+            }
+            Portions.Add(new(id, meal, name, amounts, mask, portion));
             if (missing != null) Gaps.Add(new(meal, name, missing.ToArray()) { EntryId = id });
         }
 
@@ -148,7 +158,7 @@ internal static class MonthlyFoodStorage
         string columns = android ? "nutrition_details" : "additional_nutrients," +
             string.Join(",", fields.Where(f => f.WindowsColumn != null).Select(f => f.WindowsColumn));
         cmd.CommandText = $"""
-            SELECT day,meal,name,calories,protein,carbs,fat,{columns},id
+            SELECT day,meal,name,calories,protein,carbs,fat,{columns},serving,quantity,{(android ? "grams" : "NULL")},id
             FROM entries WHERE day BETWEEN $first AND $last ORDER BY day,id
             """;
         var logs = new Dictionary<DateOnly, Log>();

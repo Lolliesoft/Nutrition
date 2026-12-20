@@ -6,6 +6,10 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android and Windows v0.7.221–230 · Personal nutrient reports
+
+Open **Progress → Reports** on Android or **Tools → Target calendar → Reports** on Windows. Set optional goals and limits, see daily progress, review weekly consistency and find earlier foods that contributed a nutrient. Save exact-portion corrections for review when logging again. Use **Goals & corrections** to manage history or exchange report settings with an encrypted file. Read the [v0.7.230 testing guide](docs/ANDROID_0.7.230.md).
+
 ## Android and Windows v0.7.212–220 · Diary corrections and nutrient reports
 
 Correct missing or inaccurate amounts on logged portions, review earlier matches and undo the last batch from the confirmation screen. Open **Progress → Targets → Monthly nutrition** on Android or **Tools → Target calendar → Monthly** on Windows for **Quality**, **Top foods** and **Trends**. Update both apps before exchanging corrected entries. See the [v0.7.220 testing guide](docs/ANDROID_0.7.220.md).

@@ -27,6 +27,7 @@ public partial class MonthlyNutritionPage : ContentPage
         this.catalog = catalog;
         month = new(date.Year, date.Month, 1);
         InitializeComponent();
+        Modes.ItemsSource = ReportPreferences.Sections;
     }
 
     protected override async void OnAppearing()
@@ -53,10 +54,11 @@ public partial class MonthlyNutritionPage : ContentPage
 
     private Task ChangeWindow(MonthWindow? choice)
     {
+        goalPage = -1;
         custom = choice;
         page = 0;
         DatePanel.IsVisible = false;
-        RangeButton.Text = custom.HasValue ? "Change dates  ▾" : "Compare dates  ▾";
+        RangeButton.Text = "Custom";
         return LoadAsync();
     }
 
@@ -66,7 +68,7 @@ public partial class MonthlyNutritionPage : ContentPage
     {
         if (saving) return;
         bool visible = DatePanel.IsVisible = !DatePanel.IsVisible;
-        RangeButton.Text = visible ? "Close dates  ▴" : custom.HasValue ? "Change dates  ▾" : "Compare dates  ▾";
+        RangeButton.Text = visible ? "Close" : "Custom";
         Details.IsVisible = !visible && report != null;
         Save.IsEnabled = Details.IsVisible;
         if (visible) SetDates(custom ?? MonthWindow.For(month, DailyNavigation.Today));
@@ -92,10 +94,10 @@ public partial class MonthlyNutritionPage : ContentPage
         DateHint.Text = "Both end dates count. Each period can cover up to a year (366 days).";
     }
 
-    private void Preset(object? sender, EventArgs e)
+    private async void Preset(object? sender, EventArgs e)
     {
-        if (sender is Button { CommandParameter: string text } && int.TryParse(text, out int days))
-            SetDates(MonthWindow.Recent(DailyNavigation.Today, days));
+        if (!saving && sender is Button { CommandParameter: string text } && int.TryParse(text, out int days))
+            await ChangeWindow(MonthWindow.Recent(DailyNavigation.Today, days));
     }
 
     private void WholeMonths(object? sender, EventArgs e)
@@ -114,7 +116,6 @@ public partial class MonthlyNutritionPage : ContentPage
         try
         {
             var window = MonthWindow.Custom(Get(StartA), Get(EndA), Get(StartB), Get(EndB));
-            if (mode is 1 or 2 or 3) mode = 0;
             await ChangeWindow(window);
         }
         catch (ArgumentException ex) { DateHint.Text = ex.Message; }
@@ -125,7 +126,7 @@ public partial class MonthlyNutritionPage : ContentPage
         int id = ++request;
         var selected = custom ?? MonthWindow.For(month, DailyNavigation.Today);
         report = null;
-        Title = selected.IsCustom ? "Nutrition comparison" : "Monthly nutrition";
+        Title = "Nutrition reports";
         Period.Text = selected.Period;
         Against.Text = selected.Against;
         Earlier.IsVisible = Later.IsVisible = !selected.IsCustom;
@@ -137,8 +138,14 @@ public partial class MonthlyNutritionPage : ContentPage
         Status.Text = "Reading diary…";
         try
         {
-            var (data, settings) = await Task.Run(() => (diary.ReadNutritionReport(selected), diary.ReadHealthAdvisorSettings()));
+            await pending;
+            var (data, settings, stored) = await Task.Run(() => (diary.ReadNutritionReport(selected),
+                diary.ReadHealthAdvisorSettings(), diary.WithReports(x => x.Read())));
             if (request != id) return;
+            preferences = stored;
+            if (mode != stored.View) goalPage = -1;
+            mode = stored.View;
+            measure = stored.Measure >= 0 ? NutritionField.Food[stored.Measure].Name : null;
             advisor = settings;
             report = data;
             Render();
@@ -156,8 +163,9 @@ public partial class MonthlyNutritionPage : ContentPage
 
     private void Switch(object? sender, EventArgs e)
     {
-        if (saving || sender is not Button button) return;
-        mode = Modes.Children.IndexOf(button);
+        if (binding || saving || Modes.SelectedIndex < 0 || Modes.SelectedIndex == mode) return;
+        mode = Modes.SelectedIndex;
+        goalPage = -1;
         page = 0;
         Render();
     }
@@ -172,13 +180,16 @@ public partial class MonthlyNutritionPage : ContentPage
     private void Render()
     {
         if (report == null) return;
-        foreach (var button in Modes.Children.OfType<Button>())
-            Highlight(button, Modes.Children.IndexOf(button) == mode);
-        GapFilters.IsVisible = mode >= 5;
+        binding = true;
+        Modes.SelectedIndex = mode;
+        binding = false;
+        GapFilters.IsVisible = mode is >= 5 and <= 8;
         GapMeasure.IsVisible = mode != 6;
         Paging.IsVisible = false;
         Cards.Children.Clear();
-        if (mode >= 5) { RenderNutrientView(); return; }
+        if (mode is >= 5 and <= 8) { RenderNutrientView(); RememberSelection(); return; }
+        RememberSelection();
+        if (mode >= 9) { RenderGoals(); return; }
         if (mode == 3)
         {
             Hint.Text = "Tap a date to review its diary. Plans and logged calories are separate.";
@@ -499,7 +510,7 @@ public partial class MonthlyNutritionPage : ContentPage
         Save.IsEnabled = Scroll.IsEnabled = Earlier.IsEnabled = Later.IsEnabled = false;
         try
         {
-            var document = ReviewDocument.Monthly(report);
+            var document = ReviewDocument.Monthly(report, preferences.Goals);
             string name = report.Window.FileName;
             if (await AndroidFileDocument.SavePdfAsync(activity, name, stream => WeeklyReportPdf.Write(document, stream)))
                 await DisplayAlertAsync("PDF saved", "All sections were saved. Food names are omitted.", "OK");

@@ -145,6 +145,14 @@ public partial class TrendsPage : ContentPage
         finally { closing = false; }
     }
 
+    private async void ReportsClicked(object? sender, EventArgs e)
+    {
+        if (closing) return;
+        closing = true;
+        try { await Navigation.PushAsync(new MonthlyNutritionPage(diary, mainNavigation.Catalog, anchor)); }
+        finally { closing = false; }
+    }
+
     private async void WeekModeClicked(object? sender, EventArgs e)
     {
         if (closing || weekMode == null) return;

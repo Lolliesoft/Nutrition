@@ -37,13 +37,15 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
     public SavedMealTransfer[] SavedMeals { get; init; } = [];
     public MealDraftTransfer[] MealDrafts { get; init; } = [];
     public ScheduledTarget[] Calendar { get; init; } = [];
+    private const int ReportPreferencesVersion = 12;
+    public ReportPreferences? Reports { get; init; }
     public bool HasDiaryContents => Entries.Length > 0 || Water.Length > 0 || Notes.Length > 0 || Weights.Length > 0 || Activities.Length > 0;
     public bool HasContents => HasDiaryContents || Targets is not null || CustomFoods.Length > 0 || SavedMeals.Length > 0 || MealDrafts.Length > 0 || Calendar.Length > 0;
 
     public void Write(Stream output)
     {
         Validate();
-        int version = HasExtendedNutrition ? ExtendedNutritionVersion : Calendar.Length > 0 ? CalendarVersion : MealDrafts.Length > 0 ? MealDraftVersion : SavedMeals.Length > 0 ? SavedMealsVersion
+        int version = Reports != null ? ReportPreferencesVersion : HasExtendedNutrition ? ExtendedNutritionVersion : Calendar.Length > 0 ? CalendarVersion : MealDrafts.Length > 0 ? MealDraftVersion : SavedMeals.Length > 0 ? SavedMealsVersion
             : CustomFoods.Length > 0 ? CustomFoodsVersion : Targets is not null ? TargetsVersion
             : Activities.Length > 0 ? ActivitiesVersion : Weights.Length > 0 ? WeightsVersion
             : Notes.Length > 0 ? NotesVersion : Water.Length > 0 ? WaterVersion : FoodOnlyVersion;
@@ -51,7 +53,7 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
                 Water.Length == 0 ? null : Water, Notes.Length == 0 ? null : Notes, Weights.Length == 0 ? null : Weights,
                 Activities.Length == 0 ? null : Activities, Targets, CustomFoods.Length == 0 ? null : CustomFoods,
                 SavedMeals.Length == 0 ? null : SavedMeals, MealDrafts.Length == 0 ? null : MealDrafts,
-                Calendar.Length == 0 ? null : Calendar),
+                Calendar.Length == 0 ? null : Calendar, Reports),
             AndroidDiaryJsonContext.Default.AndroidDiaryDocument);
         if (output.CanSeek && output.Length > MaxFileBytes)
             throw new InvalidDataException("This diary export is too large. Choose a shorter date range.");
@@ -79,7 +81,7 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
         }
         if (document?.Kind != FileKind)
             throw new InvalidDataException("On Android, use Export diary to Windows to create the diary file.");
-        if (document.Version is < FoodOnlyVersion or > ExtendedNutritionVersion)
+        if (document.Version is < FoodOnlyVersion or > ReportPreferencesVersion)
             throw new InvalidDataException("This diary file requires a newer version of CalorieContext.");
         if (document.Version == FoodOnlyVersion && document.Water is { Length: > 0 })
             throw new InvalidDataException("This diary file has an invalid water section.");
@@ -112,9 +114,12 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
             CustomFoods = document.CustomFoods ?? [],
             SavedMeals = document.SavedMeals ?? [],
             MealDrafts = document.MealDrafts ?? [],
+            Reports = document.Reports,
             Calendar = document.Calendar ?? []
         };
         file.Validate();
+        if ((file.Reports != null) != (document.Version == ReportPreferencesVersion))
+            throw new InvalidDataException(ReportPreferences.Invalid);
         if (file.HasExtendedNutrition != (document.Version == ExtendedNutritionVersion))
             throw new InvalidDataException("The diary file has an invalid nutrient section.");
         return file;
@@ -127,6 +132,11 @@ public sealed record AndroidDiaryFile(DateOnly Start, DateOnly End, AndroidDiary
         if (Entries.Length > MaxEntries)
             throw new InvalidDataException("This file has too many diary entries. Choose a shorter date range.");
 
+        if (Reports != null)
+        {
+            Reports.Validate();
+            if (HasContents) throw new InvalidDataException(ReportPreferences.Invalid);
+        }
         ScheduledTarget.Validate(Calendar, Start, End);
         var ids = new HashSet<Guid>();
         foreach (var entry in Entries)
@@ -348,7 +358,7 @@ internal sealed record AndroidDiaryDocument(
     [property: JsonRequired] AndroidDiaryFood[] Entries, DiaryTransferWater[]? Water = null, DiaryTransferNote[]? Notes = null,
     DiaryTransferWeight[]? Weights = null, DiaryTransferActivity[]? Activities = null, DiaryTransferTargets? Targets = null,
     CustomFoodTransfer[]? CustomFoods = null, SavedMealTransfer[]? SavedMeals = null, MealDraftTransfer[]? MealDrafts = null,
-    ScheduledTarget[]? Calendar = null);
+    ScheduledTarget[]? Calendar = null, ReportPreferences? Reports = null);
 
 [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, IgnoreReadOnlyProperties = true)]
 [JsonSerializable(typeof(AndroidDiaryDocument))]

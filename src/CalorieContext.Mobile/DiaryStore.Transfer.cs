@@ -101,6 +101,43 @@ internal sealed partial class DiaryStore
         _ => ("Logged portion", 1d)
     };
 
+    internal PortionFix[] SavedOffers(DiaryEntry entry)
+    {
+        var (unit, quantity) = TransferPortion(entry);
+        return WithReports(storage => storage.Read().Offers(entry.Name, unit, quantity, TransferNutrition(entry.Nutrition)));
+    }
+
+    internal static DiaryEntry WithCorrections(DiaryEntry entry, PortionFix[] fixes)
+    {
+        var updated = fixes.Aggregate(TransferNutrition(entry.Nutrition), (values, fix) => fix.Apply(values));
+        var result = WindowsBackup.ToNutrition(updated);
+        var details = result.Details;
+        return entry with { Nutrition = result with { Details = entry.Nutrition.Details with
+        {
+            Sodium = details.Sodium,
+            SaturatedFat = details.SaturatedFat,
+            Cholesterol = details.Cholesterol,
+            Fiber = details.Fiber,
+            TotalSugars = details.TotalSugars,
+            AddedSugars = details.AddedSugars,
+            TransFat = details.TransFat,
+            Calcium = details.Calcium,
+            Potassium = details.Potassium,
+            Phosphorus = details.Phosphorus,
+            Iron = details.Iron,
+            Magnesium = details.Magnesium,
+            Zinc = details.Zinc,
+            Selenium = details.Selenium,
+            VitaminD = details.VitaminD,
+            VitaminC = details.VitaminC,
+            VitaminB12 = details.VitaminB12,
+            TotalFolate = details.TotalFolate,
+            Copper = details.Copper,
+            Manganese = details.Manganese,
+            Corrections = details.Corrections
+        } } };
+    }
+
     private static AndroidDiaryFood TransferSnapshot(DiaryEntry entry, Guid id, string? windowsOrigin = null)
     {
         var (serving, quantity) = TransferPortion(entry);

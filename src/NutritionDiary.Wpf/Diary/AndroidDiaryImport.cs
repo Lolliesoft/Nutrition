@@ -667,7 +667,7 @@ internal sealed class AndroidDiaryImport(string diaryPath)
         return entry with { FoodId = fromWindows.FoodId, FoodKind = fromWindows.FoodKind, Nutrition = nutrition };
     }
 
-    private static Nutrients CarryWindowsNutrients(Nutrients scaled, Nutrients incoming)
+    internal static Nutrients CarryWindowsNutrients(Nutrients scaled, Nutrients incoming)
     {
         var sources = scaled.Sources;
         var compatible = sources is null ? null : new NutrientSources(

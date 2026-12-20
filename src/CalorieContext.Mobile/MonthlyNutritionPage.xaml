@@ -21,18 +21,15 @@
         </Grid>
         <ScrollView x:Name="Scroll" Grid.Row="1">
             <VerticalStackLayout Spacing="10">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                    <Button x:Name="RangeButton" Text="Compare dates  ▾" Style="{StaticResource ReportChip}" Clicked="ToggleDates" AutomationId="NutritionDates"/>
-                    <Button x:Name="Reset" Grid.Column="1" Text="Month view" Style="{StaticResource ReportChip}" Clicked="ResetMonth" IsVisible="False"/>
+                <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="5">
+                    <Button Text="7 days" Style="{StaticResource ReportChip}" Clicked="Preset" CommandParameter="7"/>
+                    <Button Grid.Column="1" Text="30 days" Style="{StaticResource ReportChip}" Clicked="Preset" CommandParameter="30"/>
+                    <Button Grid.Column="2" Text="90 days" Style="{StaticResource ReportChip}" Clicked="Preset" CommandParameter="90"/>
+                    <Button x:Name="RangeButton" Grid.Column="3" Text="Custom" Style="{StaticResource ReportChip}" Clicked="ToggleDates" AutomationId="NutritionDates"/>
                 </Grid>
+                <Button x:Name="Reset" Text="Back to month" Style="{StaticResource ReportChip}" Clicked="ResetMonth" IsVisible="False"/>
                 <Border x:Name="DatePanel" Style="{StaticResource ReviewCard}" IsVisible="False">
                     <VerticalStackLayout Spacing="6">
-                        <Label Text="Recent days vs. preceding days" Style="{StaticResource Caption}"/>
-                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
-                            <Button Text="7 days" Style="{StaticResource ReportChip}" Clicked="Preset" CommandParameter="7"/>
-                            <Button Grid.Column="1" Text="30 days" Style="{StaticResource ReportChip}" Clicked="Preset" CommandParameter="30"/>
-                            <Button Grid.Column="2" Text="90 days" Style="{StaticResource ReportChip}" Clicked="Preset" CommandParameter="90"/>
-                        </Grid>
                         <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="3">
                             <Label Text="Selected" Grid.ColumnSpan="2" FontAttributes="Bold"/>
                             <Label Grid.Row="1" Text="From" Style="{StaticResource Caption}"/>
@@ -53,16 +50,11 @@
                 </Border>
                 <Label x:Name="Status" Style="{StaticResource Caption}" IsVisible="False"/>
                 <VerticalStackLayout x:Name="Details" Spacing="10" IsVisible="False">
-                    <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="5" RowSpacing="5" x:Name="Modes">
-                        <Button Text="Averages" Grid.Row="0" Grid.Column="0" Clicked="Switch" AutomationId="MonthlyAverages" Style="{StaticResource ReportChip}"/>
-                        <Button Text="Meal plans" Grid.Row="0" Grid.Column="1" Clicked="Switch" AutomationId="MonthlyPlans" Style="{StaticResource ReportChip}"/>
-                        <Button Text="Targets" Grid.Row="0" Grid.Column="2" Clicked="Switch" AutomationId="MonthlyTargets" Style="{StaticResource ReportChip}"/>
-                        <Button Text="Daily detail" Grid.Row="1" Grid.Column="0" Clicked="Switch" AutomationId="MonthlyDetail" Style="{StaticResource ReportChip}"/>
-                        <Button Text="Nutrients" Grid.Row="1" Grid.Column="1" Clicked="Switch" AutomationId="MonthlyNutrients" Style="{StaticResource ReportChip}"/>
-                        <Button Text="Missing data" Grid.Row="1" Grid.Column="2" Clicked="Switch" AutomationId="MonthlyGaps" Style="{StaticResource ReportChip}"/>
-                        <Button Text="Quality" Grid.Row="2" Grid.Column="0" Clicked="Switch" AutomationId="MonthlyQuality" Style="{StaticResource ReportChip}"/>
-                        <Button Text="Top foods" Grid.Row="2" Grid.Column="1" Clicked="Switch" AutomationId="MonthlyFoods" Style="{StaticResource ReportChip}"/>
-                        <Button Text="Trends" Grid.Row="2" Grid.Column="2" Clicked="Switch" AutomationId="MonthlyTrends" Style="{StaticResource ReportChip}"/>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <Picker x:Name="Modes" Title="Report" AutomationId="ReportSelector" FontAttributes="Bold"
+                                SelectedIndexChanged="Switch" SemanticProperties.Description="Choose report"/>
+                        <Button Text="Goals &amp; corrections" AutomationId="ReportSettings" Grid.Column="1"
+                                Style="{StaticResource ReportChip}" Clicked="PreferencesClicked"/>
                     </Grid>
                     <VerticalStackLayout x:Name="GapFilters" Spacing="6" IsVisible="False">
                         <Picker x:Name="GapMeasure" SelectedIndexChanged="MeasureChanged" Title="Choose nutrient" SemanticProperties.Description="Choose report nutrient"/>
@@ -81,6 +73,6 @@
                 </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>
-        <Button x:Name="Save" Grid.Row="2" Text="Save all sections as PDF" AutomationId="MonthlyNutritionPdf" Clicked="SaveClicked" IsEnabled="False"/>
+        <Button x:Name="Save" Grid.Row="2" Text="Save summary PDF" AutomationId="MonthlyNutritionPdf" Clicked="SaveClicked" IsEnabled="False"/>
     </Grid>
 </ContentPage>

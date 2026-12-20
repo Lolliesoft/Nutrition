@@ -18,6 +18,7 @@ internal partial class TargetPlannerWindow
 
     internal void ResumeReport(NutritionLocation location)
     {
+        restoreMode = false;
         customWindow = location.Custom;
         reportMode = location.Mode;
         gapName = location.Nutrient;
@@ -32,7 +33,7 @@ internal partial class TargetPlannerWindow
         var range = new NutritionDatesWindow(this, monthly?.Window ?? MonthWindow.For(Selection.Date, Today));
         if (range.ShowDialog() != true) return;
         customWindow = range.Choice;
-        if (reportMode is 1 or 2 or 3) reportMode = 0;
+        goalPage = -1;
         monthly = null;
         RefreshReport();
         ShowStatus(customWindow == null ? "Calendar month restored." :
@@ -41,6 +42,7 @@ internal partial class TargetPlannerWindow
 
     private void ReportMode_Click(object sender, RoutedEventArgs e) => Run(() =>
     {
+        goalPage = -1;
         reportMode = ReportTabs.Children.IndexOf((Button)sender);
         RenderReport();
     });
@@ -48,12 +50,19 @@ internal partial class TargetPlannerWindow
     private void RefreshReport()
     {
         ExportPdf.Content = MonthTab.IsSelected ? (customWindow.HasValue ? "Save comparison _PDF…" : "Save monthly _PDF…") : "Save _PDF…";
-        ExportPdf.ToolTip = MonthTab.IsSelected ? "Save all report sections without individual food names" :
+        ExportPdf.ToolTip = MonthTab.IsSelected ? "Save a summary PDF with coverage and goals, without individual food names" :
             "Export this week's results and the selected trend chart";
         if (!MonthTab.IsSelected || monthly != null) return;
         MonthlyTables.Children.Clear();
         GapOptions.Visibility = Visibility.Collapsed;
         MonthlyHeading.Text = PriorPeriod.Text = "";
+        reportSettings = new ReportStorage(database).Read();
+        if (restoreMode)
+        {
+            reportMode = reportSettings.View;
+            gapName = reportSettings.Measure >= 0 ? NutritionField.Food[reportSettings.Measure].Name : null;
+            restoreMode = false;
+        }
         monthly = WindowsTargetCalendar.NutritionReport(database, customWindow ?? MonthWindow.For(Selection.Date, Today));
         MonthlyHeading.Text = monthly.Window.Period;
         PriorPeriod.Text = monthly.Window.Against;
@@ -65,7 +74,7 @@ internal partial class TargetPlannerWindow
         if (monthly == null) return;
         MonthlyTables.Children.Clear();
         GapNutrient.Visibility = reportMode == 6 ? Visibility.Collapsed : Visibility.Visible;
-        GapOptions.Visibility = reportMode >= 5 ? Visibility.Visible : Visibility.Collapsed;
+        GapOptions.Visibility = reportMode is >= 5 and <= 8 ? Visibility.Visible : Visibility.Collapsed;
         foreach (Button tab in ReportTabs.Children)
         {
             bool active = ReportTabs.Children.IndexOf(tab) == reportMode;
@@ -73,7 +82,8 @@ internal partial class TargetPlannerWindow
             else tab.ClearValue(StyleProperty);
             AutomationProperties.SetName(tab, tab.Content + (active ? ", selected" : ""));
         }
-        if (reportMode >= 5) ShowNutrientView(monthly);
+        if (reportMode >= 9) ShowGoals(monthly);
+        else if (reportMode >= 5) ShowNutrientView(monthly);
         else
         {
             var table = monthly.Tables()[reportMode == 4 ? 0 : reportMode];
@@ -88,6 +98,12 @@ internal partial class TargetPlannerWindow
             if (table.Rows.Length == 0)
                 Note(reportMode == 3 ? table.Note : "No foods recorded in either period.");
             else DrawTable(table, monthly);
+        }
+        int index = NutritionField.Food.FirstOrDefault(f => f.Name == gapName)?.Index ?? -1;
+        if (reportSettings.View != reportMode || reportSettings.Measure != index)
+        {
+            new ReportStorage(database).Remember(reportMode, index);
+            reportSettings = reportSettings with { View = reportMode, Measure = index };
         }
         MonthlyScroll.ScrollToTop();
     }

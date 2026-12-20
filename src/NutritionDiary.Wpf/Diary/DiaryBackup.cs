@@ -99,6 +99,8 @@ internal sealed class DiaryBackup(string diaryPath)
             """;
         if ((long)command.ExecuteScalar()! != 9) throw new InvalidDataException("The backup is missing CalorieContext diary or health data tables.");
 
+        _ = new ReportStorage(diary).ValidateBackup();
+
         command.CommandText = "SELECT EXISTS(SELECT 1 FROM pragma_table_list WHERE schema='main' AND name='settings' AND type='table')";
         if ((long)command.ExecuteScalar()! == 1)
         {

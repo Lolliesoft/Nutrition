@@ -13,8 +13,8 @@
     <ApplicationId>com.lolliesoft.caloriecontext</ApplicationId>
     <AndroidLaunchActivity>com.lolliesoft.caloriecontext.MainActivity</AndroidLaunchActivity>
     <RunActivity>$(AndroidLaunchActivity)</RunActivity>
-    <ApplicationDisplayVersion>0.7.220</ApplicationDisplayVersion>
-    <ApplicationVersion>221</ApplicationVersion>
+    <ApplicationDisplayVersion>0.7.230</ApplicationDisplayVersion>
+    <ApplicationVersion>231</ApplicationVersion>
     <!-- Keep the seekable, already compressed USDA blocks in the APK. -->
     <AndroidStoreUncompressedFileExtensions>$(AndroidStoreUncompressedFileExtensions);.ccb</AndroidStoreUncompressedFileExtensions>
   </PropertyGroup>
@@ -31,6 +31,7 @@
     <Compile Include="../NutritionDiary.Wpf/Diary/TargetCalendarStorage.cs" Link="Shared/TargetCalendarStorage.cs" />
     <Compile Include="../NutritionDiary.Wpf/Diary/MonthlyFoodStorage.cs" Link="Shared/MonthlyFoodStorage.cs" />
     <Compile Include="../NutritionDiary.Wpf/Diary/DiaryCorrections.cs" Link="Shared/DiaryCorrections.cs" />
+    <Compile Include="../NutritionDiary.Wpf/Diary/ReportStorage.cs" Link="Shared/ReportStorage.cs" />
     <Compile Include="../NutritionDiary.Wpf/Diary/CustomFoodSyncStorage.cs" Link="Shared/CustomFoodSyncStorage.cs" />
     <Compile Include="../NutritionDiary.Wpf/Diary/LibraryTransferRevisions.cs" Link="Shared/LibraryTransferRevisions.cs" />
     <Compile Include="../NutritionDiary.Wpf/Diary/SavedMealSyncStorage.cs" Link="Shared/SavedMealSyncStorage.cs" />

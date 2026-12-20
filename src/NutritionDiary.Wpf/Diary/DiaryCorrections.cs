@@ -18,7 +18,8 @@ internal sealed class DiaryCorrections(SqliteConnection database, bool android)
     }
     internal sealed record Preview(Row Original, NutritionField Field, double Amount, Row[] Candidates, bool Limited);
     internal sealed record Change(Row Before, Row After);
-    internal sealed record Undo(NutritionField Field, Change[] Edits);
+    internal sealed record Undo(NutritionField Field, Change[] Edits, string Batch,
+        PortionFix? Added, PortionFix? Previous);
 
     private string DetailsColumn => android ? "nutrition_details" : "additional_nutrients";
     private string? Column(NutritionField field) => android && field.Index >= 4 ? null : field.WindowsColumn;
@@ -141,13 +142,27 @@ internal sealed class DiaryCorrections(SqliteConnection database, bool android)
         return new(row, field, amount, matches.ToArray(), false);
     }
 
-    internal Undo Apply(Preview review, IReadOnlyCollection<long> chosen)
+    internal static PortionFix? Template(Preview review)
+    {
+        var row = review.Original;
+        if (row.Portion == "Logged portion") return null;
+        var (unit, count) = row.Cells.TryGetValue("grams", out var value) && value is double grams
+            ? ("g", grams) : ((string)row.Cells["serving"], (double)row.Cells["quantity"]);
+        return new(row.Name, unit, count, review.Field.Index,
+            NutritionField.Food.Select(f => Current(row, f)).ToArray(), review.Amount);
+    }
+
+    internal Undo Apply(Preview review, IReadOnlyCollection<long> chosen, bool remember = false)
     {
         if (chosen.Count != chosen.Distinct().Count() || chosen.Any(id => !review.Candidates.Any(c => c.Id == id)))
             throw new ArgumentException("Review the selected dates again.");
         var field = review.Field;
         var rows = review.Candidates.Where(c => chosen.Contains(c.Id)).Prepend(review.Original);
         using var tx = database.BeginTransaction();
+        var storage = new ReportStorage(database);
+        var batch = Guid.NewGuid().ToString("N");
+        var rule = remember ? Template(review) ?? throw Changed() : null;
+        var previous = rule == null ? null : storage.SetRule(tx, rule, rule);
         var changes = new List<Change>();
         foreach (var row in rows)
         {
@@ -165,15 +180,19 @@ internal sealed class DiaryCorrections(SqliteConnection database, bool android)
                 sources = obj.ToJsonString();
             }
             Write(tx, row.Id, field, details.ToJsonString(), review.Amount, sources);
+            storage.Record(tx, batch, row, field, review.Amount);
             changes.Add(new(row, Read(row.Id, tx)));
         }
         tx.Commit();
-        return new(field, changes.ToArray());
+        return new(field, changes.ToArray(), batch, rule, previous);
     }
 
     internal void Revert(Undo action)
     {
         using var tx = database.BeginTransaction();
+        var storage = new ReportStorage(database);
+        if (action.Added != null) storage.SetRule(tx, action.Added, action.Previous, undo: true);
+        storage.RevertHistory(tx, action.Batch);
         foreach (var edit in action.Edits)
         {
             RequireUnchanged(edit.After, tx);

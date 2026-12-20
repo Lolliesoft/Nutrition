@@ -388,7 +388,7 @@ internal partial class TargetPlannerWindow : Window
             FileName = MonthTab.IsSelected ? monthly!.Window.FileName :
                 $"CalorieContext-targets-{snapshot.Current.Start:yyyy-MM-dd}.pdf" };
         if (dialog.ShowDialog(this) != true) return;
-        if (MonthTab.IsSelected) TargetReport.SaveMonth(monthly!, dialog.FileName);
+        if (MonthTab.IsSelected) TargetReport.SaveMonth(monthly!, dialog.FileName, reportSettings.Goals);
         else TargetReport.Save(snapshot, TrendMetric.SelectedIndex, WeekCount, dialog.FileName);
         ShowStatus(MonthTab.IsSelected ? "Nutrition report saved. Individual foods are excluded." : "Target report saved.");
     });

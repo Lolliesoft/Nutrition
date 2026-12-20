@@ -105,6 +105,12 @@ internal sealed partial class DiaryStore
         }).ToArray();
     }
 
+    internal T WithReports<T>(Func<ReportStorage, T> action)
+    {
+        using var db = Open();
+        return action(new ReportStorage(db));
+    }
+
     internal T WithCorrections<T>(Func<DiaryCorrections, T> action)
     {
         using var db = Open();
