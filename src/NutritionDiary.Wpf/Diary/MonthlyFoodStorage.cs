@@ -4,8 +4,8 @@ using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Core;
 
-// Read the recorded portions, never current catalog values. Retain food names only for the
-// interactive gap list. Neither export receives the underlying food rows.
+// Read the recorded portions, never current catalog values. Retain food names only for
+// interactive review. Neither export receives the underlying food rows.
 internal static class MonthlyFoodStorage
 {
     private const string WindowsSaved = "meal_plan_comparison_totals";
@@ -38,7 +38,7 @@ internal static class MonthlyFoodStorage
         var saved = android ? ReadDays("plan_reference_entries") :
             cmd.ExecuteScalar() != null ? ReadDays(WindowsSaved) : new Dictionary<DateOnly, ScheduledMacros>();
         var drafts = ReadDays(android ? "planned_entries" : "meal_plan_entries");
-        var fields = NutritionField.Additional.Where(f => android || !f.AndroidOnly).ToArray();
+        var fields = NutritionField.Additional.ToArray();
         var logs = ReadFood(tx, window, fields, android);
         var days = new List<NutritionDate>();
         foreach (var (start, end) in window.Ranges())
@@ -51,7 +51,7 @@ internal static class MonthlyFoodStorage
             var result = new NutritionDate(date, log?.Macros, plan ?? drafts.GetValueOrDefault(date),
                 hasSaved, selected ? targets(date) : new(new(null, null, null, null), null),
                 water.TryGetValue(date, out long ml) && ml > 0 ? ml : null);
-            if (log != null) result = result with { Nutrients = log.Values, Gaps = log.Gaps.ToArray() };
+            if (log != null) result = result with { Nutrients = log.Values, Gaps = log.Gaps.ToArray(), Portions = log.Portions.ToArray() };
             days.Add(result);
         }
         return NutritionComparison.Create(window, days, fields);
@@ -92,6 +92,7 @@ internal static class MonthlyFoodStorage
         public ScheduledMacros Macros { get; private set; } = new(0, 0, 0, 0);
         public Dictionary<string, double?> Values { get; } = fields.ToDictionary(f => f.Name, _ => (double?)0);
         public List<MissingFood> Gaps { get; } = [];
+        public List<RecordedPortion> Portions { get; } = [];
 
         public void Add(SqliteDataReader row, bool android)
         {
@@ -101,10 +102,12 @@ internal static class MonthlyFoodStorage
                 if (amount == null) (missing ??= []).Add(name);
                 return sum + amount is double n && double.IsFinite(n) ? n : null;
             }
-            Macros = new(AddValue("Calories", Macros.Calories, Amount(row, 3)),
-                AddValue("Protein", Macros.Protein, Amount(row, 4)),
-                AddValue("Carbs", Macros.Carbs, Amount(row, 5)),
-                AddValue("Fat", Macros.Fat, Amount(row, 6)));
+            var amounts = new double?[NutritionField.Food.Count];
+            for (int i = 0; i < 4; i++) amounts[i] = Amount(row, i + 3);
+            Macros = new(AddValue("Calories", Macros.Calories, amounts[0]),
+                AddValue("Protein", Macros.Protein, amounts[1]),
+                AddValue("Carbs", Macros.Carbs, amounts[2]),
+                AddValue("Fat", Macros.Fat, amounts[3]));
 
             using var details = ReadDetails(row);
             int column = 8;
@@ -117,9 +120,17 @@ internal static class MonthlyFoodStorage
                     json.TryGetProperty(field.Property, out var token) && token.ValueKind == JsonValueKind.Number &&
                     token.TryGetDouble(out double amount) && double.IsFinite(amount) && amount >= 0)
                     value = amount;
+                amounts[field.Index] = value;
                 Values[field.Name] = AddValue(field.Name, Values[field.Name], value);
             }
-            if (missing != null) Gaps.Add(new(row.GetString(1), row.GetString(2), missing.ToArray()));
+            var id = row.GetInt64(row.FieldCount - 1);
+            var meal = row.GetString(1);
+            var name = row.GetString(2);
+            int mask = details?.RootElement is { ValueKind: JsonValueKind.Object } obj &&
+                obj.TryGetProperty("Corrections", out var flags) && flags.ValueKind == JsonValueKind.Number &&
+                flags.TryGetInt32(out int bits) && bits is >= 0 and <= 0xFFFFFF ? bits : 0;
+            Portions.Add(new(id, meal, name, amounts, mask));
+            if (missing != null) Gaps.Add(new(meal, name, missing.ToArray()) { EntryId = id });
         }
 
         private static JsonDocument? ReadDetails(SqliteDataReader row)
@@ -137,7 +148,7 @@ internal static class MonthlyFoodStorage
         string columns = android ? "nutrition_details" : "additional_nutrients," +
             string.Join(",", fields.Where(f => f.WindowsColumn != null).Select(f => f.WindowsColumn));
         cmd.CommandText = $"""
-            SELECT day,meal,name,calories,protein,carbs,fat,{columns}
+            SELECT day,meal,name,calories,protein,carbs,fat,{columns},id
             FROM entries WHERE day BETWEEN $first AND $last ORDER BY day,id
             """;
         var logs = new Dictionary<DateOnly, Log>();

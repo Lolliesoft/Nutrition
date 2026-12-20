@@ -9,7 +9,7 @@ namespace NutritionDiary.Wpf;
 internal enum NutritionFact
 {
     TotalFat, SaturatedFat, TransFat, Cholesterol, Sodium, TotalCarbohydrate,
-    DietaryFiber, TotalSugars, AddedSugars, Protein, VitaminD, Calcium, Iron, Potassium, Phosphorus, Magnesium, Zinc, Selenium
+    DietaryFiber, TotalSugars, AddedSugars, Protein, VitaminD, Calcium, Iron, Potassium, Phosphorus, Magnesium, Zinc, Selenium, VitaminC, VitaminB12, TotalFolate, Copper, Manganese
 }
 
 internal sealed partial class NutritionFactsView : UserControl
@@ -39,7 +39,12 @@ internal sealed partial class NutritionFactsView : UserControl
         new(NutritionFact.Phosphorus, "Phosphorus", "mg", n => n.Phosphorus),
         new(NutritionFact.Magnesium, "Magnesium", "mg", n => n.Additional.Magnesium),
         new(NutritionFact.Zinc, "Zinc", "mg", n => n.Additional.Zinc),
-        new(NutritionFact.Selenium, "Selenium", "mcg", n => n.Additional.Selenium)
+        new(NutritionFact.Selenium, "Selenium", "mcg", n => n.Additional.Selenium),
+        new(NutritionFact.VitaminC, "Vitamin C", "mg", n => n.Additional.VitaminC),
+        new(NutritionFact.VitaminB12, "Vitamin B12", "mcg", n => n.Additional.VitaminB12),
+        new(NutritionFact.TotalFolate, "Total folate", "mcg", n => n.Additional.TotalFolate),
+        new(NutritionFact.Copper, "Copper", "mg", n => n.Additional.Copper),
+        new(NutritionFact.Manganese, "Manganese", "mg", n => n.Additional.Manganese)
     ];
     private readonly List<(Fact Fact, Run Amount, TextBlock DailyValue, Border Row, Run Name)> rows = [];
 
@@ -78,10 +83,14 @@ internal sealed partial class NutritionFactsView : UserControl
             dailyValue.Text = !availableCarbohydrate && dailyValues is not null && dailyValues.TryGetValue(fact.Id, out var percent)
                 ? $"{percent:0.##}%"
                 : "";
-            if (fact.Id is NutritionFact.Phosphorus or NutritionFact.Magnesium or NutritionFact.Zinc or NutritionFact.Selenium)
+            if (fact.Id is NutritionFact.Phosphorus or NutritionFact.Magnesium or NutritionFact.Zinc or NutritionFact.Selenium
+                or NutritionFact.VitaminC or NutritionFact.VitaminB12 or NutritionFact.TotalFolate or NutritionFact.Copper or NutritionFact.Manganese)
                 row.Visibility = value.HasValue ? Visibility.Visible : Visibility.Collapsed;
         }
         NutrientSourceRows.Children.Clear();
+        if (nutrition?.Additional.Corrections is > 0)
+            NutrientSourceRows.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap,
+                Text = "User corrected · " + NutritionField.CorrectedNames(nutrition.Additional.Corrections) });
         if (carbohydrateSource is not null)
             AddSource("Available carbohydrate (with sugar alcohols)", nutrition?.Carbs, carbohydrateSource);
         AddSource("Added sugars", nutrition?.AddedSugars, nutrition?.Sources?.AddedSugars);

@@ -157,11 +157,14 @@
                                 <Button Content="Daily detail" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
                                 <Button Content="Nutrients" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
                                 <Button Content="Missing data" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
+                                <Button Content="Quality" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
+                                <Button Content="Top foods" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
+                                <Button Content="Trends" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
                             </UniformGrid>
                             <Grid x:Name="GapOptions" Visibility="Collapsed" Margin="0,8,0,0">
                                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                <ComboBox x:Name="GapNutrient" DisplayMemberPath="Measure" AutomationProperties.Name="Check for missing nutrient values" SelectionChanged="GapChoice" Margin="0,0,5,0"/>
-                                <ComboBox x:Name="GapRange" Grid.Column="1" AutomationProperties.Name="Select dates for missing foods" SelectionChanged="GapChoice"/>
+                                <ComboBox x:Name="GapNutrient" DisplayMemberPath="Measure" AutomationProperties.Name="Choose report nutrient" SelectionChanged="GapChoice" Margin="0,0,5,0"/>
+                                <ComboBox x:Name="GapRange" Grid.Column="1" AutomationProperties.Name="Select report period" SelectionChanged="GapChoice"/>
                             </Grid>
                         </StackPanel>
                         <ScrollViewer x:Name="MonthlyScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

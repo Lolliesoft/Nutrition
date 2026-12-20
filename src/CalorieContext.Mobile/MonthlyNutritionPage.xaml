@@ -53,16 +53,19 @@
                 </Border>
                 <Label x:Name="Status" Style="{StaticResource Caption}" IsVisible="False"/>
                 <VerticalStackLayout x:Name="Details" Spacing="10" IsVisible="False">
-                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="5" x:Name="Modes">
-                        <Button Text="Averages" Clicked="Switch" AutomationId="MonthlyAverages" FontSize="14" Padding="6,4" LineBreakMode="WordWrap"/>
-                        <Button Text="Meal plans" Clicked="Switch" Grid.Column="1" AutomationId="MonthlyPlans" FontSize="14" Padding="6,4" LineBreakMode="WordWrap"/>
-                        <Button Text="Targets" Clicked="Switch" Grid.Row="1" AutomationId="MonthlyTargets" FontSize="14" Padding="6,4" LineBreakMode="WordWrap"/>
-                        <Button Text="Daily detail" Clicked="Switch" Grid.Row="1" Grid.Column="1" AutomationId="MonthlyDetail" FontSize="14" Padding="6,4" LineBreakMode="WordWrap"/>
-                        <Button Text="Nutrients" Clicked="Switch" Grid.Row="2" AutomationId="MonthlyNutrients" Style="{StaticResource ReportChip}"/>
-                        <Button Text="Missing data" Clicked="Switch" Grid.Row="2" Grid.Column="1" AutomationId="MonthlyGaps" Style="{StaticResource ReportChip}"/>
+                    <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="5" RowSpacing="5" x:Name="Modes">
+                        <Button Text="Averages" Grid.Row="0" Grid.Column="0" Clicked="Switch" AutomationId="MonthlyAverages" Style="{StaticResource ReportChip}"/>
+                        <Button Text="Meal plans" Grid.Row="0" Grid.Column="1" Clicked="Switch" AutomationId="MonthlyPlans" Style="{StaticResource ReportChip}"/>
+                        <Button Text="Targets" Grid.Row="0" Grid.Column="2" Clicked="Switch" AutomationId="MonthlyTargets" Style="{StaticResource ReportChip}"/>
+                        <Button Text="Daily detail" Grid.Row="1" Grid.Column="0" Clicked="Switch" AutomationId="MonthlyDetail" Style="{StaticResource ReportChip}"/>
+                        <Button Text="Nutrients" Grid.Row="1" Grid.Column="1" Clicked="Switch" AutomationId="MonthlyNutrients" Style="{StaticResource ReportChip}"/>
+                        <Button Text="Missing data" Grid.Row="1" Grid.Column="2" Clicked="Switch" AutomationId="MonthlyGaps" Style="{StaticResource ReportChip}"/>
+                        <Button Text="Quality" Grid.Row="2" Grid.Column="0" Clicked="Switch" AutomationId="MonthlyQuality" Style="{StaticResource ReportChip}"/>
+                        <Button Text="Top foods" Grid.Row="2" Grid.Column="1" Clicked="Switch" AutomationId="MonthlyFoods" Style="{StaticResource ReportChip}"/>
+                        <Button Text="Trends" Grid.Row="2" Grid.Column="2" Clicked="Switch" AutomationId="MonthlyTrends" Style="{StaticResource ReportChip}"/>
                     </Grid>
                     <VerticalStackLayout x:Name="GapFilters" Spacing="6" IsVisible="False">
-                        <Picker x:Name="GapMeasure" SelectedIndexChanged="MeasureChanged" Title="Choose nutrient" SemanticProperties.Description="Check for missing nutrient data"/>
+                        <Picker x:Name="GapMeasure" SelectedIndexChanged="MeasureChanged" Title="Choose nutrient" SemanticProperties.Description="Choose report nutrient"/>
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
                             <Button x:Name="GapSelected" Text="Selected" Style="{StaticResource ReportChip}" Clicked="SwitchPeriod"/>
                             <Button x:Name="GapComparison" Grid.Column="1" Text="Comparison" Style="{StaticResource ReportChip}" Clicked="SwitchPeriod"/>

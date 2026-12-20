@@ -263,7 +263,14 @@ public partial class EntryPage : ContentPage
         if (mealCarbCheck is not null)
             MealPicker.SelectedIndexChanged += (_, _) => UpdateMealCarbCheck();
         SwapFood.IsVisible = original is { HasLeftover: false } && recipeCatalog != null;
-        if (SwapFood.IsVisible)
+        if (!Planning && !customEditor && original is { Id: > 0 })
+        {
+            CorrectionActions.IsVisible = true;
+            int mask = original.Nutrition.Details.Corrections;
+            CorrectionMarker.IsVisible = mask != 0;
+            CorrectionMarker.Text = "User corrected · " + NutritionField.CorrectedNames(mask);
+        }
+        if (SwapFood.IsVisible || CorrectionActions.IsVisible)
         {
             foreach (var input in new[] { Portion, NameInput, ServingInput, ProteinInput, CaloriesInput, CarbsInput, FatInput })
                 input.TextChanged += (_, _) => entryChanged = true;
@@ -272,6 +279,20 @@ public partial class EntryPage : ContentPage
     }
 
     private bool entryChanged;
+
+    private async void CorrectClicked(object? sender, EventArgs e)
+    {
+        if (saving || original == null) return;
+        saving = true;
+        try
+        {
+            if (entryChanged && !await DisplayAlertAsync("Use saved portion?",
+                "Opening nutrient corrections will discard unsaved edits to this entry.", "Continue", "Cancel")) return;
+            await Navigation.PushAsync(new NutrientCorrectionPage(diary, original.Id));
+            Navigation.RemovePage(this); // Do not leave an outdated editor behind the correction.
+        }
+        finally { saving = false; }
+    }
 
     private async void SwapClicked(object? sender, EventArgs e)
     {
@@ -825,6 +846,8 @@ public partial class EntryPage : ContentPage
         if (source is { Grams: double savedGrams } && amount == savedGrams)
             return source.Nutrition;
 
+        if (source is { Grams: > 0, Nutrition.Details.Corrections: not 0 })
+            return source.Nutrition.Scale(amount / source.Grams.Value);
         return food is not null
             ? food.Per100Grams.ForGrams(amount)
             : source!.Nutrition.Scale(amount / source.Grams!.Value);

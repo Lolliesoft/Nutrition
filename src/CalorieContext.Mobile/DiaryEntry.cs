@@ -81,6 +81,8 @@ internal readonly record struct NutritionDetails(
     public string? CatalogDrink { get; init; }
     public string? Ingredients { get; init; }
     public double? Oxalate { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int Corrections { get; init; }
     public double? VitaminC { get; init; }
     public double? VitaminB12 { get; init; }
     public double? TotalFolate { get; init; }
@@ -106,6 +108,7 @@ internal readonly record struct NutritionDetails(
         CatalogDrink = CatalogDrink,
         Ingredients = Ingredients,
         Oxalate = Oxalate * factor,
+        Corrections = Corrections,
         VitaminC = VitaminC * factor,
         VitaminB12 = VitaminB12 * factor,
         TotalFolate = TotalFolate * factor,

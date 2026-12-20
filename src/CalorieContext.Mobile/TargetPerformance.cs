@@ -105,6 +105,12 @@ internal sealed partial class DiaryStore
         }).ToArray();
     }
 
+    internal T WithCorrections<T>(Func<DiaryCorrections, T> action)
+    {
+        using var db = Open();
+        return action(new DiaryCorrections(db, true));
+    }
+
     internal NutritionComparison ReadMonthReport(DateOnly selected) => ReadNutritionReport(MonthWindow.For(selected, PlanDay()));
 
     internal NutritionComparison ReadNutritionReport(MonthWindow window)

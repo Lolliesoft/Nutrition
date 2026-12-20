@@ -70,6 +70,14 @@ internal sealed class WindowsBackup(IReadOnlyList<BackupEntry> entries, DiaryTar
             value.Fiber, value.TotalSugars, value.AddedSugars, value.Additional.VitaminD, value.Calcium,
             value.Additional.Iron, value.Potassium, value.Phosphorus, value.Additional.Magnesium,
             value.Additional.Zinc, value.Additional.Selenium)
+    {
+        VitaminC = value.Additional.VitaminC,
+        VitaminB12 = value.Additional.VitaminB12,
+        TotalFolate = value.Additional.TotalFolate,
+        Copper = value.Additional.Copper,
+        Manganese = value.Additional.Manganese,
+        Corrections = value.Additional.Corrections
+    }
     };
 
     internal SqliteConnection OpenDocumentSource() => WindowsBackupReader.OpenSnapshot(
@@ -289,6 +297,14 @@ internal static class WindowsBackupReader
                     Details = new NutritionDetails(Amount(rows, 10), additional.TransFat, Amount(rows, 11), Amount(rows, 12),
                         Amount(rows, 13), Amount(rows, 14), Amount(rows, 15), additional.VitaminD, Amount(rows, 16),
                         additional.Iron, Amount(rows, 17), Amount(rows, 18), additional.Magnesium, additional.Zinc, additional.Selenium)
+                {
+                    VitaminC = additional.VitaminC,
+                    VitaminB12 = additional.VitaminB12,
+                    TotalFolate = additional.TotalFolate,
+                    Copper = additional.Copper,
+                    Manganese = additional.Manganese,
+                    Corrections = additional.Corrections
+                }
                 };
                 string serving = rows.GetString(4);
                 bool byGrams = transferId.HasValue && serving == "g";

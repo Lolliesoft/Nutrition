@@ -59,6 +59,9 @@ internal static class Program
                        satfat=7+id%7,calcium=760,potassium=2580,phosphorus=1140,
                        sugar=48,added_sugars=12,
                        additional_nutrients='{"Iron":12.8,"VitaminD":7.4,"Selenium":51,"TransFat":0,"Zinc":10,"Magnesium":290}';
+                    UPDATE entries SET name=CASE id%4 WHEN 0 THEN 'Vegetable curry' WHEN 1 THEN 'Bean and rice bowl'
+                        WHEN 2 THEN 'Chicken sandwich' ELSE 'Pasta with tomato sauce' END
+                        WHERE name='Sample meal';
                     UPDATE entries SET name='Homemade lentil soup',sodium=NULL
                         WHERE day IN ('2027-01-05','2026-12-15','2026-12-18');
                     UPDATE entries SET name='Spinach and walnut salad',sodium=NULL,cholesterol=NULL
@@ -69,7 +72,8 @@ internal static class Program
                 if (snapshot.Current.Budget != 15530 || snapshot.Current.Planned != 530 ||
                     store.TargetsFor(ReportRange.Key(first)).Goal("water_target", store.Goal) != 10.8)
                     throw new InvalidOperationException("Unexpected weekly figures.");
-                var window = new TargetPlannerWindow(null, db, first);
+                var window = new TargetPlannerWindow(null, db, first)
+                    { AdvisorProfile = new HealthProfile { HighBloodPressure = true, SodiumBudget = 1400 } };
                 var tabs = (TabControl)window.FindName("Sections");
                 var duration = (ComboBox)window.FindName("Duration");
                 void Render(string name, Window? preview = null)
@@ -77,6 +81,7 @@ internal static class Program
                     var source = preview ?? window;
                     var content = (FrameworkElement)source.Content;
                     var size = source is TargetPlannerWindow ? new Size(1050, 685) :
+                        source is NutrientCorrectionWindow ? new Size(490, 470) :
                         source is NutritionDatesWindow ? new Size(498, 483) : new Size(895, 510);
                     content.Measure(size);
                     content.Arrange(new Rect(size));
@@ -111,6 +116,40 @@ internal static class Program
                 if (contents.Children.OfType<Border>().Count() != 2 ||
                     compare.GapDays("Sodium", false).First().Gaps.Single().Name != "Homemade lentil soup")
                     throw new InvalidOperationException("Missing food links do not match the stored entries.");
+
+                OpenSection(6);
+                Render("Quality");
+                if (contents.Children.OfType<Border>().Count() != NutritionField.Food.Count)
+                    throw new InvalidOperationException("Food coverage is missing fields.");
+                OpenSection(7);
+                Render("TopFoods");
+                OpenSection(8);
+                Render("NutrientTrend");
+                if (contents.Children.OfType<Grid>().Single().Children.OfType<Canvas>().Single().Children.OfType<System.Windows.Shapes.Rectangle>().Count() != 8)
+                    throw new InvalidOperationException("Only complete days can appear on the sodium chart.");
+                var gapSample = compare.GapDays("Sodium", false).First().Gaps.First();
+                var correction = new NutrientCorrectionWindow(null, db, gapSample.EntryId, "Sodium");
+                Render("Correction", correction);
+                ((TextBox)correction.FindName("Amount")).Text = "380";
+                void ActionOn(string name) => ((Button)correction.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                ActionOn("Save");
+                Render("Review", correction);
+                ActionOn("Save");
+                var corrections = new DiaryCorrections(db, false);
+                var current = corrections.Read(gapSample.EntryId);
+                if (current.Marker != "User corrected · Sodium" ||
+                    WindowsTargetCalendar.MonthReport(db, first, first.AddMonths(1)).GapDays("Sodium", false).Count() != 1)
+                    throw new InvalidOperationException("The correction did not refresh sodium.");
+                var edit = corrections.Apply(corrections.Review(current, NutritionField.Food.Single(f => f.Name == "Vitamin C"), 12.5, false), []);
+                var exported = new AndroidDiaryImport(store.LocalPath).ReadForExport(first, first);
+                if (exported.Entries.Single().Nutrition.Additional is not { VitaminC: 12.5, Corrections: > 0 })
+                    throw new InvalidOperationException("Windows transfer dropped vitamin C or the correction flag.");
+                corrections.Revert(edit);
+                ActionOn("Back");
+                if (corrections.Read(gapSample.EntryId).Mask != 0 ||
+                    WindowsTargetCalendar.MonthReport(db, first, first.AddMonths(1)).GapDays("Sodium", false).Count() != 2)
+                    throw new InvalidOperationException("Undo did not restore the original nutrition.");
+                correction.Close();
                 OpenSection(3);
                 Render("Daily");
                 if (contents.Children.OfType<Grid>().Single().Children.OfType<Button>().Count() != 10)
@@ -122,7 +161,7 @@ internal static class Program
                 var resume = new TargetPlannerWindow(null, db, first);
                 resume.ResumeReport(new(first, range, 4, "Sodium", false, 0));
                 if (((TextBlock)resume.FindName("MonthlyHeading")).Text != range.Period ||
-                    ((Panel)resume.FindName("MonthlyTables")).Children.OfType<Grid>().Single().RowDefinitions.Count != 16)
+                    ((Panel)resume.FindName("MonthlyTables")).Children.OfType<Grid>().Single().RowDefinitions.Count != 21)
                     throw new InvalidOperationException("The date comparison was lost after returning.");
                 Render("Custom", resume);
                 resume.Close();
@@ -165,6 +204,8 @@ internal static class Program
                 Render("DarkMonthly");
                 OpenSection(5);
                 Render("DarkGaps");
+                OpenSection(8);
+                Render("DarkNutrientTrend");
                 tabs.SelectedIndex = 1;
                 Render("DarkBudget");
                 window.Close();
@@ -187,6 +228,17 @@ internal static class Program
                 if (loggedReport.Metrics[0] is not { Plan: 530, Actual: 2070, Pairs: 1 } ||
                     !loggedReport.Days.Single(d => d.Date == monday.AddDays(5)).Saved)
                     throw new InvalidOperationException("Saved plan or actual intake changed after logging.");
+                var vitamin = NutritionField.Food.Single(f => f.Name == "Vitamin C");
+                var toSave = corrections.Read(gapSample.EntryId);
+                corrections.Apply(corrections.Review(toSave, vitamin, 4.75, false), []);
+                using var protectedFile = new MemoryStream();
+                var corrected = new AndroidDiaryImport(store.LocalPath).ReadForExport(first, first);
+                EncryptedDiaryFile.Write(protectedFile, corrected, DiaryTransferSource.Windows, "test-only-portion");
+                protectedFile.Position = 0;
+                var received = EncryptedDiaryFile.Read(protectedFile, DiaryTransferSource.Windows, "test-only-portion");
+                if (received.Entries.Single().Nutrition.Additional !=
+                    corrected.Entries.Single().Nutrition.Additional)
+                    throw new InvalidOperationException("Encrypted transfer lost the corrected value.");
                 new DiaryBackup(store.LocalPath).Create(zip);
                 // A larger history stresses the bounded queries without changing the exported sample or backup.
                 cmd.Parameters.Clear();
@@ -231,6 +283,10 @@ internal static class Program
             if (WindowsTargetCalendar.MonthReport(reopened.TargetDatabase, first, first.AddMonths(1)).Metrics[0]
                 is not { Plan: 530, Actual: 2070, Pairs: 1 })
                 throw new InvalidOperationException("Saved plan did not survive backup.");
+            var roundTrip = new AndroidDiaryImport(reopened.LocalPath).ReadForExport(first, first);
+            if (roundTrip.Entries.Single().Nutrition.Additional is not { VitaminC: 4.75, Corrections: > 0 })
+                throw new InvalidOperationException("Backup lost the vitamin or correction marker.");
+            Console.WriteLine("v0.7.212–220 corrections, undo, coverage, contributors, trends, encrypted transfer and restore passed.");
             CalendarEdits.Undo(reopened.TargetDatabase, monday).Commit(reopened.TargetDatabase, monday);
             if (reopened.TargetsFor(ReportRange.Key(monday.AddDays(5))).Day != null)
                 throw new InvalidOperationException("Restored undo did not reverse the last date.");

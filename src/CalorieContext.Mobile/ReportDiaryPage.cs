@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using CalorieContext.Core;
 
 namespace CalorieContext.Mobile;
 
@@ -92,6 +93,17 @@ internal sealed class ReportDiaryPage : ContentPage
                         return new EntryPage(diary, date, food, entry, recipeCatalog: catalog);
                     });
                     foods.Add(button);
+                    if (entry.Nutrition.Details.Corrections != 0)
+                        foods.Add(new Label { FontSize = 13, Text = "User corrected · " +
+                            NutritionField.CorrectedNames(entry.Nutrition.Details.Corrections) });
+                    if (measure != null)
+                    {
+                        var correct = new Button { Text = "Correct " + measure, FontSize = 14 };
+                        correct.SetDynamicResource(StyleProperty, "SecondaryButton");
+                        correct.Clicked += async (_, _) => await Open(() => Task.FromResult<Page>(
+                            new NutrientCorrectionPage(diary, entry.Id, measure)));
+                        foods.Add(correct);
+                    }
                 }
             }
             if (plan.Draft.Count > 0)

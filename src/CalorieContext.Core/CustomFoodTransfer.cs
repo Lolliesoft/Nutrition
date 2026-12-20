@@ -5,7 +5,7 @@ namespace CalorieContext.Core;
 
 public sealed record CustomFoodSnapshot(string Name, string Serving, DiaryTransferNutrition Nutrition)
 {
-    internal bool IsValid => ValidText(Name) && ValidText(Serving) && Nutrition is not null &&
+    internal bool IsValid => ValidText(Name) && ValidText(Serving) && Nutrition is { IsFinite: true } &&
         DiaryTransferNutrition.Fields.All(nutrient => nutrient.Read(Nutrition) is not double amount || double.IsFinite(amount) && amount >= 0);
 
     public string Fingerprint() => Convert.ToHexString(SHA256.HashData(

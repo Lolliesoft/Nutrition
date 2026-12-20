@@ -113,7 +113,11 @@ internal sealed partial class DiaryStore
         return new(nutrition.Calories, nutrition.Protein, nutrition.Carbs, nutrition.Fat, details.Fiber,
             details.SaturatedFat, details.Cholesterol, details.Sodium, details.TotalSugars, details.Calcium,
             details.AddedSugars, details.Potassium, details.Phosphorus,
-            new(details.TransFat, details.VitaminD, details.Iron, details.Magnesium, details.Zinc, details.Selenium));
+            new(details.TransFat, details.VitaminD, details.Iron, details.Magnesium, details.Zinc, details.Selenium)
+            {
+                VitaminC = details.VitaminC, VitaminB12 = details.VitaminB12, TotalFolate = details.TotalFolate,
+                Copper = details.Copper, Manganese = details.Manganese, Corrections = details.Corrections
+            });
     }
 
     private enum WindowsDiaryStatus { Add, AlreadyPresent, Link, Review }
@@ -212,11 +216,11 @@ internal sealed partial class DiaryStore
                     ProductSource = details.ProductSource, CustomFoodId = details.CustomFoodId, RecipeId = details.RecipeId,
                     CatalogSource = details.CatalogSource, CatalogCategory = details.CatalogCategory,
                     CatalogDrink = details.CatalogDrink, Ingredients = details.Ingredients,
-                    VitaminC = samePortion ? details.VitaminC : null,
-                    VitaminB12 = samePortion ? details.VitaminB12 : null,
-                    TotalFolate = samePortion ? details.TotalFolate : null,
-                    Copper = samePortion ? details.Copper : null,
-                    Manganese = samePortion ? details.Manganese : null
+                    VitaminC = windows.Nutrition.Details.VitaminC ?? (samePortion ? details.VitaminC : null),
+                    VitaminB12 = windows.Nutrition.Details.VitaminB12 ?? (samePortion ? details.VitaminB12 : null),
+                    TotalFolate = windows.Nutrition.Details.TotalFolate ?? (samePortion ? details.TotalFolate : null),
+                    Copper = windows.Nutrition.Details.Copper ?? (samePortion ? details.Copper : null),
+                    Manganese = windows.Nutrition.Details.Manganese ?? (samePortion ? details.Manganese : null)
                 }
             }
         };

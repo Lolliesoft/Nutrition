@@ -19,6 +19,7 @@ public partial class MonthlyNutritionPage : ContentPage
     private NutritionComparison? report;
     private int mode, request;
     private bool saving;
+    private HealthAdvisorSettings advisor;
 
     internal MonthlyNutritionPage(DiaryStore diary, FoodCatalog catalog, DateOnly date)
     {
@@ -113,7 +114,7 @@ public partial class MonthlyNutritionPage : ContentPage
         try
         {
             var window = MonthWindow.Custom(Get(StartA), Get(EndA), Get(StartB), Get(EndB));
-            if (mode is not (0 or 4)) mode = 0;
+            if (mode is 1 or 2 or 3) mode = 0;
             await ChangeWindow(window);
         }
         catch (ArgumentException ex) { DateHint.Text = ex.Message; }
@@ -136,8 +137,9 @@ public partial class MonthlyNutritionPage : ContentPage
         Status.Text = "Reading diary…";
         try
         {
-            var data = await Task.Run(() => diary.ReadNutritionReport(selected));
+            var (data, settings) = await Task.Run(() => (diary.ReadNutritionReport(selected), diary.ReadHealthAdvisorSettings()));
             if (request != id) return;
+            advisor = settings;
             report = data;
             Render();
             Status.IsVisible = false;
@@ -172,10 +174,11 @@ public partial class MonthlyNutritionPage : ContentPage
         if (report == null) return;
         foreach (var button in Modes.Children.OfType<Button>())
             Highlight(button, Modes.Children.IndexOf(button) == mode);
-        GapFilters.IsVisible = mode == 5;
+        GapFilters.IsVisible = mode >= 5;
+        GapMeasure.IsVisible = mode != 6;
         Paging.IsVisible = false;
         Cards.Children.Clear();
-        if (mode == 5) { RenderGaps(); return; }
+        if (mode >= 5) { RenderNutrientView(); return; }
         if (mode == 3)
         {
             Hint.Text = "Tap a date to review its diary. Plans and logged calories are separate.";
@@ -284,38 +287,147 @@ public partial class MonthlyNutritionPage : ContentPage
         return content;
     }
 
-    private void RenderGaps()
+
+    private void ShowInsights(NutritionDate[] dates, NutritionField field, string period)
+    {
+        if (mode == 6)
+        {
+            Hint.Text = period + "\nComplete days as a share of days with food. The most missing portions appear first.";
+            if (!dates.Any(x => x.Logged != null)) { Hint.Text = period + "\nNo foods logged."; return; }
+            foreach (var row in Slice(NutrientInsights.CoverageFor(dates)))
+            {
+                var content = Card(row.Field.Name, $"{row.Percent:0.#}%");
+                content.Add(Meter(row.Percent.GetValueOrDefault() / 100));
+                content.Add(new Label { FontSize = 14, Text = $"{row.Complete} of {row.Logged} days complete" });
+                if (row.MissingEntries == 0) continue;
+                var gaps = Link($"Review missing portions ({row.MissingEntries})  ›");
+                gaps.Clicked += async (_, _) =>
+                {
+                    measure = row.Field.Name;
+                    mode = 5;
+                    page = 0;
+                    Render();
+                    await Scroll.ScrollToAsync(0, 0, false);
+                };
+                content.Add(gaps);
+            }
+            return;
+        }
+        var info = NutrientInsights.For(dates, field);
+        if (mode == 7)
+        {
+            Hint.Text = period + "\n" + info.ContributionNote;
+            foreach (var food in Slice(info.Contributors))
+            {
+                var content = Card(food.Name, $"{food.Share * 100:0.#}%");
+                content.Add(Meter(food.Share));
+                content.Add(new Label { Text = $"{food.Amount:N2} {field.Unit}  ·  " +
+                    (food.Count == 1 ? "1 portion" : $"{food.Count} portions"), FontSize = 14 });
+            }
+            return;
+        }
+
+        Hint.Text = period + "\n" + info.Coverage.Description;
+        double? limit = field.Name switch
+        {
+            "Sodium" when advisor.Sodium.Enabled => advisor.Sodium.Target,
+            "Saturated fat" when advisor.SaturatedFat.Enabled => advisor.SaturatedFat.Target,
+            "Protein" when advisor.Kidney.Enabled => advisor.Kidney.ProteinMaximum,
+            "Phosphorus" when advisor.Kidney.Enabled => advisor.Kidney.PhosphorusMaximum,
+            "Potassium" when advisor.Kidney.Enabled => advisor.Kidney.PotassiumMaximum,
+            _ => null
+        };
+        if (info.Readings.Length == 0)
+            Hint.Text += "\nNo complete days to plot. Check Missing data or choose another period.";
+        else
+        {
+            var content = Card(field.Name, field.Unit);
+            var chart = new GraphicsView { HeightRequest = 165 };
+            var label = new Label { FontSize = 15, FontAttributes = FontAttributes.Bold,
+                HorizontalTextAlignment = TextAlignment.Center, VerticalOptions = LayoutOptions.Center };
+            var prev = Link("‹");
+            var next = Link("›");
+            SemanticProperties.SetDescription(prev, "Previous complete day");
+            SemanticProperties.SetDescription(next, "Next complete day");
+            SemanticProperties.SetDescription(chart, "Drag to select a complete day");
+            var steps = new Grid { ColumnDefinitions = [new(48), new(GridLength.Star), new(48)], ColumnSpacing = 4 };
+            steps.Add(prev);
+            steps.Add(label, 1);
+            steps.Add(next, 2);
+            content.Add(steps);
+            content.Add(chart);
+            content.Add(new Label { Text = "Drag or use the arrows to review complete days.", FontSize = 13 });
+            var points = info.Readings.Select(p => new DatedReading(p.Day, p.Amount)).ToArray();
+            new HistoryPlot(chart, prev, next, connect: false).Show(dates[0].Date, dates[^1].Date, points,
+                i => label.Text = $"{points[i].Day:MMM d, yyyy}\n{points[i].Value:N2} {field.Unit}");
+        }
+        if (info.LimitSummary(limit) is string text)
+            Card("Health Advisor", "").Add(new Label { Text = text, FontSize = 15 });
+    }
+
+    private static ProgressBar Meter(double fraction)
+    {
+        var bar = new ProgressBar { HeightRequest = 6, Progress = fraction };
+        bar.SetDynamicResource(ProgressBar.ProgressColorProperty, "WaterAccent");
+        bar.SetDynamicResource(ProgressBar.BackgroundColorProperty, "AccentSurface");
+        return bar;
+    }
+
+    private void RenderNutrientView()
     {
         if (report == null) return;
         var options = report.Metrics.Where(m => m.Name != "Water").ToArray();
         var selected = options.FirstOrDefault(x => x.Name == measure) ?? options.FirstOrDefault(x => x.HasGaps) ?? options[0];
-        if (measure == null) comparison = selected.MissingDays == 0 && selected.ComparisonMissingDays > 0;
+        if (mode == 5 && measure == null) comparison = selected.MissingDays == 0 && selected.ComparisonMissingDays > 0;
         measure = selected.Name;
         binding = true;
-        GapMeasure.ItemsSource = options.Select(x => x.Measure).ToArray();
+        GapMeasure.ItemsSource ??= options.Select(x => x.Measure).ToArray();
         GapMeasure.SelectedIndex = Array.IndexOf(options, selected);
         binding = false;
-        GapSelected.Text = $"Selected ({selected.MissingDays})";
-        GapComparison.Text = $"Comparison ({selected.ComparisonMissingDays})";
+        GapSelected.Text = mode != 5 ? "Selected" : $"Selected ({selected.MissingDays})";
+        GapComparison.Text = mode != 5 ? "Comparison" : $"Comparison ({selected.ComparisonMissingDays})";
         Highlight(GapSelected, !comparison);
         Highlight(GapComparison, comparison);
-        var days = report.GapDays(measure, comparison).ToArray();
+        var dates = comparison ? report.ComparisonDays : report.Days;
         string period = comparison ? report.Window.Against : report.Window.Period;
+        var field = NutritionField.Food.Single(f => f.Name == selected.Name);
+        if (mode != 5) { ShowInsights(dates, field, period); return; }
+        var days = report.GapDays(measure, comparison).ToArray();
         Hint.Text = period + "\n" + (days.Length > 0
             ? $"These foods lack a {measure.ToLowerInvariant()} value. Each listed day is excluded from this average only."
             : (comparison ? report.ComparisonDays : report.Days).Any(x => x.Logged != null)
                 ? "Every logged food reports this value." : "No foods logged in these dates.");
+        var common = NutrientInsights.For(dates, field).FrequentGaps.Where(g => g.Entries > 1).Take(3).ToArray();
+        if (common.Length > 0 && page == 0)
+        {
+            var frequent = Card("Repeated gaps", "");
+            foreach (var gap in common)
+                frequent.Add(new Label { Text = $"{gap.Name} · {gap.Entries} portions", FontSize = 14 });
+        }
         foreach (var day in Slice(days))
         {
             var content = DateCard(day);
             foreach (var gap in day.Gaps.Where(f => f.Lacks(selected.Name)))
+            {
                 content.Add(new Label { FontSize = 14, Text = $"{gap.Meal}  ·  {gap.Name}" });
+                if (gap.EntryId <= 0) continue;
+                var correct = Link("Add " + selected.Name + "  ›");
+                correct.Clicked += async (_, _) =>
+                {
+                    if (openingDay || saving) return;
+                    openingDay = true;
+                    returnOffset = Scroll.ScrollY;
+                    try { await Navigation.PushAsync(new NutrientCorrectionPage(diary, gap.EntryId, selected.Name)); }
+                    finally { openingDay = false; }
+                };
+                content.Add(correct);
+            }
         }
     }
 
     private void MeasureChanged(object? sender, EventArgs e)
     {
-        if (binding || mode != 5 || report == null || GapMeasure.SelectedIndex < 0) return;
+        if (binding || mode < 5 || report == null || GapMeasure.SelectedIndex < 0) return;
         var field = report.Metrics.Where(m => m.Name != "Water").ElementAt(GapMeasure.SelectedIndex);
         if (measure == field.Name) return;
         measure = field.Name;
@@ -330,7 +442,7 @@ public partial class MonthlyNutritionPage : ContentPage
         Render();
     }
 
-    private IEnumerable<NutritionDate> Slice(NutritionDate[] days)
+    private IEnumerable<T> Slice<T>(T[] days)
     {
         int last = Math.Max(0, (days.Length - 1) / PageSize);
         page = Math.Clamp(page, 0, last);

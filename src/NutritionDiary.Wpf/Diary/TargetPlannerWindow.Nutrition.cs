@@ -32,7 +32,7 @@ internal partial class TargetPlannerWindow
         var range = new NutritionDatesWindow(this, monthly?.Window ?? MonthWindow.For(Selection.Date, Today));
         if (range.ShowDialog() != true) return;
         customWindow = range.Choice;
-        if (reportMode is not (0 or 4)) reportMode = 0;
+        if (reportMode is 1 or 2 or 3) reportMode = 0;
         monthly = null;
         RefreshReport();
         ShowStatus(customWindow == null ? "Calendar month restored." :
@@ -64,7 +64,8 @@ internal partial class TargetPlannerWindow
     {
         if (monthly == null) return;
         MonthlyTables.Children.Clear();
-        GapOptions.Visibility = reportMode == 5 ? Visibility.Visible : Visibility.Collapsed;
+        GapNutrient.Visibility = reportMode == 6 ? Visibility.Collapsed : Visibility.Visible;
+        GapOptions.Visibility = reportMode >= 5 ? Visibility.Visible : Visibility.Collapsed;
         foreach (Button tab in ReportTabs.Children)
         {
             bool active = ReportTabs.Children.IndexOf(tab) == reportMode;
@@ -72,7 +73,7 @@ internal partial class TargetPlannerWindow
             else tab.ClearValue(StyleProperty);
             AutomationProperties.SetName(tab, tab.Content + (active ? ", selected" : ""));
         }
-        if (reportMode == 5) ShowGaps(monthly);
+        if (reportMode >= 5) ShowNutrientView(monthly);
         else
         {
             var table = monthly.Tables()[reportMode == 4 ? 0 : reportMode];
@@ -174,27 +175,30 @@ internal partial class TargetPlannerWindow
 
     private void GapChoice(object sender, SelectionChangedEventArgs e)
     {
-        if (bindingReport || monthly == null || reportMode != 5 || GapNutrient.SelectedItem is not NutritionComparisonRow row) return;
+        if (bindingReport || monthly == null || reportMode < 5 || GapNutrient.SelectedItem is not NutritionComparisonRow row) return;
         gapName = row.Name;
         comparison = GapRange.SelectedIndex == 1;
         RenderReport();
     }
 
-    private void ShowGaps(NutritionComparison data)
+    private void ShowNutrientView(NutritionComparison data)
     {
         var fields = data.Metrics.Where(m => m.Name != "Water").ToArray();
         var field = fields.FirstOrDefault(m => m.Name == gapName) ?? fields.FirstOrDefault(m => m.HasGaps) ?? fields[0];
-        if (gapName == null) comparison = field.MissingDays == 0 && field.ComparisonMissingDays > 0;
+        if (reportMode == 5 && gapName == null) comparison = field.MissingDays == 0 && field.ComparisonMissingDays > 0;
         gapName = field.Name;
         bindingReport = true;
         try
         {
             GapNutrient.ItemsSource = fields;
             GapNutrient.SelectedItem = field;
-            GapRange.ItemsSource = new[] { $"Selected ({field.MissingDays})", $"Comparison ({field.ComparisonMissingDays})" };
+            GapRange.ItemsSource = reportMode != 5 ? new[] { "Selected", "Comparison" } : new[] { $"Selected ({field.MissingDays})", $"Comparison ({field.ComparisonMissingDays})" };
             GapRange.SelectedIndex = comparison ? 1 : 0;
         }
         finally { bindingReport = false; }
+        var dates = comparison ? data.ComparisonDays : data.Days;
+        var nutrient = NutritionField.Food.Single(f => f.Name == field.Name);
+        if (reportMode != 5) { ShowInsights(dates, nutrient); return; }
         var days = data.GapDays(field.Name, comparison).ToArray();
         if (days.Length == 0)
         {
@@ -203,6 +207,8 @@ internal partial class TargetPlannerWindow
             return;
         }
         Note($"These foods lack a {field.Name.ToLowerInvariant()} value. Each listed day is excluded from this nutrient’s average. Select a date to inspect its diary.");
+        var common = NutrientInsights.For(dates, nutrient).FrequentGaps.Where(g => g.Entries > 1).Take(3);
+        foreach (var gap in common) Note($"Repeated gap · {gap.Name} · {gap.Entries} portions");
         foreach (var day in days)
         {
             var panel = new StackPanel { Margin = new Thickness(7) };
@@ -210,8 +216,19 @@ internal partial class TargetPlannerWindow
             link.HorizontalAlignment = HorizontalAlignment.Left;
             panel.Children.Add(link);
             foreach (var gap in day.Gaps.Where(f => f.Lacks(field.Name)))
-                panel.Children.Add(new TextBlock { Text = $"{gap.Meal}  ·  {gap.Name}", TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(6, 3, 6, 3) });
+            {
+                var line = new DockPanel();
+                if (gap.EntryId > 0)
+                {
+                    var correct = Link("Add " + field.Name, $"Correct {field.Name} for {gap.Name}");
+                    DockPanel.SetDock(correct, Dock.Right);
+                    correct.Click += (_, _) => Correct(gap.EntryId, field.Name);
+                    line.Children.Add(correct);
+                }
+                line.Children.Add(new TextBlock { Text = $"{gap.Meal}  ·  {gap.Name}", TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(6, 3, 6, 3), VerticalAlignment = VerticalAlignment.Center });
+                panel.Children.Add(line);
+            }
             var group = new Border { Child = panel, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 0, 6) };
             group.SetResourceReference(Border.BackgroundProperty, "AlternateSurface");
             MonthlyTables.Children.Add(group);

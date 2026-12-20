@@ -1,4 +1,5 @@
 using CalorieContext.Mobile;
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 internal static class MobilePlanComparisonChecks
@@ -64,11 +65,82 @@ internal static class MobilePlanComparisonChecks
         Console.WriteLine("Android v0.7.208–211 diary dates, food gaps, recorded nutrients, PDF privacy, overlapping ranges and changes passed.");
     }
 
+
+    private static void CheckCorrections(string folder)
+    {
+        var day = new DateOnly(2026, 11, 12);
+        var diary = new DiaryStore(Path.Combine(folder, "edits.db")) { PlanDay = () => day };
+        var body = new Nutrition(230, 12, 34, 6)
+        {
+            Details = new NutritionDetails { VitaminC = 5, VitaminB12 = .7, TotalFolate = 33, Copper = .125, Manganese = .75 }
+        };
+        var food = new DiaryEntry(0, day, "Lunch", "Test soup", 125, null, body);
+        diary.Save(food);
+        diary.Save(food with { Day = day.AddDays(-1), Meal = "Dinner" });
+        diary.Save(food with { Day = day.AddDays(-2) });
+        diary.Save(food with { Day = day.AddDays(-3), Grams = 95 });
+        diary.Save(food with { Day = day.AddDays(-4), Nutrition = body with { Details = body.Details with { Sodium = 0 } } });
+        diary.Save(food with { Day = day.AddDays(-5), Nutrition = body with { Calories = 120 } });
+        diary.Save(food with { Day = day.AddDays(-5), Name = "Bread", Nutrition = body with { Details = body.Details with { Sodium = 50 } } });
+        var field = NutritionField.Food.Single(f => f.Name == "Sodium");
+        var window = MonthWindow.Custom(day.AddDays(-5), day, day.AddDays(-11), day.AddDays(-6));
+        var before = diary.ReadNutritionReport(window);
+        var info = NutrientInsights.For(before.Days, field);
+        Check(NutritionField.Food.Select(f => f.Index).SequenceEqual(Enumerable.Range(0, 24)) &&
+            info.Coverage is { Complete: 1, Logged: 6, MissingEntries: 5 } &&
+            info.FrequentGaps.Single() is { Name: "Test soup", Entries: 5, Days: 5 } &&
+            info.Readings.Single().Amount == 0 && info.Contributors.Single() is { Name: "Bread", Share: 1 },
+            "Missing and zero differ, including a partially logged day");
+        Check(!DiaryCorrections.TryAmount("-1", out _) && !DiaryCorrections.TryAmount("NaN", out _) &&
+            DiaryCorrections.TryAmount("0", out _) && !DiaryCorrections.TryAmount("", out _), "Validate amounts");
+        long id = diary.ReadDay(day).Single().Id;
+        var current = diary.WithCorrections(c => c.Read(id));
+        Check(diary.WithCorrections(c => c.Review(current, field, 120, false)).Candidates.Length == 0, "Opt in only");
+        var preview = diary.WithCorrections(c => c.Review(current, field, 120, true));
+        Check(preview.Candidates.Length == 2, "Exact matches only");
+        try { diary.WithCorrections(c => c.Apply(preview, [id])); Check(false, "Invalid selection accepted"); }
+        catch (ArgumentException) { }
+        var undo = diary.WithCorrections(c => c.Apply(preview, [preview.Candidates[0].Id]));
+        var after = diary.ReadNutritionReport(window);
+        var updated = NutrientInsights.For(after.Days, field);
+        Check(updated.Coverage.Percent == 50 && updated.KnownTotal == 290 && updated.Contributors[0].Amount == 240 &&
+            updated.LimitSummary(100)!.Contains("2 of 3") && updated.LimitSummary(null) == null &&
+            NutrientInsights.CoverageFor(after.Days).Single(x => x.Field == field).MissingEntries == 3 &&
+            diary.ReadDay(day.AddDays(-2)).Single().Nutrition.Details.Sodium == null, "Selected rows and complete days only");
+        var transferPath = Path.Combine(folder, "corrected.json");
+        using (var stream = File.Create(transferPath)) diary.ReadDiaryTransfer(day, day).Write(stream);
+        var expected = body.Details with { Corrections = field.Flag, Sodium = 120 };
+        var file = AndroidDiaryFile.Read(transferPath);
+        Check(WindowsBackup.ToNutrition(file.Entries.Single().Nutrition).Details == expected &&
+            diary.ReadDay(day).Single().Nutrition.Scale(.5).Details.Corrections == field.Flag, "Transfer and scale");
+        using var copy = new MemoryStream();
+        diary.ExportBackup(copy, folder, DateTimeOffset.UtcNow);
+        copy.Position = 0;
+        using var prepared = DiaryStore.PrepareAndroidBackup(copy, folder);
+        var restored = new DiaryStore(Path.Combine(folder, "recovered.db"));
+        restored.RestoreAndroidBackup(prepared, folder, null);
+        Check(restored.ReadDay(day).Single().Nutrition.Details == expected, "Restored all five fields and correction");
+        diary.WithCorrections(c => { c.Revert(undo); return true; });
+        Check(diary.ReadDay(day).Single().Nutrition == body, "Undo restores unknowns and metadata");
+        diary.Save(diary.ReadDay(day.AddDays(-1)).Single() with { Name = "Changed soup" });
+        try { diary.WithCorrections(c => c.Apply(preview, [preview.Candidates[0].Id])); Check(false, "Stale update accepted"); }
+        catch (InvalidOperationException error) when (error.Message.StartsWith("The diary changed")) { }
+        Check(diary.ReadDay(day).Single().Nutrition == body, "Stale preview rolls back even the first row");
+        var protein = NutritionField.Food[1];
+        var changed = diary.WithCorrections(c => c.Apply(c.Review(current, protein, 0, false), []));
+        Check(diary.ReadDay(day).Single().Nutrition.Protein == 0, "Real zero correction in a column");
+        diary.Save(diary.ReadDay(day).Single() with { Meal = "Breakfast" });
+        try { diary.WithCorrections(c => { c.Revert(changed); return true; }); Check(false, "Stale undo accepted"); }
+        catch (InvalidOperationException error) when (error.Message.StartsWith("The diary changed")) { }
+        Console.WriteLine("Nutrient corrections, review, undo, reports, transfer and Android restore passed.");
+    }
+
     internal static void Run()
     {
         var folder = Directory.CreateTempSubdirectory("cc-planned-actual-");
         try
         {
+            CheckCorrections(folder.FullName);
             CheckMonthlyDiary(Path.Combine(folder.FullName, "nutrition.db"));
             string path = Path.Combine(folder.FullName, "diary.db");
             var diary = new DiaryStore(path) { PlanDay = () => new DateOnly(2026, 12, 31) };

@@ -18,6 +18,10 @@
         </Grid.RowDefinitions>
         <ScrollView>
             <VerticalStackLayout Padding="20,14,20,14" Spacing="12">
+                <VerticalStackLayout x:Name="CorrectionActions" Spacing="4" IsVisible="False">
+                    <Label x:Name="CorrectionMarker" Style="{StaticResource Caption}"/>
+                    <Button Text="Correct nutrients" Style="{StaticResource PortionShortcut}" Clicked="CorrectClicked" AutomationId="CorrectNutrients"/>
+                </VerticalStackLayout>
                 <VerticalStackLayout x:Name="FoodHeading" Spacing="4">
                     <Label x:Name="FoodName" FontSize="25" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
                     <Label x:Name="CatalogSource" AutomationId="EntryFoodSource" Style="{StaticResource Caption}"

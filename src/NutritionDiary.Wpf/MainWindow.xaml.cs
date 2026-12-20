@@ -139,6 +139,11 @@ public partial class MainWindow : Window
                 }
                 menu.Items.Add(new Separator());
                 AddAction("Edit diary entry", EditEntry_Click);
+                AddAction("Correct nutrients…", (_, _) => Run(() =>
+                {
+                    new NutrientCorrectionWindow(this, S.TargetDatabase, entry.Id).ShowDialog();
+                    RefreshDay();
+                }));
                 AddAction("Remove from diary", RemoveEntry_Click);
                 menu.Items.Add(new Separator());
             }
@@ -811,7 +816,7 @@ public partial class MainWindow : Window
         {
             var resume = sender == ReturnNutrition ? reportReturn : null;
             var dialog = new TargetPlannerWindow(this, S.TargetDatabase,
-                resume?.Anchor ?? DateOnly.FromDateTime(Day.SelectedDate ?? DateTime.Today), sender == WeekBudgetLink);
+                resume?.Anchor ?? DateOnly.FromDateTime(Day.SelectedDate ?? DateTime.Today), sender == WeekBudgetLink) { AdvisorProfile = healthProfile };
             if (resume != null) dialog.ResumeReport(resume);
             dialog.ShowDialog();
             if (resume != null || dialog.DiaryDate.HasValue)
