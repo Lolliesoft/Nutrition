@@ -151,15 +151,31 @@ internal static class MonthlyFoodStorage
         }
     }
 
-    private static Dictionary<DateOnly, Log> ReadFood(SqliteTransaction tx, MonthWindow window, NutritionField[] fields, bool android)
+    internal static AdvisorReview ReadReview(SqliteTransaction tx, DateOnly end, bool android,
+        PersonalGoal[] advisor, double? mealCarbs)
     {
+        var goals = new ReportStorage(tx.Connection!).ReadGoals(tx);
+        if (goals.Length == 0 && advisor.Length == 0 && mealCarbs is not > 0)
+            return new(end, goals, advisor, mealCarbs, [], []);
+        var fields = NutritionField.Additional.ToArray();
+        var first = end.AddDays(-Math.Min(59, end.DayNumber));
+        var history = ReadFood(tx, new(first, end, null, null), fields, android)
+            .ToDictionary(pair => pair.Key, pair => pair.Value.Portions.ToArray());
+        var plan = ReadFood(tx, new(end, end, null, null), fields, android, planned: true);
+        return new(end, goals, advisor, mealCarbs, history, plan.GetValueOrDefault(end)?.Portions.ToArray() ?? []);
+    }
+
+    private static Dictionary<DateOnly, Log> ReadFood(SqliteTransaction tx, MonthWindow window, NutritionField[] fields,
+        bool android, bool planned = false)
+    {
+        string table = !planned ? "entries" : android ? "planned_entries" : "meal_plan_entries";
         using var cmd = tx.Connection!.CreateCommand();
         cmd.Transaction = tx;
         string columns = android ? "nutrition_details" : "additional_nutrients," +
             string.Join(",", fields.Where(f => f.WindowsColumn != null).Select(f => f.WindowsColumn));
         cmd.CommandText = $"""
             SELECT day,meal,name,calories,protein,carbs,fat,{columns},serving,quantity,{(android ? "grams" : "NULL")},id
-            FROM entries WHERE day BETWEEN $first AND $last ORDER BY day,id
+            FROM {table} WHERE day BETWEEN $first AND $last ORDER BY day,id
             """;
         var logs = new Dictionary<DateOnly, Log>();
         foreach (var (first, last) in window.Ranges())

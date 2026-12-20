@@ -116,6 +116,7 @@
     <MenuItem Header="Target _calendar…" Click="TargetCalendar_Click"/>
     <MenuItem Header="Set daily _targets…" Click="Target_Click"/>
     <MenuItem Header="_Health Advisor…" Click="HealthAdvisor_Click"/>
+    <MenuItem Header="_Nutrition review…" Click="NutritionReview_Click"/>
     <MenuItem Header="Health _Dashboard…" Click="HealthDashboard_Click"/>
     <MenuItem x:Name="HealthScheduleMenu" Header="Health _schedule…" Click="HealthSchedule_Click"/>
     <MenuItem Header="_Update database…" Click="UpdateCatalog_Click"/>
@@ -485,6 +486,7 @@
         </Border>
         <DockPanel Margin="0,0,0,1">
          <Button DockPanel.Dock="Right" Content="Set targets" Click="Target_Click" Padding="6,2" MinHeight="23"/>
+         <Button DockPanel.Dock="Right" Content="Nutrient goals" Click="NutrientDay_Click" Padding="6,2" MinHeight="23" Margin="0,0,6,0" ToolTip="Review personal goals, limits and meal contributions"/>
          <Button DockPanel.Dock="Right" Content="Target calendar" Click="TargetCalendar_Click" Padding="6,2" Margin="0,0,6,0" MinHeight="23" ToolTip="Plan dates, review weekly budgets and compare trends"/>
          <TextBlock Text="Other daily targets" FontWeight="Bold" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2"/>
         </DockPanel>

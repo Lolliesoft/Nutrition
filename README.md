@@ -44,6 +44,14 @@ Larger target rings fit longer percentages. Use **Help** or **F1** for the offli
 
 Use **Update app** on the ribbon for Windows application releases. The updater checks the public release feed, verifies the package against its published SHA-256 digest, and stages each installation in a separate per-user version folder. The existing diary and food catalog open from the usual location after restart. [CalorieContext releases](https://github.com/Lolliesoft/Nutrition/releases) · [GitHub release asset fields](https://docs.github.com/en/rest/releases/assets#get-a-release-asset)
 
+### Android and Windows v0.7.241–250 · Health Advisor nutrition review
+
+On Android, open **Health → Health Advisor → Nutrition review**. On Windows, use **Tools → Nutrition review**. Compare personal targets with enabled numeric Advisor checks for the selected day, or review 7 or 30 days of logged meals. Open a check to see individual portions, investigate missing values or return to that date. See the [v0.7.250 testing guide](docs/ANDROID_0.7.250.md).
+
+### Android and Windows v0.7.231–240 · Nutrient goals in the diary
+
+Open **Dashboard → Nutrients** on Android or **Nutrient goals** in the Windows diary. Select a nutrient to see which meals contributed, switch to **Projected** to include your remaining plan, or preview either of two foods against the same day's targets. Android also offers earlier food ideas, target-based swaps and adjustable recipe portions. Read the [v0.7.240 testing guide](docs/ANDROID_0.7.240.md).
+
 ### Android and Windows v0.7.221–230 · Personal nutrient reports
 
 Open **Progress → Reports** on Android or **Tools → Target calendar → Reports** on Windows. Set optional goals and limits, see daily progress, review weekly consistency and find earlier foods that contributed a nutrient. Save exact-portion corrections for review when logging again. Use **Goals & corrections** to manage history or exchange report settings with an encrypted file. Read the [v0.7.230 testing guide](docs/ANDROID_0.7.230.md).

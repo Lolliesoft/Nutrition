@@ -81,6 +81,8 @@ internal static class Program
                     var source = preview ?? window;
                     var content = (FrameworkElement)source.Content;
                     var size = source is TargetPlannerWindow ? new Size(1050, 685) :
+                        source is AdvisorReviewWindow ? new Size(945, 632) :
+                        source is NutrientDayWindow ? new Size(840, 575) :
                         source is ReportSettingsWindow ? new Size(640, 550) :
                         source is NutrientCorrectionWindow ? new Size(490, 470) :
                         source is NutritionDatesWindow ? new Size(498, 483) : new Size(895, 510);
@@ -169,6 +171,64 @@ internal static class Program
                 Render("ReportSettings", options);
                 options.Close();
                 var personal = reportStore.Read();
+                if (!reportStore.ReadGoals().SequenceEqual(personal.Goals))
+                    throw new InvalidOperationException("Dashboard targets diverged from the reports.");
+                const string goalDate = "2027-01-09";
+                var loggedDay = WindowsGoalDay.Create(goalDate, personal.Goals, store.Entries(goalDate));
+                var projectedDay = WindowsGoalDay.Create(goalDate, personal.Goals,
+                    store.Entries(goalDate).Concat(store.PlannedEntries(goalDate)));
+                if (loggedDay.Totals.Single(t => t.Field.Name == "Calcium") is not { Total: 760, Gap: 140 }
+                    || projectedDay.Totals.Any(t => t.Met.HasValue || t.Count != 2))
+                    throw new InvalidOperationException("A partial plan was rated or a portion counted twice.");
+                var trial = store.Entries(goalDate).Single().Nutrition;
+                var pair = loggedDay.Compare(trial, trial.Scale(.1)).ToArray();
+                if (pair.Length != 4 || !pair[1].Selected.Contains("Goal met") || !pair[1].Alternative.Contains("64 mg to goal")
+                    || !loggedDay.Preview(trial).Contains("1520 mg") || !pair[3].Selected.Contains("Incomplete"))
+                    throw new InvalidOperationException("Incorrect personal goal preview in Compare foods.");
+                var dailyWindow = new NutrientDayWindow(null, store, goalDate);
+                Render("NutrientDay", dailyWindow);
+                ((RadioButton)dailyWindow.FindName("Projected")).IsChecked = true;
+                if (((Panel)dailyWindow.FindName("Goals")).Children.Count != 4 ||
+                    ((Panel)dailyWindow.FindName("Meals")).Children.OfType<TextBlock>().All(x => !x.Text.Contains("Planned")))
+                    throw new InvalidOperationException("The planned food was not labelled.");
+                Render("NutrientPlan", dailyWindow);
+                dailyWindow.Close();
+
+                var health = new HealthProfile(Stones: true, SodiumBudget: 1500, CalciumTarget: 900)
+                    { Diabetes = true, MealCarbohydrateBudget = 48 };
+                var reviewDate = new DateOnly(2027, 1, 9);
+                using (var tx = store.TargetDatabase.BeginTransaction(deferred: true))
+                {
+                    var reviewSnapshot = MonthlyFoodStorage.ReadReview(tx, reviewDate, false, ReviewRule.FromProfile(health), health.MealCarbohydrateBudget);
+                    if (reviewSnapshot.Rules.Length != 6 || reviewSnapshot.PlannedCount != 1 ||
+                        reviewSnapshot.Rules.Count(r => r.Difference != null) != 2 ||
+                        reviewSnapshot.Results(1, false).Single(x => x.Rule.Field.Name == "Calcium") is not
+                            { Average: 760, Rule.Source: ReviewSource.Personal | ReviewSource.Advisor } ||
+                        reviewSnapshot.Results(1, true).Any(x => !x.Rule.PerMeal && x.Complete != 0))
+                        throw new InvalidOperationException("Windows review counts, overlaps, limits or remaining plan changed.");
+                }
+                AdvisorReviewWindow ReviewWindow() => new(null, store, reviewDate, () => health, _ => { });
+                var advisorReview = ReviewWindow();
+                Render("AdvisorReview", advisorReview);
+                ((RadioButton)advisorReview.FindName("Projected")).IsChecked = true;
+                var summary = (Panel)advisorReview.FindName("Details");
+                if (!summary.Children.OfType<TextBlock>().Any(x => x.Text.Contains("Planned")))
+                    throw new InvalidOperationException("Review did not show planned portions.");
+                Render("AdvisorProjected", advisorReview);
+                ((RadioButton)advisorReview.FindName("Week")).IsChecked = true;
+                var history = summary.Children.OfType<Expander>().First();
+                history.IsExpanded = true;
+                if (history.Content is not Panel foodList || !foodList.Children.OfType<Button>().Any() ||
+                    ((RadioButton)advisorReview.FindName("Projected")).IsChecked == true)
+                    throw new InvalidOperationException("History must show food details and exclude the plan.");
+                Render("AdvisorWeek", advisorReview);
+                ((RadioButton)advisorReview.FindName("Month")).IsChecked = true;
+                ((Button)((Panel)advisorReview.FindName("Checks")).Children[1]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (((Panel)advisorReview.FindName("Checks")).Children.Count != 6)
+                    throw new InvalidOperationException("Switching periods lost a check.");
+                advisorReview.Close();
+                Console.WriteLine("v0.7.241–250 Windows Nutrition review, Advisor checks, plan and history passed.");
+                Console.WriteLine("v0.7.231–240 Windows diary nutrient targets, previews, comparison and projected meals passed.");
                 if (personal.Goals.Length != 4 || reportStore.History().Length != 0 || personal.Saved.Length != 0)
                     throw new InvalidOperationException("Saving targets or undoing corrections failed.");
                 ((Panel)window.FindName("CalendarCells")).Children.OfType<Button>().First()
@@ -252,6 +312,13 @@ internal static class Program
                 Render("DarkNutrientTrend");
                 OpenSection(9);
                 Render("DarkDailyGoals");
+                var darkReview = ReviewWindow();
+                ((RadioButton)darkReview.FindName("Month")).IsChecked = true;
+                Render("DarkAdvisorReview", darkReview);
+                darkReview.Close();
+                var darkDay = new NutrientDayWindow(null, store, goalDate);
+                Render("DarkNutrientDay", darkDay);
+                darkDay.Close();
                 tabs.SelectedIndex = 1;
                 Render("DarkBudget");
                 window.Close();

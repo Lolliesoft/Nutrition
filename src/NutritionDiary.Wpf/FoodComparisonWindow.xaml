@@ -80,16 +80,23 @@
                 <DockPanel Grid.Row="1" Margin="0,4,0,4">
                     <Button DockPanel.Dock="Right" x:Name="MatchAmount" Content="_Match amount" IsEnabled="False" Click="MatchAmount_Click"
                             ToolTip="Use the same grams or millilitres for the alternative"/>
-                    <TextBlock Text="Change is alternative minus selected." TextWrapping="Wrap"
+                    <TextBlock x:Name="BasisHelp" Text="Change is alternative minus selected." TextWrapping="Wrap"
                                Foreground="{DynamicResource MutedText}" VerticalAlignment="Center" Margin="1,0,4,0"/>
                 </DockPanel>
                 <DataGrid Grid.Row="2" x:Name="ComparisonGrid" AutomationProperties.Name="Nutrient comparison for the selected portions"
-                          CanUserSortColumns="False" SelectionUnit="FullRow">
+                          CanUserSortColumns="False" SelectionUnit="FullRow" RowHeight="Auto">
+                    <DataGrid.Resources>
+                        <Style x:Key="TargetComparisonCell" TargetType="TextBlock">
+                            <Setter Property="TextWrapping" Value="Wrap"/>
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="Margin" Value="3,4"/>
+                        </Style>
+                    </DataGrid.Resources>
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Nutrient" Binding="{Binding Nutrient}" Width="1.12*" MinWidth="115"/>
-                        <DataGridTextColumn Header="Selected" Binding="{Binding Selected}" Width="*" MinWidth="86"/>
-                        <DataGridTextColumn Header="Alternative" Binding="{Binding Alternative}" Width="*" MinWidth="87"/>
-                        <DataGridTextColumn Header="Change" Binding="{Binding Change}" Width="*" MinWidth="79"/>
+                        <DataGridTextColumn ElementStyle="{StaticResource TargetComparisonCell}" Header="Nutrient" Binding="{Binding Nutrient}" Width="1.12*" MinWidth="115"/>
+                        <DataGridTextColumn ElementStyle="{StaticResource TargetComparisonCell}" Header="Selected" Binding="{Binding Selected}" Width="*" MinWidth="86"/>
+                        <DataGridTextColumn ElementStyle="{StaticResource TargetComparisonCell}" Header="Alternative" Binding="{Binding Alternative}" Width="*" MinWidth="87"/>
+                        <DataGridTextColumn ElementStyle="{StaticResource TargetComparisonCell}" Header="Change / target" Binding="{Binding Change}" Width="*" MinWidth="79"/>
                     </DataGrid.Columns>
                 </DataGrid>
             </Grid>

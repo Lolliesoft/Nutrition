@@ -13,6 +13,9 @@ public sealed class FoodDropDialog : Window
     readonly NutritionFactsView nutritionFacts;
     readonly TextBlock error;
     readonly FoodHealthChecksView? healthChecks;
+    readonly bool planningPreview;
+    readonly WindowsGoalDay? dayGoals;
+    readonly TextBlock goalImpact = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 4) };
     readonly Button add;
     readonly FoodHealthEvidence? evidence;
     internal Nutrients ReferenceNutrition { get; }
@@ -33,6 +36,7 @@ public sealed class FoodDropDialog : Window
     {
         SetResourceReference(StyleProperty,"AppWindow");
         this.food=food;
+        planningPreview = planning;
         ReferenceNutrition = health?.Facts.Nutrition ?? food.Nutrition;
         evidence = health?.Facts.Evidence;
         SelectedMeal = meal;
@@ -74,6 +78,11 @@ public sealed class FoodDropDialog : Window
         {
             healthChecks = new FoodHealthChecksView(health, food);
             body.Children.Add(healthChecks);
+        }
+        if (health?.DayGoals is { } snapshot)
+        {
+            dayGoals = snapshot;
+            body.Children.Add(goalImpact);
         }
         nutritionFacts = new NutritionFactsView { Margin = new Thickness(0, 8, 0, 0) };
         body.Children.Add(nutritionFacts);
@@ -128,10 +137,13 @@ public sealed class FoodDropDialog : Window
         add.IsEnabled = true;
         nutritionFacts.SetNutrition(selected.Label, nutrition, count);
         healthChecks?.SetPortion(HealthIntegration.Convert(nutrition, evidence), SelectedMeal);
+        if (dayGoals != null)
+            goalImpact.Text = $"{(planningPreview ? "Projected day" : "With this portion")} · {dayGoals.Date}\n" + dayGoals.Preview(nutrition);
         return true;
 
         bool Invalid(string message)
         {
+            goalImpact.Text = "";
             error.Visibility = Visibility.Visible;
             error.Text = message;
             nutritionFacts.SetNutrition(selected?.Label, null, quantity: null);
