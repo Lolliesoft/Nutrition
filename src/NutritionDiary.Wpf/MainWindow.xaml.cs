@@ -472,6 +472,7 @@ public partial class MainWindow : Window
         StartHealthReminders();
         releaseTimer.Start();
         _ = CheckCatalogReleases();
+        RefreshSharedDiaryNotice();
         App.MarkApplicationStarted();
     });
     void Window_Closed(object? sender,EventArgs e){ready=false;searchTimer.Stop();searchCancellation?.Cancel();foodSearch?.Cancel();releaseTimer.Stop();releaseTimer.Tick-=ReleaseTimer_Tick;releaseCancellation?.Cancel();StopDragScroll();dragScrollTimer.Tick-=DragScrollTick;StopHealthReminders();store?.Dispose();}
@@ -633,7 +634,7 @@ public partial class MainWindow : Window
         }
 
         Nutrients? total = entries.Count == 0 ? null : Nutrients.Sum(entries.Select(entry => entry.Nutrition));
-        var dialog = new HealthAdvisorWindow(owner, healthProfile, total, S.Water(DateKey), Day.SelectedDate ?? DateTime.Today,
+        var dialog = new HealthAdvisorWindow(owner, healthProfile, total, S.WaterMillilitres(DateKey), Day.SelectedDate ?? DateTime.Today,
             portion, selectedFood?.Name, portionDescription, openPortion, evidence, HealthIntegration.OxalateSummary(entries), safetyEvidence, meal, isProblemFood);
         if (dialog.ShowDialog() != true) return;
 
@@ -772,11 +773,9 @@ public partial class MainWindow : Window
         if (!ready) return;
         Run(() =>
         {
-            string date = DateKey;
-            int cups = (int)Math.Clamp((long)S.Water(date) + change, 0, int.MaxValue);
-            S.SetWater(date, cups);
+            long water = S.ChangeWaterCups(DateKey, change);
             RefreshTargets();
-            Status.Text = $"Water total is {cups} {(cups == 1 ? "cup" : "cups")} for the selected day.";
+            Status.Text = $"Water total is {DiaryWaterStorage.Format(water)} for the selected day.";
         });
     }
     void AddExercise_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{var name=Required(ExerciseName.Text,"exercise name");var activity=S.Activities(false).FirstOrDefault(a=>a.Name==name)??new Activity(0,name,true,null);var mins=Optional(ExerciseMinutes.Text,"minutes",true);var cal=Optional(ExerciseCalories.Text,"calories");if(!LogActivity(activity,mins,cal))return;ExerciseName.SelectedIndex=-1;ExerciseName.Text="";ExerciseMinutes.Clear();ExerciseCalories.Clear();});}
@@ -803,6 +802,18 @@ public partial class MainWindow : Window
         });
     }
     static readonly IReadOnlyList<DailyTargetDefinition> Goals = DailyTargetDefinition.All;
+    void TargetCalendar_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ready) return;
+        Run(() =>
+        {
+            var dialog = new TargetPlannerWindow(this, S.TargetDatabase, DateOnly.FromDateTime(Day.SelectedDate ?? DateTime.Today));
+            dialog.ShowDialog();
+            if (dialog.DiaryDate is DateOnly chosen) Day.SelectedDate = chosen.ToDateTime(TimeOnly.MinValue);
+            RefreshDay();
+        });
+    }
+
     void Target_Click(object sender, RoutedEventArgs e)
     {
         if (!ready) return;
@@ -831,7 +842,8 @@ public partial class MainWindow : Window
     void RefreshCalorieBudget(double? value,double? baseGoal,List<Exercise> exercises)
     {
         double pct=EnergyBalance.Adjustment(S.Goal("exercise_credit_percent"));
-        double logged=exercises.Sum(x=>x.Calories),active=exercises.Sum(x=>x.ActiveCredit);
+        double? logged=Exercise.TotalLoggedCalories(exercises);
+        double active=exercises.Sum(x=>x.ActiveCredit);
         double? goal=EnergyBalance.Budget(baseGoal,active,pct);value=EnergyBalance.Known(value);
         bool hasGoal=goal.HasValue,known=value.HasValue,over=hasGoal&&known&&value!.Value>goal!.Value;
         CalorieBudgetAmount.Text=hasGoal?$"{F(value)} / {F(goal)}":$"{F(value)} Calories";
@@ -840,7 +852,7 @@ public partial class MainWindow : Window
         CalorieBudgetBar.SetResourceReference(ForegroundProperty,over?"DangerText":"Accent");
         CalorieBudgetStatus.SetResourceReference(TextBlock.ForegroundProperty,over?"DangerText":"MutedText");
         CalorieBudgetStatus.Text=!known?"Food Calories unknown: one or more entries lack calorie information.":!hasGoal?"Set a daily calorie target to see your remaining budget.":$"{F(Math.Abs(goal!.Value-value!.Value))} Calories {(over?"over budget":"remaining")} • {(pct==0?"fixed budget":$"base {F(baseGoal)} + {F(active*pct/100)} exercise credit ({F(pct)}%)")}";
-        EnergySummary.Text=$"Food: {F(value)}  •  Exercise logged: {F(logged)}  •  Net logged: {F(EnergyBalance.Net(value,logged))} Calories";
+        EnergySummary.Text=$"Food: {F(value)}  •  Exercise logged: {F(logged)}  •  Net logged: {F(EnergyBalance.Net(value,logged ?? 0))} Calories";
         EnergyBasis.Text=logged>active?$"Active exercise: {F(active)} Calories; {F(logged-active)} total/unknown-basis excluded from credit.":"Exercise values are estimates or reported amounts. Net logged is not total energy balance.";
         EnergyBasis.ToolTip="Net logged = food Calories minus all logged exercise Calories; not total energy balance. Only active Calories qualify for optional budget credit. Avoid double counting activity already in your target.";
     }
@@ -849,13 +861,14 @@ public partial class MainWindow : Window
         string date = DateKey;
         var nutrition = Nutrients.Sum(entries.Select(entry => entry.Nutrition));
         var exercises = S.Exercises(date);
-        int water = S.Water(date);
-        WaterCount.Text = water.ToString(CultureInfo.CurrentCulture);
-        RefreshCalorieBudget(nutrition.Calories, S.Goal("calorie_target"), exercises);
+        long water = S.WaterMillilitres(date);
+        WaterCount.Text = DiaryWaterStorage.Format(water);
+        var calendar = S.TargetsFor(date);
+        RefreshCalorieBudget(nutrition.Calories, calendar.Effective.Targets.Calories, exercises);
 
         var fibre = DiaryFibreTotal.From(entries);
         double?[] current = [nutrition.Calories, nutrition.Carbs, nutrition.Fat, nutrition.Protein, fibre.Grams,
-            exercises.Sum(exercise => exercise.Minutes), water];
+            exercises.Sum(exercise => exercise.Minutes), WaterDiaryTransfer.Cups(water)];
         for (int index = 1; index < Goals.Count; index++)
         {
             var goal = Goals[index];
@@ -865,7 +878,7 @@ public partial class MainWindow : Window
                     ? new DailyTargetTile(goal.Label, goal.Unit, WaterMinus_Click, WaterPlus_Click)
                     : new DailyTargetTile(goal.Label, goal.Unit));
             var tile = (DailyTargetTile)TargetTiles.Children[index - 1];
-            tile.Show(DailyTargetReading.Create(current[index], S.Goal(goal.Key), goal.Minimum, coverage));
+            tile.Show(DailyTargetReading.Create(current[index], calendar.Goal(goal.Key, S.Goal), goal.Minimum, coverage));
         }
     }
     double? ExerciseWeight(){var current=S.CheckInFor(DateKey).Weight;if(current is >0)return current;return S.CheckIns().Where(x=>string.CompareOrdinal(x.Date,DateKey)<=0&&x.Weight is >0).Select(x=>x.Weight).FirstOrDefault();}
@@ -877,7 +890,7 @@ public partial class MainWindow : Window
     void EditActivity(Activity? a){var d=new InputDialog(this,a is null?"New custom exercise":"Edit custom exercise",[("name","Exercise name",a?.Name??""),("rate","Calories per minute (optional; blank = manual entry)",a?.Rate?.ToString(CultureInfo.CurrentCulture)??"")]);if(d.ShowDialog()!=true)return;var name=Required(d.Get("name"),"exercise name");S.SaveActivity(a?.Id,name,Optional(d.Get("rate"),"calories per minute"));SetLibrary(3);FavoritesOnly.IsChecked=false;SearchBox.Text=name;Search();Status.Text="Custom exercise saved.";}
     void DeleteActivity_Click(object sender,RoutedEventArgs e){if(ready)Run(()=>{if(selectedActivity is not Activity {IsCustom:true} a)throw new ArgumentException("Select a custom exercise first.");if(MessageBox.Show(this,$"Delete {a.Name} from the custom library? Existing diary entries will stay.","Confirm",MessageBoxButton.YesNo)==MessageBoxResult.Yes){S.DeleteActivity(a.Id);LoadFavorites();Search();}});}
     void ExerciseGridDoubleClick(object sender,MouseButtonEventArgs e){if(FindAncestor<DataGridRow>(e.OriginalSource as DependencyObject)!=null)RibbonEdit_Click(sender,e);}
-    void ExerciseReport_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{var end=Day.SelectedDate??DateTime.Today;var rows=Enumerable.Range(0,7).Select(i=>{var date=end.AddDays(i-6);var ex=S.Exercises(date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));return new ExerciseReportRow(date.ToString("ddd, dd MMM"),ex.Sum(x=>x.Minutes),ex.Sum(x=>x.Calories),ex.Sum(x=>x.ActiveCredit));}).ToList();new ExerciseReportWindow(this,rows).ShowDialog();});}
+    void ExerciseReport_Click(object sender,RoutedEventArgs e){if(!ready)return;Run(()=>{var end=Day.SelectedDate??DateTime.Today;var rows=Enumerable.Range(0,7).Select(i=>{var date=end.AddDays(i-6);var ex=S.Exercises(date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));return new ExerciseReportRow(date.ToString("ddd, dd MMM"),ex.Sum(x=>x.Minutes),Exercise.TotalLoggedCalories(ex),ex.Sum(x=>x.ActiveCredit));}).ToList();new ExerciseReportWindow(this,rows).ShowDialog();});}
     void Charts_Click(object sender, RoutedEventArgs e) => ShowReports(ReportView.Overview);
     void ExerciseCharts_Click(object sender, RoutedEventArgs e) => ShowReports(ReportView.Exercise);
 

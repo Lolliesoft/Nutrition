@@ -116,11 +116,11 @@ public partial class MainWindow
         { FibreCoverage = dayFibre.CoverageNote });
         rows.Add(new(DiaryRowKind.ExerciseGroup, "Exercises",
             diaryExercises.Count == 0 ? "Drag an exercise here" :
-            $"{F(diaryExercises.Sum(exercise => exercise.Minutes))} min  ·  {F(diaryExercises.Sum(exercise => exercise.Calories))} Calories logged",
+            $"{F(diaryExercises.Sum(exercise => exercise.Minutes))} min  ·  {F(Exercise.TotalLoggedCalories(diaryExercises))} Calories logged",
             EmptyDiaryValues));
         foreach (var exercise in diaryExercises)
             rows.Add(new(DiaryRowKind.Exercise, exercise.Name,
-                $"{F(exercise.Minutes)} min  ·  {F(exercise.Calories)} Cal  ·  {exercise.SourceLabel}",
+                $"{F(exercise.Minutes)} min  ·  {F(exercise.LoggedCalories)} Cal  ·  {exercise.SourceLabel}",
                 EmptyDiaryValues, Exercise: exercise));
 
         DiaryGrid.ItemsSource = rows;

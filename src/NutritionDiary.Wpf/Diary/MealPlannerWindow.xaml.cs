@@ -113,10 +113,11 @@ internal sealed partial class MealPlannerWindow : Window
         double?[] amounts = [nutrition.Calories, nutrition.Carbs, nutrition.Fat, nutrition.Protein, fibre.Grams];
         double active = store.Exercises(key).Sum(exercise => exercise.ActiveCredit);
         double credit = EnergyBalance.Adjustment(store.Goal("exercise_credit_percent"));
+        var calendar = store.TargetsFor(key);
         for (int i = 0; i < targetTiles.Length; i++)
         {
             var goal = DailyTargetDefinition.Food[i];
-            var target = store.Goal(goal.Key);
+            var target = calendar.Goal(goal.Key, store.Goal);
             if (i == 0) target = EnergyBalance.Budget(target, active, credit);
             var coverage = goal.Key == "fiber_target" ? fibre.CoverageNote : null;
             targetTiles[i].Show(DailyTargetReading.Create(amounts[i], target, goal.Minimum, coverage));

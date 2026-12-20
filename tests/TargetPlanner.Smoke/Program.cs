@@ -1,0 +1,159 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using CalorieContext.Core;
+using Microsoft.Data.Sqlite;
+using NutritionDiary.Wpf;
+
+internal static class Program
+{
+    [STAThread]
+    static void Main(string[] args)
+    {
+        // No App.Run, installed updater, real diary or user theme preferences.
+        var app = new App();
+        app.InitializeComponent();
+        app.Resources.MergedDictionaries.Add(AppearancePalette.Create(false, AppearanceSkin.Plum, false));
+        var root = Directory.CreateTempSubdirectory("cc-target-planner-");
+        var output = args.Length == 1 ? Directory.CreateDirectory(args[0]).FullName : root.FullName;
+        try
+        {
+            var monday = new DateOnly(2027, 1, 4);
+            var first = monday.AddDays(1);
+            var data = Path.Combine(root.FullName, "diary");
+            var zip = Path.Combine(root.FullName, "targets.zip");
+            using (var store = new Store(data))
+            {
+                var db = store.TargetDatabase;
+                using var cmd = db.CreateCommand();
+                cmd.CommandText = """
+                    INSERT OR REPLACE INTO settings VALUES ('calorie_target',2000),('water_target',8),('protein_target',125);
+                    INSERT INTO meal_plan_entries(day,meal,name,serving,quantity,calories) VALUES ('2027-01-09','Dinner','Sample dinner','g',150,530);
+                    """;
+                cmd.ExecuteNonQuery();
+                var week = new ScheduledValues(new(2120, 130, 245, 68), 2300);
+                var day = new ScheduledValues(new(2350, 145, 275, 75), 2700);
+                WindowsTargetCalendar.Save(db, new(monday, true, null, week), null, false, monday.AddDays(-2));
+                foreach (int i in new[] { 1, 3, 5 })
+                    WindowsTargetCalendar.Save(db, new(monday.AddDays(i), false, null, day), null, false, monday);
+                WindowsTargetCalendar.Save(db, new(null, false, "Training day", day), null, false, monday);
+                for (int i = -77; i < 7; i++)
+                {
+                    if (i < 0 && i % 11 == 0) continue;
+                    var key = ReportRange.Key(monday.AddDays(i));
+                    cmd.CommandText = """
+                        INSERT INTO entries(day,meal,name,serving,quantity,calories,protein,carbs,fat)
+                        VALUES($day,'Lunch','Sample meal','g',100,$calories,140,225,65);
+                        INSERT INTO daily(day,water) VALUES($day,10);
+                        """;
+                    cmd.Parameters.Clear();
+                    cmd.Parameters.AddWithValue("$day", key);
+                    cmd.Parameters.AddWithValue("$calories", i < 0 ? 1760 + (-i * 41) % 540 : new[] { 1680, 2180, 1750, 2240, 1950, 1540, 2080 }[i]);
+                    cmd.ExecuteNonQuery();
+                }
+                var snapshot = WindowsTargetCalendar.Snapshot(db, first);
+                if (snapshot.Current.Budget != 15530 || snapshot.Current.Planned != 530 ||
+                    store.TargetsFor(ReportRange.Key(first)).Goal("water_target", store.Goal) != 10.8)
+                    throw new InvalidOperationException("Unexpected weekly figures.");
+                var window = new TargetPlannerWindow(null, db, first);
+                var tabs = (TabControl)window.FindName("Sections");
+                var duration = (ComboBox)window.FindName("Duration");
+                void Render(string name, Window? preview = null)
+                {
+                    var source = preview ?? window;
+                    var content = (FrameworkElement)source.Content;
+                    var size = preview == null ? new Size(1050, 685) : new Size(895, 510);
+                    content.Measure(size);
+                    content.Arrange(new Rect(size));
+                    content.UpdateLayout();
+                    var image = new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32);
+                    var panel = new DrawingVisual();
+                    using (var brush = panel.RenderOpen()) brush.DrawRectangle(source.Background, null, new Rect(size));
+                    image.Render(panel);
+                    image.Render(content);
+                    var png = new PngBitmapEncoder();
+                    png.Frames.Add(BitmapFrame.Create(image));
+                    using var stream = File.Create(Path.Combine(output, name + ".png"));
+                    png.Save(stream);
+                }
+                Render("Calendar");
+                var replacement = new CalendarDifference(new(first, false, null, day with { Water = 2800 }),
+                    snapshot.Selected.Day, null);
+                var newTemplate = new CalendarDifference(new(null, false, "Rest day", week), null, null);
+                var overlap = new CalendarDifference(new(first, true, null, week), null, monday);
+                var review = new CalendarReviewWindow(null, [replacement, newTemplate, overlap], null);
+                Render("WindowsReview", review);
+                if (review.Choices is not [{ UseIncoming: false }, { UseIncoming: true }, { UseIncoming: false }])
+                    throw new InvalidOperationException("Unexpected calendar review defaults.");
+                review.Close();
+                tabs.SelectedIndex = 1;
+                Render("Budget");
+                var rows = (StackPanel)window.FindName("Results");
+                if (rows.Children.Count != 8 || rows.Children.OfType<Button>().Any(row =>
+                    row.Content is not Grid grid || grid.ColumnDefinitions.Any(column => column.ActualWidth < 64)))
+                    throw new InvalidOperationException("Weekly results do not fit the expected width.");
+                tabs.SelectedIndex = 2;
+                duration.SelectedIndex = 2;
+                Render("Trends");
+                #pragma warning disable WPF0001 // Match the app's Fluent theme switch.
+                app.ThemeMode = ThemeMode.Dark;
+                #pragma warning restore WPF0001
+                app.Resources.MergedDictionaries.Add(AppearancePalette.Create(true, AppearanceSkin.Plum, false));
+                Render("Dark");
+                tabs.SelectedIndex = 1;
+                Render("DarkBudget");
+                window.Close();
+                TargetReport.Save(snapshot, 0, 12, Path.Combine(output, "Weekly-targets.pdf"));
+                if (args.Length == 1)
+                {
+                    var schedule = new AndroidDiaryImport(store.LocalPath).ReadForExport(monday, monday.AddDays(6),
+                        includeDiary: false, includeCalendar: true, includeTemplates: true);
+                    using var sample = File.Create(Path.Combine(output, "Schedule.ccdiary"));
+                    EncryptedDiaryFile.Write(sample, schedule, DiaryTransferSource.Windows, "sampletarget200");
+                }
+                new DiaryBackup(store.LocalPath).Create(zip);
+                // A larger history stresses the bounded queries without changing the exported sample or backup.
+                cmd.Parameters.Clear();
+                cmd.CommandText = """
+                    WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<3650)
+                    INSERT INTO entries(day,meal,name,serving,quantity,calories,protein,carbs,fat)
+                    SELECT date('2026-10-01','-'||i||' days'),'Lunch','Historical meal','g',100,500,20,70,16 FROM n;
+                    """;
+                cmd.ExecuteNonQuery();
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < 12; i++)
+                {
+                    var month = WindowsTargetCalendar.Snapshot(db, first.AddMonths(-i));
+                    if (month.Weeks.Length != 12 || month.Weeks.Any(w => w.Days.Length != 7))
+                        throw new InvalidOperationException("Invalid trend length.");
+                }
+                Console.WriteLine($"12 monthly snapshots with 10 years of history in {watch.Elapsed.TotalMilliseconds:F0} ms.");
+                cmd.CommandText = "UPDATE settings SET value='{' WHERE key='date_targets_2027-01-05'";
+                if (cmd.ExecuteNonQuery() != 1) throw new InvalidOperationException("Missing test day.");
+                var invalidZip = Path.Combine(root.FullName, "invalid.zip");
+                try
+                {
+                    new DiaryBackup(store.LocalPath).Create(invalidZip);
+                    using var unexpected = DiaryBackup.Prepare(invalidZip);
+                    throw new InvalidOperationException("Corrupt scheduled targets accepted.");
+                }
+                catch (InvalidDataException) { }
+            }
+            var restoredDir = Directory.CreateDirectory(Path.Combine(root.FullName, "restored"));
+            using (var prepared = DiaryBackup.Prepare(zip))
+                new DiaryBackup(Path.Combine(restoredDir.FullName, "diary.sqlite")).Restore(prepared);
+            using var reopened = new Store(restoredDir.FullName);
+            var restored = WindowsTargetCalendar.Snapshot(reopened.TargetDatabase, first);
+            if (restored.Templates.Length != 1 || restored.Selected.Effective.Water != 2700 ||
+                restored.Current.Budget != 15530) throw new InvalidOperationException("Restored targets changed.");
+            Console.WriteLine("WPF calendar, weekly budgets, trends, PDF and backup round trip passed.");
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            root.Delete(true);
+        }
+    }
+}

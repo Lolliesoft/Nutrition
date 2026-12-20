@@ -4,27 +4,6 @@ using Microsoft.Data.Sqlite;
 
 namespace NutritionDiary.Wpf;
 
-internal readonly record struct ReportRange(DateOnly Start, DateOnly End)
-{
-    public int Days => End.DayNumber - Start.DayNumber + 1;
-    public DateOnly DateAt(int offset) => Start.AddDays(offset);
-    public bool Contains(DateOnly day) => day >= Start && day <= End;
-    public string Label => Start == End ? End.ToString("d") : $"{Start:d} – {End:d}";
-
-    public static ReportRange EndingOn(DateOnly end, int days) =>
-        new(DateOnly.FromDayNumber(Math.Max(0, end.DayNumber - days + 1)), end);
-
-    public static ReportRange EndingOnMonths(DateOnly end, int months)
-    {
-        int monthsSinceJanuary1 = (end.Year - 1) * 12 + end.Month - 1;
-        var start = monthsSinceJanuary1 < months ? DateOnly.MinValue : end.AddMonths(-months).AddDays(1);
-        return new(start, end);
-    }
-
-    public ReportRange? Previous() => Start.DayNumber < Days ? null : new(Start.AddDays(-Days), Start.AddDays(-1));
-    public static string Key(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-}
-
 internal sealed record ReportMeal(string Name, long Entries, Nutrients Nutrition);
 
 internal sealed class ReportDay(DateOnly date)
@@ -109,13 +88,17 @@ internal sealed class DiaryReport
         Read("SELECT day, minutes, calories, energy_method FROM exercises WHERE day BETWEEN $start AND $end", row =>
         {
             var day = Day(row);
-            double calories = row.GetDouble(2);
             day.ExerciseMinutes = (day.ExerciseMinutes ?? 0) + row.GetDouble(1);
+            string method = row.GetString(3);
+            if (method == ActivityDiaryTransfer.UnavailableEnergy)
+                return;
+            double calories = row.GetDouble(2);
             day.ExerciseCalories = (day.ExerciseCalories ?? 0) + calories;
-            if (EnergyBalance.IsActive(row.GetString(3))) day.ActiveCalories = (day.ActiveCalories ?? 0) + calories;
+            if (EnergyBalance.IsActive(method)) day.ActiveCalories = (day.ActiveCalories ?? 0) + calories;
             else day.OtherExerciseCalories = (day.OtherExerciseCalories ?? 0) + calories;
         });
-        Read("SELECT day, water FROM daily WHERE day BETWEEN $start AND $end", row => Day(row).Water = Value(row, 1));
+        Read($"SELECT day, water FROM {DiaryWaterStorage.ReportSource(transaction)} WHERE day BETWEEN $start AND $end",
+            row => Day(row).Water = Value(row, 1));
         Read("SELECT day, weight, steps FROM checkins WHERE day BETWEEN $start AND $end AND (weight IS NOT NULL OR steps IS NOT NULL)", row =>
         {
             var day = Day(row);
@@ -125,7 +108,7 @@ internal sealed class DiaryReport
         using (var command = connection.CreateCommand())
         {
             command.Transaction = transaction;
-            command.CommandText = "SELECT key, value FROM settings";
+            command.CommandText = "SELECT key, value FROM settings WHERE typeof(value) IN ('integer','real')";
             using var rows = command.ExecuteReader();
             while (rows.Read()) report.targets.Add(rows.GetString(0), rows.GetDouble(1));
         }

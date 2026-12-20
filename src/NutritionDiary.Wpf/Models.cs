@@ -1,3 +1,5 @@
+using CalorieContext.Core;
+
 namespace NutritionDiary.Wpf;
 public record Nutrients(double? Calories, double? Carbs, double? Fat, double? Protein, double? Fiber, double? SatFat, double? Cholesterol, double? Sodium, double? Sugar, double? Calcium)
 {
@@ -5,6 +7,7 @@ public record Nutrients(double? Calories, double? Carbs, double? Fat, double? Pr
     public double? Oxalate { get; init; }
     public double? Potassium { get; init; }
     public double? Phosphorus { get; init; }
+    public AdditionalDiaryNutrients Additional { get; init; }
     public CalorieContext.Core.NutrientSources? Sources { get; init; }
 
     public double?[] Values() => [Calories, Carbs, Fat, Protein, Fiber, SatFat, Cholesterol, Sodium, Sugar, Calcium];
@@ -13,10 +16,11 @@ public record Nutrients(double? Calories, double? Carbs, double? Fat, double? Pr
     public Nutrients Scale(double factor) => From(Values().Select(value => value * factor).ToArray()) with
     {
         AddedSugars = AddedSugars * factor, Oxalate = Oxalate * factor,
-        Potassium = Potassium * factor, Phosphorus = Phosphorus * factor, Sources = Sources
+        Potassium = Potassium * factor, Phosphorus = Phosphorus * factor, Sources = Sources,
+        Additional = Additional.Scale(factor)
     };
 
-    public bool IsFinite => DiaryValues().All(IsFiniteAmount);
+    public bool IsFinite => DiaryValues().All(IsFiniteAmount) && Additional.IsFinite;
 
     public static Nutrients Sum(IEnumerable<Nutrients> items)
     {
@@ -27,7 +31,13 @@ public record Nutrients(double? Calories, double? Carbs, double? Fat, double? Pr
             AddedSugars = SumKnown(nutrition.Select(item => item.AddedSugars)),
             Oxalate = SumKnown(nutrition.Select(item => item.Oxalate)),
             Potassium = SumKnown(nutrition.Select(item => item.Potassium)),
-            Phosphorus = SumKnown(nutrition.Select(item => item.Phosphorus))
+            Phosphorus = SumKnown(nutrition.Select(item => item.Phosphorus)),
+            Additional = new(SumKnown(nutrition.Select(item => item.Additional.TransFat)),
+                SumKnown(nutrition.Select(item => item.Additional.VitaminD)),
+                SumKnown(nutrition.Select(item => item.Additional.Iron)),
+                SumKnown(nutrition.Select(item => item.Additional.Magnesium)),
+                SumKnown(nutrition.Select(item => item.Additional.Zinc)),
+                SumKnown(nutrition.Select(item => item.Additional.Selenium)))
         };
     }
 
@@ -92,8 +102,12 @@ public record Exercise(long Id,string Name,double Minutes,double Calories)
     public double? Weight {get;init;}
     public double? Rate {get;init;}
     public double? Met {get;init;}
-    public string SourceLabel => Method switch { "met"=>"MET estimate", "custom-active"=>"Custom estimate", "device-active"=>"Device active", "manual-active"=>"Manual active", _=>"Total / unknown" };
+    public string SourceLabel => CalorieContext.Core.ActivityDiaryTransfer.EnergySource(Method);
+    public double? LoggedCalories => Method == CalorieContext.Core.ActivityDiaryTransfer.UnavailableEnergy ? null : Calories;
     public double ActiveCredit => CalorieContext.Core.EnergyBalance.IsActive(Method)?Calories:0;
+
+    internal static double? TotalLoggedCalories(IReadOnlyCollection<Exercise> exercises) => exercises.Count == 0 ? 0
+        : exercises.Any(exercise => exercise.LoggedCalories.HasValue) ? exercises.Sum(exercise => exercise.LoggedCalories) : null;
 }
 public enum SymptomLevel { None, Mild, Moderate, Severe }
 

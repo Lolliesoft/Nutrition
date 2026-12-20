@@ -1,0 +1,32 @@
+<Window x:Class="NutritionDiary.Wpf.CalendarReviewWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CalorieContext — Review targets" Style="{StaticResource AppWindow}" Width="920" Height="550"
+        MinWidth="620" MinHeight="350" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Margin="22">
+        <TextBlock DockPanel.Dock="Top" FontSize="24" FontWeight="SemiBold" Text="Review targets" />
+        <TextBlock DockPanel.Dock="Top" Margin="0,6,0,14" TextWrapping="Wrap"
+                   Text="New items are selected. Check a replacement to use the Android values. Unchecked items stay as they are on Windows." />
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button IsCancel="True" Content="Cancel" Margin="0,0,8,0" />
+            <Button IsDefault="True" Content="_Confirm choices" Click="Confirm_Click" />
+        </StackPanel>
+        <ListBox x:Name="Rows" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
+                 AutomationProperties.Name="Android target changes">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Margin="10">
+                        <CheckBox Content="{Binding Change.Label}" IsEnabled="{Binding Change.Allowed}" FontWeight="Bold"
+                                  IsChecked="{Binding Take, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <Grid Margin="24,6,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,15,0"><TextBlock FontWeight="SemiBold" Text="Windows"/>
+                                <TextBlock Text="{Binding Change.LocalText}" TextWrapping="Wrap"/></StackPanel>
+                            <StackPanel Grid.Column="1"><TextBlock FontWeight="SemiBold" Text="Android"/>
+                                <TextBlock Text="{Binding Change.IncomingText}" TextWrapping="Wrap"/></StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</Window>

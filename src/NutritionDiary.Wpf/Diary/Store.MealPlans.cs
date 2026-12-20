@@ -1,21 +1,13 @@
 using System.Globalization;
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
+using static NutritionDiary.Wpf.DiaryEntryStorage;
 
 namespace NutritionDiary.Wpf;
 
 public sealed partial class Store
 {
-    private const string MealPlanTable = "meal_plan_entries";
-
-    private void CreateMealPlanTable() => Execute(local, $"""
-        CREATE TABLE IF NOT EXISTS {MealPlanTable}(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            day TEXT NOT NULL, meal TEXT NOT NULL, name TEXT NOT NULL, serving TEXT NOT NULL,
-            quantity REAL NOT NULL CHECK(quantity > 0), {Defs}, food_id INTEGER, food_kind TEXT,
-            added_sugars REAL, oxalate REAL, potassium REAL, phosphorus REAL, nutrient_sources TEXT
-        );
-        CREATE INDEX IF NOT EXISTS idx_meal_plan_day ON {MealPlanTable}(day);
-        """);
+    private const string MealPlanTable = WindowsMealDraftStorage.Table;
 
     internal List<DiaryEntry> PlannedEntries(string date) => ReadDayEntries(MealPlanTable, date);
 
@@ -93,6 +85,7 @@ public sealed partial class Store
         clear.Transaction = transaction;
         if (logged != current.Count || clear.ExecuteNonQuery() != logged)
             throw new InvalidOperationException("The draft could not be moved into the diary. Try again.");
+        MealDraftSyncStorage.RecordLoggedDraft(transaction, DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture));
         transaction.Commit();
         return logged;
     }

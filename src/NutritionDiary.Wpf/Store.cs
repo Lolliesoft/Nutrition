@@ -1,18 +1,16 @@
 using Microsoft.Data.Sqlite;
+using CalorieContext.Core;
 using System.IO;
+using static NutritionDiary.Wpf.DiaryEntryStorage;
 namespace NutritionDiary.Wpf;
 public sealed partial class Store : IDisposable
 {
-    const string Fields="calories,carbs,fat,protein,fiber,satfat,cholesterol,sodium,sugar,calcium";
-    const string EntryColumns = "day,meal,name,serving,quantity," + Fields + ",food_id,food_kind," + HealthSnapshotFields;
-    const string EntryFields = "id," + EntryColumns;
-    const string ExerciseFields = "id,name,minutes,calories,energy_method,estimate_weight,estimate_rate,estimate_met";
+    const string ExerciseFields = "id, " + ActivityDiaryStorage.ActivityColumns;
     const string ReadCheckIns = """
         SELECT c.day,c.weight,c.steps,c.note,s.fatigue,s.joint_symptoms
         FROM checkins c LEFT JOIN checkin_symptoms s ON c.day=s.day
         """;
-    const string Defs="calories REAL,carbs REAL,fat REAL,protein REAL,fiber REAL,satfat REAL,cholesterol REAL,sodium REAL,sugar REAL,calcium REAL";
-    const string Params="$n0,$n1,$n2,$n3,$n4,$n5,$n6,$n7,$n8,$n9";
+    const string Defs = WindowsCustomFoodStorage.NutritionDefinitions;
     readonly SqliteConnection local, catalog;
     readonly CatalogBrowser browser;
     public string LocalPath {get;}
@@ -45,8 +43,6 @@ public sealed partial class Store : IDisposable
         Execute(local,$"""
         CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY,day TEXT NOT NULL,meal TEXT NOT NULL,name TEXT NOT NULL,serving TEXT NOT NULL,quantity REAL NOT NULL CHECK(quantity>0),{Defs});
         CREATE INDEX IF NOT EXISTS idx_entries_day ON entries(day);
-        CREATE TABLE IF NOT EXISTS custom_foods(id INTEGER PRIMARY KEY,name TEXT NOT NULL,unit TEXT NOT NULL,{Defs});
-        CREATE TABLE IF NOT EXISTS exercises(id INTEGER PRIMARY KEY,day TEXT NOT NULL,name TEXT NOT NULL,minutes REAL NOT NULL,calories REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS custom_exercises(id INTEGER PRIMARY KEY,name TEXT NOT NULL,rate REAL);
         CREATE TABLE IF NOT EXISTS daily(day TEXT PRIMARY KEY,water INTEGER NOT NULL DEFAULT 0);
         CREATE TABLE IF NOT EXISTS checkins(day TEXT PRIMARY KEY,weight REAL,steps INTEGER,note TEXT NOT NULL DEFAULT '');
@@ -63,9 +59,8 @@ public sealed partial class Store : IDisposable
         CREATE TABLE IF NOT EXISTS food_triggers(food_id INTEGER NOT NULL,kind TEXT NOT NULL,PRIMARY KEY(food_id,kind));
         CREATE TABLE IF NOT EXISTS recent_foods(food_id INTEGER NOT NULL,kind TEXT NOT NULL,name TEXT NOT NULL,used INTEGER NOT NULL,PRIMARY KEY(food_id,kind));
         """);
-        CreateSavedMealTables();
         CreateFoodHealthTables();
-        CreateMealPlanTable();
+        AndroidDiaryImport.CreateTable(local);
         CreateHealthRecordTables();
         CreateHealthScheduleTables();
         CreateCalendarSyncTables();
@@ -74,36 +69,15 @@ public sealed partial class Store : IDisposable
         using(var c=Cmd(local,"PRAGMA table_info(entries)"))using(var r=c.ExecuteReader())while(r.Read())columns.Add(r.GetString(1));
         if(!columns.Contains("food_id"))Execute(local,"ALTER TABLE entries ADD COLUMN food_id INTEGER");
         if(!columns.Contains("food_kind"))Execute(local,"ALTER TABLE entries ADD COLUMN food_kind TEXT");
-        columns.Clear();using(var c=Cmd(local,"PRAGMA table_info(exercises)"))using(var r=c.ExecuteReader())while(r.Read())columns.Add(r.GetString(1));
-        foreach(var (name,definition) in new (string,string)[]{("energy_method","TEXT NOT NULL DEFAULT 'unspecified'"),("estimate_weight","REAL"),("estimate_rate","REAL"),("estimate_met","REAL")})
-            if(!columns.Contains(name))Execute(local,$"ALTER TABLE exercises ADD COLUMN {name} {definition}");
     }
     static SqliteCommand Cmd(SqliteConnection c,string sql,params (string,object?)[] args){var cmd=c.CreateCommand();cmd.CommandText=sql;foreach(var (k,v) in args)cmd.Parameters.AddWithValue(k,v??DBNull.Value);return cmd;}
     static int Execute(SqliteConnection c,string sql,params (string,object?)[] args){using var cmd=Cmd(c,sql,args);return cmd.ExecuteNonQuery();}
-    static Nutrients ReadNutrition(SqliteDataReader r,int start)=>Nutrients.From(Enumerable.Range(start,10).Select(i=>r.IsDBNull(i)?(double?)null:r.GetDouble(i)).ToArray());
-    static Nutrients ReadNutritionSnapshot(SqliteDataReader row, int start, int healthStart) => ReadNutrition(row, start) with
-    {
-        AddedSugars = Amount(row, healthStart),
-        Oxalate = Amount(row, healthStart + 1),
-        Potassium = Amount(row, healthStart + 2),
-        Phosphorus = Amount(row, healthStart + 3),
-        Sources = ReadNutrientSources(row, healthStart + 4)
-    };
-
-    static DiaryEntry ReadEntry(SqliteDataReader row) =>
-        new(row.GetInt64(0), row.GetString(1), row.GetString(2), row.GetString(3), row.GetString(4), row.GetDouble(5), ReadNutritionSnapshot(row, 6, 18))
-        {
-            FoodId = row.IsDBNull(16) ? null : row.GetInt64(16),
-            FoodKind = row.IsDBNull(17) ? null : row.GetString(17)
-        };
-
     static Exercise ReadExercise(SqliteDataReader row) =>
         new(row.GetInt64(0), row.GetString(1), row.GetDouble(2), row.GetDouble(3))
         {
             Method = row.GetString(4), Weight = row.IsDBNull(5) ? null : row.GetDouble(5),
             Rate = row.IsDBNull(6) ? null : row.GetDouble(6), Met = row.IsDBNull(7) ? null : row.GetDouble(7)
         };
-    static void AddNutrition(SqliteCommand cmd,Nutrients n){var v=n.Values();for(int i=0;i<v.Length;i++)cmd.Parameters.AddWithValue("$n"+i,(object?)v[i]??DBNull.Value);}
     public List<string> ExerciseNames(){using var c=Cmd(catalog,"SELECT DISTINCT name FROM exercises ORDER BY name COLLATE NOCASE");using var r=c.ExecuteReader();var result=new List<string>();while(r.Read())result.Add(r.GetString(0));return result;}
     public long CountCatalog(){using var cmd=Cmd(catalog,"SELECT count(*) FROM foods");return Convert.ToInt64(cmd.ExecuteScalar());}
     public List<Food> Search(string query,string filter,bool onlyFavorites)
@@ -148,7 +122,7 @@ public sealed partial class Store : IDisposable
         if(row.FoodId is long id && row.FoodKind is string kind){
             Food? linked;
             if(kind=="Custom"){
-                using var c=Cmd(local,$"SELECT id,name,'Custom',unit,1,{Fields} FROM custom_foods WHERE id=$id",("$id",id));using var r=c.ExecuteReader();linked=r.Read()?new Food(r.GetInt64(0),r.GetString(1),r.GetString(2),r.GetString(3),r.GetDouble(4),ReadNutrition(r,5)):null;
+                linked = ReadCustomFood(id);
             }else linked=CatalogFood(id);
             return linked!=null&&linked.Kind==kind&&linked.Name.Equals(row.Name,StringComparison.OrdinalIgnoreCase)?linked:null;
         }
@@ -178,13 +152,26 @@ public sealed partial class Store : IDisposable
         AddNutrition(update, nutrition);
         if (update.ExecuteNonQuery() != 1) throw new InvalidOperationException("This custom food is no longer available.");
 
-        using var recent = Cmd(local, "UPDATE recent_foods SET name=$name WHERE food_id=$id AND kind='Custom'",
-            ("$name", name), ("$id", id));
-        recent.Transaction = transaction;
-        recent.ExecuteNonQuery();
+        WindowsCustomFoodStorage.RefreshRecentName(transaction, id, name);
         transaction.Commit();
     }
     public List<DiaryEntry> Entries(string date) => ReadDayEntries("entries", date);
+
+    internal string? ReadDiaryNote(string day) => DiaryNoteStorage.ReadDay(local, null, day);
+
+    internal void SaveDiaryNote(string day, string? original, string text)
+    {
+        string note = DiaryNoteTransfer.Normalize(text);
+        if (note.Length > DiaryNoteTransfer.MaxLength)
+            throw new ArgumentException($"Enter a diary note of up to {DiaryNoteTransfer.MaxLength:N0} characters.");
+        using var transaction = local.BeginTransaction();
+        string? current = DiaryNoteStorage.ReadDay(local, transaction, day);
+        if (!string.Equals(current, original, StringComparison.Ordinal))
+            throw new InvalidOperationException("The diary note changed. Reopen the note and try again.");
+        if (!string.Equals(DiaryNoteTransfer.Normalize(current), note, StringComparison.Ordinal))
+            DiaryNoteStorage.WriteDay(transaction, day, note);
+        transaction.Commit();
+    }
 
     private List<DiaryEntry> ReadDayEntries(string table, string date, SqliteTransaction? transaction = null)
     {
@@ -209,8 +196,8 @@ public sealed partial class Store : IDisposable
             row => Day(row.GetString(1)).Entries.Add(ReadEntry(row)));
         Read($"SELECT {ExerciseFields},day FROM exercises WHERE day BETWEEN $start AND $end ORDER BY day,id",
             row => Day(row.GetString(8)).Exercises.Add(ReadExercise(row)));
-        Read("SELECT day,water FROM daily WHERE day BETWEEN $start AND $end",
-            row => Day(row.GetString(0)).Water = row.GetInt32(1));
+        Read($"SELECT day,water FROM {DiaryWaterStorage.ReportSource(transaction)} WHERE day BETWEEN $start AND $end",
+            row => Day(row.GetString(0)).Water = row.GetDouble(1));
         transaction.Commit();
         return days.Values.ToArray();
 
@@ -265,17 +252,7 @@ public sealed partial class Store : IDisposable
         return new(0, date, meal, food.Name, serving.Label, quantity, nutrition) { FoodId = food.Id, FoodKind = food.Kind };
     }
 
-    void InsertEntry(SqliteTransaction transaction, DiaryEntry entry, string table = "entries")
-    {
-        using var command = Cmd(local,
-            $"INSERT INTO {table}({EntryColumns}) VALUES($d,$m,$name,$s,$q,{Params},$fid,$kind,{HealthSnapshotParams})",
-            ("$d", entry.Date), ("$m", entry.Meal), ("$name", entry.Name), ("$s", entry.Serving),
-            ("$q", entry.Quantity), ("$fid", entry.FoodId), ("$kind", entry.FoodKind));
-        command.Transaction = transaction;
-        AddNutrition(command, entry.Nutrition);
-        AddHealthSnapshot(command, entry.Nutrition);
-        command.ExecuteNonQuery();
-    }
+    internal AndroidDiaryImport CreateAndroidDiaryImporter() => new(LocalPath);
     public void ChangeEntry(DiaryServingEdit edit,string meal,Serving serving,double quantity)
     {
         if (UpdateEntryPortion("entries", edit, meal, serving, quantity) != 1)
@@ -289,7 +266,8 @@ public sealed partial class Store : IDisposable
         string nutrients = string.Join(",", Fields.Split(',').Select((field, index) => field + "=$n" + index));
         using var cmd = Cmd(local, $"""
             UPDATE {table} SET meal=$m,serving=$s,quantity=$q,food_id=$fid,food_kind=$kind,{nutrients},
-                added_sugars=$added,oxalate=$oxalate,potassium=$potassium,phosphorus=$phosphorus,nutrient_sources=$sources
+                added_sugars=$added,oxalate=$oxalate,potassium=$potassium,phosphorus=$phosphorus,
+                nutrient_sources=$sources,additional_nutrients=$additional
             WHERE id=$id AND day=$d
             """, ("$id", row.Id), ("$d", row.Date), ("$m", meal), ("$s", serving.Label), ("$q", quantity),
             ("$fid", edit.VerifiedFood?.Id ?? row.FoodId), ("$kind", edit.VerifiedFood?.Kind ?? row.FoodKind));
@@ -303,8 +281,19 @@ public sealed partial class Store : IDisposable
     public List<Exercise> Exercises(string d){using var c=Cmd(local,$"SELECT {ExerciseFields} FROM exercises WHERE day=$d ORDER BY id",("$d",d));using var r=c.ExecuteReader();var list=new List<Exercise>();while(r.Read())list.Add(ReadExercise(r));return list;}
     public void AddExercise(string d,string name,double min,double cal,string method="unspecified",double? weight=null,double? rate=null,double? met=null)=>Execute(local,"INSERT INTO exercises(day,name,minutes,calories,energy_method,estimate_weight,estimate_rate,estimate_met) VALUES($d,$n,$m,$c,$method,$w,$r,$met)",("$d",d),("$n",name),("$m",min),("$c",cal),("$method",method),("$w",weight),("$r",rate),("$met",met));
     public void RemoveExercise(long id)=>Execute(local,"DELETE FROM exercises WHERE id=$id",("$id",id));
-    public int Water(string d){using var c=Cmd(local,"SELECT water FROM daily WHERE day=$d",("$d",d));return Convert.ToInt32(c.ExecuteScalar()??0);}
-    public void SetWater(string d,int cups)=>Execute(local,"INSERT INTO daily VALUES($d,$w) ON CONFLICT(day) DO UPDATE SET water=excluded.water",("$d",d),("$w",cups));
+    internal long WaterMillilitres(string day) => DiaryWaterStorage.ReadDay(local, null, day);
+
+    internal long ChangeWaterCups(string day, int cups)
+    {
+        using var transaction = local.BeginTransaction();
+        long previous = DiaryWaterStorage.ReadDay(local, transaction, day);
+        long amount = Math.Clamp(previous + (long)cups * CalorieContext.Core.WaterDiaryTransfer.MillilitresPerCup,
+            0, CalorieContext.Core.WaterDiaryTransfer.MaxMillilitres);
+        if (amount != previous)
+            DiaryWaterStorage.WriteDay(transaction, day, amount);
+        transaction.Commit();
+        return amount;
+    }
     public CheckIn CheckInFor(string date)
     {
         using var command = Cmd(local, ReadCheckIns + " WHERE c.day=$day", ("$day", date));
@@ -330,6 +319,8 @@ public sealed partial class Store : IDisposable
 
     public void SaveCheckIn(CheckIn checkIn)
     {
+        if (checkIn.Weight is double pounds && !WeightDiaryTransfer.IsValidAmount(pounds, WeightDiaryTransfer.Pounds))
+            throw new ArgumentException("Enter a valid weight in pounds.");
         using var transaction = local.BeginTransaction();
         using var command = Cmd(local, """
             INSERT INTO checkins(day,weight,steps,note) VALUES($day,$weight,$steps,$note)
@@ -358,7 +349,12 @@ public sealed partial class Store : IDisposable
     public void DeleteActivity(long id){using var t=local.BeginTransaction();using var c=Cmd(local,"DELETE FROM favorites WHERE food_id=$id AND kind='CustomExercise'; DELETE FROM custom_exercises WHERE id=$id",("$id",id));c.Transaction=t;c.ExecuteNonQuery();t.Commit();}
     public void ChangeExercise(long id,double minutes,double calories,string method,double? weight,double? rate,double? met)=>Execute(local,"UPDATE exercises SET minutes=$m,calories=$c,energy_method=$method,estimate_weight=$w,estimate_rate=$r,estimate_met=$met WHERE id=$id",("$m",minutes),("$c",calories),("$id",id),("$method",method),("$w",weight),("$r",rate),("$met",met));
     public double? Goal(string key){using var c=Cmd(local,"SELECT value FROM settings WHERE key=$k",("$k",key));var v=c.ExecuteScalar();return v is null?null:Convert.ToDouble(v);}
-    public void SetGoals(IEnumerable<(string Key,double? Value)> goals){using var t=local.BeginTransaction();foreach(var (key,value) in goals){using var c=Cmd(local,value is null?"DELETE FROM settings WHERE key=$k":"INSERT INTO settings VALUES($k,$v) ON CONFLICT(key) DO UPDATE SET value=excluded.value",value is null?new (string,object?)[]{("$k",key)}:new (string,object?)[]{("$k",key),("$v",value)});c.Transaction=t;c.ExecuteNonQuery();}t.Commit();}
+    public void SetGoals(IEnumerable<(string Key, double? Value)> goals)
+    {
+        using var transaction = local.BeginTransaction();
+        DiaryTargetStorage.Write(transaction, goals);
+        transaction.Commit();
+    }
 
     internal string LoadHealthProfileJson() => HealthProfileStorage.Load(local, LocalPath);
     internal void SaveHealthProfileJson(string json) => HealthProfileStorage.Save(local, json);

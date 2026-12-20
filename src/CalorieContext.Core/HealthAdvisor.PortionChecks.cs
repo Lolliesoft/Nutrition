@@ -4,6 +4,8 @@ namespace CalorieContext.Core;
 
 public enum PortionHealthStatus { WithinTarget, Unknown, Review, OverTarget, LabelWarning }
 
+public readonly record struct PortionBudget(double Projected, double Remaining, PortionHealthStatus Status);
+
 public sealed record PortionHealthCheck(string Condition, PortionHealthStatus Status, string Label, string Reason,
     IReadOnlyList<string> Calculations, IReadOnlyList<HealthNote> Guidance)
 {
@@ -301,24 +303,37 @@ public static partial class HealthAdvisor
 
         double target = budget!.Value;
         double recorded = logged!.Value;
-        double projected = recorded + added;
-        if (!double.IsFinite(projected))
+        if (ComparePortionToTarget(recorded, added, target) is not { } comparison)
             return new(nutrient, PortionHealthStatus.Unknown, $"Projected {nutrient} total is outside the supported range.");
 
-        double leftBefore = target - recorded;
-        double leftAfter = TargetRemaining(target, projected);
-
-        var status = PortionHealthStatus.WithinTarget;
-        if (leftAfter < 0)
-            status = added > 0 ? PortionHealthStatus.OverTarget : PortionHealthStatus.Review;
-        else if (added > 0 && (leftAfter == 0 || added >= leftBefore * PortionReviewFraction))
-            status = PortionHealthStatus.Review;
-
+        double leftAfter = comparison.Remaining;
         string outcome = leftAfter < 0
             ? $"{PortionAmount(-leftAfter, unit)} over{(added == 0 ? " already" : "")}" : $"{PortionAmount(leftAfter, unit)} left";
         string calculation = $"{nutrient}: {PortionAmount(recorded, unit)} logged + {PortionAmount(added, unit)} in this portion " +
-            $"= {PortionAmount(projected, unit)} against a {PortionAmount(target, unit)} {period} target.";
-        return new(nutrient, status, $"{amount} · {outcome}", calculation);
+            $"= {PortionAmount(comparison.Projected, unit)} against a {PortionAmount(target, unit)} {period} target.";
+        return new(nutrient, comparison.Status, $"{amount} · {outcome}", calculation);
+    }
+
+    public static PortionBudget? ComparePortionToTarget(double? logged, double? portion, double? target)
+    {
+        if (!Known(logged) || !Known(portion) || !ValidTarget(target))
+            return null;
+
+        double recorded = logged!.Value;
+        double added = portion!.Value;
+        double budget = target!.Value;
+        double projected = recorded + added;
+        if (!double.IsFinite(projected))
+            return null;
+
+        double remaining = TargetRemaining(budget, projected);
+        var status = PortionHealthStatus.WithinTarget;
+        if (remaining < 0)
+            status = added > 0 ? PortionHealthStatus.OverTarget : PortionHealthStatus.Review;
+        else if (added > 0 && (remaining == 0 || added >= (budget - recorded) * PortionReviewFraction))
+            status = PortionHealthStatus.Review;
+
+        return new(projected, remaining, status);
     }
 
     private static string BudgetLabel(PortionHealthStatus status, string nutrient) => status switch

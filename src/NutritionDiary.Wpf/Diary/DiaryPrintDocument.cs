@@ -12,7 +12,7 @@ internal sealed class DiaryPrintDay(DateOnly date)
     public DateOnly Date { get; } = date;
     public List<DiaryEntry> Entries { get; } = [];
     public List<Exercise> Exercises { get; } = [];
-    public int? Water { get; set; }
+    public double? Water { get; set; }
 }
 
 internal sealed record DiaryPrintOptions(
@@ -151,7 +151,7 @@ internal sealed class DiaryPrintDocument : DocumentPaginator
         if (options.Exercise)
         {
             var exercises = day?.Exercises ?? [];
-            double? logged = exercises.Count > 0 ? exercises.Sum(exercise => exercise.Calories) : null;
+            double? logged = exercises.Count > 0 ? Exercise.TotalLoggedCalories(exercises) : null;
             string summary = logged.HasValue
                 ? $"{DiaryNutrient.Format(exercises.Sum(exercise => exercise.Minutes))} min  ·  {DiaryNutrient.Format(logged)} Calories logged"
                 : "No exercise entries";
@@ -161,12 +161,12 @@ internal sealed class DiaryPrintDocument : DocumentPaginator
             if (!options.SummaryOnly)
                 foreach (var exercise in exercises)
                     lines.Add(new(LineKind.Detail, exercise.Name,
-                        $"{DiaryNutrient.Format(exercise.Minutes)} min  ·  {DiaryNutrient.Format(exercise.Calories)} Cal  ·  {exercise.SourceLabel}",
+                        $"{DiaryNutrient.Format(exercise.Minutes)} min  ·  {DiaryNutrient.Format(exercise.LoggedCalories)} Cal  ·  {exercise.SourceLabel}",
                         Group: "Exercise"));
         }
 
         if (options.Water)
-            lines.Add(new(LineKind.Section, "Water", day?.Water is int cups ? $"{cups} {(cups == 1 ? "cup" : "cups")}" : "—"));
+            lines.Add(new(LineKind.Section, "Water", day?.Water is double cups ? $"{cups:0.###} {(cups == 1 ? "cup" : "cups")}" : "—"));
         return lines;
     }
 

@@ -4,7 +4,7 @@ namespace CalorieContext.Core;
 
 public static partial class FoodSafety
 {
-    private static readonly HealthReference CeliacSource = new("NIDDK · Eating and nutrition for celiac disease",
+    public static HealthReference CeliacSource { get; } = new("NIDDK · Eating and nutrition for celiac disease",
         "https://www.niddk.nih.gov/health-information/digestive-diseases/celiac-disease/eating-diet-nutrition");
     private static readonly HealthReference GlutenFreeLabelSource = new("FDA · Gluten-free food labeling",
         "https://www.fda.gov/food/nutrition-food-labeling-and-critical-foods/questions-and-answers-gluten-free-food-labeling-final-rule");
@@ -23,6 +23,12 @@ public static partial class FoodSafety
         Words(@"partially[\s\p{Pd}]+hydrogenated(?:[\s\p{Pd}]+[\p{L}/&-]+){0,7}\s+(?:oils?|fats?|shortening)|(?:oils?|fats?|shortening)[\s|]*\([^)]{0,160}?\bpartially[\s\p{Pd}]+hydrogenated"),
         "Partially hydrogenated fats can contain industrial trans fat, which increases heart disease risk. The amount is unknown. Check the current package for the product's formula.",
         new("FDA · Trans fat and partially hydrogenated oils", "https://www.fda.gov/food/food-additives-petitions/trans-fat"));
+
+    public static FoodSafetyAlert? CheckGlutenLabel(FoodHealthEvidence label)
+    {
+        var (ingredients, advisory) = IngredientLabel(label);
+        return CheckGluten(ingredients, advisory);
+    }
 
     private static FoodSafetyAlert? CheckGluten(string? ingredients, string? advisory)
     {

@@ -1,7 +1,7 @@
 using System.Globalization;
-using System.Text.Json;
 using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
+using static NutritionDiary.Wpf.DiaryEntryStorage;
 
 namespace NutritionDiary.Wpf;
 
@@ -9,8 +9,6 @@ internal sealed record ProblemFood(long Id, string Kind, string Name, Food? Food
 
 public sealed partial class Store
 {
-    private const string HealthSnapshotFields = "added_sugars,oxalate,potassium,phosphorus,nutrient_sources";
-    private const string HealthSnapshotParams = "$added,$oxalate,$potassium,$phosphorus,$sources";
     private readonly bool hasUsdaNutrientValues;
     private readonly bool hasCatalogNutrientValues;
 
@@ -31,14 +29,12 @@ public sealed partial class Store
         EnsureColumn("food_triggers", "name", "TEXT");
         EnsureColumn("food_health_labels", "potassium", "REAL");
         EnsureColumn("food_health_labels", "phosphorus", "REAL");
-        foreach (var table in new[] { "entries", "saved_meal_items" })
-        {
-            EnsureColumn(table, "added_sugars", "REAL");
-            EnsureColumn(table, "oxalate", "REAL");
-            EnsureColumn(table, "potassium", "REAL");
-            EnsureColumn(table, "phosphorus", "REAL");
-            EnsureColumn(table, "nutrient_sources", "TEXT");
-        }
+        EnsureColumn("entries", "added_sugars", "REAL");
+        EnsureColumn("entries", "oxalate", "REAL");
+        EnsureColumn("entries", "potassium", "REAL");
+        EnsureColumn("entries", "phosphorus", "REAL");
+        EnsureColumn("entries", "nutrient_sources", "TEXT");
+        EnsureColumn("entries", "additional_nutrients", "TEXT");
         transaction.Commit();
 
         void EnsureColumn(string table, string column, string type)
@@ -63,7 +59,12 @@ public sealed partial class Store
         { Potassium = Amount(row, 2), Phosphorus = Amount(row, 3) } : null;
     }
 
-    internal FoodHealthFacts HealthFacts(Food food) => FoodHealthFacts.For(food, UserFoodLabel(food), CatalogFoodLabel(food));
+    internal FoodHealthFacts HealthFacts(Food food)
+    {
+        if (food.Kind == "Custom" && ReadCustomFood(food.Id) is { } current && current.Name == food.Name && current.Unit == food.Unit)
+            food = current;
+        return FoodHealthFacts.For(food, UserFoodLabel(food), CatalogFoodLabel(food));
+    }
 
     private FoodLabel? CatalogFoodLabel(Food food)
     {
@@ -94,22 +95,6 @@ public sealed partial class Store
     }
 
     private static double? Amount(SqliteDataReader row, int index) => row.IsDBNull(index) ? null : row.GetDouble(index);
-
-    private static NutrientSources? ReadNutrientSources(SqliteDataReader row, int index)
-    {
-        if (row.IsDBNull(index)) return null;
-        try { return JsonSerializer.Deserialize<NutrientSources>(row.GetString(index)); }
-        catch (JsonException) { return null; }
-    }
-
-    private static void AddHealthSnapshot(SqliteCommand command, Nutrients nutrition)
-    {
-        command.Parameters.AddWithValue("$added", (object?)nutrition.AddedSugars ?? DBNull.Value);
-        command.Parameters.AddWithValue("$oxalate", (object?)nutrition.Oxalate ?? DBNull.Value);
-        command.Parameters.AddWithValue("$potassium", (object?)nutrition.Potassium ?? DBNull.Value);
-        command.Parameters.AddWithValue("$phosphorus", (object?)nutrition.Phosphorus ?? DBNull.Value);
-        command.Parameters.AddWithValue("$sources", nutrition.Sources is { } sources ? JsonSerializer.Serialize(sources) : (object)DBNull.Value);
-    }
 
     internal FoodSafetyEvidence FoodSafetyEvidenceFor(Food food, FoodHealthFacts facts)
     {
@@ -153,8 +138,9 @@ public sealed partial class Store
             ORDER BY e.day,e.id
             """, (day, row) => day.Foods.Add(new(ReadNutritionSnapshot(row, 1, 14),
                 !row.IsDBNull(11) && !row.IsDBNull(12), !row.IsDBNull(13))
-                { Name = row.GetString(19), Meal = row.GetString(20) }));
-        Read("SELECT day,water FROM daily WHERE day BETWEEN $start AND $end", (day, row) => day.Water = row.GetInt32(1));
+                { Name = row.GetString(20), Meal = row.GetString(21) }));
+        Read($"SELECT day,water FROM {DiaryWaterStorage.ReportSource(transaction)} WHERE day BETWEEN $start AND $end",
+            (day, row) => day.Water = row.GetDouble(1));
         Read(ReadCheckIns + " WHERE c.day BETWEEN $start AND $end", (day, row) => day.CheckIn = ReadCheckIn(row));
         transaction.Commit();
         return days;
@@ -221,9 +207,14 @@ public sealed partial class Store
             return food?.Kind == kind ? food : null;
         }
 
-        using var command = Cmd(local, $"SELECT id,name,'Custom',unit,1,{Fields} FROM custom_foods WHERE id=$id", ("$id", id));
+        return ReadCustomFood(id);
+    }
+
+    private Food? ReadCustomFood(long id)
+    {
+        using var command = Cmd(local, $"SELECT {WindowsCustomFoodStorage.FoodColumns} FROM custom_foods WHERE id=$id", ("$id", id));
         using var r = command.ExecuteReader();
-        return r.Read() ? new Food(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetDouble(4), ReadNutrition(r, 5)) : null;
+        return r.Read() ? WindowsCustomFoodStorage.ReadFood(r) : null;
     }
 
     internal void RemoveProblemFood(long id, string kind) => Execute(local,

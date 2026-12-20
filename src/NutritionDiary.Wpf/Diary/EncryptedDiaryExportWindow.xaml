@@ -1,0 +1,38 @@
+<Window x:Class="NutritionDiary.Wpf.EncryptedDiaryExportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NutritionDiary.Wpf" x:ClassModifier="internal"
+        Title="CalorieContext — Export encrypted diary" Style="{StaticResource AppWindow}"
+        Width="510" MinWidth="470" SizeToContent="Height" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <StackPanel Margin="20">
+        <TextBlock x:Name="Heading" Text="Export encrypted diary" FontSize="24" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1" />
+        <TextBlock x:Name="Instructions" Text="The date range applies to diary records." TextWrapping="Wrap" Margin="0,6,0,14" />
+        <StackPanel x:Name="Fields">
+            <TextBlock x:Name="ContentsLabel" Text="Contents" />
+            <ComboBox x:Name="ContentsMode" AutomationProperties.LabeledBy="{Binding ElementName=ContentsLabel}"
+                      SelectionChanged="Contents_Changed" Margin="0,3,0,10" />
+            <UniformGrid x:Name="DateFields" Columns="2" Margin="-3,0">
+                <StackPanel Margin="3,0,9,0">
+                    <TextBlock x:Name="FromLabel" Text="From" />
+                    <DatePicker x:Name="From" AutomationProperties.LabeledBy="{Binding ElementName=FromLabel}" />
+                </StackPanel>
+                <StackPanel Margin="3,0,3,0">
+                    <TextBlock x:Name="ThroughLabel" Text="Through" />
+                    <DatePicker x:Name="Through" AutomationProperties.LabeledBy="{Binding ElementName=ThroughLabel}" />
+                </StackPanel>
+            </UniformGrid>
+            <TextBlock x:Name="PassphraseLabel" Text="Passphrase" Margin="0,14,0,4" />
+            <PasswordBox x:Name="Passphrase" AutomationProperties.LabeledBy="{Binding ElementName=PassphraseLabel}"
+                         Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}" BorderBrush="{DynamicResource BorderLine}" Padding="6" />
+            <TextBlock x:Name="PassphraseHint" TextWrapping="Wrap" Margin="0,5,0,0" Foreground="{DynamicResource MutedText}" />
+            <TextBlock x:Name="ConfirmLabel" Text="Confirm passphrase" Margin="0,10,0,4" />
+            <PasswordBox x:Name="ConfirmPassphrase" AutomationProperties.LabeledBy="{Binding ElementName=ConfirmLabel}"
+                         Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}" BorderBrush="{DynamicResource BorderLine}" Padding="6" />
+        </StackPanel>
+        <local:LiveStatusText x:Name="Status" TextWrapping="Wrap" Margin="0,10,0,0" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button x:Name="SaveButton" Content="_Save encrypted diary…" Click="Save_Click" IsDefault="True" Style="{StaticResource Primary}" />
+            <Button x:Name="CancelButton" Content="_Cancel" IsCancel="True" MinWidth="72" />
+        </StackPanel>
+    </StackPanel>
+</Window>

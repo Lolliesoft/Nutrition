@@ -25,5 +25,22 @@
     <Compile Include="../../src/NutritionDiary.Wpf/HealthSchedule/CalendarSync/GoogleHealthCalendar.cs" Link="GoogleHealthCalendar.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/HealthSchedule/CalendarSync/OutlookHealthCalendar.cs" Link="OutlookHealthCalendar.cs" />
     <Compile Include="../../src/NutritionDiary.Wpf/HealthSchedule/CalendarSync/CalendarAuthorization.cs" Link="CalendarAuthorization.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/AndroidDiaryImport.cs" Link="AndroidDiaryImport.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryWaterStorage.cs" Link="DiaryWaterStorage.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryNoteStorage.cs" Link="DiaryNoteStorage.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryWeightStorage.cs" Link="DiaryWeightStorage.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/ActivityDiaryStorage.cs" Link="ActivityDiaryStorage.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/WindowsTargetCalendar.cs" Link="WindowsTargetCalendar.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryTargetStorage.cs" Link="DiaryTargetStorage.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/TargetCalendarStorage.cs" Link="TargetCalendarStorage.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/CustomFoodSyncStorage.cs" Link="CustomFoodSyncStorage.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/LibraryTransferRevisions.cs" Link="LibraryTransferRevisions.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/SavedMealSyncStorage.cs" Link="SavedMealSyncStorage.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/WindowsCustomFoodStorage.cs" Link="WindowsCustomFoodStorage.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/WindowsSavedMealStorage.cs" Link="WindowsSavedMealStorage.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/MealDraftSyncStorage.cs" Link="MealDraftSyncStorage.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/WindowsMealDraftStorage.cs" Link="WindowsMealDraftStorage.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Diary/DiaryEntryStorage.cs" Link="DiaryEntryStorage.cs" />
+    <Compile Include="../../src/NutritionDiary.Wpf/Reports/ReportRange.cs" Link="ReportRange.cs" />
   </ItemGroup>
 </Project>
