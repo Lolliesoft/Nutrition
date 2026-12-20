@@ -74,6 +74,8 @@
                         BackgroundColor="{DynamicResource WaterSurface}" TextColor="{DynamicResource WaterAccent}" />
                 <Label x:Name="BudgetPeriod" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" FontSize="13"/>
                 <Button Text="Target trends  ›" Clicked="TrendsClicked" AutomationId="OpenTargetTrends" BackgroundColor="{DynamicResource AccentSurface}" TextColor="{DynamicResource Accent}"/>
+                <Button Text="Monthly nutrition  ›" Clicked="MonthlyClicked" AutomationId="OpenMonthlyNutrition"
+                        BackgroundColor="{DynamicResource AccentSurface}" TextColor="{DynamicResource Accent}"/>
                 <Button Text="Open diary for this date" Clicked="OpenDiary" Style="{StaticResource SecondaryButton}"/>
             </VerticalStackLayout>
         </VerticalStackLayout>

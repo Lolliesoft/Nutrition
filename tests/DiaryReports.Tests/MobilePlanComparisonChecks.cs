@@ -14,7 +14,7 @@ internal static class MobilePlanComparisonChecks
         try
         {
             string path = Path.Combine(folder.FullName, "diary.db");
-            var diary = new DiaryStore(path);
+            var diary = new DiaryStore(path) { PlanDay = () => new DateOnly(2026, 12, 31) };
             var week = MealPlanWeek.Containing(new(2026, 12, 17));
             var date = week.First;
             var tomorrow = date.AddDays(1);
@@ -27,6 +27,15 @@ internal static class MobilePlanComparisonChecks
             var breakfast = draft.Where(f => f.Meal == "Breakfast").ToArray();
             diary.FinishPlannedMeal(date, "Breakfast", breakfast, true);
             var partial = Report();
+            var month = diary.ReadMonthReport(date);
+            Check(month.Metrics[0] is { Pairs: 1, Plan: 338, Actual: 78, LoggedDays: 1 } &&
+                month.Days.Single(d => d.Date == date).Saved, "Monthly totals use the saved plan, not the remaining draft");
+            var document = ReviewDocument.Monthly(month);
+            Check(document.Tables.Length == 4 && document.Tables.All(table =>
+                table.Widths.Sum() == 528 && table.Labels.Length == table.Widths.Length &&
+                table.Rows.All(row => row.Length == table.Labels.Length)), "All monthly PDF columns fit the report");
+            Check(document.Tables[3].Rows[0].Skip(1).Take(3).SequenceEqual(new[] { "Saved", "338", "78" }),
+                "Monthly daily detail does not double count drafts");
             Check(partial.Days[0].Saved.SequenceEqual(draft) && partial.Days[0].Actual.Count == 1 &&
                 partial.Days[0].Meals().Select(m => m.Status).SequenceEqual(new[] { "As planned", "Not logged" }) &&
                 partial.Averages()[0] is { Old: 338, New: 78, Count: 1 }, "First meal freezes the full day without projecting unlogged food");
@@ -49,6 +58,8 @@ internal static class MobilePlanComparisonChecks
             diary.Save(egg with { Day = tomorrow, Nutrition = new(0, 0, 0, 0) });
             diary.Save(egg with { Day = date.AddDays(4) });
             var saved = Report();
+            Check(diary.ReadMonthReport(date).Metrics[0] is { Pairs: 2, Plan: 208, Actual: 130 },
+                "Monthly means include measured zero on both comparable days");
             Check(saved.Averages()[0] is { Count: 2, Old: 208, New: 130 } &&
                 saved.Averages()[1] is { Count: 1, Old: 6, New: 0 } && !saved.Days[4].Paired,
                 "Real zeros count and dates without a plan or diary stay out of paired averages");

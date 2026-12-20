@@ -807,7 +807,7 @@ public partial class MainWindow : Window
         if (!ready) return;
         Run(() =>
         {
-            var dialog = new TargetPlannerWindow(this, S.TargetDatabase, DateOnly.FromDateTime(Day.SelectedDate ?? DateTime.Today));
+            var dialog = new TargetPlannerWindow(this, S.TargetDatabase, DateOnly.FromDateTime(Day.SelectedDate ?? DateTime.Today), sender == WeekBudgetLink);
             dialog.ShowDialog();
             if (dialog.DiaryDate is DateOnly chosen) Day.SelectedDate = chosen.ToDateTime(TimeOnly.MinValue);
             RefreshDay();
@@ -863,7 +863,11 @@ public partial class MainWindow : Window
         var exercises = S.Exercises(date);
         long water = S.WaterMillilitres(date);
         WaterCount.Text = DiaryWaterStorage.Format(water);
-        var calendar = S.TargetsFor(date);
+        var week = WindowsTargetCalendar.DiaryWeek(S.TargetDatabase, DateOnly.FromDateTime(Day.SelectedDate ?? DateTime.Today));
+        var calendar = week.Days.Single(d => ReportRange.Key(d.Date) == date).Plan;
+        GoalOrigin.Text = $"Nutrition · {calendar.NutritionSource}    Water · {calendar.WaterSource}";
+        WeekBudgetLink.Content = week.Balance.HasValue ? $"Week · {CalendarWeek.BalanceText(week.Balance)}  ›" : "Weekly budget  ›";
+        WeekBudgetLink.ToolTip = $"{week.Period} · {week.LoggedDays}/7 days logged · Before activity adjustments";
         RefreshCalorieBudget(nutrition.Calories, calendar.Effective.Targets.Calories, exercises);
 
         var fibre = DiaryFibreTotal.From(entries);

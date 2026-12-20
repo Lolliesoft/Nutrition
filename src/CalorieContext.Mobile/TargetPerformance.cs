@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using CalorieContext.Core;
 
 namespace CalorieContext.Mobile;
 
@@ -102,6 +103,22 @@ internal sealed partial class DiaryStore
             var date = period.First.AddDays(i);
             return new TrendDay(date, values[i, 0], values[i, 1], values[i, 2], values[i, 3]) { Plan = plans(date) };
         }).ToArray();
+    }
+
+    internal NutritionComparison ReadMonthReport(DateOnly selected)
+    {
+        using var db = Open();
+        using var tx = db.BeginTransaction(deferred: true);
+        var window = MonthWindow.For(selected, PlanDay());
+        var first = window.Previous ?? window.Start;
+        var plans = PlansFor(db, tx, first, window.End);
+        ScheduledValues Goal(DateOnly day)
+        {
+            var p = plans(day);
+            return new(new(p.Targets.Calories, p.Targets.Protein, p.Targets.Carbs, p.Targets.Fat), p.Water);
+        }
+        var water = ReadWeekWater(db, tx, first, window.End).ToDictionary(d => d.Day, d => (long)d.Millilitres);
+        return MonthlyFoodStorage.Read(tx, window, true, Goal, water);
     }
 
     internal TargetPerformance ReadTargetBudget(ReviewPeriod period)

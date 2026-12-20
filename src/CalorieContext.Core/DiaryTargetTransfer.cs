@@ -71,7 +71,8 @@ public sealed record DiaryExportContent(string Label, bool IncludeDiary, bool In
         new("Saved meals only", false, false, IncludeSavedMeals: true),
         new("Meal Planner drafts only", false, false, IncludeMealDrafts: true),
         new("Target schedule", false, false, IncludeCalendar: true),
-        new("Target templates", false, false, IncludeTemplates: true)
+        new("Target templates", false, false, IncludeTemplates: true),
+        new("Target schedule and templates", false, false, IncludeCalendar: true, IncludeTemplates: true)
     ]);
 
     public override string ToString() => Label;

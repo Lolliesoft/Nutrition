@@ -23,6 +23,7 @@ internal partial class TargetPlannerWindow : Window
     private TargetSnapshot snapshot = null!;
     private ScheduledValues? loaded;
     private bool updating;
+    private NutritionComparison? monthly;
     internal DateOnly? DiaryDate { get; private set; }
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
     private CalendarDay Selection => snapshot.Selected;
@@ -31,7 +32,7 @@ internal partial class TargetPlannerWindow : Window
     private DateOnly Start => Current?.Start ?? Selection.Date;
     private int WeekCount => (Duration.SelectedIndex + 1) * 4;
 
-    internal TargetPlannerWindow(Window? owner, SqliteConnection connection, DateOnly initial)
+    internal TargetPlannerWindow(Window? owner, SqliteConnection connection, DateOnly initial, bool openBudget = false)
     {
         database = connection;
         InitializeComponent();
@@ -39,7 +40,12 @@ internal partial class TargetPlannerWindow : Window
         TrendMetric.ItemsSource = WindowsTargetCalendar.Metrics;
         Duration.ItemsSource = new[] { "4 weeks", "8 weeks", "12 weeks" };
         TrendMetric.SelectedIndex = Duration.SelectedIndex = 0;
+        var lengths = Enumerable.Range(1, TargetRecurrence.MaxWeeks)
+            .Select(i => i == 1 ? "1 week" : $"{i} weeks").ToArray();
+        TransferLength.ItemsSource = RepeatCount.ItemsSource = lengths;
+        TransferLength.SelectedIndex = RepeatCount.SelectedIndex = 0;
         ShowDate(initial);
+        if (openBudget) Sections.SelectedIndex = 1;
     }
 
     private void ShowDate(DateOnly date, string? message = null, DateOnly? periodStart = null)
@@ -81,6 +87,12 @@ internal partial class TargetPlannerWindow : Window
             Sources.Text = $"Nutrition · {Selection.NutritionSource}     Water · {Selection.WaterSource}";
             Templates.ItemsSource = snapshot.Templates;
             if (snapshot.Templates.Length > 0) Templates.SelectedIndex = 0;
+            UndoChange.IsEnabled = snapshot.LastChange?.Editable(Today) == true;
+            Destination.DisplayDateStart = Today.AddDays(1).ToDateTime(TimeOnly.MinValue);
+            Destination.SelectedDate = null;
+            MoveDates.IsChecked = false;
+            CopyDates.IsChecked = true;
+            UpdateTransfer();
             RenderEditor();
             var week = snapshot.Current;
             WeekHeading.Text = week.Period;
@@ -93,6 +105,8 @@ internal partial class TargetPlannerWindow : Window
                 " A dash means missing or incomplete data.";
             DrawBudget(week);
             DrawTrends();
+            monthly = null;
+            RefreshReport();
             ShowStatus(message ?? "Use File → Encrypted diary transfer to exchange schedules or templates with Android.");
         }
         finally { updating = false; }
@@ -102,8 +116,18 @@ internal partial class TargetPlannerWindow : Window
     {
         var last = Start.DayNumber > DateOnly.MaxValue.DayNumber - 6 ? DateOnly.MaxValue : Start.AddDays(6);
         PlanHeading.Text = Weekly ? $"Week · {Start:MMM d} – {last:MMM d, yyyy}" : $"Day · {Start:ddd, MMM d, yyyy}";
-        SaveTargets.IsEnabled = Weekly ? Start > Today && last.DayNumber - Start.DayNumber == 6 : Start >= Today;
-        ClearTargets.IsEnabled = SaveTargets.IsEnabled && Current != null;
+        RepeatCount.SelectedIndex = 0;
+        DayPattern.Visibility = Weekly ? Visibility.Collapsed : Visibility.Visible;
+        DayChecks.Children.Clear();
+        for (int i = 0; !Weekly && i < 7 && Start.DayNumber + i <= DateOnly.MaxValue.DayNumber; i++)
+        {
+            var date = Start.AddDays(i);
+            var box = new CheckBox { Content = date.ToString("ddd"), IsChecked = i == 0, Margin = new Thickness(0, 3, 0, 3) };
+            System.Windows.Automation.AutomationProperties.SetName(box, date.ToString("dddd, MMM d"));
+            box.Click += PatternChanged;
+            DayChecks.Children.Add(box);
+        }
+        UpdatePattern();
         EditHint.Text = !SaveTargets.IsEnabled ? "You can edit days from today and weeks that start in the future." :
             Current == null ? "Enter an override or use a saved template." :
             Weekly ? "Editing this entire week keeps individual day overrides." : "Editing the selected day leaves the rest of the week unchanged.";
@@ -141,17 +165,82 @@ internal partial class TargetPlannerWindow : Window
         return new(targets, ml, loaded?.Targets == targets ? loaded.Split : null);
     }
 
+    private int Mask => Weekly ? 1 : DayChecks.Children.OfType<CheckBox>()
+        .Select((box, i) => box.IsChecked == true ? 1 << i : 0).Sum();
+
+    private void Preset_Click(object sender, RoutedEventArgs e)
+    {
+        int mask = sender == EveryDay ? 127 : TargetRecurrence.Preset(Start, sender == Weekends);
+        for (int i = 0; i < DayChecks.Children.Count; i++)
+            ((CheckBox)DayChecks.Children[i]).IsChecked = (mask & 1 << i) != 0;
+        UpdatePattern();
+    }
+
+    private void PatternChanged(object sender, RoutedEventArgs e)
+    {
+        if (snapshot != null && !updating) UpdatePattern();
+    }
+
+    private void UpdatePattern()
+    {
+        try
+        {
+            var dates = TargetRecurrence.Dates(Start, RepeatCount.SelectedIndex + 1, Mask, Weekly);
+            var last = Weekly ? dates[^1].AddDays(6) : dates[^1];
+            RepeatSummary.Text = $"{dates.Length} {(Weekly ? "week" : "day")}{(dates.Length == 1 ? "" : "s")} · {dates[0]:MMM d, yyyy} – {last:MMM d, yyyy}";
+            SaveTargets.IsEnabled = Weekly ? dates[0] > Today : dates[0] >= Today;
+            ClearTargets.IsEnabled = SaveTargets.IsEnabled && (dates.Length > 1 || dates[0] != Start || Current != null);
+        }
+        catch (ArgumentException ex)
+        {
+            RepeatSummary.Text = ex.Message;
+            SaveTargets.IsEnabled = ClearTargets.IsEnabled = false;
+        }
+    }
+
     private void Change(bool remove)
     {
-        var expected = Current;
-        var item = remove ? expected! : new ScheduledTarget(Start, Weekly, null, ReadForm());
-        var next = remove ? null : item.Values;
-        string review = $"{item.Label}\n\nBefore\n{expected?.Values.Summary ?? "No override"}\n\nAfter\n{next?.Summary ?? "Use the underlying targets"}";
-        if (Weekly) review += "\n\nAny custom days in this week keep their priority.";
-        if (MessageBox.Show(this, review, remove ? "Remove targets?" : "Save targets?", MessageBoxButton.OKCancel,
-            MessageBoxImage.Question, MessageBoxResult.Cancel) != MessageBoxResult.OK) return;
-        WindowsTargetCalendar.Save(database, item, expected, remove, Today);
-        ShowDate(Selection.Date, remove ? "Override removed." : "Targets saved.");
+        var review = CalendarEdits.Plan(database, Start, Weekly, remove ? null : ReadForm(),
+            RepeatCount.SelectedIndex + 1, Mask, Today);
+        if (review.Ranges[0].First == Start && review.Ranges[0].Items.SingleOrDefault(t =>
+            t.Start == Start && t.Week == Weekly) != Current)
+            throw new InvalidOperationException("The selected override changed. Reopen the calendar.");
+        Review(review, Selection.Date);
+    }
+
+    private void UpdateTransfer()
+    {
+        int days = 7 * (1 + TransferLength.SelectedIndex);
+        var source = Selection.Date;
+        OriginalRange.Text = source.DayNumber + days - 1 <= DateOnly.MaxValue.DayNumber
+            ? $"From {source:MMM d, yyyy} – {source.AddDays(days - 1):MMM d, yyyy}" : "Choose an earlier start.";
+        NewRange.Text = Destination.SelectedDate is DateTime target &&
+            DateOnly.FromDateTime(target).DayNumber + days - 1 <= DateOnly.MaxValue.DayNumber
+            ? $"To {target:MMM d, yyyy} – {target.AddDays(days - 1):MMM d, yyyy}" : "Choose a valid start date.";
+    }
+
+    private void TransferChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (snapshot != null && !updating) UpdateTransfer();
+    }
+
+    private void Transfer_Click(object sender, RoutedEventArgs e) => Run(() =>
+    {
+        if (Destination.SelectedDate is not DateTime target) throw new ArgumentException("Choose a destination date.");
+        var to = DateOnly.FromDateTime(target);
+        Review(CalendarEdits.Transfer(database, Selection.Date, to, TransferLength.SelectedIndex + 1,
+            MoveDates.IsChecked == true, Today), to);
+    });
+
+    private void Undo_Click(object sender, RoutedEventArgs e) => Run(() =>
+        Review(CalendarEdits.Undo(database, Today), Selection.Date));
+
+    private void Review(CalendarEdits change, DateOnly focus)
+    {
+        if (new ScheduleConfirmWindow(this, change).ShowDialog() != true) return;
+        change.Commit(database, Today);
+        ShowDate(focus, change.UndoId == null ? "Schedule saved. Use Undo change to restore the previous dates." :
+            "Last change undone.");
     }
 
     private ScheduledTarget SelectedTemplate => Templates.SelectedItem as ScheduledTarget ??
@@ -272,6 +361,64 @@ internal partial class TargetPlannerWindow : Window
             "Only days with a target and complete data count. Select a week ending below to see its budget.";
     }
 
+    private void SectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!updating && snapshot != null && e.OriginalSource == Sections) Run(RefreshReport);
+    }
+
+    private void RefreshReport()
+    {
+        ExportPdf.Content = MonthTab.IsSelected ? "Save monthly _PDF…" : "Save _PDF…";
+        ExportPdf.ToolTip = MonthTab.IsSelected ? "Export all four monthly sections" : "Export this week's results and the selected trend chart";
+        if (!MonthTab.IsSelected || monthly != null) return;
+        MonthlyTables.Children.Clear();
+        MonthlyHeading.Text = PriorPeriod.Text = "";
+        var report = WindowsTargetCalendar.MonthReport(database, Selection.Date, Today);
+        MonthlyHeading.Text = report.Window.Period;
+        PriorPeriod.Text = report.Window.Against;
+        foreach (var table in report.Tables())
+        {
+            var heading = new TextBlock { Text = table.Title, FontSize = 17, FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 12, 0, 4) };
+            System.Windows.Automation.AutomationProperties.SetHeadingLevel(heading, System.Windows.Automation.AutomationHeadingLevel.Level2);
+            MonthlyTables.Children.Add(heading);
+            if (table.Rows.Length != 0)
+            {
+                var grid = new Grid();
+                foreach (int width in table.Widths)
+                    grid.ColumnDefinitions.Add(new() { Width = new GridLength(width, GridUnitType.Star) });
+                foreach (var row in table.Rows.Prepend(table.Headers))
+                {
+                    int i = grid.RowDefinitions.Count;
+                    grid.RowDefinitions.Add(new() { Height = GridLength.Auto });
+                    var background = new Border();
+                    background.SetResourceReference(Border.BackgroundProperty, i == 0 ? "HeadingBackground" :
+                        i % 2 == 1 ? "AlternateSurface" : "Surface");
+                    Grid.SetRow(background, i);
+                    Grid.SetColumnSpan(background, row.Length);
+                    grid.Children.Add(background);
+                    for (int j = 0; j < row.Length; j++)
+                    {
+                        var label = new TextBlock { Text = row[j], TextWrapping = TextWrapping.Wrap, FontSize = 13,
+                            FontWeight = i == 0 || j == 0 ? FontWeights.SemiBold : FontWeights.Normal,
+                            Margin = new Thickness(4, 6, 4, 6), TextAlignment = j == 0 ? TextAlignment.Left : TextAlignment.Right };
+                        label.SetResourceReference(TextBlock.ForegroundProperty, "Ink");
+                        if (i != 0) System.Windows.Automation.AutomationProperties.SetName(label, $"{row[0]}, {table.Headers[j]}, {row[j]}");
+                        Grid.SetColumn(label, j);
+                        Grid.SetRow(label, i);
+                        grid.Children.Add(label);
+                    }
+                }
+                MonthlyTables.Children.Add(grid);
+            }
+            var note = new TextBlock { Text = table.Note, TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 6, 0, 6) };
+            note.SetResourceReference(TextBlock.ForegroundProperty, "MutedText");
+            MonthlyTables.Children.Add(note);
+        }
+        MonthlyScroll.ScrollToTop();
+        monthly = report;
+    }
+
     private void Run(Action action)
     {
         try { action(); }
@@ -288,11 +435,14 @@ internal partial class TargetPlannerWindow : Window
 
     private void SavePdf_Click(object sender, RoutedEventArgs e) => Run(() =>
     {
+        if (MonthTab.IsSelected && monthly == null) RefreshReport();
         var dialog = new SaveFileDialog { Filter = "PDF document (*.pdf)|*.pdf", DefaultExt = ".pdf",
-            FileName = $"CalorieContext-targets-{snapshot.Current.Start:yyyy-MM-dd}.pdf" };
+            FileName = MonthTab.IsSelected ? $"Nutrition-{Selection.Date:yyyy-MM}.pdf" :
+                $"CalorieContext-targets-{snapshot.Current.Start:yyyy-MM-dd}.pdf" };
         if (dialog.ShowDialog(this) != true) return;
-        TargetReport.Save(snapshot, TrendMetric.SelectedIndex, WeekCount, dialog.FileName);
-        ShowStatus("Target report saved.");
+        if (MonthTab.IsSelected) TargetReport.SaveMonth(monthly!, dialog.FileName);
+        else TargetReport.Save(snapshot, TrendMetric.SelectedIndex, WeekCount, dialog.FileName);
+        ShowStatus(MonthTab.IsSelected ? "Monthly nutrition report saved." : "Target report saved.");
     });
 
     private void OpenDate_Click(object sender, RoutedEventArgs e) { DiaryDate = Selection.Date; DialogResult = true; }

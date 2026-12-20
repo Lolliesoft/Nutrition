@@ -16,8 +16,10 @@
     <DockPanel Margin="18,14,18,16">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="UndoChange" Content="_Undo change…" Click="Undo_Click" Margin="0,0,8,0"
+                        ToolTip="Review and undo the last change to scheduled dates"/>
                 <Button Content="Open _diary date" Click="OpenDate_Click"/>
-                <Button Content="Save _PDF…" Click="SavePdf_Click" Margin="8,0,0,0"
+                <Button x:Name="ExportPdf" Content="Save _PDF…" Click="SavePdf_Click" Margin="8,0,0,0"
                         ToolTip="Export this week's results and the selected trend chart"/>
             </StackPanel>
             <TextBlock Text="Target calendar" FontSize="25" VerticalAlignment="Center" FontWeight="SemiBold"/>
@@ -53,7 +55,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </Border>
-            <TabControl Grid.Column="2" x:Name="Sections">
+            <TabControl Grid.Column="2" x:Name="Sections" SelectionChanged="SectionChanged">
                 <TabItem Header="Plan targets">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="16,10">
@@ -74,6 +76,19 @@
                                 <StackPanel Margin="8,0,0,0"><TextBlock Text="Fat (g)"/><TextBox x:Name="Fat" AutomationProperties.Name="Fat in grams"/></StackPanel>
                             </UniformGrid>
                             <TextBlock Text="Leave all four nutrition fields blank to inherit nutrition. Once you set one, any blank nutrient is unset. Water is independent." Style="{StaticResource Hint}"/>
+                            <DockPanel Margin="0,3">
+                                <TextBlock Text="Apply for" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox x:Name="RepeatCount" AutomationProperties.Name="Repeat for weeks" SelectionChanged="PatternChanged"/>
+                            </DockPanel>
+                            <StackPanel x:Name="DayPattern">
+                                <UniformGrid Columns="3" Margin="0,4">
+                                    <Button Content="Weekdays" Click="Preset_Click" Padding="4,3" Margin="0,0,3,0"/>
+                                    <Button x:Name="Weekends" Content="Weekends" Click="Preset_Click" Padding="4,3" Margin="3,0"/>
+                                    <Button x:Name="EveryDay" Content="Every day" Click="Preset_Click" Padding="4,3" Margin="3,0,0,0"/>
+                                </UniformGrid>
+                                <UniformGrid x:Name="DayChecks" Columns="7" Margin="0,3"/>
+                            </StackPanel>
+                            <TextBlock x:Name="RepeatSummary" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite"/>
                             <WrapPanel Margin="0,6">
                                 <Button x:Name="SaveTargets" Content="_Review targets…" Style="{StaticResource Primary}" Click="SaveTargets_Click" Margin="0,0,8,0"/>
                                 <Button x:Name="ClearTargets" Content="_Remove override…" Click="Remove_Click"/>
@@ -124,6 +139,33 @@
                         </StackPanel>
                         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Bars" Margin="0,0,12,0"/></ScrollViewer>
                     </DockPanel>
+                </TabItem>
+                <TabItem x:Name="MonthTab" Header="Monthly" ToolTip="Monthly nutrition and meal plan comparisons">
+                    <ScrollViewer x:Name="MonthlyScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="12,10">
+                            <TextBlock x:Name="MonthlyHeading" Style="{StaticResource Heading}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="PriorPeriod" Style="{StaticResource Hint}"/>
+                            <StackPanel x:Name="MonthlyTables"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Copy / move">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="16,10">
+                            <TextBlock Text="Reuse a schedule" Style="{StaticResource Heading}"/>
+                            <TextBlock Style="{StaticResource Hint}" Text="Choose the first date on the calendar. Include each saved week in full. Only custom targets move. Diary entries and templates stay in place."/>
+                            <TextBlock x:Name="OriginalRange" FontWeight="SemiBold" Margin="0,12,0,6"/>
+                            <TextBlock Text="Duration"/>
+                            <ComboBox x:Name="TransferLength" AutomationProperties.Name="Schedule length" SelectionChanged="TransferChanged"/>
+                            <TextBlock Text="First date of the new schedule" Margin="0,12,0,3"/>
+                            <DatePicker x:Name="Destination" AutomationProperties.Name="Destination start date" SelectedDateChanged="TransferChanged"/>
+                            <TextBlock x:Name="NewRange" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite"/>
+                            <RadioButton x:Name="CopyDates" GroupName="Operation" IsChecked="True" Content="Copy and keep the original" Margin="0,12,0,8"/>
+                            <RadioButton x:Name="MoveDates" GroupName="Operation" Content="Move and clear the original dates"/>
+                            <TextBlock Style="{StaticResource Hint}" Text="Choose an empty future range. You can copy earlier schedules, but only future dates can be moved."/>
+                            <Button Content="Review schedule…" Click="Transfer_Click" HorizontalAlignment="Left" Style="{StaticResource Primary}" Margin="0,12,0,0"/>
+                        </StackPanel>
+                    </ScrollViewer>
                 </TabItem>
             </TabControl>
         </Grid>

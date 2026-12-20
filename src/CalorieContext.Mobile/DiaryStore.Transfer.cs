@@ -34,6 +34,12 @@ internal sealed partial class DiaryStore
         command.ExecuteNonQuery();
     }
 
+    internal CalendarExportPreview PreviewCalendarExport(DateOnly from, DateOnly through, DiaryExportContent mode)
+    {
+        using var db = Open();
+        return TargetCalendarStorage.Preview(db, from, through, mode);
+    }
+
     internal AndroidDiaryFile ReadDiaryTransfer(DateOnly from, DateOnly through, bool includeDailyDetails = false,
         bool includeTargets = false, bool includeDiary = true, bool includeCustomFoods = false, bool includeSavedMeals = false,
         bool includeMealDrafts = false,

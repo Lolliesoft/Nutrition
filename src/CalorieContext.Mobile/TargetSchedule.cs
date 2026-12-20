@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
@@ -35,7 +36,7 @@ internal sealed record TargetTemplate(string Name, DayPlan Values)
 internal sealed record WeekPlanning(ReviewPeriod Period, DayPlan Profile, WaterUnit Unit, WeekTargets? Active,
     WeekTargets[] Weeks, Dictionary<DateOnly, DayPlan> Days, TargetTemplate[] Templates)
 {
-    internal const int MaxWeeks = 12;
+    internal const int MaxWeeks = TargetRecurrence.MaxWeeks;
     internal bool IsDay => Period.Count == 1;
     internal WeekTargets? Saved => Weeks.FirstOrDefault(w => w.Period == Period);
     internal DayPlan? Existing => IsDay ? Days.TryGetValue(Period.First, out var value) ? value : null : Saved?.Values;
@@ -45,13 +46,8 @@ internal sealed record WeekPlanning(ReviewPeriod Period, DayPlan Profile, WaterU
     // Bits correspond to the seven consecutive dates starting with the selected day.
     internal DateOnly[] Selection(int repeat, int mask)
     {
-        if (repeat is < 1 or > MaxWeeks || mask is < 1 or > 127 || !IsDay && (mask != 1 || Period.Count != 7))
-            throw new ArgumentException("Choose a duration and at least one weekday.");
-        var dates = Enumerable.Range(0, 7 * repeat).Where(i => (mask & (1 << (i % 7))) != 0)
-            .Select(Period.First.AddDays).ToArray();
-        if (!IsDay && dates[^1].DayNumber > DateOnly.MaxValue.DayNumber - 6)
-            throw new ArgumentException("Choose an earlier week.");
-        return dates;
+        if (!IsDay && Period.Count != 7) throw new ArgumentException("Choose seven days.");
+        return TargetRecurrence.Dates(Period.First, repeat, mask, !IsDay);
     }
 
     internal int ExistingCount(DateOnly[] dates) => dates.Count(day => IsDay ? Days.ContainsKey(day) :

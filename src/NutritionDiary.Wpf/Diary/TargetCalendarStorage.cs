@@ -64,6 +64,30 @@ internal static class TargetCalendarStorage
         return result.ToArray();
     }
 
+    // Review a fixed snapshot so the encrypted file contains exactly the items shown.
+    // Extending a boundary to include the rest of a week can also include more day overrides.
+    internal static CalendarExportPreview Preview(SqliteConnection db, DateOnly first, DateOnly last, DiaryExportContent mode)
+    {
+        if (first > last || !(mode.IncludeCalendar || mode.IncludeTemplates) || mode.IncludeDiary ||
+            mode.IncludeTargets || mode.IncludeCustomFoods || mode.IncludeSavedMeals || mode.IncludeMealDrafts)
+            throw new ArgumentException("Choose a target export and a valid date range.");
+        using var tx = db.BeginTransaction(deferred: true);
+        var items = Read(tx, first, last, mode.IncludeCalendar, mode.IncludeTemplates);
+        DateOnly start = first, end = last;
+        foreach (var week in items.Where(t => t.Week))
+        {
+            if (week.Start < start) start = week.Start.Value;
+            if (week.End > end) end = week.End.Value;
+        }
+        bool expanded = start != first || end != last;
+        if (expanded) items = Export(tx, start, end, true, mode.IncludeTemplates);
+        ScheduledTarget.Validate(items, start, end);
+        if (items.Length == 0) throw new InvalidDataException(mode.IncludeTemplates && mode.IncludeCalendar
+            ? "No custom dates in this range or saved templates. Try another range."
+            : mode.IncludeCalendar ? "No custom targets in this range." : "Save a target template first.");
+        return new(new AndroidDiaryFile(start, end, []) { Calendar = items }, expanded, mode);
+    }
+
     internal static ScheduledTarget[] Export(SqliteTransaction tx, DateOnly first, DateOnly last, bool dates, bool templates)
     {
         var result = Read(tx, first, last, dates, templates);
@@ -138,6 +162,27 @@ internal static class TargetCalendarStorage
             cmd.Parameters.AddWithValue("$value", JsonSerializer.Serialize(values, CalendarJson.Default.ScheduledValues));
         }
         cmd.ExecuteNonQuery();
+    }
+}
+
+internal sealed record CalendarExportPreview(AndroidDiaryFile File, bool Expanded, DiaryExportContent Mode)
+{
+    internal string Summary
+    {
+        get
+        {
+            var lines = new List<string>();
+            if (Expanded) lines.Add("To include complete weeks, use this wider range and all its custom days.");
+            if (Mode.IncludeCalendar)
+            {
+                lines.Add($"{File.Start:MMM d, yyyy} – {File.End:MMM d, yyyy}");
+                lines.Add($"Custom weeks   {File.Calendar.Count(t => t.Week)}");
+                lines.Add($"Custom days   {File.Calendar.Count(t => t.Start != null && !t.Week)}");
+            }
+            if (Mode.IncludeTemplates) lines.Add($"Saved templates   {File.Calendar.Count(t => t.Template != null)}");
+            lines.Add("The receiving device can review each change. Profile defaults stay on this device.");
+            return string.Join("\n\n", lines);
+        }
     }
 }
 

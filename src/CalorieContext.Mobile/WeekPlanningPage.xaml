@@ -13,6 +13,11 @@
                         <Label x:Name="Existing" FontSize="14" TextColor="{DynamicResource Accent}" FontAttributes="Bold"/>
                         <Label x:Name="Active" Style="{StaticResource Caption}"/>
                         <Label x:Name="ScopeHint" FontSize="14"/>
+                        <Grid x:Name="Presets" ColumnDefinitions="*,*,*" ColumnSpacing="5" IsVisible="False">
+                            <Button Text="Weekdays" AutomationId="TargetWeekdays" Style="{StaticResource SecondaryButton}" Clicked="PresetClicked" FontSize="13" Padding="3" LineBreakMode="WordWrap"/>
+                            <Button x:Name="Weekend" Text="Weekends" Grid.Column="1" AutomationId="TargetWeekends" Style="{StaticResource SecondaryButton}" Clicked="PresetClicked" FontSize="13" Padding="3" LineBreakMode="WordWrap"/>
+                            <Button x:Name="EveryDay" Text="Every day" Grid.Column="2" AutomationId="TargetEveryDay" Style="{StaticResource SecondaryButton}" Clicked="PresetClicked" FontSize="13" Padding="3" LineBreakMode="WordWrap"/>
+                        </Grid>
                         <Grid x:Name="Weekdays" ColumnDefinitions="*,*,*,*,*,*,*" ColumnSpacing="3" IsVisible="False"/>
                         <Grid ColumnDefinitions="*,1.25*" ColumnSpacing="10">
                             <Label Text="Apply for" VerticalOptions="Center" FontAttributes="Bold"/>

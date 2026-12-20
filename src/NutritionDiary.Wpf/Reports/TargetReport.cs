@@ -8,6 +8,51 @@ namespace NutritionDiary.Wpf;
 
 internal static class TargetReport
 {
+    internal static void SaveMonth(CalorieContext.Core.NutritionComparison report, string path)
+    {
+        var plum = new SolidColorBrush(Color.FromRgb(91, 12, 54));
+        var light = new SolidColorBrush(Color.FromRgb(247, 241, 244));
+        var document = new FlowDocument
+        {
+            PagePadding = new Thickness(44, 36, 44, 36), ColumnWidth = double.PositiveInfinity,
+            FontFamily = new FontFamily("Segoe UI"), FontSize = 13, Foreground = Brushes.Black, Background = Brushes.White
+        };
+        void Heading(string text, int size, bool newPage = false) =>
+            document.Blocks.Add(new Paragraph(new Run(text)) { FontSize = size, FontWeight = FontWeights.SemiBold,
+                Foreground = plum, Margin = new Thickness(0, 9, 0, 4), KeepWithNext = true, BreakPageBefore = newPage });
+        Heading("Monthly nutrition", 25);
+        Heading(report.Window.Period + "     ·     " + report.Window.Against, 15);
+        var sections = report.Tables();
+        foreach (var section in sections)
+        {
+            bool detail = section == sections[^1] && section.Rows.Length > 0;
+            Heading(section.Title + (detail ? $"     ·     {report.Window.Period}" : ""), 17, detail);
+            document.Blocks.Add(new Paragraph(new Run(section.Note))
+                { FontSize = 12, Margin = new Thickness(0, 0, 0, 6), KeepWithNext = section.Rows.Length > 0 });
+            if (section.Rows.Length == 0) continue;
+            var table = new Table { CellSpacing = 0, Margin = new Thickness(0) };
+            foreach (int width in section.Widths) table.Columns.Add(new TableColumn { Width = new GridLength(718d * width / 528) });
+            var group = new TableRowGroup();
+            table.RowGroups.Add(group);
+            foreach (var row in section.Rows.Prepend(section.Headers))
+            {
+                int index = group.Rows.Count;
+                var cells = new TableRow { Background = index == 0 ? plum : index % 2 == 1 ? light : Brushes.White,
+                    Foreground = index == 0 ? Brushes.White : Brushes.Black,
+                    FontWeight = index == 0 ? FontWeights.SemiBold : FontWeights.Normal };
+                foreach (var value in row)
+                    cells.Cells.Add(new TableCell(new Paragraph(new Run(value)) { Margin = new Thickness(0) })
+                        { Padding = new Thickness(5, 3, 3, 3) });
+                group.Rows.Add(cells);
+            }
+            document.Blocks.Add(table);
+        }
+        var paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
+        paginator.PageSize = new Size(816, 1056);
+        paginator.ComputePageCount();
+        ReportExport.SaveDocumentPdf(paginator, path);
+    }
+
     internal static void Save(TargetSnapshot snapshot, int metric, int weeks, string path)
     {
         var week = snapshot.Current;

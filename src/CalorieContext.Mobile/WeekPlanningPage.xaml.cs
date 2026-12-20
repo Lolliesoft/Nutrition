@@ -28,7 +28,7 @@ public partial class WeekPlanningPage : ContentPage
         ScopeHint.Text = plan.IsDay
             ? "Select days starting with this date. Each highlighted weekday repeats for the duration you choose."
             : "Use the same daily targets for each week. Custom days keep their own settings.";
-        Weekdays.IsVisible = plan.IsDay;
+        Presets.IsVisible = Weekdays.IsVisible = plan.IsDay;
         if (plan.IsDay)
         {
             for (int i = 0; i < 7 && start.DayNumber + i <= DateOnly.MaxValue.DayNumber; i++)
@@ -81,6 +81,13 @@ public partial class WeekPlanningPage : ContentPage
     }
 
     private void Changed(object? sender, ToggledEventArgs e) => Update();
+    private void PresetClicked(object? sender, EventArgs e)
+    {
+        mask = sender == EveryDay ? (1 << days.Count) - 1 :
+            CalorieContext.Core.TargetRecurrence.Preset(plan.Period.First, sender == Weekend);
+        Update();
+    }
+
     private void DurationChanged(object? sender, EventArgs e) => Update();
 
     private void Update()

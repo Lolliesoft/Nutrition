@@ -125,6 +125,12 @@ internal sealed class AndroidDiaryImport(string diaryPath)
         }
     }
 
+    internal CalendarExportPreview PreviewCalendarExport(DateOnly from, DateOnly through, DiaryExportContent mode)
+    {
+        using var db = Open();
+        return TargetCalendarStorage.Preview(db, from, through, mode);
+    }
+
     internal AndroidDiaryFile ReadForExport(DateOnly from, DateOnly through, bool includeTargets = false, bool includeDiary = true,
         bool includeCustomFoods = false, bool includeSavedMeals = false, bool includeMealDrafts = false,
         bool includeCalendar = false, bool includeTemplates = false)

@@ -4,6 +4,45 @@ using NutritionDiary.Wpf;
 
 internal static partial class AndroidDiaryTransferChecks
 {
+    private static void CheckScheduleTools(Microsoft.Data.Sqlite.SqliteConnection db, DateOnly today, DateOnly monday)
+    {
+        var sat = monday.AddDays(5);
+        var weekends = TargetRecurrence.Dates(sat, 2, TargetRecurrence.Preset(sat, true), false);
+        Check(weekends.SequenceEqual(new[] { sat, sat.AddDays(1), sat.AddDays(7), sat.AddDays(8) }), "Saturday first mask");
+        Equal(60, TargetRecurrence.Dates(sat, 12, TargetRecurrence.Preset(sat, false), false).Length, "12 weekdays cycles");
+        Throws<ArgumentException>(() => TargetRecurrence.Dates(sat, 13, 1, true), "repeat cap");
+        Throws<ArgumentException>(() => TargetRecurrence.Dates(DateOnly.MaxValue, 2, 1, false), "end of calendar");
+
+        var dest = monday.AddDays(21);
+        Throws<InvalidOperationException>(() => CalendarEdits.Transfer(db, monday.AddDays(2), dest, 1, true, today), "partial move");
+        Throws<InvalidOperationException>(() => CalendarEdits.Transfer(db, monday, monday.AddDays(2), 1, false, today), "overlap");
+        var copy = CalendarEdits.Transfer(db, monday, dest, 1, false, today);
+        var custom = new ScheduledValues(new(null, null, null, null), 2300);
+        CalendarEdits.Plan(db, dest, false, custom, 2, TargetRecurrence.Preset(dest, true), today).Commit(db, today);
+        Throws<InvalidOperationException>(() => copy.Commit(db, today), "changed destination after preview");
+        Throws<InvalidOperationException>(() => CalendarEdits.Transfer(db, monday, dest, 1, false, today), "busy destination");
+        Check(WindowsTargetCalendar.ForDate(db, dest.AddDays(5)).Day?.Values == custom, "repeat confirmed");
+        CalendarEdits.Undo(db, today).Commit(db, today);
+        CalendarEdits.Transfer(db, monday, dest, 1, false, today).Commit(db, today);
+        Check(WindowsTargetCalendar.ForDate(db, dest).Effective == WindowsTargetCalendar.ForDate(db, monday).Effective,
+            "copy week, split and custom days");
+        CalendarEdits.Undo(db, today).Commit(db, today);
+        CalendarEdits.Transfer(db, monday, dest, 1, true, today).Commit(db, today);
+        Check(WindowsTargetCalendar.ForDate(db, monday) is { Day: null, Week: null }, "move clears origin");
+        var undo = CalendarEdits.Undo(db, today);
+        Throws<InvalidOperationException>(() => undo.Commit(db, monday), "no undo of a started week");
+        undo.Commit(db, today);
+        Throws<InvalidOperationException>(() => undo.Commit(db, today), "undo once");
+        Check(WindowsTargetCalendar.ForDate(db, dest) is { Day: null, Week: null }, "undo restores destination");
+        var leap = MonthWindow.For(new(2024, 3, 1), new(2024, 3, 30));
+        Check(leap.PreviousEnd == new DateOnly(2024, 2, 29) && leap.End.Day == 30, "leap month cutoff");
+        var report = NutritionComparison.Create(leap, Enumerable.Range(1, 4).Select(i => new NutritionDate(
+            new(2024, 3, i), new(1800, 0, null, 70), new(i == 4 ? null : 1600, 0, 20, 70), i < 3, custom, null)).ToArray());
+        Check(report.Metrics[0] is { Pairs: 3, Pattern: "Higher on 3/3" } && report.Metrics[1] is { Pairs: 4, Plan: 0 } &&
+            report.Metrics[2].Pairs == 0 && report.Metrics[4].LoggedDays == 0, "paired days, true zero and missing values");
+        Console.WriteLine("v0.7.201–207 schedule preview, repeats, moves, undo and comparisons passed.");
+    }
+
     private static void CheckCalendarExchange(string directory)
     {
         DateOnly today = new(2026, 12, 18), monday = new(2026, 12, 28), end = monday.AddDays(6);
@@ -31,6 +70,15 @@ internal static partial class AndroidDiaryTransferChecks
             return EncryptedDiaryFile.Read(stream, source, secret);
         }
 
+        var bundle = DiaryExportContent.Options.Single(x => x.IncludeCalendar && x.IncludeTemplates);
+        var reviewed = phone.PreviewCalendarExport(monday.AddDays(1), end.AddDays(-2), bundle);
+        Check(reviewed.Expanded && reviewed.File.Start == monday && reviewed.File.End == end &&
+            reviewed.File.Calendar.Length == 5 && !reviewed.File.HasDiaryContents && reviewed.File.Targets == null,
+            "expand both boundaries and include newly covered days and templates only");
+        var checkedPackage = Exchange(reviewed.File, DiaryTransferSource.Android);
+        Equal(5, windows.PreviewTransfer(checkedPackage).Calendar.Length, "combined preview ready for Windows");
+        Throws<ArgumentException>(() => phone.PreviewCalendarExport(monday, end, DiaryExportContent.Options[0]), "no diary mode in target preview");
+        Throws<InvalidDataException>(() => windows.PreviewCalendarExport(monday, end, bundle), "empty preview");
         var first = Exchange(phone.ReadDiaryTransfer(monday, end, includeDiary: false, includeCalendar: true), DiaryTransferSource.Android);
         Equal(4, first.Calendar.Length, "three day exceptions plus the whole week");
         Check(first.HasContents && !first.HasDiaryContents && first.Targets == null &&
@@ -60,6 +108,23 @@ internal static partial class AndroidDiaryTransferChecks
         Equal((1, 2), snapshot.Current.Results(1), "protein at or above target");
         Equal((1, 1), snapshot.Current.Results(4), "cups and mL agree");
         Check(snapshot.Current.Balance == 11200 && snapshot.Current.Projection == 10750, "project drafts separately");
+        var shortcut = WindowsTargetCalendar.DiaryWeek(db, end);
+        Check(shortcut.Balance == snapshot.Current.Balance && shortcut.Days.Last().Plan is { NutritionSource: "Week", WaterSource: "Day" },
+            "dashboard budget and sources");
+        CheckScheduleTools(db, today, monday);
+        var before = WindowsTargetCalendar.MonthReport(db, monday, end);
+        Check(before.Metrics[0] is { LoggedDays: 2, Logged: 1950, Pairs: 0 } && before.Metrics[4].LoggedDays == 1,
+            "no pairing of different dates or unrecorded water");
+        Execute(db, "INSERT INTO meal_plan_entries(day,meal,name,serving,quantity,calories) VALUES('2026-12-28','Lunch','Test','g',100,1600)");
+        using (var tx = db.BeginTransaction())
+        {
+            MonthlyFoodStorage.RecordWindowsPlan(tx, "2026-12-28");
+            tx.Commit();
+        }
+        Execute(db, "DELETE FROM meal_plan_entries WHERE day='2026-12-28'");
+        var after = WindowsTargetCalendar.MonthReport(db, monday, end);
+        Check(after.Metrics[0] is { Plan: 1600, Actual: 1700, Pairs: 1 } && after.Metrics[1].Pairs == 0 &&
+            after.Metrics[4].Logged == 2750, "reference totals remain after logging and unreported protein stays unknown");
         Execute(db, "UPDATE meal_plan_entries SET calories=NULL");
         Check(WindowsTargetCalendar.Snapshot(db, monday).Current is { Balance: 11200, Projection: null }, "unknown draft calories");
         Execute(db, "UPDATE entries SET calories=NULL WHERE day='2026-12-28'");
@@ -67,6 +132,12 @@ internal static partial class AndroidDiaryTransferChecks
         var template = Exchange(phone.ReadDiaryTransfer(today, today, includeDiary: false, includeTemplates: true), DiaryTransferSource.Android);
         var templateChoices = CalendarReviewRow.Decisions(CalendarReviewRow.Make(windows.PreviewTransfer(template).Calendar, null));
         windows.Apply(template, new HashSet<Guid>(), calendarChoices: templateChoices);
+        var back = windows.PreviewCalendarExport(monday.AddDays(5), end, bundle);
+        Check(back.Expanded && back.File.Calendar.Length == 5 && back.File.Start == monday, "desktop bundle expands");
+        using var replay = WindowsBackup.FromDiaryTransfer(Exchange(back.File, DiaryTransferSource.Windows));
+        Check(phone.PreviewImport(replay).CalendarChanges.Length == 0, "reviewed return is idempotent");
+        Check(ReviewDocument.Monthly(phone.ReadMonthReport(today)).Tables.All(x => x.Widths.Sum() == 528),
+            "printable phone tables");
         var old = WindowsTargetCalendar.Snapshot(db, monday).Templates.Single();
         Equal(new ScheduledSplit(20, 50), old.Values.Split, "percentage split preserved");
         var updated = old with { Template = "TRAINING", Values = old.Values with { Water = 3100 } };

@@ -67,17 +67,20 @@ public partial class DiaryTransferPage : ContentPage
         }
         if (Encrypted)
         {
-            Instructions.Text = selection.IncludeCalendar ? "Send custom days and complete weeks, including water goals. Profile defaults stay on each device." :
+            Instructions.Text = selection.IncludeCalendar && selection.IncludeTemplates
+                ? "Send custom days, complete weeks and all saved templates in one file. Review the dates and counts before sending." :
+                selection.IncludeCalendar ? "Send custom days and complete weeks, including water goals. Profile defaults stay on each device." :
             selection.IncludeTemplates ? "Send reusable target templates. This leaves scheduled dates unchanged." :
             selection.IncludeMealDrafts ? "Choose the dates with the drafts you want to send." :
                 sharedFolder is not null ? $"Send to {sharedFolder.Name}." :
                 selection.IncludeSavedMeals ? "Saved meals carry each food’s recorded portion and nutrition." :
                 selection.IncludeCustomFoods ? "This sends the foods saved in Custom Foods." :
                 selection.IncludeDiary ? "The date range applies to diary records." : "Daily targets reflect your current settings.";
-            string contents = selection.IncludeCalendar ? "schedule" : selection.IncludeTemplates ? "templates" :
+            string contents = selection.IncludeCalendar && selection.IncludeTemplates ? "target plan" : selection.IncludeCalendar ? "schedule" : selection.IncludeTemplates ? "templates" :
             selection.IncludeMealDrafts ? "meal drafts" : selection.IncludeSavedMeals ? "saved meals" : selection.IncludeCustomFoods ? "custom foods" :
                 selection.IncludeDiary ? "diary" : "daily targets";
-            SaveButton.Text = sharedFolder is null ? $"Save encrypted {contents}" : $"Send {contents}";
+            SaveButton.Text = selection.IncludeCalendar || selection.IncludeTemplates ? "Review target export" :
+                sharedFolder is null ? $"Save encrypted {contents}" : $"Send {contents}";
         }
         UpdateDates();
     }
@@ -120,7 +123,6 @@ public partial class DiaryTransferPage : ContentPage
                 ShowStatus("The two passphrases must match.");
                 return;
             }
-            ExportPassphrase.Text = ConfirmPassphrase.Text = "";
         }
 
         busy = true;
@@ -132,7 +134,21 @@ public partial class DiaryTransferPage : ContentPage
         ShowStatus("Preparing diary file…");
         try
         {
-            var file = await Task.Run(() => diary.ReadDiaryTransfer(start, end, includeDailyDetails: passphrase is not null,
+            AndroidDiaryFile? reviewed = null;
+            if (passphrase != null && (selection.IncludeCalendar || selection.IncludeTemplates))
+            {
+                var preview = await Task.Run(() => diary.PreviewCalendarExport(start, end, selection));
+                if (!IsTopPage) return;
+                if (!await DisplayAlertAsync("Review target export", preview.Summary,
+                    sharedFolder is null ? "Choose file" : "Send", "Cancel") || !IsTopPage)
+                {
+                    ShowStatus("Export canceled. Nothing was sent.");
+                    return;
+                }
+                reviewed = preview.File;
+            }
+            ExportPassphrase.Text = ConfirmPassphrase.Text = "";
+            var file = reviewed ?? await Task.Run(() => diary.ReadDiaryTransfer(start, end, includeDailyDetails: passphrase is not null,
                 includeTargets: passphrase is not null && selection.IncludeTargets, includeDiary: selection.IncludeDiary,
                 includeCustomFoods: passphrase is not null && selection.IncludeCustomFoods,
                 includeSavedMeals: passphrase is not null && selection.IncludeSavedMeals,

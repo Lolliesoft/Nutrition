@@ -196,6 +196,14 @@ public partial class TargetCalendarView : ContentView
         finally { opening = false; }
     }
 
+    private async void MonthlyClicked(object? sender, EventArgs e)
+    {
+        if (opening || selected is not DateOnly date) return;
+        opening = true;
+        try { await owner.Navigation.PushAsync(new MonthlyNutritionPage(diary, date)); }
+        finally { opening = false; }
+    }
+
     private async void TrendsClicked(object? sender, EventArgs e)
     {
         if (opening) return;

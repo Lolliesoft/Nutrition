@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.MonthlyNutritionPage" Title="Monthly nutrition" SafeAreaEdges="Container">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="16,8,16,10" RowSpacing="8">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+            <Button x:Name="Earlier" Text="‹" Style="{StaticResource DateStep}" Clicked="Shift" SemanticProperties.Description="Previous month"/>
+            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                <Label x:Name="Period" FontAttributes="Bold" FontSize="18" HorizontalTextAlignment="Center" SemanticProperties.HeadingLevel="Level1"/>
+                <Label x:Name="Against" Style="{StaticResource Caption}" FontSize="13" HorizontalTextAlignment="Center"/>
+            </VerticalStackLayout>
+            <Button x:Name="Later" Grid.Column="2" Text="›" Style="{StaticResource DateStep}" Clicked="Shift" SemanticProperties.Description="Next month"/>
+        </Grid>
+        <ScrollView x:Name="Scroll" Grid.Row="1">
+            <VerticalStackLayout Spacing="10">
+                <Label x:Name="Status" Style="{StaticResource Caption}" IsVisible="False"/>
+                <VerticalStackLayout x:Name="Details" Spacing="10" IsVisible="False">
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="5" x:Name="Modes">
+                        <Button Text="Averages" Clicked="Switch" AutomationId="MonthlyAverages" FontSize="14" Padding="6,4" LineBreakMode="WordWrap"/>
+                        <Button Text="Meal plans" Clicked="Switch" Grid.Column="1" AutomationId="MonthlyPlans" FontSize="14" Padding="6,4" LineBreakMode="WordWrap"/>
+                        <Button Text="Targets" Clicked="Switch" Grid.Row="1" AutomationId="MonthlyTargets" FontSize="14" Padding="6,4" LineBreakMode="WordWrap"/>
+                        <Button Text="Daily detail" Clicked="Switch" Grid.Row="1" Grid.Column="1" AutomationId="MonthlyDetail" FontSize="14" Padding="6,4" LineBreakMode="WordWrap"/>
+                    </Grid>
+                    <Label x:Name="Hint" Style="{StaticResource Caption}" FontSize="14"/>
+                    <VerticalStackLayout x:Name="Cards" Spacing="9"/>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Button x:Name="Save" Grid.Row="2" Text="Save all sections as PDF" AutomationId="MonthlyNutritionPdf" Clicked="SaveClicked" IsEnabled="False"/>
+    </Grid>
+</ContentPage>

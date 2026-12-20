@@ -104,6 +104,7 @@ internal sealed class DiaryBackup(string diaryPath)
         {
             using var check = diary.BeginTransaction(deferred: true);
             _ = TargetCalendarStorage.Read(check, DateOnly.MinValue, DateOnly.MaxValue, true, true);
+            _ = CalendarEdits.ReadUndo(check);
         }
 
         command.CommandText = """
