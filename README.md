@@ -6,6 +6,16 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android and Windows v0.7.271–280 · Advisor insights
+
+Open **Health → Health Advisor → Advisor insights** on Android or **Tools → Advisor insights** on Windows. Compare 7 or 30 days with the preceding period, select a date to review portions, find missing nutrient amounts, or preview the effect of upcoming meals. The review uses current saved targets and recorded foods. It runs locally and never adjusts a goal or logs a planned meal on its own.
+
+See the [Advisor insights testing guide](docs/ANDROID_0.7.280.md) for worked examples, coverage rules and backup checks.
+
+## Android and Windows v0.7.261–270 · Plan, prep and shop
+
+In Android **Meal plan → Plan my week**, choose workout and rest days, favor familiar recipes, consider personal nutrient goals and offer available leftovers. Review ingredient swaps before saving, group draft recipes for batch cooking and compare package prices in **Shopping list → Prices & packs**. In Windows **Meal planner → Weekly groceries**, estimate a draft or open a shared Android shopping list. See the [v0.7.270 testing guide](docs/ANDROID_0.7.270.md).
+
 ## Android and Windows v0.7.251–260 · Workout vs. rest
 
 Open **Progress → Overview → Workout vs. rest** on Android or **Tools → Workout vs. rest** on Windows. Compare logged food and water over 7 or 30 days, select a workout type, review weekly totals and open the original diary dates. Android also shows optional Health Connect comparisons, workout pulse and calorie allowance history. Windows previews the activity changes you select during a transfer. See the [v0.7.260 testing guide](docs/ANDROID_0.7.260.md).

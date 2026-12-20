@@ -4,6 +4,7 @@ namespace CalorieContext.Mobile;
 // of the ingredient, since two rows can have identical names, weights and nutrition.
 internal sealed record RecipeSwapBatch(RecipeIngredient[] Ingredients, int Index, double Servings, string? RecipeId)
 {
+    internal bool IsWeekPreview { get; init; }
     internal SwapTarget Target(DateOnly today) =>
         new(new ScanPortion(Ingredients[Index]).Entry(today, "1 serving"), EntryDestination.Diary) { Batch = this };
 

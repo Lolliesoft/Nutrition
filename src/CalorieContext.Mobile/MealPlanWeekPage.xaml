@@ -76,6 +76,7 @@
                                     AutomationId="ComparePlanWeek" FontSize="14" Padding="3,0" LineBreakMode="WordWrap"
                                     Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource CardSurface}" />
                         </Grid>
+                        <Button Text="Batch cooking" Clicked="PrepClicked" Style="{StaticResource SecondaryButton}" />
                     </VerticalStackLayout>
                 </Border>
             </CollectionView.Header>

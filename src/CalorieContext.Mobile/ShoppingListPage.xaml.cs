@@ -82,7 +82,7 @@ public partial class ShoppingListPage : ContentPage
         if (!any)
             ToolbarItems.Remove(ShareAction);
         Summary.IsVisible = Filters.IsVisible = Tools.IsVisible = any;
-        ExportButton.IsVisible = filter == ShoppingState.ToBuy && items.Any(i => !i.IsDone);
+        BudgetButton.IsVisible = ExportButton.IsVisible = filter == ShoppingState.ToBuy && items.Any(i => !i.IsDone);
         int purchased = items.Count(item => item.IsChecked);
         int have = items.Count(item => item.State == ShoppingState.Have);
         int needed = items.Count - have;
@@ -234,6 +234,23 @@ public partial class ShoppingListPage : ContentPage
     }
 
     private void SearchChanged(object? sender, TextChangedEventArgs e) => ShowItems();
+
+    private async void BudgetClicked(object? sender, EventArgs e)
+    {
+        if (busy || !items.Any(i => !i.IsDone)) return;
+        busy = true;
+        try
+        {
+            var snapshot = items.ToArray();
+            var estimate = await Task.Run(() => diary.ShoppingEstimate(week, snapshot));
+            await Navigation.PushAsync(new GroceryBudgetPage(diary, week, snapshot, estimate));
+        }
+        catch (Exception ex) when (ex is InvalidDataException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            await DisplayAlertAsync("Estimate unavailable", "Review the list and try again.", "Close");
+        }
+        finally { busy = false; }
+    }
 
     private async void ExportClicked(object? sender, EventArgs e)
     {

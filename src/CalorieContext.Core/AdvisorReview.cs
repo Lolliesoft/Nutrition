@@ -63,6 +63,20 @@ public sealed record ReviewPortion(RecordedPortion Food, bool Planned)
 
 public sealed record ReviewReading(DateOnly Day, string? Meal, NutrientBalance Balance, ReviewPortion[] Foods)
 {
+    internal static IEnumerable<ReviewReading> Measure(ReviewRule rule, DateOnly day, ReviewPortion[] foods)
+    {
+        if (foods.Length == 0) yield break;
+        if (rule.PerMeal)
+        {
+            foreach (var meal in foods.GroupBy(p => p.Food.Meal, StringComparer.OrdinalIgnoreCase))
+                yield return Read(meal.Key, meal.ToArray());
+        }
+        else yield return Read(null, foods);
+
+        ReviewReading Read(string? meal, ReviewPortion[] portions) => new(day, meal,
+            NutrientBalance.From(rule.Field, rule.Target, portions.Select(p => p.Value(rule))), portions);
+    }
+
     public string Title => $"{Day:ddd, MMM d}" + (Meal == null ? "" : $" · {Meal}");
     public bool Over => Balance.Target is { Maximum: true } t && Balance.Known > t.Amount;
     public string Outcome => Balance.ProgressText + (!Balance.Complete && Over ? " · Already over limit" : "");
@@ -180,15 +194,7 @@ public sealed class AdvisorReview
                 var day = End.AddDays(-i);
                 var foods = logged.GetValueOrDefault(day) ?? [];
                 if (days == 1 && projected) foods = [.. foods, .. planned];
-                if (foods.Length == 0) continue;
-                void Add(string? meal, ReviewPortion[] portions)
-                {
-                    var balance = NutrientBalance.From(rule.Field, rule.Target, portions.Select(p => p.Value(rule)));
-                    (i < days ? current : previous).Add(new(day, meal, balance, portions));
-                }
-                if (rule.PerMeal)
-                    foreach (var group in foods.GroupBy(p => p.Food.Meal, StringComparer.OrdinalIgnoreCase)) Add(group.Key, group.ToArray());
-                else Add(null, foods);
+                (i < days ? current : previous).AddRange(ReviewReading.Measure(rule, day, foods));
             }
             return new ReviewResult(rule, current.ToArray(), previous.ToArray(), days);
         }).OrderByDescending(r => r.Rule.Difference != null).ThenBy(r => r.Priority).ThenBy(r => r.Rule.Target.Field).ToArray();

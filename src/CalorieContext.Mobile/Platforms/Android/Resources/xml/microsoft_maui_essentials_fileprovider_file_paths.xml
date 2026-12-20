@@ -2,4 +2,5 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="health_documents" path="health-previews/" />
     <cache-path name="nutrition_label_photos" path="nutrition-label-photos/" />
+    <cache-path name="shopping_exports" path="shopping-exports/" />
 </paths>

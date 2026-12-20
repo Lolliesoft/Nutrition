@@ -1,0 +1,48 @@
+<Window x:Class="NutritionDiary.Wpf.AdvisorInsightsWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Health Advisor — Advisor insights" Style="{StaticResource AppWindow}"
+        Width="1020" Height="720" MinWidth="805" MinHeight="465" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="18">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                <Button Content="Daily targets" Click="Targets_Click"/>
+                <Button Content="Advisor checks" Click="Checks_Click" Margin="8,0"/>
+                <Button x:Name="Preview" Content="Preview summary" Click="Preview_Click" Style="{StaticResource Primary}"/>
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="Advisor insights" Style="{StaticResource Section}"/>
+                <TextBlock x:Name="Period" FontSize="15" TextWrapping="Wrap"/>
+            </StackPanel>
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14" x:Name="Controls">
+            <StackPanel x:Name="Ranges" Orientation="Horizontal" DockPanel.Dock="Right">
+                <RadioButton Content="7 days" x:Name="Week" IsChecked="True" GroupName="Range" Margin="0,0,18,0"/>
+                <RadioButton Content="30 days" x:Name="Month" GroupName="Range"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <RadioButton Content="Patterns" x:Name="Patterns" GroupName="Mode" IsChecked="True" Margin="0,0,18,0"/>
+                <RadioButton Content="Missing amounts" x:Name="Gaps" GroupName="Mode" Margin="0,0,18,0"/>
+                <RadioButton Content="Planned meals" x:Name="Plans" GroupName="Mode"/>
+            </StackPanel>
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button DockPanel.Dock="Right" Content="Close" IsCancel="True" Margin="12,0,0,0"/>
+            <TextBlock x:Name="Status" VerticalAlignment="Center" Foreground="{DynamicResource MutedText}"
+                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+        </DockPanel>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="4*" MinWidth="255"/>
+                <ColumnDefinition Width="7*" MinWidth="420"/>
+            </Grid.ColumnDefinitions>
+            <ScrollViewer x:Name="Sidebar" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Margin="0,0,8,0">
+                <StackPanel x:Name="Items" Margin="0,0,6,0"/>
+            </ScrollViewer>
+            <Border Grid.Column="1" Style="{StaticResource Panel}">
+                <ScrollViewer x:Name="DetailScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="Details" Margin="5,2,10,9"/>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

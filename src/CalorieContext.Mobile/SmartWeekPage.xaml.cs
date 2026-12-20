@@ -12,7 +12,7 @@ public partial class SmartWeekPage : ContentPage
     private WeekSlot[] slots = [];
     private WeekMenu? menu;
     private int selected, generation;
-    private bool busy;
+    private bool busy, reload;
 
     internal SmartWeekPage(DiaryStore diary, FoodCatalog catalog, MealPlanWeek week, DateOnly date)
     {
@@ -27,7 +27,7 @@ public partial class SmartWeekPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (source == null && !busy) await GenerateAsync(false);
+        if (!busy && (source == null || reload)) await GenerateAsync(source != null);
     }
 
     protected override void OnDisappearing()
@@ -48,13 +48,18 @@ public partial class SmartWeekPage : ContentPage
             var today = DailyNavigation.Today;
             var result = await Task.Run(() =>
             {
-                var data = keepLocks ? source! : diary.ReadSmartWeek(week, today);
+                var data = keepLocks && !reload ? source! : diary.ReadSmartWeek(week, today);
+                if (keepLocks && reload)
+                    data = source! with { Days = source!.Days.Zip(data.Days, (original, updated) =>
+                        original with { Hints = updated.Hints }).ToArray() };
                 return (data, picks: data.Suggest(keepLocks ? slots : null, includePast: week.Last < today));
             });
             if (version != generation) return;
+            reload = false;
+            menu = null;
             source = result.data;
             slots = result.picks;
-            if (source.Days[0].Recipes.Count == 0 || slots.Length == 0)
+            if (source.Days[0].Recipes.Count == 0 && !slots.Any(s => s.Leftover != null) || slots.Length == 0)
             {
                 Plan.IsVisible = Save.IsVisible = false;
                 Library.IsVisible = source.Days[0].Recipes.Count == 0;
@@ -94,7 +99,7 @@ public partial class SmartWeekPage : ContentPage
             Strip.Add(button, i);
         }
         var current = data.Days[selected];
-        DayTitle.Text = current.Day.ToString("dddd, MMM d");
+        DayTitle.Text = $"{current.Day:ddd, MMM d} · {current.Hints!.Preference.Label}";
         Rows.Clear();
         if (current.OpenMeals.Length == 0) Rows.Add(new Label { Text = "All meals already have entries." });
         for (int i = 0; i < slots.Length; i++)
@@ -113,6 +118,19 @@ public partial class SmartWeekPage : ContentPage
         head.Add(title);
         head.Add(new Label { Text = "Lock", FontSize = 14, VerticalOptions = LayoutOptions.Center }, 1);
         head.Add(keep, 2);
+        keep.CheckedChanged += (_, e) => slots[index] = slots[index] with { Locked = e.Value };
+        if (slot.Leftover is { } portion)
+        {
+            var batch = source!.Leftovers.Single(b => b.Id == portion.LeftoverId);
+            return PlannerSheet.Panel(head, PlannerSheet.Heading(batch.Name),
+                PlannerSheet.Note($"Leftovers · {portion.PortionDescription} · {portion.Energy} · Cooked {batch.Cooked:MMM d}"),
+                PlannerSheet.Tap("Choose a recipe or leave open", () =>
+                {
+                    slots[index] = new(slot.Day, slot.Meal, null, true);
+                    ShowDay();
+                    return Task.CompletedTask;
+                }));
+        }
         var picker = new Picker { Title = slot.Meal, FontSize = 16 };
         picker.Items.Add("Leave open");
         foreach (var recipe in recipes) picker.Items.Add((recipe.Info.Favorite ? "★ " : "") + recipe.Name);
@@ -125,11 +143,12 @@ public partial class SmartWeekPage : ContentPage
         stepper.Add(minus);
         stepper.Add(label, 1);
         stepper.Add(plus, 2);
+        var reasons = PlannerSheet.Note("");
+        var ingredients = PlannerSheet.Tap("Review ingredients", () => ReviewIngredientsAsync(index));
         var card = new Border { Padding = new Thickness(12, 4, 12, 10), StrokeShape = new RoundRectangle { CornerRadius = 16 },
-            Content = new VerticalStackLayout { Children = { head, picker, stepper } } };
+            Content = new VerticalStackLayout { Children = { head, picker, stepper, reasons, ingredients } } };
         card.SetDynamicResource(BackgroundColorProperty, "CardSurface");
         card.SetDynamicResource(Border.StrokeProperty, "CardStroke");
-        keep.CheckedChanged += (_, e) => slots[index] = slots[index] with { Locked = e.Value };
         picker.SelectedIndexChanged += (_, _) => Set(picker.SelectedIndex <= 0 ? null :
             new(slot.Meal, recipes[picker.SelectedIndex - 1], 1));
         minus.Clicked += (_, _) => Adjust(-0.25);
@@ -146,8 +165,13 @@ public partial class SmartWeekPage : ContentPage
         }
         void Describe(MealChoice? pick)
         {
-            stepper.IsVisible = pick != null;
+            reasons.IsVisible = false;
+            stepper.IsVisible = ingredients.IsVisible = pick != null;
             if (pick == null) return;
+            int times = day.Hints!.Frequency(pick.Recipe, slot.Meal);
+            reasons.Text = pick.Changes != null ? "Modified · saves as individual ingredients for this meal only." :
+                times > 0 ? $"Logged at {slot.Meal.ToLowerInvariant()} on {times} of the past 28 days." : "";
+            reasons.IsVisible = reasons.Text.Length > 0;
             label.Text = Recipe.DescribeServings(pick.Servings) + " · " + pick.Entry(day.Day).Energy;
             minus.IsEnabled = pick.Servings > 0.25;
             plus.IsEnabled = pick.Servings < 10;
@@ -165,6 +189,40 @@ public partial class SmartWeekPage : ContentPage
         }
     }
 
+    private async void PreferencesClicked(object? sender, EventArgs e)
+    {
+        if (busy || source == null) return;
+        await Navigation.PushAsync(new WeekPreferencesPage(diary, source, selected, () => reload = true));
+    }
+
+    private async Task ReviewIngredientsAsync(int index)
+    {
+        var slot = slots[index];
+        if (slot.Pick is not { } pick) return;
+        var batch = pick.Effective.Ingredients.ToArray();
+        var choices = batch.Select((i, n) => $"{n + 1}. {i.Name}").ToList();
+        if (pick.Changes != null) choices.Add("Restore original recipe");
+        var selectedItem = await DisplayActionSheetAsync("Choose an ingredient to swap", "Cancel", null, choices.ToArray());
+        int item = choices.IndexOf(selectedItem ?? "");
+        if (item < 0) return;
+        if (item == batch.Length)
+        {
+            slots[index] = slot with { Pick = pick with { Changes = null }, Locked = true };
+            ShowDay();
+            return;
+        }
+        var swap = new RecipeSwapBatch(batch, item, pick.Recipe.Servings, pick.Recipe.Id) { IsWeekPreview = true };
+        await Navigation.PushAsync(new FoodSwapPage(diary, catalog, swap.Target(slot.Day), replaceIngredient: replacement =>
+        {
+            if (slots[index] != slot) return false;
+            var changed = batch.ToArray();
+            changed[item] = replacement;
+            slots[index] = slot with { Pick = pick with { Changes = changed }, Locked = true };
+            ShowDay();
+            return true;
+        }));
+    }
+
     private void ShowPreview()
     {
         try
@@ -180,12 +238,15 @@ public partial class SmartWeekPage : ContentPage
             var totals = menu.Days[selected].Preview.Totals;
             Detail.Text = string.Join("\n", PlanMetric.All.Select(m =>
                 $"{m.Name}  {m.ProjectedAmount(m.Read(totals).Logged)}  ·  {m.Impact(m.Read(totals)).Balance}"));
+            var day = source.Days[selected];
+            var goals = day.Hints!.Baselines(day.Existing.ProjectedEntries().Concat(menu.Days[selected].Preview.Additions));
+            foreach (var goal in goals) Detail.Text += $"\n{goal.Nutrient.Name} · {goal.Balance.ProgressText}";
             var gaps = menu.Supplies.Where(i => !i.Ready).Select(i => $"{i.Name} · {i.Detail}").ToArray();
             Shortages.Text = gaps.Length > 0 ? string.Join("\n", gaps) :
                 menu.Supplies.Length == 0 ? "No ingredients planned" : "All ingredients on hand";
             Advisor.Text = menu.Alerts.Length > 0 ? $"Health Advisor · {menu.Alerts.Length} to review" : "Health Advisor · Review checks";
             Advisor.SetDynamicResource(Button.TextColorProperty, menu.Alerts.Length > 0 ? "HealthAlert" : "HealthInfo");
-            int count = menu.Additions.Length;
+            int count = slots.Count(s => s.Pick != null || s.Leftover != null);
             Save.Text = count == 0 ? "No new meals selected" : count == 1 ? "Save 1 meal to draft" : $"Save {count} meals to draft";
             Save.IsEnabled = count > 0;
         }
@@ -200,7 +261,7 @@ public partial class SmartWeekPage : ContentPage
     private string Overview() => string.Join("\n\n", menu!.Days.Select(day =>
         $"{day.Date:ddd, MMM d} · {PlanMetric.Calories.ProjectedAmount(day.Preview.Totals.Calories.Logged)} projected\n" +
         (day.Preview.Additions.Length == 0 ? "No new meals" : string.Join("\n", day.Preview.Additions.Select(e =>
-            $"{e.Meal} · {e.Name} × {e.Quantity:0.##}")))));
+            $"{e.Meal} · {e.Name} · {e.PortionDescription}")))));
 
     private async void PreviewClicked(object? sender, EventArgs e)
     {

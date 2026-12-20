@@ -4,8 +4,13 @@ namespace CalorieContext.Mobile;
 
 internal sealed record MealChoice(string Meal, Recipe Recipe, double Servings)
 {
-    internal DiaryEntry Entry(DateOnly day) => Recipe.ForPlannedMeal(day, Meal, Recipe.BatchNutrition, Servings)
+    // A one-off ingredient swap is saved as individual food portions. The original
+    // recipe and all earlier diary snapshots keep their own quantities and identity.
+    internal RecipeIngredient[]? Changes { get; init; }
+    internal Recipe Effective => Changes == null ? Recipe : Recipe with { Ingredients = Changes, CookedGrams = null };
+    internal DiaryEntry Entry(DateOnly day) => Effective.ForPlannedMeal(day, Meal, Effective.BatchNutrition, Servings)
         ?? throw new InvalidDataException("This portion cannot be calculated.");
+    internal DiaryEntry[] Draft(DateOnly day) => Changes == null ? [Entry(day)] : Effective.IngredientEntries(day, Meal, Servings);
 }
 
 internal sealed record SmartPreview(DiaryEntry[] Additions, DiaryDaySummary Totals, IngredientCheck[] Supplies,
@@ -14,6 +19,7 @@ internal sealed record SmartPreview(DiaryEntry[] Additions, DiaryDaySummary Tota
 internal sealed record SmartMealPlan(DateOnly Day, MealPlan Existing, IReadOnlyList<Recipe> Recipes,
     PantryRecipeIndex Stock, HealthAdvisorSettings Advisor, IReadOnlySet<string> Marked)
 {
+    internal PlanningHints? Hints { get; init; }
     private static readonly string[] Meals = ["Breakfast", "Lunch", "Dinner", "Snacks"];
     private static double Share(string meal) => meal switch { "Breakfast" => 25, "Lunch" => 30, "Dinner" => 35, _ => 10 };
     internal string[] OpenMeals => Meals.Where(meal => !Existing.ProjectedEntries().Any(e =>
@@ -27,11 +33,13 @@ internal sealed record SmartMealPlan(DateOnly Day, MealPlan Existing, IReadOnlyL
             choices.Any(c => !OpenMeals.Contains(c.Meal) || !Recipes.Contains(c.Recipe) ||
                 !double.IsFinite(c.Servings) || c.Servings is < 0.25 or > 10))
             throw new InvalidDataException("Check the selected meals and quantities.");
-        var entries = choices.Select(c => c.Entry(Day)).ToArray();
+        if (choices.Any(c => c.Changes != null && (c.Changes.Length != c.Recipe.Ingredients.Count || !c.Effective.IsValid)))
+            throw new InvalidDataException("Check the swapped ingredients.");
+        var entries = choices.SelectMany(c => c.Draft(Day)).ToArray();
         var draft = Existing.Draft.Concat(entries).ToArray();
         var totals = (Existing with { Draft = draft }).Project();
         var supplies = Stock.CheckItems(ShoppingList.Build(draft, Recipes));
-        var ingredients = choices.SelectMany(c => c.Recipe.IngredientEntries(Day, c.Meal, c.Servings)).ToArray();
+        var ingredients = choices.SelectMany(c => c.Effective.IngredientEntries(Day, c.Meal, c.Servings)).ToArray();
         var review = PlanReview.Create(new(ingredients, Existing.ProjectedEntries(), Existing.Targets), Advisor, Marked);
         var problems = choices.Where(c => Marked.Contains(ProblemFood.RecipeKey(c.Recipe.Id)))
             .Select(c => $"{c.Meal} · {c.Recipe.Name} — marked as a problem food");
@@ -57,12 +65,14 @@ internal sealed record SmartMealPlan(DateOnly Day, MealPlan Existing, IReadOnlyL
             shares -= Share(meal);
             MealChoice? best = null;
             double high = double.NegativeInfinity;
+            var goals = Hints?.Baselines(projected) ?? [];
             foreach (var (recipe, batch) in menu)
             {
                 if (alreadyPlanned.Contains(recipe.Id) || choices.Any(c => c.Recipe.Id == recipe.Id)) continue;
                 bool category = meal.Equals(recipe.Info.Category, StringComparison.OrdinalIgnoreCase);
                 double preference = (category ? 3 : Meals.Contains(recipe.Info.Category) ? -2 : 0)
                     + (recipe.Info.Favorite ? 0.75 : 0);
+                preference += Hints?.PreferenceScore(recipe, meal) ?? 0;
                 if (uses != null)
                 {
                     preference -= Math.Min(5, uses.GetValueOrDefault(recipe.Id) * 1.25);
@@ -82,8 +92,9 @@ internal sealed record SmartMealPlan(DateOnly Day, MealPlan Existing, IReadOnlyL
                             metric.Portion(entry.Nutrition) is not double value) continue;
                         double goal = Math.Max(0, left) * fraction;
                         double fit = 1 - Math.Min(2, Math.Abs(goal - value) / Math.Max(1, goal));
-                        score += (metric == PlanMetric.Calories ? 5 : 1) * fit;
+                        score += (Hints?.Weight(metric) ?? (metric == PlanMetric.Calories ? 5 : 1)) * fit;
                     }
+                    score += PlanningHints.NutrientScore(goals, entry.Nutrition);
                     if (!Stock.Empty)
                     {
                         var required = recipe.Ingredients.Select(i => ShoppingList.ForIngredient(i, amount / recipe.Servings));

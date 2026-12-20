@@ -42,6 +42,15 @@ internal sealed partial class MealPlannerWindow : Window
         foreach (var tile in targetTiles) ProjectedTargets.Children.Add(tile);
     }
 
+    private void Groceries_Click(object sender, RoutedEventArgs e)
+    {
+        try { new GroceryWindow(this, store, DateOnly.FromDateTime(PlanDate.SelectedDate ?? DateTime.Today)).ShowDialog(); }
+        catch (Exception ex) when (ex is SqliteException or InvalidDataException)
+        {
+            MessageBox.Show(this, "Could not read the shopping estimate. Check saved drafts.", Title);
+        }
+    }
+
     private void Planner_Loaded(object sender, RoutedEventArgs e)
     {
         if (loaded) return;

@@ -304,6 +304,8 @@ internal sealed partial class DiaryStore
         int medicationChanges = version >= MedicationChangesSchemaVersion ? ReadMedicationChanges(command).Count : 0;
         int healthDocuments = version >= HealthDocumentsSchemaVersion ? ReadHealthDocuments(command).Count : 0;
         int biometrics = version >= BiometricsSchemaVersion ? ValidateBiometrics(command) : 0;
+        _ = ReadWeekSettings(command, null);
+        CalorieContext.Core.GroceryStorage.Validate(command);
         var activityHistory = ReadActivityHistory(command, DateOnly.MinValue, DateOnly.MaxValue, validate: true);
         int? waterGoal = version >= WaterSchemaVersion ? ReadWaterGoal(source) : null;
         command.CommandText = """

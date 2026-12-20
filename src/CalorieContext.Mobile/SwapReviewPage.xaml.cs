@@ -46,7 +46,9 @@ public partial class SwapReviewPage : ContentPage
             SemanticProperties.SetDescription(Amount, "Replacement amount for the whole recipe");
             Apply.Text = "Use ingredient";
             Gaps.Text = "A dash means one or more ingredients have no reported amount.";
-            ScopeNote.Text = "Only the open recipe will change. Review the cooked weight and directions before saving.";
+            ScopeNote.Text = context.Target.Batch.IsWeekPreview
+                ? "Only this planned meal changes. Save the week to add individual ingredients to the draft. Your recipe stays the same."
+                : "Only the open recipe will change. Review the cooked weight and directions before saving.";
         }
         Amount.Text = option.Portion.Amount.ToString("0.######");
         UpdateComparison();

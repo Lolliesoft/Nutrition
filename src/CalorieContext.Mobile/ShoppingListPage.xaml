@@ -43,10 +43,12 @@
                 <Button x:Name="Have" Grid.Column="2" Text="Have" Style="{StaticResource ListFilter}"
                         AutomationId="ShoppingHave" Clicked="FilterClicked" />
             </Grid>
-            <Grid x:Name="Tools" ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="False">
+            <Grid x:Name="Tools" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" IsVisible="False">
                 <Entry x:Name="Query" AutomationId="FindGroceries" Placeholder="Item or aisle" FontSize="15"
                        ClearButtonVisibility="WhileEditing" TextChanged="SearchChanged" ReturnType="Search" />
-                <Button x:Name="ExportButton" Grid.Column="1" Text="Grocery apps" Style="{StaticResource SecondaryButton}"
+                <Button x:Name="BudgetButton" Grid.Column="1" Text="Prices &amp; packs" Style="{StaticResource SecondaryButton}"
+                        Padding="7,0" FontSize="13" Clicked="BudgetClicked" />
+                <Button x:Name="ExportButton" Grid.Column="2" Text="Grocery apps" Style="{StaticResource SecondaryButton}"
                         BackgroundColor="{DynamicResource AccentSurface}" Padding="12,0" FontSize="14"
                         Clicked="ExportClicked" AutomationId="GroceryApps" />
             </Grid>

@@ -179,6 +179,9 @@ public partial class MealPlanWeekPage : ContentPage
         if (meals.Length > 0) await OpenPageAsync(() => new MealAlternativesPage(diary, meals, focusedDate));
     }
 
+    private async void PrepClicked(object? sender, EventArgs e) =>
+        await OpenPageAsync(() => new PrepWeekPage(diary, week));
+
     private async void SmartWeekClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new SmartWeekPage(diary, catalog, week, focusedDate));
 

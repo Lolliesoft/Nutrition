@@ -30,6 +30,28 @@ internal sealed record GoalDay(NutrientBalance Balance, GoalMeal[] Meals, DiaryE
 
 internal sealed partial class DiaryStore
 {
+    internal (AdvisorInsights Report, HealthAdvisorSettings Settings, Dictionary<DateOnly, PlanReview> Reviews)
+        ReadAdvisorInsights(DateOnly day, int length)
+    {
+        using var db = Open();
+        using var tx = db.BeginTransaction(deferred: true);
+        var settings = ReadHealthAdvisorSettings(db, tx);
+        var insights = MonthlyFoodStorage.ReadInsights(tx, day, length, true, GoalBaseline.AdvisorLimits(settings),
+            settings.MealCarbs.Enabled ? settings.MealCarbs.Target : null);
+        if (insights.Outlook.Length == 0) return (insights, settings, []);
+
+        // Keep the existing label, care plan and marked-food checks in the same snapshot as the amounts.
+        var last = insights.Outlook[^1].Day;
+        var drafts = ReadDiaryRange(db, tx, day, last, EntryDestination.Draft).ToLookup(e => e.Day);
+        var logged = ReadDiaryRange(db, tx, day, last).ToLookup(e => e.Day);
+        var targets = DiaryTargets.Read(db, tx);
+        using var command = db.CreateCommand();
+        command.Transaction = tx;
+        var marked = ReadProblemFoods(command).Select(x => x.Key).ToHashSet(StringComparer.Ordinal);
+        return (insights, settings, insights.Outlook.ToDictionary(d => d.Day, d =>
+            PlanReview.Create(new(drafts[d.Day].ToArray(), logged[d.Day].ToArray(), targets), settings, marked)));
+    }
+
     internal (AdvisorReview Review, HealthAdvisorSettings Settings) ReadAdvisorReview(DateOnly day)
     {
         using var db = Open();

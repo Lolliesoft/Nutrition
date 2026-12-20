@@ -81,8 +81,10 @@ internal static class Program
                     var source = preview ?? window;
                     var content = (FrameworkElement)source.Content;
                     var size = source is TargetPlannerWindow ? new Size(1050, 685) :
+                        source is GroceryWindow ? new Size(930, 647) :
                         source is TrainingWindow ? new Size(990, 680) :
                         source is ActivityDiaryReviewWindow ? new Size(820, 490) :
+                        source is AdvisorInsightsWindow ? new Size(980, 665) :
                         source is AdvisorReviewWindow ? new Size(945, 632) :
                         source is NutrientDayWindow ? new Size(840, 575) :
                         source is ReportSettingsWindow ? new Size(640, 550) :
@@ -113,6 +115,31 @@ internal static class Program
                     throw new Exception("Workout comparison failed.");
                 var exercise = new TrainingWindow(null, store, end);
                 Render("Training", exercise);
+                var shopping = new GroceryWindow(null, store, monday);
+                var line = shopping.Sheet.Lines.Single();
+                if (line.Amount != 150 || line.Unit != "g" || line.Name != "Sample dinner") throw new Exception("Draft estimate missing.");
+                var sizes = new PackageOptions(new(100, 2.20m), new(250, 4.10m));
+                if (!GroceryStorage.Save(db, line, sizes) || GroceryStorage.Save(db, line, null))
+                    throw new Exception("Package settings did not protect concurrent changes.");
+                var priced = new GroceryWindow(null, store, monday);
+                if (priced.Sheet.Lines.Single().Purchase?.Cost != 4.10m) throw new Exception("Windows saved price not used.");
+                string groceries = Path.Combine(root.FullName, "sample.ccshop.json");
+                var sheet = new GrocerySheet(1, monday, monday.AddDays(6), [
+                    new("Brown rice", "g", 1100, new(new(500, 2.65m), new(750, 3.70m))),
+                    new("Cherry tomatoes", "g", 420, new(new(250, 2.25m))),
+                    new("Eggs", "each", 9, new(new(6, 2.70m), new(12, 4.40m))),
+                    new("Greek yogurt", "g", 650, new(new(750, 5.80m))),
+                    new("Spinach", "g", 220)]);
+                File.WriteAllBytes(groceries, sheet.Encode());
+                priced.OpenList(groceries);
+                if (!priced.Sheet.Lines.SequenceEqual(sheet.Lines) || priced.Sheet.Lines[0].Purchase?.Cost != 6.35m ||
+                    new GroceryWindow(null, store, monday).Sheet.Lines.Single().Packs != sizes)
+                    throw new Exception("Android price preview changed local settings or package counts.");
+                Render("Groceries", priced);
+                File.WriteAllText(groceries, "{}");
+                try { priced.OpenList(groceries); throw new Exception("Invalid grocery file was accepted."); }
+                catch (InvalidDataException) { }
+                if (!GroceryStorage.Save(db, line with { Packs = sizes }, null)) throw new Exception("Cannot clear sizes.");
                 exercise.Month.IsChecked = true;
                 exercise.Kind.SelectedItem = "Walking";
                 if (exercise.DatesList.Items.Count < 20 || !exercise.Summary.Text.Contains("5 sessions"))
@@ -234,6 +261,47 @@ internal static class Program
                         throw new InvalidOperationException("Windows review counts, overlaps, limits or remaining plan changed.");
                 }
                 AdvisorReviewWindow ReviewWindow() => new(null, store, reviewDate, () => health, _ => { });
+                AdvisorInsightsWindow InsightsWindow() => new(null, store, reviewDate, () => health, _ => { });
+                using (var tx = db.BeginTransaction(deferred: true))
+                {
+                    var insights = MonthlyFoodStorage.ReadInsights(tx, reviewDate, 7, false, ReviewRule.FromProfile(health), health.MealCarbohydrateBudget);
+                    if (insights.Patterns.Length != 6 || insights.Patterns[0].Rule.Difference == null ||
+                        insights.Gaps.Count(f => f.Portions.Any(p => p.Rules.Any(r => r.Field.Name == "Sodium"))) != 2 ||
+                        insights.Gaps.Sum(f => f.Portions.Count(p => p.Rules.Any(r => r.Field.Name == "Vitamin C"))) != 7 ||
+                        insights.Patterns[0].Current.Complete != 5 ||
+                        insights.Outlook.Single().Checks.Any(c => c.After.Balance.Complete) ||
+                        insights.Summary().Contains("Homemade") || insights.Summary().Contains("Sample dinner"))
+                        throw new InvalidOperationException("Desktop Advisor history, summary, gaps or forecast changed.");
+                }
+                var insightsWindow = InsightsWindow();
+                var optionList = (Panel)insightsWindow.FindName("Items");
+                var insightDetails = (Panel)insightsWindow.FindName("Details");
+                void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Render("Insights", insightsWindow);
+                if (optionList.Children.Count != 6 || insightDetails.Children.OfType<System.Windows.Controls.Primitives.UniformGrid>().Single().Children.Count != 7)
+                    throw new InvalidOperationException("Missing desktop review checks or weekdays.");
+                Click((Button)insightDetails.Children.OfType<System.Windows.Controls.Primitives.UniformGrid>().Single().Children[3]);
+                if (!insightDetails.Children.OfType<StackPanel>().Single().Children.OfType<Button>().Any())
+                    throw new InvalidOperationException("Date did not open its portions.");
+                ((RadioButton)insightsWindow.FindName("Month")).IsChecked = true;
+                Click((Button)optionList.Children[2]);
+                Render("InsightsMonth", insightsWindow);
+                if (insightDetails.Children.OfType<System.Windows.Controls.Primitives.UniformGrid>().Single().Children.Count != 30)
+                    throw new InvalidOperationException("Period change did not refresh the selected check.");
+                ((RadioButton)insightsWindow.FindName("Gaps")).IsChecked = true;
+                Render("InsightsGaps", insightsWindow);
+                if (optionList.Children.Count != 6 || !insightDetails.Children.OfType<WrapPanel>().Any())
+                    throw new InvalidOperationException("No correction actions in the gap list.");
+                Click((Button)insightsWindow.FindName("Preview"));
+                Render("InsightsSummary", insightsWindow);
+                ((RadioButton)insightsWindow.FindName("Plans")).IsChecked = true;
+                var firstCheck = insightDetails.Children.OfType<Expander>().First();
+                firstCheck.IsExpanded = true;
+                if (optionList.Children.Count != 1 || firstCheck.Content == null || ((Button)insightsWindow.FindName("Preview")).IsEnabled)
+                    throw new InvalidOperationException("Projected data appeared in preview or portion details were missing.");
+                Render("InsightsPlans", insightsWindow);
+                insightsWindow.Close();
+                Console.WriteLine("v0.7.271–280 Windows Advisor insights, calendar, corrections, summaries and projections passed.");
                 var advisorReview = ReviewWindow();
                 Render("AdvisorReview", advisorReview);
                 ((RadioButton)advisorReview.FindName("Projected")).IsChecked = true;
@@ -331,6 +399,10 @@ internal static class Program
                 Render("Dark");
                 var darkExercise = new TrainingWindow(null, store, end);
                 Render("DarkTraining", darkExercise);
+                var darkList = new GroceryWindow(null, store, monday);
+                File.WriteAllBytes(groceries, sheet.Encode());
+                darkList.OpenList(groceries);
+                Render("DarkGroceries", darkList);
                 darkExercise.Close();
                 tabs.SelectedIndex = 3;
                 OpenSection(4);
@@ -341,6 +413,10 @@ internal static class Program
                 Render("DarkNutrientTrend");
                 OpenSection(9);
                 Render("DarkDailyGoals");
+                var darkInsights = InsightsWindow();
+                ((RadioButton)darkInsights.FindName("Month")).IsChecked = true;
+                Render("DarkInsights", darkInsights);
+                darkInsights.Close();
                 var darkReview = ReviewWindow();
                 ((RadioButton)darkReview.FindName("Month")).IsChecked = true;
                 Render("DarkAdvisorReview", darkReview);
