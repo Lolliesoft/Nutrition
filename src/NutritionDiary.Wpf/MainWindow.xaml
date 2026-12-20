@@ -471,6 +471,12 @@
           </DockPanel>
           <ProgressBar x:Name="CalorieBudgetBar" Height="15" Minimum="0" Maximum="100" Foreground="{DynamicResource Accent}" Background="{DynamicResource ProgressTrack}" Margin="0,3,0,3" AutomationProperties.Name="Daily calorie budget"/>
           <TextBlock x:Name="CalorieBudgetStatus" FontSize="12" Foreground="{DynamicResource MutedText}" TextWrapping="Wrap"/>
+          <DockPanel Margin="0,4,0,0">
+           <Button DockPanel.Dock="Right" x:Name="WeekBudgetLink" Click="TargetCalendar_Click" Content="Weekly budget ›"
+                   Padding="8,2" MinHeight="24" Margin="6,0,0,0" ToolTip="Open the seven-day food budget before activity adjustments"/>
+           <TextBlock x:Name="GoalOrigin" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12"
+                      Foreground="{DynamicResource MutedText}" AutomationProperties.LiveSetting="Polite"/>
+          </DockPanel>
           <TextBlock x:Name="EnergySummary" FontSize="12" FontWeight="SemiBold" Margin="0,5,0,0" TextWrapping="Wrap"/>
           <TextBlock x:Name="EnergyBasis" FontSize="11" Foreground="{DynamicResource MutedText}" TextWrapping="Wrap"/>
          </StackPanel>

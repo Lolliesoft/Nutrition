@@ -79,6 +79,18 @@ internal static class Program
                     png.Save(stream);
                 }
                 Render("Calendar");
+                var compare = WindowsTargetCalendar.MonthReport(db, first, first.AddMonths(1));
+                if (compare.Metrics[0].LoggedDays != 10 || compare.Metrics[0].Pairs != 1)
+                    throw new InvalidOperationException($"Unexpected monthly totals {compare.Metrics[0]}");
+                tabs.SelectedIndex = 3;
+                Render("Monthly");
+                TargetReport.SaveMonth(compare, Path.Combine(output, "Monthly-nutrition.pdf"));
+                tabs.SelectedIndex = 4;
+                Render("CopyMove");
+                var changes = CalendarEdits.Transfer(db, monday, monday.AddDays(21), 1, true, monday.AddDays(-2));
+                var confirmation = new ScheduleConfirmWindow(null, changes);
+                Render("ConfirmMove", confirmation);
+                confirmation.Close();
                 var replacement = new CalendarDifference(new(first, false, null, day with { Water = 2800 }),
                     snapshot.Selected.Day, null);
                 var newTemplate = new CalendarDifference(new(null, false, "Rest day", week), null, null);
@@ -102,6 +114,8 @@ internal static class Program
                 #pragma warning restore WPF0001
                 app.Resources.MergedDictionaries.Add(AppearancePalette.Create(true, AppearanceSkin.Plum, false));
                 Render("Dark");
+                tabs.SelectedIndex = 3;
+                Render("DarkMonthly");
                 tabs.SelectedIndex = 1;
                 Render("DarkBudget");
                 window.Close();
@@ -113,6 +127,14 @@ internal static class Program
                     using var sample = File.Create(Path.Combine(output, "Schedule.ccdiary"));
                     EncryptedDiaryFile.Write(sample, schedule, DiaryTransferSource.Windows, "sampletarget200");
                 }
+                var planDay = ReportRange.Key(monday.AddDays(5));
+                var pending = store.PlannedEntries(planDay);
+                if (pending.Count != 1 || store.LogMealPlan(planDay, pending) != 1)
+                    throw new InvalidOperationException("Meal plan did not log once.");
+                var loggedReport = WindowsTargetCalendar.MonthReport(db, first, first.AddMonths(1));
+                if (loggedReport.Metrics[0] is not { Plan: 530, Actual: 2070, Pairs: 1 } ||
+                    !loggedReport.Days.Single(d => d.Date == monday.AddDays(5)).Saved)
+                    throw new InvalidOperationException("Saved plan or actual intake changed after logging.");
                 new DiaryBackup(store.LocalPath).Create(zip);
                 // A larger history stresses the bounded queries without changing the exported sample or backup.
                 cmd.Parameters.Clear();
@@ -148,7 +170,13 @@ internal static class Program
             var restored = WindowsTargetCalendar.Snapshot(reopened.TargetDatabase, first);
             if (restored.Templates.Length != 1 || restored.Selected.Effective.Water != 2700 ||
                 restored.Current.Budget != 15530) throw new InvalidOperationException("Restored targets changed.");
-            Console.WriteLine("WPF calendar, weekly budgets, trends, PDF and backup round trip passed.");
+            if (WindowsTargetCalendar.MonthReport(reopened.TargetDatabase, first, first.AddMonths(1)).Metrics[0]
+                is not { Plan: 530, Actual: 2070, Pairs: 1 })
+                throw new InvalidOperationException("Saved plan did not survive backup.");
+            CalendarEdits.Undo(reopened.TargetDatabase, monday).Commit(reopened.TargetDatabase, monday);
+            if (reopened.TargetsFor(ReportRange.Key(monday.AddDays(5))).Day != null)
+                throw new InvalidOperationException("Restored undo did not reverse the last date.");
+            Console.WriteLine("WPF calendar, logged plans, undo, weekly and monthly reports, PDF and backup round trip passed.");
         }
         finally
         {

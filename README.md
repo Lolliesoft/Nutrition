@@ -44,6 +44,10 @@ Larger target rings fit longer percentages. Use **Help** or **F1** for the offli
 
 Use **Update app** on the ribbon for Windows application releases. The updater checks the public release feed, verifies the package against its published SHA-256 digest, and stages each installation in a separate per-user version folder. The existing diary and food catalog open from the usual location after restart. [CalorieContext releases](https://github.com/Lolliesoft/Nutrition/releases) · [GitHub release asset fields](https://docs.github.com/en/rest/releases/assets#get-a-release-asset)
 
+### Android and Windows v0.7.201–207 · Planning and monthly nutrition
+
+Send a target schedule and templates in one encrypted file, review complete weeks, and repeat goals on weekdays, weekends or selected days for up to 12 weeks. Windows adds a weekly diary shortcut, schedule copy and move, and one-step undo. Compare monthly averages, planned food, actual intake and daily goals in **Progress → Targets → Monthly nutrition** on Android or **Tools → Target calendar → Monthly** on Windows. See the [v0.7.207 guide](docs/ANDROID_0.7.207.md) for testing steps and how the comparisons work.
+
 ### Android and Windows v0.7.192–200 · Target calendar
 
 Open **Tools → Target calendar** in Windows to set daily targets, assign a custom week, save a template or compare weekly results. Use **Encrypted diary transfer** to review target schedules and templates between Android and Windows. See the [setup and testing guide](docs/ANDROID_0.7.200.md) for date ranges, conflict handling and how to read the budget.

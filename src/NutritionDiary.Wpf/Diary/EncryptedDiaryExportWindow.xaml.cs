@@ -59,16 +59,19 @@ internal partial class EncryptedDiaryExportWindow : Window
             (From.SelectedDate, Through.SelectedDate) = dates;
             diaryDates = null;
         }
-        Instructions.Text = selection.IncludeCalendar ? "Send custom days and complete weeks, including water goals. Profile defaults stay on each device." :
+        Instructions.Text = selection.IncludeCalendar && selection.IncludeTemplates
+                ? "Send custom days, complete weeks and all saved templates in one file. Review the dates and counts before sending." :
+                selection.IncludeCalendar ? "Send custom days and complete weeks, including water goals. Profile defaults stay on each device." :
             selection.IncludeTemplates ? "Send reusable target templates. This leaves scheduled dates unchanged." :
             selection.IncludeMealDrafts ? "Choose the dates with the drafts you want to send." :
             selection.IncludeSavedMeals ? "Saved meals carry each food’s recorded portion and nutrition." :
             selection.IncludeCustomFoods ? "This sends the foods saved in Custom Foods." :
             selection.IncludeDiary ? "The date range applies to diary records." : "Daily targets reflect your current settings.";
-        string contents = selection.IncludeCalendar ? "schedule" : selection.IncludeTemplates ? "templates" :
+        string contents = selection.IncludeCalendar && selection.IncludeTemplates ? "target plan" : selection.IncludeCalendar ? "schedule" : selection.IncludeTemplates ? "templates" :
             selection.IncludeMealDrafts ? "meal drafts" : selection.IncludeSavedMeals ? "saved meals" :
             selection.IncludeCustomFoods ? "custom foods" : selection.IncludeDiary ? "diary" : "daily targets";
-        SaveButton.Content = sharedFolder is null ? $"_Save encrypted {contents}…" : $"_Send {contents}";
+        SaveButton.Content = selection.IncludeCalendar || selection.IncludeTemplates ? "_Review target export…" :
+            sharedFolder is null ? $"_Save encrypted {contents}…" : $"_Send {contents}";
         Status.Text = "";
     }
 
@@ -100,6 +103,28 @@ internal partial class EncryptedDiaryExportWindow : Window
             ConfirmPassphrase.Focus();
             return;
         }
+        AndroidDiaryFile? reviewed = null;
+        if (selection.IncludeCalendar || selection.IncludeTemplates)
+        {
+            SetBusy(true);
+            try
+            {
+                var preview = await Task.Run(() => transfer.PreviewCalendarExport(from, through, selection));
+                if (MessageBox.Show(this, preview.Summary, sharedFolder == null ? "Continue to save?" : "Send to shared folder?",
+                    MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) != MessageBoxResult.OK)
+                {
+                    Status.Text = "Export canceled. Nothing was sent.";
+                    return;
+                }
+                reviewed = preview.File;
+            }
+            catch (Exception error) when (error is SqliteException or IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                Status.Text = error is InvalidDataException ? error.Message : "Could not read the target calendar. Try again.";
+                return;
+            }
+            finally { SetBusy(false); }
+        }
         string? fileName = null;
         if (sharedFolder is null)
         {
@@ -120,7 +145,7 @@ internal partial class EncryptedDiaryExportWindow : Window
         {
             SavedContents = await Task.Run(() =>
             {
-                var diary = transfer.ReadForExport(from, through, selection.IncludeTargets, selection.IncludeDiary,
+                var diary = reviewed ?? transfer.ReadForExport(from, through, selection.IncludeTargets, selection.IncludeDiary,
                     selection.IncludeCustomFoods, selection.IncludeSavedMeals, selection.IncludeMealDrafts, selection.IncludeCalendar, selection.IncludeTemplates);
                 if (!diary.HasContents)
                     return null;

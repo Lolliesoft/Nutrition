@@ -74,6 +74,7 @@ public sealed partial class Store
             throw new InvalidOperationException("This draft has changed. Review the current draft before adding it to the diary.");
         if (current.Count == 0) return 0;
 
+        MonthlyFoodStorage.RecordWindowsPlan(transaction, date);
         // Appending and consuming the reviewed draft are a single operation.
         using var append = Cmd(local, $"""
             INSERT INTO entries({EntryColumns})

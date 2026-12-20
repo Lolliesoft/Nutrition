@@ -88,6 +88,7 @@ internal sealed record TargetSnapshot(CalendarDay Selected, CalendarDay[] Month,
     CalendarWeek[] Weeks)
 {
     internal CalendarWeek Current => Weeks[0];
+    internal CalendarRevision? LastChange { get; init; }
 }
 
 // Calendar reads are bounded: resolve the month, twelve weeks of history and
@@ -112,6 +113,40 @@ internal static class WindowsTargetCalendar
         using var tx = db.BeginTransaction(deferred: true);
         var records = TargetCalendarStorage.Read(tx, date, date, true, false);
         return new(date, Profile(tx), records.SingleOrDefault(t => t.Week), records.SingleOrDefault(t => !t.Week));
+    }
+
+    // The diary refreshes on every log. Read just one week, without templates, drafts or history.
+    internal static CalendarWeek DiaryWeek(SqliteConnection db, DateOnly date)
+    {
+        using var tx = db.BeginTransaction(deferred: true);
+        var records = TargetCalendarStorage.Read(tx, DateOnly.FromDayNumber(Math.Max(0, date.DayNumber - 6)),
+            DateOnly.FromDayNumber(Math.Min(DateOnly.MaxValue.DayNumber, date.DayNumber + 6)), true, false);
+        var custom = records.SingleOrDefault(t => t.Week && t.Start <= date && t.End >= date);
+        var start = custom?.Start ?? date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
+        if (start.DayNumber > DateOnly.MaxValue.DayNumber - 6) start = DateOnly.MaxValue.AddDays(-6);
+        var logs = ReadLogs(tx, start, start.AddDays(6), false);
+        var profile = Profile(tx);
+        return new(Enumerable.Range(0, 7).Select(i =>
+        {
+            var day = start.AddDays(i);
+            var plan = new CalendarDay(day, profile, records.SingleOrDefault(t => t.Week && t.Start <= day && t.End >= day),
+                records.SingleOrDefault(t => !t.Week && t.Start == day));
+            return new CalendarReading(plan, logs.GetValueOrDefault(day), null, null);
+        }).ToArray());
+    }
+
+    internal static NutritionComparison MonthReport(SqliteConnection db, DateOnly selected, DateOnly today)
+    {
+        using var tx = db.BeginTransaction(deferred: true);
+        var window = MonthWindow.For(selected, today);
+        var first = window.Previous ?? window.Start;
+        var records = TargetCalendarStorage.Read(tx, first, window.End, true, false);
+        var profile = Profile(tx);
+        ScheduledValues Plan(DateOnly day) => new CalendarDay(day, profile,
+            records.SingleOrDefault(t => t.Week && t.Start <= day && t.End >= day),
+            records.SingleOrDefault(t => !t.Week && t.Start == day)).Effective;
+        var water = DiaryWaterStorage.ReadRange(tx, first, window.End).ToDictionary(d => d.Day, d => (long)d.Millilitres);
+        return MonthlyFoodStorage.Read(tx, window, false, Plan, water);
     }
 
     internal static TargetSnapshot Snapshot(SqliteConnection db, DateOnly date, DateOnly? periodStart = null)
@@ -145,7 +180,8 @@ internal static class WindowsTargetCalendar
         return new(selected, Enumerable.Range(0, count).Select(i => Plan(month.AddDays(i))).ToArray(),
             records.Where(t => t.Template != null).OrderBy(t => t.Template, StringComparer.CurrentCultureIgnoreCase).ToArray(),
             Enumerable.Range(0, length).Select(i => new CalendarWeek(Enumerable.Range(0, 7)
-                .Select(j => Read(anchor.AddDays(j - i * 7))).ToArray())).ToArray());
+                .Select(j => Read(anchor.AddDays(j - i * 7))).ToArray())).ToArray())
+            { LastChange = CalendarEdits.ReadUndo(tx) };
     }
 
     private static Dictionary<DateOnly, CalendarLog> ReadLogs(SqliteTransaction tx, DateOnly first, DateOnly last, bool drafts)
@@ -173,17 +209,19 @@ internal static class WindowsTargetCalendar
         bool remove, DateOnly today)
     {
         ScheduledTarget.Validate([candidate], DateOnly.MinValue, DateOnly.MaxValue);
-        if (candidate.Start is DateOnly date && (date < today || candidate.Week && date == today))
-            throw new InvalidOperationException("Choose today or later for a day, or a future week.");
+        if (candidate.Start is DateOnly date)
+        {
+            var change = CalendarEdits.Plan(db, date, candidate.Week, remove ? null : candidate.Values, 1, 1, today);
+            if (change.Ranges[0].Items.SingleOrDefault(t => t.Start == date && t.Week == candidate.Week) != expected)
+                throw new InvalidOperationException("Targets changed. Reopen the calendar before saving.");
+            change.Commit(db, today);
+            return;
+        }
         using var tx = db.BeginTransaction();
-        var values = TargetCalendarStorage.Read(tx, candidate.Start ?? today, candidate.End ?? today,
-            candidate.Start != null, candidate.Template != null);
-        var existing = values.FirstOrDefault(t => t.Start == candidate.Start && t.Week == candidate.Week &&
-            string.Equals(t.Template, candidate.Template, StringComparison.OrdinalIgnoreCase));
+        var values = TargetCalendarStorage.Read(tx, today, today, false, true);
+        var existing = values.FirstOrDefault(t => string.Equals(t.Template, candidate.Template, StringComparison.OrdinalIgnoreCase));
         if (existing != expected || remove && existing == null)
             throw new InvalidOperationException("Targets changed. Reopen the calendar before saving.");
-        if (candidate.Week && values.Any(t => t.Week && t.Start != candidate.Start))
-            throw new InvalidOperationException("This overlaps a saved week. Select that week to edit it or choose a different start.");
         TargetCalendarStorage.Write(tx, existing ?? candidate, remove ? null : candidate.Values);
         tx.Commit();
     }
