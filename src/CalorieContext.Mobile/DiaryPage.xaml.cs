@@ -45,6 +45,7 @@ public partial class DiaryPage : ContentPage
         Progress.ProfileRequested += ProfileClicked;
         Progress.WaterRequested += WaterClicked;
         Progress.NutrientsRequested += NutrientsClicked;
+        Progress.InspectNutrient += InspectNutrient;
         Progress.NutritionModeChanged += NutritionModeChanged;
         Progress.ReviewChanged += ReviewChanged;
         FastingTimer.RunningRequested += FastingRunningRequested;
@@ -656,6 +657,14 @@ public partial class DiaryPage : ContentPage
             return;
         opening = true;
         try { await Navigation.PushModalAsync(new DiaryNotePage(diary, day, displayedNote)); }
+        finally { opening = false; }
+    }
+
+    private async void InspectNutrient(object? sender, DiaryNutrient nutrient)
+    {
+        if (opening || displayedDay != day) return;
+        opening = true;
+        try { await Navigation.PushAsync(new NutrientDayPage(diary, catalog, day, nutrient, Progress.Projected)); }
         finally { opening = false; }
     }
 

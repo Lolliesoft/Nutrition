@@ -9,6 +9,7 @@ namespace NutritionDiary.Wpf;
 internal sealed record FoodHealthContext(HealthProfile Profile, HealthNutrition? Logged, DateOnly? Date,
     bool IsTrigger, Action<bool>? SaveTrigger, FoodHealthFacts Facts, FoodSafetyAssessment? Safety = null)
 {
+    internal WindowsGoalDay? DayGoals { get; init; }
     public IReadOnlyDictionary<string, double?>? MealCarbs { get; init; }
 }
 

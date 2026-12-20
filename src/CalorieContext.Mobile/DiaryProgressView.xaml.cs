@@ -9,6 +9,7 @@ public partial class DiaryProgressView : ContentView
     internal event EventHandler? ProfileRequested;
     internal event EventHandler? WaterRequested;
     internal event EventHandler? NutrientsRequested;
+    internal event EventHandler<DiaryNutrient>? InspectNutrient;
     internal event EventHandler<bool>? NutritionModeChanged;
     internal event EventHandler<PlanReview?>? ReviewChanged;
     internal bool Projected => showProjection;
@@ -25,6 +26,7 @@ public partial class DiaryProgressView : ContentView
     {
         InitializeComponent();
         RingCanvas.Drawable = ring;
+        AdditionalTotals.OpenNutrient += (_, nutrient) => InspectNutrient?.Invoke(this, nutrient);
         SummaryWater.Requested += (_, e) => WaterRequested?.Invoke(this, e);
     }
 
@@ -59,18 +61,20 @@ public partial class DiaryProgressView : ContentView
             : "\n\nProjected is gray because there are no meals left to log from your plan. Add a meal in Meal plan to enable it."), "Got it");
     }
 
+    internal static void StyleUnavailableProjection(Button button)
+    {
+        button.SetDynamicResource(BackgroundColorProperty, "InactiveTab");
+        button.SetDynamicResource(Button.TextColorProperty, "InactiveTabText");
+        SemanticProperties.SetDescription(button, "Projected, no remaining planned foods");
+    }
+
     private void RefreshMode()
     {
         ProjectedButton.IsEnabled = overview?.CanProject == true;
         showProjection &= ProjectedButton.IsEnabled;
         SetSelected(ConsumedButton, !showProjection);
         SetSelected(ProjectedButton, showProjection);
-        if (!ProjectedButton.IsEnabled)
-        {
-            ProjectedButton.SetDynamicResource(BackgroundColorProperty, "InactiveTab");
-            ProjectedButton.SetDynamicResource(Button.TextColorProperty, "InactiveTabText");
-            SemanticProperties.SetDescription(ProjectedButton, "Projected, no remaining planned foods");
-        }
+        if (!ProjectedButton.IsEnabled) StyleUnavailableProjection(ProjectedButton);
         var selected = showProjection ? overview?.Projection ?? overview?.Food : overview?.Food;
         var original = selected?.Calories.Target;
         if (selected != null) selected = ActivityAllowance.Apply(selected, extraKcal);

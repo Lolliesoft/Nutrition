@@ -184,6 +184,9 @@ public partial class HealthPage : ContentPage
         }
     }
 
+    private async void NutritionReviewClicked(object? sender, EventArgs e) =>
+        await OpenAsync(() => new AdvisorReviewPage(diary, mainNavigation, mainNavigation.Day));
+
     private async void AdvisorHistoryClicked(object? sender, EventArgs e) =>
         await OpenAsync(() => new AdvisorHistoryPage(diary, mainNavigation.Day));
 

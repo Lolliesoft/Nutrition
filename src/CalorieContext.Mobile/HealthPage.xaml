@@ -48,7 +48,7 @@
                     </VerticalStackLayout>
                 </Border>
                 <Border Style="{StaticResource HealthCard}" Padding="12,8" StrokeThickness="0" BackgroundColor="{DynamicResource AccentSurface}">
-                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="9">
+                    <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="9">
                         <local:GlyphView Symbol="Health" WidthRequest="24" HeightRequest="24" Tint="{DynamicResource Accent}" VerticalOptions="Center" />
                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                             <Label Text="Health Advisor" FontSize="18" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
@@ -56,9 +56,11 @@
                         </VerticalStackLayout>
                         <Button x:Name="AdvisorButton" Grid.Column="2" Text="Edit checks" AutomationId="OpenHealthAdvisor"
                                 Clicked="AdvisorClicked" Style="{StaticResource SecondaryButton}" Padding="4,0" FontSize="14" />
-                        <Button x:Name="ImpactButton" Grid.Row="1" Grid.ColumnSpan="3" Text="Review meal impact  ›" IsVisible="False"
+                        <Button Grid.Row="1" Grid.ColumnSpan="3" Text="Nutrition review  ›" AutomationId="OpenNutritionReview"
+                                Clicked="NutritionReviewClicked" Style="{StaticResource SecondaryButton}" />
+                        <Button x:Name="ImpactButton" Grid.Row="2" Grid.ColumnSpan="3" Text="Review meal impact  ›" IsVisible="False"
                                 AutomationId="DailyMealImpact" Clicked="ImpactClicked" Style="{StaticResource SecondaryButton}" />
-                        <Button Grid.Row="2" Grid.ColumnSpan="3" Text="Advisor history  ›" AutomationId="AdvisorHistory"
+                        <Button Grid.Row="3" Grid.ColumnSpan="3" Text="Advisor history  ›" AutomationId="AdvisorHistory"
                                 Clicked="AdvisorHistoryClicked" Style="{StaticResource SecondaryButton}" />
                     </Grid>
                 </Border>

@@ -5,6 +5,7 @@ using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Core;
 
+[JsonSerializable(typeof(PersonalGoal[]))]
 [JsonSerializable(typeof(ReportPreferences))]
 internal partial class ReportDataJson : JsonSerializerContext;
 
@@ -74,6 +75,22 @@ internal sealed class ReportStorage(SqliteConnection db)
         using var cmd = Command(tx, "SELECT 1 FROM sqlite_master WHERE type='table' AND name=$table");
         cmd.Parameters.AddWithValue("$table", table);
         return cmd.ExecuteScalar() != null;
+    }
+
+    // The dashboard and portion editors do not need to load or compare up to 500 saved corrections.
+    internal PersonalGoal[] ReadGoals(SqliteTransaction? tx = null)
+    {
+        if (!Exists(tx, "nutrient_report_preferences")) return [];
+        using var cmd = Command(tx, "SELECT json_extract(payload,'$.Goals') FROM nutrient_report_preferences WHERE id=1");
+        if (cmd.ExecuteScalar() is not string json) return [];
+        try
+        {
+            var goals = JsonSerializer.Deserialize(json, ReportDataJson.Default.PersonalGoalArray)
+                ?? throw new InvalidDataException(ReportPreferences.Invalid);
+            (ReportPreferences.Empty with { Goals = goals }).Validate();
+            return goals;
+        }
+        catch (JsonException e) { throw new InvalidDataException(ReportPreferences.Invalid, e); }
     }
 
     internal ReportPreferences Read(SqliteTransaction? tx = null)

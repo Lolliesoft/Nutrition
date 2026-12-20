@@ -32,8 +32,9 @@ public partial class MainWindow
 
     FoodHealthContext FoodHealthForDay(string date, Food food, IReadOnlyList<DiaryEntry> planned)
     {
-        var diaryEntries = healthProfile.Enabled ? S.Entries(date) : [];
-        if (healthProfile.Enabled) diaryEntries.AddRange(planned);
+        var goals = new ReportStorage(S.TargetDatabase).ReadGoals();
+        var diaryEntries = healthProfile.Enabled || goals.Length != 0 ? S.Entries(date) : [];
+        diaryEntries.AddRange(planned);
         var logged = healthProfile.Enabled ? HealthIntegration.Convert(Nutrients.Sum(diaryEntries.Select(entry => entry.Nutrition))) : null;
         var diaryDate = DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
         Action<bool>? mark = healthProfile.UsesProblemFoods ? marked =>
@@ -46,6 +47,7 @@ public partial class MainWindow
         var safety = FoodSafety.Assess(healthProfile.FoodSafety, S.FoodSafetyEvidenceFor(food, facts));
         return new(healthProfile, logged, diaryDate, S.IsFoodTrigger(food), mark, facts, safety)
         {
+            DayGoals = goals.Length > 0 ? WindowsGoalDay.Create(date, goals, diaryEntries) : null,
             MealCarbs = healthProfile.Diabetes && healthProfile.MealCarbohydrateBudget is not null
                 ? diaryEntries.GroupBy(entry => entry.Meal).ToDictionary(group => group.Key, group => Nutrients.Sum(group.Select(entry => entry.Nutrition)).Carbs)
                 : null

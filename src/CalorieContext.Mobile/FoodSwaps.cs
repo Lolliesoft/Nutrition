@@ -1,8 +1,40 @@
+using CalorieContext.Core;
+
 namespace CalorieContext.Mobile;
 
 internal sealed record SwapGoal(string Title, DiaryNutrient? Field = null, bool Higher = false)
 {
     internal bool FillGap { get; init; }
+    internal GoalBaseline? Personal { get; init; }
+    internal GoalBaseline[] Limits { get; init; } = [];
+
+    internal static SwapGoal[] PersonalChoices(SwapContext context)
+    {
+        var fields = GoalBaseline.For(context.Goals, context.Rest);
+        var limits = GoalBaseline.For(context.Goals.Where(g => g.Maximum)
+            .Union(GoalBaseline.AdvisorLimits(context.Advisor)), context.Rest);
+        return fields.Select(b =>
+        {
+            var target = b.Balance.Target!;
+            return new SwapGoal($"My {b.Nutrient.Name.ToLowerInvariant()} {(target.Maximum ? "limit" : "goal")} · {b.Balance.Amount(target.Amount)}",
+                b.Nutrient, !target.Maximum) { Personal = b, Limits = limits };
+        }).ToArray();
+    }
+
+    internal bool Improves(Nutrition before, Nutrition after) =>
+        Improvement(before, after) is double gain && (Personal != null ? gain > 1e-9 : gain >= 0.005);
+
+    private double? PersonalImprovement(Nutrition before, Nutrition after)
+    {
+        // Reject missing limits and any new or increased excess. Recheck after editing a serving.
+        foreach (var limit in Limits)
+        {
+            var next = limit.Including(after).After;
+            var previous = limit.Including(before).After;
+            if (!next.Complete || next.Met != true && (previous.Gap == null || next.Gap > previous.Gap)) return null;
+        }
+        return Personal!.Including(after).ImprovementOver(Read(before));
+    }
     internal static SwapGoal ForGap(DiaryNutrient field) => new($"Reports {field.Name.ToLowerInvariant()}", field) { FillGap = true };
     internal static readonly DiaryNutrient Calories = new(0, "Calories", "kcal", n => n.Calories);
     internal static readonly SwapGoal[] All =
@@ -19,11 +51,13 @@ internal sealed record SwapGoal(string Title, DiaryNutrient? Field = null, bool 
     internal double? Read(Nutrition nutrition) => Field?.Read(nutrition) is double n && n >= 0 && double.IsFinite(n) ? n : null;
 
     internal double? Improvement(Nutrition before, Nutrition after) =>
+        Personal != null ? PersonalImprovement(before, after) :
         FillGap ? Read(before) == null && Read(after) != null ? NutritionQuality.Count(after) : null :
         Field == null ? 0 : (Read(after) - Read(before)) * (Higher ? 1 : -1);
 
     internal string Difference(Nutrition before, Nutrition after)
     {
+        if (Personal != null) return $"{Personal.Nutrient.Name} after swap · {Personal.Including(after).Result}";
         if (Field == null) return Nutrition.FormatCalories(after.Calories);
         if (FillGap && Read(after) is double value)
             return $"{Field.Name} {DiaryTargets.Format(value, Field.Unit)} · {NutritionQuality.Count(after)}/{NutritionQuality.Fields.Length} fields";
@@ -86,10 +120,11 @@ internal sealed record SwapContext(SwapTarget Target, DiaryEntry[] Rest, DiaryTa
     private readonly HashSet<string> marked = Problems.Select(p => p.Key).ToHashSet(StringComparer.Ordinal);
     private readonly HashSet<string> blockedNames = Problems.Select(p => p.Name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
     internal DiaryEntry Original => Target.Original;
+    internal PersonalGoal[] Goals { get; init; } = [];
     internal RecipeSwapStock? Stock { get; init; }
     internal double Scale(bool whole) => !whole && Target.Batch is { } batch ? 1 / batch.Servings : 1;
     internal bool SameAs(SwapContext next) => Generation == next.Generation && Targets == next.Targets && Advisor == next.Advisor
-        && Rest.SequenceEqual(next.Rest) && Problems.SequenceEqual(next.Problems) && Tracked.SequenceEqual(next.Tracked);
+        && Goals.SequenceEqual(next.Goals) && Rest.SequenceEqual(next.Rest) && Problems.SequenceEqual(next.Problems) && Tracked.SequenceEqual(next.Tracked);
 
     // Prefer the food noun in a packaged name to the manufacturer's name.
     private static readonly HashSet<string> Kinds =
@@ -167,7 +202,7 @@ internal sealed record SwapContext(SwapTarget Target, DiaryEntry[] Rest, DiaryTa
             if (portion == null) continue;
             var entry = portion.Entry(Original.Day, Original.Meal);
             if (goal.Improvement(Original.Nutrition, entry.Nutrition) is not double gain
-                || goal.Field != null && gain < 0.005 || !Eligible(entry)) continue;
+                || goal.Field != null && (goal.Personal != null ? gain <= 1e-9 : gain < 0.005) || !Eligible(entry)) continue;
             var alerts = Checks(entry).Alerts.Count;
             string? warning = alerts > 0 ? $"Health Advisor · {alerts} to review"
                 : NeedsLabel(entry) ? "Ingredients unavailable · check label" : null;
@@ -177,7 +212,7 @@ internal sealed record SwapContext(SwapTarget Target, DiaryEntry[] Rest, DiaryTa
                 { OnHand = Stock?.For(entry, Rest)?.Ready == true });
         }
         return options.OrderBy(o => o.HasWarning).ThenByDescending(o => o.Matched)
-            .ThenByDescending(o => goal.FillGap ? o.Improvement : 0)
+            .ThenByDescending(o => goal.FillGap || goal.Personal != null ? o.Improvement : 0)
             .ThenByDescending(o => o.OnHand)
             .ThenByDescending(o => o.Favorite).ThenByDescending(o => o.Improvement).Take(25).ToArray();
     }

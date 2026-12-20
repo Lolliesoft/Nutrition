@@ -18,9 +18,10 @@ internal sealed class ReportSettingsPage : ContentPage
     private bool busy, loaded;
     private int selected = 4, offset;
 
-    internal ReportSettingsPage(DiaryStore diary)
+    internal ReportSettingsPage(DiaryStore diary, int field = 4)
     {
         this.diary = diary;
+        selected = field;
         Title = "Goals & corrections";
         SemanticProperties.SetDescription(section, "Report settings section");
         section.Margin = new Thickness(16, 4);
@@ -69,12 +70,13 @@ internal sealed class ReportSettingsPage : ContentPage
         }
     }
 
-    private void Add(string text, Func<Task> work, bool primary = false)
+    private Button Add(string text, Func<Task> work, bool primary = false)
     {
         var action = new Button { Text = text, LineBreakMode = LineBreakMode.WordWrap };
         action.SetDynamicResource(StyleProperty, primary ? "ActionButton" : "SecondaryButton");
         action.Clicked += async (_, _) => await Run(work);
         form.Add(action);
+        return action;
     }
 
     private void Note(string text) => form.Add(new Label { Text = text, FontSize = 15 });
@@ -100,11 +102,12 @@ internal sealed class ReportSettingsPage : ContentPage
 
     private void Targets()
     {
-        Note("Optional targets for reports only. Enter a daily minimum or upper limit in the displayed unit. These won’t change your calorie or Health Advisor settings.");
+        Note("Optional targets for your diary, comparisons and reports. Enter a daily minimum or upper limit in the displayed unit. These won’t change your calorie or Health Advisor settings.");
         var fields = NutritionField.Food.Skip(4).ToArray();
         var nutrient = new Picker { Title = "Nutrient", ItemsSource = fields.Select(f => $"{f.Name} ({f.Unit})").ToArray() };
         var kind = new Picker { Title = "Target type", ItemsSource = new[] { "Daily goal · at least", "Daily limit · at most" } };
         var amount = new Entry { Keyboard = Keyboard.Numeric, ReturnType = ReturnType.Done };
+        Button remove;
         void Select()
         {
             if (nutrient.SelectedIndex < 0) return;
@@ -114,9 +117,8 @@ internal sealed class ReportSettingsPage : ContentPage
             kind.SelectedIndex = current?.Maximum == true ? 1 : 0;
             amount.Placeholder = $"Daily amount ({field.Unit})";
             amount.Text = current?.Amount.ToString("G") ?? "";
+            remove.IsVisible = current != null;
         }
-        nutrient.SelectedIndexChanged += (_, _) => Select();
-        nutrient.SelectedIndex = selected - 4;
         form.Add(nutrient);
         form.Add(kind);
         form.Add(amount);
@@ -125,8 +127,9 @@ internal sealed class ReportSettingsPage : ContentPage
             var updated = data.WithGoal(selected, amount.Text, kind.SelectedIndex == 1);
             await Save(updated);
         }, true);
-        if (data.Goals.Any(g => g.Field == selected))
-            Add("Remove this target", () => Save(data.WithoutGoal(selected)));
+        remove = Add("Remove this target", () => Save(data.WithoutGoal(selected)));
+        nutrient.SelectedIndexChanged += (_, _) => Select();
+        nutrient.SelectedIndex = selected - 4;
         if (data.Goals.Length > 0) Note("Your targets · tap to edit");
         foreach (var goal in data.Goals)
             Add($"{goal.Nutrient.Name} · {goal.Label}", () =>

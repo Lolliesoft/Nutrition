@@ -9,6 +9,190 @@ internal static class MobilePlanComparisonChecks
         if (!condition) throw new InvalidOperationException("Planned vs. actual: " + message);
     }
 
+    private static void CheckAdvisorReview(string path)
+    {
+        var end = new DateOnly(2026, 12, 20);
+        var diary = new DiaryStore(path) { PlanDay = () => end };
+        AdvisorReview Snapshot() => diary.ReadAdvisorReview(end).Review;
+        diary.SaveHealthAdvisorSettings(new(new(false, 1300), new(true, null), new(false, 80), new(false, 800, 900, 40)));
+        Check(Snapshot().Rules.Length == 0 && ReviewRule.FromProfile(new(SodiumBudget: 1700, CalciumTarget: 900)).Length == 0,
+            "Disabled and unconfigured Advisor checks cannot introduce limits");
+        var prefs = ReportPreferences.Empty.WithGoal(4, "900", true).WithGoal(12, "750", false);
+        diary.WithReports(s => s.Save(prefs, s.Read()));
+        var settings = new HealthAdvisorSettings(new(true, 900), new(false, 18), new(true, 45), new(true, 600, null, 44));
+        diary.SaveHealthAdvisorSettings(settings);
+        var empty = Snapshot();
+        Check(empty.Rules.Length == 5 && empty.Results(1, false).All(r => r.Readings.Length == 0 && r.Average == null)
+            && empty.Rules.Count(r => r.Difference != null) == 2, "Coalesce equal limits, explain a goal above a limit, no empty totals");
+        void Log(int age, double? sodium, string meal = "Lunch", bool plan = false)
+        {
+            var body = new Nutrition(175, 10, 25, 4) { Details = new NutritionDetails { Sodium = sodium, Potassium = 145 } };
+            diary.Save(new DiaryEntry(0, end.AddDays(-age), meal, meal == "Lunch" ? "Soup" : "Toast", 100, null, body),
+                plan ? EntryDestination.Draft : EntryDestination.Diary);
+        }
+        Log(0, 400);
+        Log(0, 350, "Breakfast");
+        Log(0, 200, plan: true);
+        Log(1, 1000);
+        Log(1, null, "Breakfast");
+        Log(2, 0);
+        Log(3, 1050);
+        Log(6, 1000);
+        Log(7, 100);
+        Log(13, 200);
+        Log(14, 300);
+        Log(29, 400);
+        Log(30, 500);
+        Log(59, 600);
+        Log(60, 2000);
+        Log(-1, 1800);
+        var review = Snapshot();
+        ReviewResult Salt(int days, bool preview = false) => review.Results(days, preview).Single(x => x.Rule.Field.Index == 4);
+        Check(Salt(1) is { Average: 750, Met: 1, Rule.Source: ReviewSource.Personal | ReviewSource.Advisor } &&
+            Salt(1, true) is { Average: 950, Over: 1 } &&
+            Salt(1, true).Readings.Single().Foods.Count(f => f.Planned) == 1 && review.PlannedCount == 1,
+            "Remaining plan and logged foods with overlapping ids are counted exactly once");
+        Check(review.Results(1, false).Single(r => r.Rule.PerMeal) is { Complete: 2, Met: 2 } &&
+            review.Results(1, true).Single(r => r.Rule.PerMeal) is { Complete: 2, Met: 1, Over: 1 } &&
+            review.Results(1, false).Single(r => r.Rule.Field.Index == 1).Average == 20,
+            "Per-meal and daily targets have separate totals");
+        var week = Salt(7, true);
+        Check(week is { Complete: 4, Incomplete: 1, Met: 2, Average: 700, PreviousAverage: 150, PreviousComplete: 2, Comparison: not null }
+            && week.Readings.Single(r => r.Day == end.AddDays(-1)) is { Over: true, Balance.Total: null, Balance.Met: null }
+            && week.Pattern!.Contains("Soup") && week.Missing!.Contains("Toast") && review.LoggedDays(7) == 5,
+            "History uses only complete totals even when the known subtotal exceeds the limit. Measured zero counts.");
+        Check(Salt(30) is { Complete: 8, Incomplete: 1, PreviousAverage: 550, PreviousComplete: 2 }
+            && review.LoggedDays(30) == 9 && Salt(30).Readings.All(x => x.Foods.All(f => !f.Planned)),
+            "30-day comparison excludes drafts, future, day 61 and unlogged days");
+        var gap = week.Readings.SelectMany(r => r.Foods).Single(p => p.Value(week.Rule) == null);
+        var correction = diary.WithCorrections(c => c.Review(c.Read(gap.Food.Id), week.Rule.Field, 30, false));
+        diary.WithCorrections(c => c.Apply(correction, []));
+        Check(Snapshot().Results(7, false).Single(r => r.Rule.Field.Index == 4) is { Complete: 5, Missing: null }
+            && week.Incomplete == 1 && diary.ReadDailyGoals().SequenceEqual(prefs.Goals), "Refresh after correction leaves goals and original snapshot intact");
+        using var backup = new MemoryStream();
+        var folder = Path.GetDirectoryName(path)!;
+        diary.ExportBackup(backup, folder, DateTimeOffset.UtcNow);
+        backup.Position = 0;
+        using var prepared = DiaryStore.PrepareAndroidBackup(backup, folder);
+        var restored = new DiaryStore(Path.Combine(folder, "review-restored.db")) { PlanDay = () => end };
+        restored.RestoreAndroidBackup(prepared, folder, null);
+        var copied = restored.ReadAdvisorReview(end).Review;
+        Check(copied.Rules.SequenceEqual(review.Rules)
+            && copied.Results(1, true).Single(r => r.Rule.Field.Index == 4).Average == 950
+            && copied.Results(7, false).Single(r => r.Rule.Field.Index == 4).Complete == 5,
+            "Backup restore regenerates the checks from settings, logs, corrections and remaining plans");
+        var all = new AdvisorReview(DateOnly.MinValue, NutritionField.Additional.Select(f => new PersonalGoal(f.Index, 50, false)),
+            [new(4, 80, true)], null, [], []);
+        Check(all.Results(30, false).Length == 21 && all.Rules.All(r => r.Difference == null),
+            "Compatible minimum and maximum can coexist and the earliest date is valid");
+        var planned = new RecordedPortion(1, "Breakfast", "Toast", Enumerable.Repeat<double?>(5, 24).ToArray(), 0);
+        var planOnly = new AdvisorReview(end, prefs.Goals, [], 20, [], [planned]);
+        Check(planOnly.Results(1, false).All(r => r.Average == null) &&
+            planOnly.Results(1, true).All(r => r.Average == 5 && r.Readings.Single().Foods.Single().Planned) &&
+            planOnly.Results(30, true).All(r => r.Complete == 0 && r.Comparison == null),
+            "A plan-only date is unrated outside the projected day");
+        var mixed = new AdvisorReview(end, [], [new(2, 15, true)], 8,
+            new() { [end] = [planned, planned with { Meal = "Lunch", Id = 2 }],
+                [end.AddDays(-7)] = [planned] }, []);
+        Check(mixed.Results(7, false).Single(r => r.Rule.PerMeal) is { Average: 5, Complete: 2, Comparison: null } &&
+            mixed.Results(7, false).Single(r => !r.Rule.PerMeal) is { Average: 10, Complete: 1, Comparison: null },
+            "A daily budget and a per-meal budget do not merge. One prior day cannot establish a comparison");
+        Console.WriteLine("v0.7.241–250 Advisor review, meal budgets, projection, coverage, correction, history and backup passed.");
+    }
+
+    private static void CheckDailyGoals(string path)
+    {
+        var day = new DateOnly(2026, 12, 19);
+        var diary = new DiaryStore(path) { PlanDay = () => day };
+        var prefs = ReportPreferences.Empty.WithGoal(4, "900", true).WithGoal(11, "800", false)
+            .WithGoal(19, "50", false);
+        diary.WithReports(x => x.Save(prefs, x.Read()));
+        var goals = diary.ReadDailyGoals();
+        Check(goals.SequenceEqual(prefs.Goals), "The diary reads the exact goals from Reports");
+        var slots = goals.Select(GoalBaseline.FieldFor).ToArray();
+        diary.SaveDiaryNutrients(slots);
+        Check(NutritionField.Additional.All(n => GoalBaseline.FieldFor(new(n.Index, 1, false)).Name == n.Name),
+            "Each of the twenty slots maps to its report field");
+        Check(diary.ReadDailyOverview(day, day).Food.ExtraNutrients.All(r => r.Balance is { Fraction: null, Met: null }),
+            "An empty date is unrated");
+        static Nutrition Facts(double? sodium, double? calcium, double? vitaminC = null) =>
+            new Nutrition(250, 10, 30, 10) { Details = default(NutritionDetails) with
+                { Sodium = sodium, Calcium = calcium, VitaminC = vitaminC } };
+        var original = new DiaryEntry(0, day, "Breakfast", "Milk", 100, null, Facts(300, 200, 0));
+        diary.Save(original);
+        diary.Save(original with { Meal = "Lunch", Name = "Soup", Nutrition = Facts(500, 300) });
+        diary.Save(original with { Meal = "Dinner", Name = "Draft", Nutrition = Facts(200, 400, 50) }, EntryDestination.Draft);
+        var overview = diary.ReadDailyOverview(day, day);
+        Check(overview.Food.ExtraNutrients[0].Balance is { Total: 800, Met: true }
+            && overview.Projection!.ExtraNutrients[0].Balance is { Total: 1000, Met: false, Fraction: 1 }
+            && overview.Projection.ExtraNutrients[1].Balance is { Total: 900, Met: true }
+            && overview.Projection.ExtraNutrients[2].Balance is { Known: 50, Reported: 2, Met: null }
+            && overview.Food.Meals.First().ExtraNutrients[1].Contribution?.Contains("40") == true,
+            "Consumed and projected remain distinct and use recorded zeroes");
+        var detail = diary.ReadGoalDay(day, slots[0], true);
+        Check(detail.Meals.Length == 3 && detail.Meals.SelectMany(m => m.Foods).Count(f => f.Planned) == 1
+            && detail.Balance == overview.Projection!.ExtraNutrients[0].Balance && detail.Ideas.Length == 0,
+            "Projected detail counts a pending draft once and does not suggest foods for a limit");
+        var breakfast = diary.ReadDay(day).Single(f => f.Meal == "Breakfast");
+        var edit = GoalBaseline.For(goals, diary.ReadEntryContext(day, EntryDestination.Diary, breakfast.Id));
+        Check(edit[0].Including(Facts(180, 0)).After.Total == 680 && edit[2].Including(Facts(50, 30, 40)).After.Met == null,
+            "Previewing an edit removes the saved serving without hiding missing values");
+        var draft = diary.ReadMealPlan(day).Draft.Single();
+        var plan = GoalBaseline.For(goals, diary.ReadEntryContext(day, EntryDestination.Draft, draft.Id));
+        Check(plan[0].Including(Facts(100, 0)).After is { Total: 900, Met: true }
+            && plan[0].Including(Facts(null, 200)).After.Met == null,
+            "Editing a draft with an overlapping id retains the logged food");
+        foreach (var (name, sodium, calcium, age) in new (string, double?, double, int)[] {
+            ("Marked", 30, 300, 1), ("Too salty", 140, 300, 1), ("No sodium", null, 300, 1),
+            ("Old snack", 10, 300, 91), ("Unlogged future", 3, 300, -1),
+            ("Cereal", 30, 200, 2), ("Cereal", 30, 290, 5), ("Spinach", 40, 100, 6) })
+            diary.Save(original with { Day = day.AddDays(-age), Name = name, Nutrition = Facts(sodium, calcium) });
+        diary.SetProblemFood(new("Manual:MARKED", "Marked"), true);
+        var ideas = diary.ReadGoalDay(day, slots[1], false);
+        Check(ideas.Ideas.Select(f => f.Name).SequenceEqual(["Cereal", "Spinach"]) &&
+            ideas.Ideas[0].Day == day.AddDays(-5) && diary.ReadGoalDay(day, slots[1], true).Ideas.Length == 0 &&
+            diary.ReadGoalDay(day, slots[2], false).Ideas.Length == 0, "Ideas filter limits, gaps, date, duplicate names and problem foods");
+        var perServing = plan.Select(g => g.Including(Facts(50, 120))).ToArray();
+        Check(ServingOptions.Closest(perServing, 11) == 2 && ServingOptions.Closest(perServing, 4) == null
+            && ServingOptions.Closest(plan.Select(g => g.Including(Facts(20, 135))).ToArray(), 11) == 2.25
+            && ServingOptions.Closest(plan.Select(g => g.Including(Facts(20, 10))).ToArray(), 11) == 4
+            && ServingOptions.Closest(plan.Select(g => g.Including(Facts(null, 120))).ToArray(), 11) == null,
+            "Recipe quarter servings respect other limits and unknowns");
+        var context = diary.ReadSwap(new(breakfast, EntryDestination.Diary))!;
+        var calciumGoal = SwapGoal.PersonalChoices(context).Single(g => g.Field!.Name == "Calcium");
+        FoodChoice Choice(int id, double? salt, double ca) => new(new CatalogFood(id, "Choice " + id, Facts(salt, ca)));
+        var choices = context.Rank([Choice(1, 500, 720), Choice(2, 300, 250), Choice(3, null, 500),
+            Choice(4, 250, 450), Choice(5, 250, 100)], calciumGoal, new HashSet<FoodFavorite>());
+        Check(choices.Select(c => c.Name).SequenceEqual(["Choice 4", "Choice 2"]) &&
+            !calciumGoal.Improves(breakfast.Nutrition, Facts(500, 510)), "Rank swaps by a smaller gap while checking limits");
+        var cap = new HealthAdvisorSettings(new(true, 810), default, Kidney: new(true, null, null, 23));
+        var guarded = SwapGoal.PersonalChoices(context with { Advisor = cap }).Single(g => g.Field!.Name == "Calcium");
+        var active = GoalBaseline.For(GoalBaseline.AdvisorLimits(cap), diary.ReadDay(day));
+        Check(!guarded.Improves(breakfast.Nutrition, Facts(320, 510)) &&
+            ServingOptions.Closest(perServing.Concat(active.Select(a => a.Including(Facts(50, 120)))).ToArray(), 11) == null,
+            "Advisor limits also constrain personal swap and recipe serving choices");
+        diary.SaveHealthAdvisorSettings(cap);
+        Check(diary.ReadGoalDay(day, slots[1], false).Ideas.Length == 0, "Apply Advisor limits to ideas");
+        diary.SaveHealthAdvisorSettings(default);
+        var folder = Path.GetDirectoryName(path)!;
+        using var backup = new MemoryStream();
+        diary.ExportBackup(backup, folder, DateTimeOffset.UtcNow);
+        backup.Position = 0;
+        using var prepared = DiaryStore.PrepareAndroidBackup(backup, folder);
+        var restored = new DiaryStore(Path.Combine(folder, "daily-goals-restored.db")) { PlanDay = () => day };
+        restored.RestoreAndroidBackup(prepared, folder, null);
+        var recovered = restored.ReadDailyOverview(day, day);
+        Check(prepared.Summary.NutrientGoals == 3 && recovered.Food.ExtraNutrients.SequenceEqual(overview.Food.ExtraNutrients)
+            && recovered.Projection!.ExtraNutrients.SequenceEqual(overview.Projection!.ExtraNutrients)
+            && restored.ReadGoalDay(day, slots[1], false).Ideas.SequenceEqual(ideas.Ideas),
+            "Restore preserves selected nutrients, goals, recorded and planned contributions and filtered ideas");
+        diary.WithReports(s => s.Save(prefs.WithoutGoal(11), prefs));
+        Check(!diary.TrySwapFood(context, choices[0].Portion) && diary.ReadDay(day).Count == 2
+            && diary.ReadDailyOverview(day, day).Food.ExtraNutrients[1].Balance?.Target == null,
+            "Stale swaps are rejected and target changes refresh without reassigning slots");
+        Console.WriteLine("v0.7.231–240 dashboard goals, meal shares, projection, portion impact, ideas, swaps and recipes passed.");
+    }
+
     private static void CheckMonthlyDiary(string path)
     {
         var selected = new DateOnly(2024, 2, 29);
@@ -253,6 +437,8 @@ internal static class MobilePlanComparisonChecks
             CheckCorrections(folder.FullName);
             CheckReportUpgrade(folder.FullName);
             CheckMonthlyDiary(Path.Combine(folder.FullName, "nutrition.db"));
+            CheckDailyGoals(Path.Combine(folder.FullName, "daily-goals.db"));
+            CheckAdvisorReview(Path.Combine(folder.FullName, "review.db"));
             string path = Path.Combine(folder.FullName, "diary.db");
             var diary = new DiaryStore(path) { PlanDay = () => new DateOnly(2026, 12, 31) };
             var week = MealPlanWeek.Containing(new(2026, 12, 17));

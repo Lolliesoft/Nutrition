@@ -20,7 +20,7 @@
                 <DockPanel Margin="12">
                     <StackPanel DockPanel.Dock="Top">
                         <TextBlock Text="Nutrient targets" FontSize="21" FontWeight="SemiBold"/>
-                        <TextBlock Style="{StaticResource ReportHelp}" Text="Choose a daily minimum or an upper limit for reports. These optional targets leave your calorie and Health Advisor settings unchanged."/>
+                        <TextBlock Style="{StaticResource ReportHelp}" Text="Choose a daily minimum or an upper limit for your diary and reports. These optional targets leave your calorie and Health Advisor settings unchanged."/>
                         <Grid Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="1.25*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="0.8*"/>

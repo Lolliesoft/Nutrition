@@ -5,7 +5,7 @@
     <Grid RowDefinitions="*,Auto" RowSpacing="14" Padding="20,12,20,12">
         <ScrollView>
             <VerticalStackLayout Spacing="14">
-                <Label Text="Choose up to three nutrients to show below the macros in the diary and each meal."
+                <Label Text="Choose up to three nutrients for the dashboard and each meal. Tap a nutrient on the dashboard to see individual foods."
                        Style="{StaticResource Caption}" />
                 <VerticalStackLayout Spacing="2">
                     <Label Text="First nutrient" Style="{StaticResource Caption}" />
@@ -22,6 +22,8 @@
                     <Picker x:Name="Third" AutomationId="DiaryNutrientThird" MinimumHeightRequest="48"
                             SemanticProperties.Description="Third additional diary nutrient" />
                 </VerticalStackLayout>
+                <Button Text="Daily goals and limits" Style="{StaticResource SecondaryButton}" Clicked="TargetsClicked" />
+                <Button Text="Use my first three targets" Style="{StaticResource SecondaryButton}" Clicked="UseGoalsClicked" />
             </VerticalStackLayout>
         </ScrollView>
         <VerticalStackLayout Grid.Row="1" Spacing="6">

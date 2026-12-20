@@ -1,3 +1,4 @@
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
@@ -66,7 +67,10 @@ internal sealed partial class DiaryStore
         command.Parameters.Clear();
         return new(target with { Original = original }, rest.ToArray(), plan.Targets,
             ReadHealthAdvisorSettings(db, tx), ReadDiaryNutrients(db, tx).ToArray(),
-            ReadProblemFoods(command).ToArray(), Volatile.Read(ref swapGeneration));
+            ReadProblemFoods(command).ToArray(), Volatile.Read(ref swapGeneration))
+        {
+            Goals = new ReportStorage(db).ReadGoals(tx)
+        };
     }
 
     internal bool TrySwapFood(SwapContext reviewed, ScanPortion portion)

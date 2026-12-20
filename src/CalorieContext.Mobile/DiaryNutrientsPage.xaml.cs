@@ -23,6 +23,34 @@ public partial class DiaryNutrientsPage : ContentPage
         }
     }
 
+    private async void TargetsClicked(object? sender, EventArgs e)
+    {
+        if (saving) return;
+        saving = true;
+        try { await Navigation.PushAsync(new ReportSettingsPage(diary)); }
+        finally { saving = false; }
+    }
+
+    private async void UseGoalsClicked(object? sender, EventArgs e)
+    {
+        if (saving) return;
+        saving = true;
+        try
+        {
+            var goals = await Task.Run(diary.ReadDailyGoals);
+            if (goals.Length == 0) { ShowStatus("Set a daily goal or limit first."); return; }
+            var fields = goals.Take(3).Select(GoalBaseline.FieldFor).ToArray();
+            for (int i = 0; i < slots.Length; i++)
+                slots[i].SelectedIndex = i < fields.Length ? Array.IndexOf(options, fields[i]) + 1 : 0;
+            ShowStatus("Review your choices and tap Save nutrients.");
+        }
+        catch (Exception ex) when (ex is SqliteException or InvalidDataException)
+        {
+            ShowStatus("Couldn’t load daily targets.");
+        }
+        finally { saving = false; }
+    }
+
     private async void SaveClicked(object? sender, EventArgs e)
     {
         if (saving)

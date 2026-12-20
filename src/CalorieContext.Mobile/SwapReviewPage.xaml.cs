@@ -96,7 +96,7 @@ public partial class SwapReviewPage : ContentPage
             Pantry.Text = $"Pantry · {stock.Detail} · {stock.Amounts}";
         }
         var checks = context.Checks(next);
-        var lines = context.Compare(next, wholeDay, goal.FillGap ? goal.Field : null);
+        var lines = context.Compare(next, wholeDay, goal.FillGap || goal.Personal != null ? goal.Field : null);
         BindableLayout.SetItemsSource(Comparison, lines);
         Gaps.IsVisible = lines.Any(l => l.Incomplete);
         double scale = context.Scale(wholeDay);
@@ -120,7 +120,7 @@ public partial class SwapReviewPage : ContentPage
         var warnings = checks.Alerts.ToList();
         if (batch == null && context.NeedsLabel(next)) warnings.Add("Ingredients unavailable. Verify the package against your label checks.");
         caution = warnings.Count == 0 ? null : string.Join("\n\n", warnings);
-        if (goal.Field != null && goal.Improvement(original.Nutrition, next.Nutrition) is not >= 0.005)
+        if (goal.Field != null && !goal.Improves(original.Nutrition, next.Nutrition))
         {
             Warn($"This portion no longer meets “{goal.Title}”. Adjust the portion or choose Compare portions.");
             return;
@@ -151,7 +151,7 @@ public partial class SwapReviewPage : ContentPage
         try
         {
             Amount.Unfocus();
-            if (goal.FillGap && !await DisplayAlertAsync("Replace this logged food?",
+            if ((goal.FillGap || goal.Personal != null && !context.Target.Planning && context.Target.Builder == null) && !await DisplayAlertAsync("Replace this logged food?",
                 $"Only replace the entry if this matches what you ate. This changes the whole food and its nutrients for {context.Original.Day:MMM d}.",
                 "Replace", "Cancel")) return;
             if (caution != null && !await DisplayAlertAsync("Review this swap", caution, Apply.Text, "Cancel")) return;

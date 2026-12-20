@@ -81,6 +81,7 @@
     <None Include="../../src/CalorieContext.Mobile/Resources/Raw/usda-*.tsv;../../src/CalorieContext.Mobile/Resources/Raw/health-canada-cnf*.tsv"
           TargetPath="CatalogData/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryLocation.cs" Link="Mobile/DiaryLocation.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryGoalProgress.cs" Link="Mobile/DiaryGoalProgress.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryNutrient.cs" Link="Mobile/DiaryNutrient.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryWeek.cs" Link="Mobile/DiaryWeek.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/WeeklyRecap.cs" Link="Mobile/WeeklyRecap.cs" />

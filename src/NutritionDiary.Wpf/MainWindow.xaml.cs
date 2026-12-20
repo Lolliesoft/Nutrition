@@ -753,7 +753,11 @@ public partial class MainWindow : Window
     private void OpenFoodComparison(Food food, Serving? serving, string quantity)
     {
         if (ready && foodSearch is not null)
-            new FoodComparisonWindow(this, S, foodSearch, food, serving, quantity).ShowDialog();
+        {
+            var goals = new ReportStorage(S.TargetDatabase).ReadGoals();
+            new FoodComparisonWindow(this, S, foodSearch, food, serving, quantity,
+                goals.Length == 0 ? null : WindowsGoalDay.Create(DateKey, goals, entries)).ShowDialog();
+        }
     }
 
     static Nutrients NutritionPerServing(Food food, Serving? serving) =>
@@ -874,6 +878,33 @@ public partial class MainWindow : Window
         EnergyBasis.Text=logged>active?$"Active exercise: {F(active)} Calories; {F(logged-active)} total/unknown-basis excluded from credit.":"Exercise values are estimates or reported amounts. Net logged is not total energy balance.";
         EnergyBasis.ToolTip="Net logged = food Calories minus all logged exercise Calories; not total energy balance. Only active Calories qualify for optional budget credit. Avoid double counting activity already in your target.";
     }
+    void NutritionReview_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ready) return;
+        Run(() =>
+        {
+            var review = new AdvisorReviewWindow(this, S, DateOnly.FromDateTime(Day.SelectedDate ?? DateTime.Today),
+                () => healthProfile, owner => { RefreshDay(); ShowHealthAdvisor(owner); });
+            review.ShowDialog();
+            if (review.OpenDate is DateOnly chosen)
+            {
+                DiaryTabs.SelectedIndex = 0;
+                Day.SelectedDate = chosen.ToDateTime(TimeOnly.MinValue);
+            }
+            RefreshDay();
+        });
+    }
+
+    void NutrientDay_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ready) return;
+        Run(() =>
+        {
+            new NutrientDayWindow(this, S, DateKey).ShowDialog();
+            RefreshTargets();
+        });
+    }
+
     void RefreshTargets()
     {
         string date = DateKey;

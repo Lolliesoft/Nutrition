@@ -25,6 +25,7 @@ internal sealed partial class FoodComparisonWindow : Window
     ];
 
     private readonly Store store;
+    private readonly WindowsGoalDay? dayGoals;
     private readonly FoodSearch search;
     private readonly Food referenceFood;
     private readonly Nutrients referenceNutrition;
@@ -35,9 +36,10 @@ internal sealed partial class FoodComparisonWindow : Window
     private bool loaded;
     private bool choosingPortion;
 
-    internal FoodComparisonWindow(Window owner, Store store, FoodSearch search, Food food, Serving? serving, string quantity)
+    internal FoodComparisonWindow(Window owner, Store store, FoodSearch search, Food food, Serving? serving, string quantity, WindowsGoalDay? goals = null)
     {
         this.store = store;
+        dayGoals = goals;
         this.search = search;
         referenceFood = food;
         referenceNutrition = store.HealthFacts(food).Nutrition;
@@ -222,7 +224,10 @@ internal sealed partial class FoodComparisonWindow : Window
         var selected = FoodComparison.Portion(referenceFood, referenceNutrition, selectedAmount);
         var alternative = alternativeFood is Food food && alternativeNutrition is Nutrients nutrition
             ? FoodComparison.Portion(food, nutrition, alternativeAmount) : null;
-        ComparisonGrid.ItemsSource = FoodComparison.Rows(selected, alternative);
+        var rows = FoodComparison.Rows(selected, alternative);
+        ComparisonGrid.ItemsSource = dayGoals == null ? rows : dayGoals.Compare(selected, alternative).Concat(rows).ToArray();
+        if (dayGoals != null)
+            BasisHelp.Text = $"Day totals include either portion on {dayGoals.Date}. Other rows compare the portions alone.";
         SelectedPortion.Text = PortionCaption(referenceFood, SelectedServing, SelectedQuantity, selectedAmount);
         AlternativePortion.Text = PortionCaption(alternativeFood, AlternativeServing, AlternativeQuantity, alternativeAmount);
         MatchAmount.IsEnabled = selected is not null && SameMeasurement() && alternativeServings.Count > 0;

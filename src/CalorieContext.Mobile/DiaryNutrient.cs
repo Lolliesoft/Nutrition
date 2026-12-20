@@ -1,3 +1,5 @@
+using CalorieContext.Core;
+
 namespace CalorieContext.Mobile;
 
 internal sealed record DiaryNutrient(int Id, string Name, string Unit, Func<Nutrition, double?> Read, string? ShortName = null)
@@ -36,6 +38,10 @@ internal sealed record DiaryNutrient(int Id, string Name, string Unit, Func<Nutr
 
 internal sealed record DiaryNutrientTotal(DiaryNutrient Nutrient, LoggedNutrient Logged)
 {
+    internal NutrientBalance? Balance { get; init; }
+    internal string? Contribution => Balance is { } day
+        ? new NutrientBalance(day.Field, null, Logged.KnownTotal, Logged.KnownEntries, Logged.EntryCount).ShareOf(day)
+        : null;
     internal string Name => Nutrient.ShortName ?? Nutrient.Name;
     internal string Amount => Logged.EntryCount > 0 && Logged.Subtotal is double value
         ? DiaryTargets.Format(value, Nutrient.Unit) : "—";

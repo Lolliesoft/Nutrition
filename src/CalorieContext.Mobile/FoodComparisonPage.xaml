@@ -59,6 +59,7 @@
                     <Label x:Name="NutritionHeading" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                     <Label x:Name="ServingHint" Style="{StaticResource Caption}" />
                     <VerticalStackLayout x:Name="MacroRows" />
+                    <VerticalStackLayout x:Name="DailyImpacts" IsVisible="False" Spacing="8" />
                     <VerticalStackLayout x:Name="TrackedSection" Spacing="4" IsVisible="False">
                         <Label Text="Tracked nutrients" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level3" />
                         <VerticalStackLayout x:Name="TrackedRows" />

@@ -134,6 +134,7 @@
                         <Label x:Name="ProjectionNote" Grid.Row="3" Grid.ColumnSpan="2" Style="{StaticResource Caption}" IsVisible="False" />
                     </Grid>
                 </Border>
+                <VerticalStackLayout x:Name="DailyImpacts" IsVisible="False" Spacing="8" />
                 <Border x:Name="HealthChecks" IsVisible="False"
                         BackgroundColor="{DynamicResource AccentSurface}" StrokeThickness="0"
                         StrokeShape="RoundRectangle 14" Padding="14,8">

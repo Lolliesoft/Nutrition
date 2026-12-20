@@ -1,3 +1,5 @@
+using CalorieContext.Core;
+
 namespace CalorieContext.Mobile;
 
 internal readonly record struct DiaryProgress(LoggedNutrient Logged, double? Target)
@@ -14,6 +16,19 @@ internal readonly record struct DiaryProgress(LoggedNutrient Logged, double? Tar
 internal sealed record DiaryDaySummary(IReadOnlyList<DiaryMeal> Meals, DiaryProgress Calories, DiaryProgress Protein,
     DiaryProgress Carbs, DiaryProgress Fat, IReadOnlyList<DiaryNutrientTotal> ExtraNutrients)
 {
+    internal DiaryDaySummary WithGoals(PersonalGoal[] goals)
+    {
+        var totals = ExtraNutrients.Select(t =>
+        {
+            var field = NutritionField.Additional.Single(f => f.Name == t.Nutrient.Name);
+            var goal = goals.FirstOrDefault(g => g.Field == field.Index);
+            var n = t.Logged;
+            return t with { Balance = new NutrientBalance(field, goal, n.KnownTotal, n.KnownEntries, n.EntryCount) };
+        }).ToArray();
+        foreach (var meal in Meals) meal.SetContributions(totals);
+        return this with { ExtraNutrients = totals };
+    }
+
     internal static DiaryDaySummary Create(IReadOnlyList<DiaryEntry> entries, DiaryTargets targets,
         IReadOnlyList<DiaryNutrient>? extras = null, IReadOnlyList<DiaryEntry>? drafts = null)
     {
@@ -64,6 +79,11 @@ internal sealed class DiaryMeal : List<DiaryEntry>
     public string SaveDescription => $"Save {Name} as a meal";
     public string? Energy { get; }
     public IReadOnlyList<DiaryNutrientTotal> Macros { get; } = [];
-    public IReadOnlyList<DiaryNutrientTotal> ExtraNutrients { get; } = [];
+    public IReadOnlyList<DiaryNutrientTotal> ExtraNutrients { get; private set; } = [];
+
+    internal void SetContributions(DiaryNutrientTotal[] day)
+    {
+        ExtraNutrients = ExtraNutrients.Select((t, index) => t with { Balance = day[index].Balance }).ToArray();
+    }
     public bool HasEntries => Count > 0;
 }

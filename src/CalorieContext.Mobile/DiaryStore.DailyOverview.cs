@@ -1,3 +1,4 @@
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 using NutritionDiary.Wpf;
 
@@ -24,7 +25,8 @@ internal sealed partial class DiaryStore
         var plan = schedule.Effective;
         var targets = plan.Targets;
         var extras = ReadDiaryNutrients(db, transaction);
-        var food = DiaryDaySummary.Create(markedEntries, targets, extras, drafts);
+        var goals = new ReportStorage(db).ReadGoals(transaction);
+        var food = DiaryDaySummary.Create(markedEntries, targets, extras, drafts).WithGoals(goals);
         var streak = ReadStreakVisibility(db, transaction)
             ? ReadStreak(db, transaction, today) : (DiaryStreak?)null;
         var fasting = day == today ? ReadFastingPlan(db, transaction) : null;
@@ -61,7 +63,7 @@ internal sealed partial class DiaryStore
             ProjectedReview = projected,
             Undo = undo?.Day == day ? undo : null,
             PlannedEnergy = drafts.Count == 0 ? null : DiaryMeal.PlanEnergy(drafts),
-            Projection = drafts.Count == 0 ? null : DiaryDaySummary.Totals([..entries, ..drafts], targets, extras)
+            Projection = drafts.Count == 0 ? null : DiaryDaySummary.Totals([..entries, ..drafts], targets, extras).WithGoals(goals)
         };
     }
 

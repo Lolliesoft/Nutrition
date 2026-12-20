@@ -15,6 +15,7 @@ public partial class FoodComparisonPage : ContentPage
     private bool working;
     private bool nutrientsLoaded;
     private bool common;
+    private GoalImpactPanel? impact;
 
     internal FoodComparisonPage(DiaryStore diary, DateOnly day, string? meal, EntryDestination destination,
         FoodChoice left, FoodChoice right)
@@ -58,7 +59,13 @@ public partial class FoodComparisonPage : ContentPage
         if (nutrientsLoaded) return;
         nutrientsLoaded = true;
         IReadOnlyList<DiaryNutrient> tracked;
-        try { tracked = await Task.Run(diary.ReadDiaryNutrients); }
+        try
+        {
+            var snapshot = await Task.Run(() => (Selected: diary.ReadDiaryNutrients(),
+                Goals: GoalBaseline.For(diary.ReadDailyGoals(), diary.ReadEntryContext(day, destination))));
+            tracked = snapshot.Selected;
+            impact = new GoalImpactPanel(DailyImpacts, snapshot.Goals, destination == EntryDestination.Draft, true);
+        }
         catch (Exception error) when (error is SqliteException or InvalidDataException) { tracked = []; }
         foreach (var nutrient in tracked) AddNutrient(TrackedRows, nutrient);
         TrackedSection.IsVisible = tracked.Count > 0;
@@ -92,6 +99,7 @@ public partial class FoodComparisonPage : ContentPage
     {
         Nutrition Amount(int side) => common ? foods[side].PerHundred() : foods[side].Basis.Scale(portions[side]);
         Nutrition left = Amount(0), right = Amount(1);
+        impact?.Update(left, right, common ? $"100 {unit}" : "portion");
         NutritionHeading.Text = common ? $"Nutrition per 100 {unit}" : "Nutrition per portion";
         ServingHint.Text = unit == null ? "These portions have different or unknown measurements. Check both serving sizes."
             : common ? "Logging uses the selected portions above." : "Change either serving to recalculate.";

@@ -14,16 +14,18 @@ public partial class FoodSwapPage : ContentPage
     private Button source;
     private bool opening;
     private string seed;
-    private readonly SwapGoal[] goals;
+    private SwapGoal[] goals;
+    private readonly int? focus;
     private SwapGoal FocusGoal => goals[Math.Max(0, Goal.SelectedIndex)];
 
     internal FoodSwapPage(DiaryStore diary, FoodCatalog catalog, SwapTarget target, EntryPage? editor = null,
-        Func<RecipeIngredient, bool>? replaceIngredient = null, DiaryNutrient? missing = null)
+        Func<RecipeIngredient, bool>? replaceIngredient = null, DiaryNutrient? missing = null, int? focus = null)
     {
         this.diary = diary;
         this.catalog = catalog;
         this.target = target;
         this.editor = editor;
+        this.focus = focus;
         this.replaceIngredient = replaceIngredient;
         InitializeComponent();
         if (target.Batch != null) Title = "Swap ingredient";
@@ -51,6 +53,14 @@ public partial class FoodSwapPage : ContentPage
             {
                 Status.Text = "This food changed. Reopen it to review alternatives.";
                 return;
+            }
+            if (snapshot.Goals.Length > 0)
+            {
+                var previous = FocusGoal;
+                goals = [.. SwapGoal.PersonalChoices(snapshot), .. goals];
+                Goal.ItemsSource = goals.Select(g => g.Title).ToArray();
+                int initial = focus.HasValue ? Array.FindIndex(goals, g => g.Personal?.Balance.Field.Index == focus.Value) : -1;
+                Goal.SelectedIndex = initial >= 0 ? initial : Array.IndexOf(goals, previous);
             }
             context = snapshot;
             await SearchAsync();
@@ -124,6 +134,17 @@ public partial class FoodSwapPage : ContentPage
                 Status.Text = "This amount is missing from the original. Choose Compare portions to see other values.";
                 return;
             }
+            if (goal.Personal != null)
+            {
+                var current = goal.Personal.Including(old.Nutrition).After;
+                CurrentPortion.Text += $"\nDay before swap · {current.ProgressText}";
+                if (current.Met != false)
+                {
+                    Status.Text = current.Complete ? "Already within this target. Choose a different goal to compare." :
+                        "The day is incomplete for this nutrient. Choose another comparison or correct missing data.";
+                    return;
+                }
+            }
             if (!library && term.Length < 2)
             {
                 Status.Text = "Enter at least two letters to search on this device.";
@@ -165,7 +186,9 @@ public partial class FoodSwapPage : ContentPage
             Results.ItemsSource = options;
             string scope = term.Length == 0 ? "My foods" : $"“{term}”";
             Status.Text = options.Length == 0
-                ? $"No matches for {scope}. Try another food, source or goal."
+                ? goal.Personal != null
+                    ? "No closer matches with enough data to check your limits. Try another food or source."
+                    : $"No matches for {scope}. Try another food, source or goal."
                 : scope + (options.All(o => o.Matched) ? " · Same weight or volume" : " · Check serving sizes before swapping");
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }

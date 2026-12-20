@@ -7,6 +7,7 @@ namespace CalorieContext.Mobile;
 public partial class EntryPage : ContentPage
 {
     private readonly DiaryStore diary;
+    private GoalImpactPanel? dailyImpact;
     private readonly DateOnly day;
     private readonly CatalogFood? food;
     private readonly SavedProduct? product;
@@ -247,7 +248,7 @@ public partial class EntryPage : ContentPage
             SetAmount(FatInput, source?.Nutrition.Fat);
             CaloriesInput.TextChanged += (_, _) => UpdateManualCaloriePreview();
             UpdateManualCaloriePreview();
-            if (dailyChecks.Count > 0 || advisor.Care.Conditions != CareCondition.None || advisor.Care.Safety.Enabled || advisor.Labels.Enabled)
+            if (dailyImpact != null || dailyChecks.Count > 0 || advisor.Care.Conditions != CareCondition.None || advisor.Care.Safety.Enabled || advisor.Labels.Enabled)
             {
                 foreach (var input in new[] { NameInput, ProteinInput, CaloriesInput, CarbsInput, FatInput })
                     input.TextChanged += (_, _) => UpdateManualNutrientChecks();
@@ -657,6 +658,23 @@ public partial class EntryPage : ContentPage
         };
         ProjectionNote.IsVisible = ProjectionNote.Text is not null;
         LoadHealthChecks(entries);
+        dailyImpact = null;
+        DailyImpacts.IsVisible = false;
+        if (entries == null) return;
+        try
+        {
+            var goals = diary.ReadDailyGoals();
+            if (goals.Length == 0) return;
+            dailyImpact = new GoalImpactPanel(DailyImpacts, GoalBaseline.For(goals, entries), Planning);
+            if (recipe != null)
+                dailyImpact.AddRecipeSizer(recipe.ForPortion(recipeBatch, 1, PortionUnit.Servings),
+                    count => SelectPortion(PortionUnit.Servings, count), GoalBaseline.For(GoalBaseline.AdvisorLimits(advisor), entries));
+        }
+        catch (Exception ex) when (ex is SqliteException or InvalidDataException)
+        {
+            ProjectionNote.Text = "Daily nutrient targets unavailable.";
+            ProjectionNote.IsVisible = true;
+        }
     }
 
     private void UpdateManualCaloriePreview()
@@ -718,6 +736,7 @@ public partial class EntryPage : ContentPage
 
     private void UpdateHealthChecks(Nutrition? portion, bool validPortion = true)
     {
+        dailyImpact?.Update(validPortion ? portion : null);
         foreach (var check in dailyChecks)
             check.Show(portion, validPortion);
         if (!advisor.Labels.Enabled && advisor.Care.Conditions == CareCondition.None && !advisor.Care.Safety.Enabled)
