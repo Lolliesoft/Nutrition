@@ -893,6 +893,33 @@ public partial class MainWindow : Window
         });
     }
 
+    void AdvisorInsights_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ready) return;
+        Run(() =>
+        {
+            var insights = new AdvisorInsightsWindow(this, S, DateOnly.FromDateTime(Day.SelectedDate ?? DateTime.Today),
+                () => healthProfile, owner => { RefreshDay(); ShowHealthAdvisor(owner); });
+            insights.ShowDialog();
+            if (insights.OpenDate is DateOnly chosen)
+            {
+                DiaryTabs.SelectedIndex = 0;
+                Day.SelectedDate = chosen.ToDateTime(TimeOnly.MinValue);
+            }
+            if (insights.PlanDate is DateOnly plan && foodSearch != null)
+            {
+                var planner = new MealPlannerWindow(this, S, foodSearch, plan.ToDateTime(TimeOnly.MinValue),
+                    healthProfile, FoodHealthForDay, RecallsFor);
+                if (planner.ShowDialog() == true && planner.LoggedDate is DateTime logged)
+                {
+                    DiaryTabs.SelectedIndex = 0;
+                    Day.SelectedDate = logged;
+                }
+            }
+            RefreshDay();
+        });
+    }
+
     void NutritionReview_Click(object sender, RoutedEventArgs e)
     {
         if (!ready) return;

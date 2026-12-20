@@ -174,6 +174,19 @@ internal static class MonthlyFoodStorage
         }
     }
 
+    internal static AdvisorInsights ReadInsights(SqliteTransaction tx, DateOnly end, int length, bool android,
+        PersonalGoal[] advisor, double? mealCarbs)
+    {
+        var goals = new ReportStorage(tx.Connection!).ReadGoals(tx);
+        var first = AdvisorInsights.Earliest(end, length);
+        var last = AdvisorInsights.Through(end);
+        var fields = NutritionField.Additional.ToArray();
+        Dictionary<DateOnly, RecordedPortion[]> Range(DateOnly from, bool planned) =>
+            ReadFood(tx, new(from, last, null, null), fields, android, planned)
+                .ToDictionary(pair => pair.Key, pair => pair.Value.Portions.ToArray());
+        return new(end, length, goals, advisor, mealCarbs, Range(first, false), Range(end, true));
+    }
+
     internal static AdvisorReview ReadReview(SqliteTransaction tx, DateOnly end, bool android,
         PersonalGoal[] advisor, double? mealCarbs)
     {
