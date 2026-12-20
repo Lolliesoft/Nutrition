@@ -6,6 +6,10 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android and Windows v0.7.208–211 · Interactive nutrition comparisons
+
+Open **Progress → Targets → Monthly nutrition** on Android or **Tools → Target calendar → Monthly** on Windows. Choose **Compare dates** for full months, recent days or two custom periods. Inspect individual diary dates, see additional nutrients and find foods missing a value. The PDF includes day counts and omits food names. See the [v0.7.211 testing guide](docs/ANDROID_0.7.211.md).
+
 ## Android and Windows v0.7.201–207 · Planning and monthly nutrition
 
 Send a target schedule and templates in one encrypted file, review complete weeks, and repeat goals on weekdays, weekends or selected days for up to 12 weeks. Windows adds a weekly diary shortcut, schedule copy and move, and one-step undo. Compare monthly averages, planned food, actual intake and daily goals in **Progress → Targets → Monthly nutrition** on Android or **Tools → Target calendar → Monthly** on Windows. See the [v0.7.207 guide](docs/ANDROID_0.7.207.md) for testing steps and how the comparisons work.

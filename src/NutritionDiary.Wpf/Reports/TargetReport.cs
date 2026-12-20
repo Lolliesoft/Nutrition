@@ -20,16 +20,17 @@ internal static class TargetReport
         void Heading(string text, int size, bool newPage = false) =>
             document.Blocks.Add(new Paragraph(new Run(text)) { FontSize = size, FontWeight = FontWeights.SemiBold,
                 Foreground = plum, Margin = new Thickness(0, 9, 0, 4), KeepWithNext = true, BreakPageBefore = newPage });
-        Heading("Monthly nutrition", 25);
+        Heading(report.Window.IsCustom ? "Nutrition comparison" : "Monthly nutrition", 25);
         Heading(report.Window.Period + "     ·     " + report.Window.Against, 15);
         var sections = report.Tables();
-        foreach (var section in sections)
+        // Start the targets together and carry the dates and column headers onto
+        // continuation pages. Keep short daily lists on the same page as the targets.
+        void WriteTable(CalorieContext.Core.ComparisonTable section, bool newPage)
         {
-            bool detail = section == sections[^1] && section.Rows.Length > 0;
-            Heading(section.Title + (detail ? $"     ·     {report.Window.Period}" : ""), 17, detail);
+            Heading(section.Title + (newPage ? $"     ·     {report.Window.Period}" : ""), 17, newPage);
             document.Blocks.Add(new Paragraph(new Run(section.Note))
                 { FontSize = 12, Margin = new Thickness(0, 0, 0, 6), KeepWithNext = section.Rows.Length > 0 });
-            if (section.Rows.Length == 0) continue;
+            if (section.Rows.Length == 0) return;
             var table = new Table { CellSpacing = 0, Margin = new Thickness(0) };
             foreach (int width in section.Widths) table.Columns.Add(new TableColumn { Width = new GridLength(718d * width / 528) });
             var group = new TableRowGroup();
@@ -47,6 +48,14 @@ internal static class TargetReport
             }
             document.Blocks.Add(table);
         }
+        WriteTable(sections[0], false);
+        WriteTable(sections[1], false);
+        WriteTable(sections[2], true);
+        var detail = sections[3];
+        const int firstRows = 21;
+        WriteTable(detail with { Rows = detail.Rows.Take(firstRows).ToArray() }, false);
+        foreach (var rows in detail.Rows.Skip(firstRows).Chunk(32))
+            WriteTable(detail with { Rows = rows, Title = "Daily detail (continued)" }, true);
         var paginator = ((IDocumentPaginatorSource)document).DocumentPaginator;
         paginator.PageSize = new Size(816, 1056);
         paginator.ComputePageCount();

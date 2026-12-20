@@ -7,7 +7,7 @@ internal sealed record ReviewTable(string Name, string Note, string[] Labels, in
 internal sealed record ReviewDocument(string Title, string Dates, string Subtitle, ReviewTable[] Tables)
 {
     internal static ReviewDocument Monthly(CalorieContext.Core.NutritionComparison report) =>
-        new("Monthly nutrition", report.Window.Period, report.Window.Against,
+        new(report.Window.IsCustom ? "Nutrition comparison" : "Monthly nutrition", report.Window.Period, report.Window.Against,
             report.Tables().Select(t => new ReviewTable(t.Title, t.Note, t.Headers, t.Widths, t.Rows)).ToArray());
 
     internal static ReviewDocument Build(RecapData data, RecapSections include, WeeklyReport? weekly = null,

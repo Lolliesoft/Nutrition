@@ -2,6 +2,14 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="CalorieContext.Mobile.MonthlyNutritionPage" Title="Monthly nutrition" SafeAreaEdges="Container">
+    <ContentPage.Resources>
+        <Style x:Key="ReportChip" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Padding" Value="7,4"/>
+            <Setter Property="LineBreakMode" Value="WordWrap"/>
+        </Style>
+    </ContentPage.Resources>
     <Grid RowDefinitions="Auto,*,Auto" Padding="16,8,16,10" RowSpacing="8">
         <Grid ColumnDefinitions="Auto,*,Auto">
             <Button x:Name="Earlier" Text="‹" Style="{StaticResource DateStep}" Clicked="Shift" SemanticProperties.Description="Previous month"/>
@@ -13,16 +21,60 @@
         </Grid>
         <ScrollView x:Name="Scroll" Grid.Row="1">
             <VerticalStackLayout Spacing="10">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <Button x:Name="RangeButton" Text="Compare dates  ▾" Style="{StaticResource ReportChip}" Clicked="ToggleDates" AutomationId="NutritionDates"/>
+                    <Button x:Name="Reset" Grid.Column="1" Text="Month view" Style="{StaticResource ReportChip}" Clicked="ResetMonth" IsVisible="False"/>
+                </Grid>
+                <Border x:Name="DatePanel" Style="{StaticResource ReviewCard}" IsVisible="False">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Recent days vs. preceding days" Style="{StaticResource Caption}"/>
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5">
+                            <Button Text="7 days" Style="{StaticResource ReportChip}" Clicked="Preset" CommandParameter="7"/>
+                            <Button Grid.Column="1" Text="30 days" Style="{StaticResource ReportChip}" Clicked="Preset" CommandParameter="30"/>
+                            <Button Grid.Column="2" Text="90 days" Style="{StaticResource ReportChip}" Clicked="Preset" CommandParameter="90"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="3">
+                            <Label Text="Selected" Grid.ColumnSpan="2" FontAttributes="Bold"/>
+                            <Label Grid.Row="1" Text="From" Style="{StaticResource Caption}"/>
+                            <Label Grid.Row="1" Grid.Column="1" Text="Through" Style="{StaticResource Caption}"/>
+                            <DatePicker Grid.Row="2" x:Name="StartA" Format="MMM d, yyyy" FontSize="14" SemanticProperties.Description="Selected start date"/>
+                            <DatePicker Grid.Row="2" Grid.Column="1" x:Name="EndA" Format="MMM d, yyyy" FontSize="14" SemanticProperties.Description="Selected end date"/>
+                            <Label Grid.Row="3" Text="Compare with" Grid.ColumnSpan="2" FontAttributes="Bold"/>
+                            <DatePicker Grid.Row="4" x:Name="StartB" Format="MMM d, yyyy" FontSize="14" SemanticProperties.Description="Comparison start date"/>
+                            <DatePicker Grid.Row="4" Grid.Column="1" x:Name="EndB" Format="MMM d, yyyy" FontSize="14" SemanticProperties.Description="Comparison end date"/>
+                        </Grid>
+                        <Button Text="Use full months from start dates" Style="{StaticResource ReportChip}" Clicked="WholeMonths"/>
+                        <Label x:Name="DateHint" Style="{StaticResource Caption}" FontSize="13"/>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                            <Button Text="Cancel" Style="{StaticResource ReportChip}" Clicked="ToggleDates"/>
+                            <Button Text="Compare" Grid.Column="1" Clicked="ApplyDates" AutomationId="ApplyComparison"/>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
                 <Label x:Name="Status" Style="{StaticResource Caption}" IsVisible="False"/>
                 <VerticalStackLayout x:Name="Details" Spacing="10" IsVisible="False">
-                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="6" RowSpacing="5" x:Name="Modes">
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="5" x:Name="Modes">
                         <Button Text="Averages" Clicked="Switch" AutomationId="MonthlyAverages" FontSize="14" Padding="6,4" LineBreakMode="WordWrap"/>
                         <Button Text="Meal plans" Clicked="Switch" Grid.Column="1" AutomationId="MonthlyPlans" FontSize="14" Padding="6,4" LineBreakMode="WordWrap"/>
                         <Button Text="Targets" Clicked="Switch" Grid.Row="1" AutomationId="MonthlyTargets" FontSize="14" Padding="6,4" LineBreakMode="WordWrap"/>
                         <Button Text="Daily detail" Clicked="Switch" Grid.Row="1" Grid.Column="1" AutomationId="MonthlyDetail" FontSize="14" Padding="6,4" LineBreakMode="WordWrap"/>
+                        <Button Text="Nutrients" Clicked="Switch" Grid.Row="2" AutomationId="MonthlyNutrients" Style="{StaticResource ReportChip}"/>
+                        <Button Text="Missing data" Clicked="Switch" Grid.Row="2" Grid.Column="1" AutomationId="MonthlyGaps" Style="{StaticResource ReportChip}"/>
                     </Grid>
+                    <VerticalStackLayout x:Name="GapFilters" Spacing="6" IsVisible="False">
+                        <Picker x:Name="GapMeasure" SelectedIndexChanged="MeasureChanged" Title="Choose nutrient" SemanticProperties.Description="Check for missing nutrient data"/>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                            <Button x:Name="GapSelected" Text="Selected" Style="{StaticResource ReportChip}" Clicked="SwitchPeriod"/>
+                            <Button x:Name="GapComparison" Grid.Column="1" Text="Comparison" Style="{StaticResource ReportChip}" Clicked="SwitchPeriod"/>
+                        </Grid>
+                    </VerticalStackLayout>
                     <Label x:Name="Hint" Style="{StaticResource Caption}" FontSize="14"/>
                     <VerticalStackLayout x:Name="Cards" Spacing="9"/>
+                    <Grid x:Name="Paging" ColumnDefinitions="Auto,*,Auto" IsVisible="False">
+                        <Button x:Name="PageBack" Text="‹" Style="{StaticResource DateStep}" Clicked="ChangePage" SemanticProperties.Description="Previous dates"/>
+                        <Label x:Name="PageCount" Grid.Column="1" VerticalOptions="Center" HorizontalTextAlignment="Center" Style="{StaticResource Caption}"/>
+                        <Button x:Name="PageNext" Text="›" Grid.Column="2" Style="{StaticResource DateStep}" Clicked="ChangePage" SemanticProperties.Description="More dates"/>
+                    </Grid>
                 </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>

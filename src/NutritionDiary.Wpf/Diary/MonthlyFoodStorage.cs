@@ -1,9 +1,11 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Core;
 
-// A monthly comparison only needs daily sums. Avoid loading food names, attachments or full diary objects.
+// Read the recorded portions, never current catalog values. Retain food names only for the
+// interactive gap list. Neither export receives the underlying food rows.
 internal static class MonthlyFoodStorage
 {
     private const string WindowsSaved = "meal_plan_comparison_totals";
@@ -29,42 +31,127 @@ internal static class MonthlyFoodStorage
     internal static NutritionComparison Read(SqliteTransaction tx, MonthWindow window, bool android,
         Func<DateOnly, ScheduledValues> targets, IReadOnlyDictionary<DateOnly, long> water)
     {
-        var start = window.Previous ?? window.Start;
+        window.Validate();
         using var cmd = tx.Connection!.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = $"SELECT 1 FROM sqlite_master WHERE type='table' AND name='{WindowsSaved}'";
         var saved = android ? ReadDays("plan_reference_entries") :
             cmd.ExecuteScalar() != null ? ReadDays(WindowsSaved) : new Dictionary<DateOnly, ScheduledMacros>();
         var drafts = ReadDays(android ? "planned_entries" : "meal_plan_entries");
-        var logs = ReadDays("entries");
+        var fields = NutritionField.Additional.Where(f => android || !f.AndroidOnly).ToArray();
+        var logs = ReadFood(tx, window, fields, android);
         var days = new List<NutritionDate>();
-        for (int i = start.DayNumber; i <= window.End.DayNumber; i++)
+        foreach (var (start, end) in window.Ranges())
+        for (int i = start.DayNumber; i <= end.DayNumber; i++)
         {
             var date = DateOnly.FromDayNumber(i);
             bool hasSaved = saved.TryGetValue(date, out var plan);
-            days.Add(new(date, logs.GetValueOrDefault(date), plan ?? drafts.GetValueOrDefault(date),
-                hasSaved, targets(date), water.TryGetValue(date, out long ml) && ml > 0 ? ml : null));
+            bool selected = date >= window.Start && date <= window.End;
+            var log = logs.GetValueOrDefault(date);
+            var result = new NutritionDate(date, log?.Macros, plan ?? drafts.GetValueOrDefault(date),
+                hasSaved, selected ? targets(date) : new(new(null, null, null, null), null),
+                water.TryGetValue(date, out long ml) && ml > 0 ? ml : null);
+            if (log != null) result = result with { Nutrients = log.Values, Gaps = log.Gaps.ToArray() };
+            days.Add(result);
         }
-        return NutritionComparison.Create(window, days);
+        return NutritionComparison.Create(window, days, fields);
 
         Dictionary<DateOnly, ScheduledMacros> ReadDays(string table)
         {
             cmd.CommandText = $"SELECT day,{Totals} FROM {table} WHERE day BETWEEN $first AND $last GROUP BY day";
-            cmd.Parameters.Clear();
-            cmd.Parameters.AddWithValue("$first", start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            cmd.Parameters.AddWithValue("$last", window.End.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            BindRange(cmd, window.Start, window.End);
             using var reader = cmd.ExecuteReader();
             var result = new Dictionary<DateOnly, ScheduledMacros>();
-            double? Value(int i)
-            {
-                if (reader.IsDBNull(i)) return null;
-                double n = reader.GetDouble(i);
-                return double.IsFinite(n) ? n : null;
-            }
             while (reader.Read())
-                result.Add(DateOnly.ParseExact(reader.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    new(Value(1), Value(2), Value(3), Value(4)));
+                result.Add(Day(reader), new(Amount(reader, 1), Amount(reader, 2), Amount(reader, 3), Amount(reader, 4)));
             return result;
         }
+    }
+
+    private static DateOnly Day(SqliteDataReader reader) =>
+        DateOnly.ParseExact(reader.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static void BindRange(SqliteCommand command, DateOnly start, DateOnly end)
+    {
+        command.Parameters.Clear();
+        command.Parameters.AddWithValue("$first", start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$last", end.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+    }
+
+    private static double? Amount(SqliteDataReader row, int col)
+    {
+        if (row.IsDBNull(col)) return null;
+        var type = row.GetFieldType(col);
+        if (type != typeof(long) && type != typeof(double)) return null;
+        double n = row.GetDouble(col);
+        return double.IsFinite(n) && n >= 0 ? n : null;
+    }
+
+    private sealed class Log(NutritionField[] fields)
+    {
+        public ScheduledMacros Macros { get; private set; } = new(0, 0, 0, 0);
+        public Dictionary<string, double?> Values { get; } = fields.ToDictionary(f => f.Name, _ => (double?)0);
+        public List<MissingFood> Gaps { get; } = [];
+
+        public void Add(SqliteDataReader row, bool android)
+        {
+            List<string>? missing = null;
+            double? AddValue(string name, double? sum, double? amount)
+            {
+                if (amount == null) (missing ??= []).Add(name);
+                return sum + amount is double n && double.IsFinite(n) ? n : null;
+            }
+            Macros = new(AddValue("Calories", Macros.Calories, Amount(row, 3)),
+                AddValue("Protein", Macros.Protein, Amount(row, 4)),
+                AddValue("Carbs", Macros.Carbs, Amount(row, 5)),
+                AddValue("Fat", Macros.Fat, Amount(row, 6)));
+
+            using var details = ReadDetails(row);
+            int column = 8;
+            foreach (var field in fields)
+            {
+                double? value = null;
+                if (!android && field.WindowsColumn != null)
+                    value = Amount(row, column++);
+                else if (details?.RootElement is { ValueKind: JsonValueKind.Object } json &&
+                    json.TryGetProperty(field.Property, out var token) && token.ValueKind == JsonValueKind.Number &&
+                    token.TryGetDouble(out double amount) && double.IsFinite(amount) && amount >= 0)
+                    value = amount;
+                Values[field.Name] = AddValue(field.Name, Values[field.Name], value);
+            }
+            if (missing != null) Gaps.Add(new(row.GetString(1), row.GetString(2), missing.ToArray()));
+        }
+
+        private static JsonDocument? ReadDetails(SqliteDataReader row)
+        {
+            if (row.IsDBNull(7)) return null;
+            try { return JsonDocument.Parse(row.GetString(7)); }
+            catch (JsonException) { return null; }
+        }
+    }
+
+    private static Dictionary<DateOnly, Log> ReadFood(SqliteTransaction tx, MonthWindow window, NutritionField[] fields, bool android)
+    {
+        using var cmd = tx.Connection!.CreateCommand();
+        cmd.Transaction = tx;
+        string columns = android ? "nutrition_details" : "additional_nutrients," +
+            string.Join(",", fields.Where(f => f.WindowsColumn != null).Select(f => f.WindowsColumn));
+        cmd.CommandText = $"""
+            SELECT day,meal,name,calories,protein,carbs,fat,{columns}
+            FROM entries WHERE day BETWEEN $first AND $last ORDER BY day,id
+            """;
+        var logs = new Dictionary<DateOnly, Log>();
+        foreach (var (first, last) in window.Ranges())
+        {
+            BindRange(cmd, first, last);
+            using var row = cmd.ExecuteReader();
+            while (row.Read())
+            {
+                var day = Day(row);
+                if (!logs.TryGetValue(day, out var log)) logs.Add(day, log = new Log(fields));
+                log.Add(row, android);
+            }
+        }
+        return logs;
     }
 }

@@ -8,11 +8,68 @@ internal static class MobilePlanComparisonChecks
         if (!condition) throw new InvalidOperationException("Planned vs. actual: " + message);
     }
 
+    private static void CheckMonthlyDiary(string path)
+    {
+        var selected = new DateOnly(2024, 2, 29);
+        var comparison = new DateOnly(2026, 12, 31);
+        var diary = new DiaryStore(path) { PlanDay = () => comparison };
+        var body = new Nutrition(80, 0, 10, 3)
+        {
+            Details = new NutritionDetails(0, 0, 12, 70, 2.4, 7, 1, 5, 80, 6, 200, 60, 32, 1, 10)
+                { VitaminB12 = .6, VitaminC = 15, Copper = .2, Manganese = 1.5, TotalFolate = 12 }
+        };
+        var food = new DiaryEntry(0, selected, "Breakfast", "Report-only cereal", 100, null, body);
+        diary.Save(food);
+        diary.Save(food with { Name = "Report-only sauce", Meal = "Dinner", Nutrition = body with
+            { Details = body.Details with { Sodium = null, VitaminD = null } } });
+        var next = selected.AddDays(1);
+        diary.Save(food with { Day = next, Nutrition = body with { Details = body.Details with { Sodium = 0 } } });
+        diary.Save(food with { Day = comparison, Nutrition = body.Scale(2) });
+        diary.Save(food with { Day = next.AddDays(90), Name = "Outside both ranges" });
+        diary.SaveWater(new(0, comparison, 550, 480));
+        var window = CalorieContext.Core.MonthWindow.Custom(selected, next, comparison, comparison);
+        var report = diary.ReadNutritionReport(window);
+        Check(report.Days.Length == 2 && report.ComparisonDays.Length == 1 && report.Metrics.Length == 25,
+            "Disjoint dates work in either order without reading the intervening years");
+        var row = report.Metrics.Single(x => x.Name == "Sodium");
+        Check(row is { Logged: 0, LoggedDays: 1, MissingDays: 1, Previous: 140, ComparisonMissingDays: 0 } &&
+            report.Metrics.Single(x => x.Name == "Protein") is { Logged: 0, LoggedDays: 2, MissingDays: 0 } &&
+            report.Metrics.Single(x => x.Name == "Water") is { Previous: 550, Logged: null, HasGaps: false },
+            "A zero counts, a missing value excludes only that nutrient and water counts independently");
+        Check(report.Metrics.Single(x => x.Name == "Vitamin D") is { LoggedDays: 1, MissingDays: 1 } &&
+            report.Metrics.Single(x => x.Name == "Vitamin C").Logged == 22.5 &&
+            report.Metrics.Single(x => x.Name == "Total folate").Logged == 18 &&
+            report.Metrics.Single(x => x.Name == "Cholesterol").Logged == 18 &&
+            report.Metrics.Single(x => x.Name == "Saturated fat").Logged == 0 &&
+            report.Metrics.Single(x => x.Name == "Selenium").Logged == 15,
+            "Nutrient totals use recorded portions by day before averaging");
+        var missing = report.GapDays("Sodium", false).Single();
+        Check(missing.Date == selected && !report.GapDays("Sodium", true).Any() &&
+            missing.Gaps is [{ Meal: "Dinner", Name: "Report-only sauce" }] && missing.Gaps[0].Missing.Length == 2,
+            "Identify only the food, day and meal missing the amount");
+        var doc = ReviewDocument.Monthly(report);
+        Check(doc.Tables[0].Rows.Single(r => r[0] == "Sodium (mg)")[4] == "1 / 0" &&
+            !doc.Tables.SelectMany(t => t.Rows).SelectMany(x => x).Any(s => s.Contains("Report-only")) &&
+            doc.Title == "Nutrition comparison" && doc.Subtitle.Contains("2026") && doc.Dates.Contains("2024"),
+            "PDF includes gaps and both date ranges without food names");
+        var reversed = diary.ReadNutritionReport(CalorieContext.Core.MonthWindow.Custom(next, next, selected, next));
+        Check(reversed.ComparisonDays.Length == 2 && reversed.GapDays("Sodium", true).Single().Date == selected &&
+            reversed.Metrics.Single(x => x.Name == "Sodium") is { PreviousDays: 1, LoggedDays: 1, ComparisonMissingDays: 1 },
+            "Overlapping periods do not double count entries");
+        var update = diary.ReadDay(selected).Single(e => e.Meal == "Dinner");
+        diary.Save(update with { Nutrition = body });
+        var fresh = diary.ReadNutritionReport(window);
+        Check(!fresh.GapDays("Sodium", false).Any() && fresh.Metrics.Single(x => x.Name == "Sodium") is
+            { Logged: 70, LoggedDays: 2, MissingDays: 0 }, "Reopening a report reflects the edited food");
+        Console.WriteLine("Android v0.7.208–211 diary dates, food gaps, recorded nutrients, PDF privacy, overlapping ranges and changes passed.");
+    }
+
     internal static void Run()
     {
         var folder = Directory.CreateTempSubdirectory("cc-planned-actual-");
         try
         {
+            CheckMonthlyDiary(Path.Combine(folder.FullName, "nutrition.db"));
             string path = Path.Combine(folder.FullName, "diary.db");
             var diary = new DiaryStore(path) { PlanDay = () => new DateOnly(2026, 12, 31) };
             var week = MealPlanWeek.Containing(new(2026, 12, 17));

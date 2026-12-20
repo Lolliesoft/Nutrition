@@ -141,13 +141,33 @@
                     </DockPanel>
                 </TabItem>
                 <TabItem x:Name="MonthTab" Header="Monthly" ToolTip="Monthly nutrition and meal plan comparisons">
-                    <ScrollViewer x:Name="MonthlyScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel Margin="12,10">
-                            <TextBlock x:Name="MonthlyHeading" Style="{StaticResource Heading}" TextWrapping="Wrap"/>
-                            <TextBlock x:Name="PriorPeriod" Style="{StaticResource Hint}"/>
-                            <StackPanel x:Name="MonthlyTables"/>
+                    <DockPanel Margin="12,10">
+                        <StackPanel DockPanel.Dock="Top">
+                            <DockPanel>
+                                <Button Content="Compare dates…" DockPanel.Dock="Right" Padding="8,3" Click="OpenRanges_Click" VerticalAlignment="Top"/>
+                                <StackPanel>
+                                    <TextBlock x:Name="MonthlyHeading" Style="{StaticResource Heading}" TextWrapping="Wrap" Margin="0"/>
+                                    <TextBlock x:Name="PriorPeriod" Style="{StaticResource Hint}" Margin="0,3,0,8"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <UniformGrid x:Name="ReportTabs" Columns="3">
+                                <Button Content="Averages" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
+                                <Button Content="Meal plans" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
+                                <Button Content="Targets" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
+                                <Button Content="Daily detail" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
+                                <Button Content="Nutrients" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
+                                <Button Content="Missing data" Click="ReportMode_Click" Margin="2" Padding="4,5"/>
+                            </UniformGrid>
+                            <Grid x:Name="GapOptions" Visibility="Collapsed" Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <ComboBox x:Name="GapNutrient" DisplayMemberPath="Measure" AutomationProperties.Name="Check for missing nutrient values" SelectionChanged="GapChoice" Margin="0,0,5,0"/>
+                                <ComboBox x:Name="GapRange" Grid.Column="1" AutomationProperties.Name="Select dates for missing foods" SelectionChanged="GapChoice"/>
+                            </Grid>
                         </StackPanel>
-                    </ScrollViewer>
+                        <ScrollViewer x:Name="MonthlyScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel x:Name="MonthlyTables" Margin="0,0,14,0"/>
+                        </ScrollViewer>
+                    </DockPanel>
                 </TabItem>
                 <TabItem Header="Copy / move">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">

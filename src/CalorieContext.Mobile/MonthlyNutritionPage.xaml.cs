@@ -8,14 +8,22 @@ namespace CalorieContext.Mobile;
 public partial class MonthlyNutritionPage : ContentPage
 {
     private readonly DiaryStore diary;
+    private readonly FoodCatalog catalog;
     private DateOnly month;
+    private MonthWindow? custom;
+    private bool binding, openingDay, comparison;
+    private string? measure;
+    private int page;
+    private const int PageSize = 10;
+    private double returnOffset;
     private NutritionComparison? report;
     private int mode, request;
     private bool saving;
 
-    internal MonthlyNutritionPage(DiaryStore diary, DateOnly date)
+    internal MonthlyNutritionPage(DiaryStore diary, FoodCatalog catalog, DateOnly date)
     {
         this.diary = diary;
+        this.catalog = catalog;
         month = new(date.Year, date.Month, 1);
         InitializeComponent();
     }
@@ -23,7 +31,7 @@ public partial class MonthlyNutritionPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (!saving) await LoadAsync();
+        if (!saving) await LoadAsync(returnOffset);
     }
 
     protected override void OnDisappearing()
@@ -36,82 +44,169 @@ public partial class MonthlyNutritionPage : ContentPage
 
     private async void Shift(object? sender, EventArgs e)
     {
-        if (saving || sender == Earlier && month == DateOnly.MinValue ||
+        if (saving || custom.HasValue || sender == Earlier && month == DateOnly.MinValue ||
             sender == Later && month is { Year: 9999, Month: 12 }) return;
         month = month.AddMonths(sender == Earlier ? -1 : 1);
-        await LoadAsync();
+        await ChangeWindow(null);
     }
 
-    private async Task LoadAsync()
+    private Task ChangeWindow(MonthWindow? choice)
     {
-        int id = ++request;
-        var selected = month;
-        Period.Text = selected.ToString("MMMM yyyy");
-        Against.Text = "";
-        Earlier.IsEnabled = selected != DateOnly.MinValue;
-        Later.IsEnabled = selected is not { Year: 9999, Month: 12 };
-        Save.IsEnabled = Details.IsVisible = false;
-        Status.IsVisible = true;
-        Status.Text = "Reading your month…";
+        custom = choice;
+        page = 0;
+        DatePanel.IsVisible = false;
+        RangeButton.Text = custom.HasValue ? "Change dates  ▾" : "Compare dates  ▾";
+        return LoadAsync();
+    }
+
+    private async void ResetMonth(object? sender, EventArgs e) => await ChangeWindow(null);
+
+    private void ToggleDates(object? sender, EventArgs e)
+    {
+        if (saving) return;
+        bool visible = DatePanel.IsVisible = !DatePanel.IsVisible;
+        RangeButton.Text = visible ? "Close dates  ▴" : custom.HasValue ? "Change dates  ▾" : "Compare dates  ▾";
+        Details.IsVisible = !visible && report != null;
+        Save.IsEnabled = Details.IsVisible;
+        if (visible) SetDates(custom ?? MonthWindow.For(month, DailyNavigation.Today));
+    }
+
+    private static void Set(DatePicker picker, DateOnly day)
+    {
+        var value = day.ToDateTime(TimeOnly.MinValue);
+        if (value < picker.MinimumDate) picker.MinimumDate = value;
+        if (value > picker.MaximumDate) picker.MaximumDate = value;
+        picker.Date = value;
+    }
+
+    private static DateOnly Get(DatePicker picker) => picker.Date is DateTime date
+        ? DateOnly.FromDateTime(date) : throw new ArgumentException("Choose all four dates.");
+
+    private void SetDates(MonthWindow range)
+    {
+        Set(StartA, range.Start);
+        Set(EndA, range.End);
+        Set(StartB, range.Previous ?? range.Start);
+        Set(EndB, range.PreviousEnd ?? range.End);
+        DateHint.Text = "Both end dates count. Each period can cover up to a year (366 days).";
+    }
+
+    private void Preset(object? sender, EventArgs e)
+    {
+        if (sender is Button { CommandParameter: string text } && int.TryParse(text, out int days))
+            SetDates(MonthWindow.Recent(DailyNavigation.Today, days));
+    }
+
+    private void WholeMonths(object? sender, EventArgs e)
+    {
         try
         {
-            var data = await Task.Run(() => diary.ReadMonthReport(selected));
+            var a = Get(StartA);
+            var b = Get(StartB);
+            SetDates(MonthWindow.FullMonths(a, b));
+        }
+        catch (ArgumentException ex) { DateHint.Text = ex.Message; }
+    }
+
+    private async void ApplyDates(object? sender, EventArgs e)
+    {
+        try
+        {
+            var window = MonthWindow.Custom(Get(StartA), Get(EndA), Get(StartB), Get(EndB));
+            if (mode is not (0 or 4)) mode = 0;
+            await ChangeWindow(window);
+        }
+        catch (ArgumentException ex) { DateHint.Text = ex.Message; }
+    }
+
+    private async Task LoadAsync(double offset = 0)
+    {
+        int id = ++request;
+        var selected = custom ?? MonthWindow.For(month, DailyNavigation.Today);
+        report = null;
+        Title = selected.IsCustom ? "Nutrition comparison" : "Monthly nutrition";
+        Period.Text = selected.Period;
+        Against.Text = selected.Against;
+        Earlier.IsVisible = Later.IsVisible = !selected.IsCustom;
+        Reset.IsVisible = selected.IsCustom;
+        Earlier.IsEnabled = month != DateOnly.MinValue;
+        Later.IsEnabled = month is not { Year: 9999, Month: 12 };
+        RangeButton.IsEnabled = Save.IsEnabled = Details.IsVisible = false;
+        Status.IsVisible = true;
+        Status.Text = "Reading diary…";
+        try
+        {
+            var data = await Task.Run(() => diary.ReadNutritionReport(selected));
             if (request != id) return;
             report = data;
-            Period.Text = data.Window.Period;
-            Against.Text = data.Window.Against;
             Render();
             Status.IsVisible = false;
-            Details.IsVisible = Save.IsEnabled = true;
-            await Scroll.ScrollToAsync(0, 0, false);
+            Details.IsVisible = Save.IsEnabled = !DatePanel.IsVisible;
+            returnOffset = 0;
+            await Scroll.ScrollToAsync(0, offset, false);
         }
         catch (Exception ex) when (ex is SqliteException or IOException or InvalidDataException or FormatException or ArgumentException)
         {
-            if (request == id) Status.Text = "Couldn’t read the month. Try another month or reopen this report.";
+            if (request == id) Status.Text = "Couldn’t load the diary. Try another date range or reopen this report.";
         }
+        finally { if (request == id) RangeButton.IsEnabled = true; }
     }
 
     private void Switch(object? sender, EventArgs e)
     {
         if (saving || sender is not Button button) return;
         mode = Modes.Children.IndexOf(button);
+        page = 0;
         Render();
+    }
+
+    private static void Highlight(Button button, bool active)
+    {
+        button.SetDynamicResource(Button.BackgroundColorProperty, active ? "Accent" : "AccentSurface");
+        button.SetDynamicResource(Button.TextColorProperty, active ? "AccentText" : "Accent");
+        SemanticProperties.SetDescription(button, button.Text + (active ? ", selected" : ""));
     }
 
     private void Render()
     {
         if (report == null) return;
         foreach (var button in Modes.Children.OfType<Button>())
-        {
-            bool active = Modes.Children.IndexOf(button) == mode;
-            button.SetDynamicResource(Button.BackgroundColorProperty, active ? "Accent" : "AccentSurface");
-            button.SetDynamicResource(Button.TextColorProperty, active ? "AccentText" : "Accent");
-            SemanticProperties.SetDescription(button, button.Text + (active ? ", selected" : ""));
-        }
-        Hint.Text = mode switch
-        {
-            0 => "Each average uses complete daily totals. Change is the selected average minus the previous one. Measures missing from both periods are omitted.",
-            1 => "Saved plans take priority over drafts. Only days with both amounts count. A pattern requires at least three days and agreement on two thirds of them.",
-            _ => report.Tables()[mode].Note
-        };
+            Highlight(button, Modes.Children.IndexOf(button) == mode);
+        GapFilters.IsVisible = mode == 5;
+        Paging.IsVisible = false;
         Cards.Children.Clear();
+        if (mode == 5) { RenderGaps(); return; }
         if (mode == 3)
         {
-            foreach (var day in report.Days.Where(d => d.Logged != null || d.Plan != null || d.Water != null))
+            Hint.Text = "Tap a date to review its diary. Plans and logged calories are separate.";
+            var days = report.Days.Where(d => d.HasData).ToArray();
+            if (days.Length == 0) Hint.Text = "No food, meal plans or water recorded in these dates.";
+            foreach (var day in Slice(days))
             {
-                var content = Card(day.Date.ToString("ddd, MMM d"), day.Plan == null ? "" : day.Source);
+                var content = DateCard(day);
                 if (day.Logged != null || day.Plan != null)
-                    content.Add(new Label { FontSize = 14, Text = $"Plan {Number(day.Plan?.Calories)}  ·  Logged {Number(day.Logged?.Calories)}  ·  Target {Number(day.Goal.Targets.Calories)} kcal" });
+                {
+                    string source = day.Plan == null ? "" : $"  ·  {day.Source} plan {Number(day.Plan.Calories)} kcal";
+                    content.Add(new Label { FontSize = 14, Text = $"Logged {Number(day.Logged?.Calories)} kcal{source}" });
+                    if (day.Goal.Targets.Calories is double target)
+                        content.Add(new Label { FontSize = 14, Text = $"Target {Number(target)} kcal" });
+                }
                 string waterGoal = day.Goal.Water is int goal ? $" / {Number(goal)}" : "";
                 content.Add(new Label { FontSize = 14, Text = $"Water {Number(day.Water)}{waterGoal} mL" });
             }
             return;
         }
 
-        static string DayCount(int count) => count == 1 ? "1 day" : $"{count} days";
-        var rows = report.Metrics.Take(mode == 1 ? 4 : 5).Where(m => mode switch
+        Hint.Text = mode switch
         {
-            0 => m.LoggedDays + m.PreviousDays > 0,
+            0 or 4 => "Daily averages use complete food days for each nutrient. Change is selected minus comparison. A dash means unavailable.",
+            1 => "Saved plans take priority over drafts. Only days with both amounts count. A pattern requires at least three days and agreement on two thirds of them.",
+            _ => "Logged amounts and targets on the same days, before activity adjustments."
+        };
+        static string DayCount(int count) => count == 1 ? "1 day" : $"{count} days";
+        var rows = (mode == 4 ? report.Metrics.Skip(5) : report.Metrics.Take(mode == 1 ? 4 : 5)).Where(m => mode switch
+        {
+            0 or 4 => m.LoggedDays + m.PreviousDays > 0 || m.HasGaps,
             1 => m.Pairs > 0,
             _ => m.TargetDays > 0
         });
@@ -119,8 +214,8 @@ public partial class MonthlyNutritionPage : ContentPage
         {
             var (a, b, labelA, labelB, detail) = mode switch
             {
-                0 => (m.Previous, m.Logged, $"Previous · {DayCount(m.PreviousDays)}", $"Selected · {DayCount(m.LoggedDays)}", ""),
-                1 => (m.Plan, m.Actual, "Planned", "Logged", $"{DayCount(m.Pairs)} compared · {m.Pattern}"),
+                0 or 4 => (m.Previous, m.Logged, $"Comparison · {DayCount(m.PreviousDays)}", $"Selected · {DayCount(m.LoggedDays)}", ""),
+                1 => (m.Plan, m.Actual, "Planned", "Logged", $"{m.Pairs} compared · {m.Pattern}"),
                 _ => (m.MeanTarget, m.TowardTarget, "Target", "Logged", $"{DayCount(m.TargetDays)} with both values")
             };
             var content = Card(m.Measure, a != null && b != null ? Delta(b - a) + " " + m.Unit : "—");
@@ -129,16 +224,128 @@ public partial class MonthlyNutritionPage : ContentPage
             values.Add(Column(labelA, a, high, "WaterAccent"));
             values.Add(Column(labelB, b, high, "Accent"), 1);
             content.Add(values);
-            if (detail.Length != 0)
-                content.Add(new Label { Text = detail, FontSize = 13 });
+            if (detail.Length != 0) content.Add(new Label { Text = detail, FontSize = 13 });
+            if (mode is 0 or 4 && m.HasGaps)
+            {
+                var show = Link(m.GapSummary + "  ›");
+                SemanticProperties.SetDescription(show, m.Name + ". " + m.GapSummary + ". Show foods");
+                show.Clicked += async (_, _) =>
+                {
+                    mode = 5;
+                    measure = m.Name;
+                    comparison = m.MissingDays == 0;
+                    page = 0;
+                    Render();
+                    await Scroll.ScrollToAsync(0, 0, false);
+                };
+                content.Add(show);
+            }
         }
         if (Cards.Children.Count == 0)
             Hint.Text = mode switch
             {
-                0 => "No complete daily totals yet. Log food or water, or choose another month.",
+                0 or 4 => "No recorded amounts yet. Log food or choose other dates.",
                 1 => "No comparable days yet. A comparison requires both planned and logged food totals on the same day.",
                 _ => "No comparable days yet. A comparison requires a target and a complete logged total for the same day."
             };
+    }
+
+    private static Button Link(string text)
+    {
+        var button = new Button { Text = text, FontSize = 14, LineBreakMode = LineBreakMode.WordWrap, Padding = new Thickness(6, 4) };
+        button.SetDynamicResource(StyleProperty, "SecondaryButton");
+        return button;
+    }
+
+    private VerticalStackLayout DateCard(NutritionDate day)
+    {
+        var content = new VerticalStackLayout { Spacing = 6 };
+        var link = Link($"{day.Date:ddd, MMM d, yyyy}    ›");
+        SemanticProperties.SetDescription(link, $"Open diary for {day.Date:D}");
+        link.Clicked += async (_, _) =>
+        {
+            if (openingDay || saving) return;
+            openingDay = true;
+            returnOffset = Scroll.ScrollY;
+            try
+            {
+                var root = new ReportDiaryPage(diary, catalog, day.Date, mode == 5 ? measure : null);
+                var modal = new NavigationPage(root);
+                modal.SetDynamicResource(NavigationPage.BarBackgroundColorProperty, "ToolbarBackground");
+                modal.SetDynamicResource(NavigationPage.BarTextColorProperty, "ToolbarText");
+                await Navigation.PushModalAsync(modal);
+            }
+            finally { openingDay = false; }
+        };
+        content.Add(link);
+        var border = new Border { Content = content };
+        border.SetDynamicResource(StyleProperty, "ReviewCard");
+        Cards.Add(border);
+        return content;
+    }
+
+    private void RenderGaps()
+    {
+        if (report == null) return;
+        var options = report.Metrics.Where(m => m.Name != "Water").ToArray();
+        var selected = options.FirstOrDefault(x => x.Name == measure) ?? options.FirstOrDefault(x => x.HasGaps) ?? options[0];
+        if (measure == null) comparison = selected.MissingDays == 0 && selected.ComparisonMissingDays > 0;
+        measure = selected.Name;
+        binding = true;
+        GapMeasure.ItemsSource = options.Select(x => x.Measure).ToArray();
+        GapMeasure.SelectedIndex = Array.IndexOf(options, selected);
+        binding = false;
+        GapSelected.Text = $"Selected ({selected.MissingDays})";
+        GapComparison.Text = $"Comparison ({selected.ComparisonMissingDays})";
+        Highlight(GapSelected, !comparison);
+        Highlight(GapComparison, comparison);
+        var days = report.GapDays(measure, comparison).ToArray();
+        string period = comparison ? report.Window.Against : report.Window.Period;
+        Hint.Text = period + "\n" + (days.Length > 0
+            ? $"These foods lack a {measure.ToLowerInvariant()} value. Each listed day is excluded from this average only."
+            : (comparison ? report.ComparisonDays : report.Days).Any(x => x.Logged != null)
+                ? "Every logged food reports this value." : "No foods logged in these dates.");
+        foreach (var day in Slice(days))
+        {
+            var content = DateCard(day);
+            foreach (var gap in day.Gaps.Where(f => f.Lacks(selected.Name)))
+                content.Add(new Label { FontSize = 14, Text = $"{gap.Meal}  ·  {gap.Name}" });
+        }
+    }
+
+    private void MeasureChanged(object? sender, EventArgs e)
+    {
+        if (binding || mode != 5 || report == null || GapMeasure.SelectedIndex < 0) return;
+        var field = report.Metrics.Where(m => m.Name != "Water").ElementAt(GapMeasure.SelectedIndex);
+        if (measure == field.Name) return;
+        measure = field.Name;
+        page = 0;
+        Render();
+    }
+
+    private void SwitchPeriod(object? sender, EventArgs e)
+    {
+        comparison = sender == GapComparison;
+        page = 0;
+        Render();
+    }
+
+    private IEnumerable<NutritionDate> Slice(NutritionDate[] days)
+    {
+        int last = Math.Max(0, (days.Length - 1) / PageSize);
+        page = Math.Clamp(page, 0, last);
+        Paging.IsVisible = last > 0;
+        PageBack.IsEnabled = page > 0;
+        PageNext.IsEnabled = page < last;
+        PageCount.Text = $"{page + 1} of {last + 1}";
+        return days.Skip(page * PageSize).Take(PageSize);
+    }
+
+    private async void ChangePage(object? sender, EventArgs e)
+    {
+        page += sender == PageNext ? 1 : -1;
+        Render();
+        await Scroll.ScrollToAsync(0, 0, false);
     }
 
     private VerticalStackLayout Card(string heading, string value)
@@ -181,9 +388,9 @@ public partial class MonthlyNutritionPage : ContentPage
         try
         {
             var document = ReviewDocument.Monthly(report);
-            string name = FormattableString.Invariant($"Nutrition-{month:yyyy-MM}.pdf");
+            string name = report.Window.FileName;
             if (await AndroidFileDocument.SavePdfAsync(activity, name, stream => WeeklyReportPdf.Write(document, stream)))
-                await DisplayAlertAsync("PDF saved", "All four monthly sections were saved.", "OK");
+                await DisplayAlertAsync("PDF saved", "All sections were saved. Food names are omitted.", "OK");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException
             or ActivityNotFoundException or Java.IO.IOException or Java.Lang.RuntimeException)

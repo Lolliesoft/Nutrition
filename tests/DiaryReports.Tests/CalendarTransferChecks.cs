@@ -34,6 +34,17 @@ internal static partial class AndroidDiaryTransferChecks
         undo.Commit(db, today);
         Throws<InvalidOperationException>(() => undo.Commit(db, today), "undo once");
         Check(WindowsTargetCalendar.ForDate(db, dest) is { Day: null, Week: null }, "undo restores destination");
+        var january = new DateOnly(2024, 1, 1);
+        var leapYear = MonthWindow.Custom(january, january.AddDays(365), today, today);
+        Check(leapYear.Ranges().Count() == 2 && leapYear.FileName.Contains("2024-12-31"), "366-day comparison");
+        Throws<ArgumentException>(() => MonthWindow.Custom(january, january.AddDays(366), today, today), "annual bound");
+        Throws<ArgumentException>(() => MonthWindow.Custom(today, today, monday, today), "reversed reference range");
+        Throws<ArgumentException>(() => MonthWindow.Custom(monday, today, today, today), "reversed selected range");
+        var rolling = MonthWindow.Recent(january, 30);
+        Check(rolling.Period.Contains("2023") && rolling.Period.Contains("2024") && rolling.Start.DayNumber ==
+            rolling.PreviousEnd!.Value.DayNumber + 1 && rolling.End == january, "rolling ranges and year changes");
+        Check(MonthWindow.FullMonths(january, january.AddMonths(1)).PreviousEnd == new DateOnly(2024, 2, 29),
+            "independent full months include leap day");
         var leap = MonthWindow.For(new(2024, 3, 1), new(2024, 3, 30));
         Check(leap.PreviousEnd == new DateOnly(2024, 2, 29) && leap.End.Day == 30, "leap month cutoff");
         var report = NutritionComparison.Create(leap, Enumerable.Range(1, 4).Select(i => new NutritionDate(
@@ -125,6 +136,18 @@ internal static partial class AndroidDiaryTransferChecks
         var after = WindowsTargetCalendar.MonthReport(db, monday, end);
         Check(after.Metrics[0] is { Plan: 1600, Actual: 1700, Pairs: 1 } && after.Metrics[1].Pairs == 0 &&
             after.Metrics[4].Logged == 2750, "reference totals remain after logging and unreported protein stays unknown");
+        Execute(db, """
+            UPDATE entries SET sodium=0,satfat=3,cholesterol=45,fiber=7,potassium=230,
+                additional_nutrients='{"VitaminD":2.5,"Iron":3,"Magnesium":30}' WHERE day='2026-12-28';
+            UPDATE entries SET sodium=NULL,additional_nutrients='malformed' WHERE day='2026-12-29';
+            """);
+        var view = WindowsTargetCalendar.NutritionReport(db, MonthWindow.Custom(monday, monday, monday.AddDays(1), monday.AddDays(1)));
+        Check(view.Metrics.Single(m => m.Name == "Sodium") is { Logged: 0, Previous: null, ComparisonMissingDays: 1 } &&
+            view.Metrics.Single(m => m.Name == "Fibre").Logged == 7 && view.Metrics.Single(m => m.Name == "Potassium").Logged == 230 &&
+            view.Metrics.Single(m => m.Name == "Vitamin D") is { Logged: 2.5, ComparisonMissingDays: 1 } &&
+            view.Metrics.Single(m => m.Name == "Calories").Previous == 2200 &&
+            view.GapDays("Sodium", true).Single().Gaps.Single().Name == "B", "Windows snapshot coverage and malformed extras");
+        Execute(db, "UPDATE entries SET additional_nutrients=NULL");
         Execute(db, "UPDATE meal_plan_entries SET calories=NULL");
         Check(WindowsTargetCalendar.Snapshot(db, monday).Current is { Balance: 11200, Projection: null }, "unknown draft calories");
         Execute(db, "UPDATE entries SET calories=NULL WHERE day='2026-12-28'");

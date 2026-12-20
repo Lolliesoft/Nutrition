@@ -200,7 +200,7 @@ public partial class TargetCalendarView : ContentView
     {
         if (opening || selected is not DateOnly date) return;
         opening = true;
-        try { await owner.Navigation.PushAsync(new MonthlyNutritionPage(diary, date)); }
+        try { await owner.Navigation.PushAsync(new MonthlyNutritionPage(diary, navigation.Catalog, date)); }
         finally { opening = false; }
     }
 
