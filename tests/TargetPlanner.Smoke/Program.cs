@@ -81,6 +81,8 @@ internal static class Program
                     var source = preview ?? window;
                     var content = (FrameworkElement)source.Content;
                     var size = source is TargetPlannerWindow ? new Size(1050, 685) :
+                        source is TrainingWindow ? new Size(990, 680) :
+                        source is ActivityDiaryReviewWindow ? new Size(820, 490) :
                         source is AdvisorReviewWindow ? new Size(945, 632) :
                         source is NutrientDayWindow ? new Size(840, 575) :
                         source is ReportSettingsWindow ? new Size(640, 550) :
@@ -100,6 +102,30 @@ internal static class Program
                     png.Save(stream);
                 }
                 Render("Calendar");
+                foreach (int offset in new[] { -11, -6, -2, 1, 3, 5 })
+                    store.AddExercise(ReportRange.Key(monday.AddDays(offset)), offset == 3 ? "Cycling" : "Walking",
+                        25 + offset, 120 + offset * 4);
+                var end = monday.AddDays(6);
+                var training = TrainingWindow.Read(db, end, 7);
+                if (training.Current().WorkoutDays.Length != 3 || training.Current().RestDays.Length != 4 ||
+                    training.Current("Walking").WorkoutDays.Length != 2 || training.Previous()?.Sessions.Length != 2 ||
+                    training.Current().Nutrition()[0].Workout.Count != 3 || training.Current().Energy.Value != 396)
+                    throw new Exception("Workout comparison failed.");
+                var exercise = new TrainingWindow(null, store, end);
+                Render("Training", exercise);
+                exercise.Month.IsChecked = true;
+                exercise.Kind.SelectedItem = "Walking";
+                if (exercise.DatesList.Items.Count < 20 || !exercise.Summary.Text.Contains("5 sessions"))
+                    throw new Exception("Training period or filter failed.");
+                Render("Walking", exercise);
+                exercise.Close();
+                var motion = new ActivityDiaryReviewWindow(null,
+                    [new(null, new(Guid.NewGuid(), end, new("Walking", 30, new(120, "unspecified")))),
+                     new(null, new(Guid.NewGuid(), monday, new("Cycling", 45)))], null);
+                Render("ActivityReview", motion);
+                if (!motion.Impact.Text.Contains("1/2 with energy")) throw new Exception("Activity transfer coverage failed.");
+                motion.Close();
+                Console.WriteLine("v0.7.251–260 Windows workout report, activity filter and Android transfer summary passed.");
                 var compare = WindowsTargetCalendar.MonthReport(db, first, first.AddMonths(1));
                 if (compare.Metrics[0].LoggedDays != 10 || compare.Metrics[0].Pairs != 1)
                     throw new InvalidOperationException($"Unexpected monthly totals {compare.Metrics[0]}");
@@ -303,6 +329,9 @@ internal static class Program
                 #pragma warning restore WPF0001
                 app.Resources.MergedDictionaries.Add(AppearancePalette.Create(true, AppearanceSkin.Plum, false));
                 Render("Dark");
+                var darkExercise = new TrainingWindow(null, store, end);
+                Render("DarkTraining", darkExercise);
+                darkExercise.Close();
                 tabs.SelectedIndex = 3;
                 OpenSection(4);
                 Render("DarkMonthly");

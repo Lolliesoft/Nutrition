@@ -878,6 +878,21 @@ public partial class MainWindow : Window
         EnergyBasis.Text=logged>active?$"Active exercise: {F(active)} Calories; {F(logged-active)} total/unknown-basis excluded from credit.":"Exercise values are estimates or reported amounts. Net logged is not total energy balance.";
         EnergyBasis.ToolTip="Net logged = food Calories minus all logged exercise Calories; not total energy balance. Only active Calories qualify for optional budget credit. Avoid double counting activity already in your target.";
     }
+    void Training_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ready) return;
+        Run(() =>
+        {
+            var end = Day.SelectedDate ?? DateTime.Today;
+            var window = new TrainingWindow(this, S, DateOnly.FromDateTime(end > DateTime.Today ? DateTime.Today : end));
+            window.ShowDialog();
+            if (window.OpenDate is not DateOnly chosen) return;
+            DiaryTabs.SelectedIndex = 0;
+            Day.SelectedDate = chosen.ToDateTime(TimeOnly.MinValue);
+            RefreshDay();
+        });
+    }
+
     void NutritionReview_Click(object sender, RoutedEventArgs e)
     {
         if (!ready) return;
