@@ -135,7 +135,20 @@ internal static class Program
                 if (!priced.Sheet.Lines.SequenceEqual(sheet.Lines) || priced.Sheet.Lines[0].Purchase?.Cost != 6.35m ||
                     new GroceryWindow(null, store, monday).Sheet.Lines.Single().Packs != sizes)
                     throw new Exception("Android price preview changed local settings or package counts.");
+                priced.Quantity.Text = "-1";
+                if (priced.Save.IsEnabled || priced.Reply.IsEnabled) throw new Exception("Invalid quantity accepted.");
+                priced.Quantity.Text = "1250";
+                priced.Purchased.IsChecked = true;
+                priced.Cost1.Text = 2.99m.ToString("0.00");
+                priced.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var reply = GroceryChanges.Decode(priced.Changes().Encode());
+                if (reply.Edits is not [{ Purchased: true, Before.Amount: 1100m, After.Amount: 1250m, After.Packs.First.Price: 2.99m }]
+                    || !priced.Reply.IsEnabled || !GrocerySheet.Decode(File.ReadAllBytes(groceries)).Lines.SequenceEqual(sheet.Lines)
+                    || new GroceryWindow(null, store, monday).Sheet.Lines.Single().Packs != sizes)
+                    throw new Exception("Return file mutated the source or missed a change.");
                 Render("Groceries", priced);
+                priced.Revert.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (priced.Reply.IsEnabled || priced.Changes().Edits.Length != 0) throw new Exception("Item reset failed.");
                 File.WriteAllText(groceries, "{}");
                 try { priced.OpenList(groceries); throw new Exception("Invalid grocery file was accepted."); }
                 catch (InvalidDataException) { }

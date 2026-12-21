@@ -44,6 +44,10 @@ Larger target rings fit longer percentages. Use **Help** or **F1** for the offli
 
 Use **Update app** on the ribbon for Windows application releases. The updater checks the public release feed, verifies the package against its published SHA-256 digest, and stages each installation in a separate per-user version folder. The existing diary and food catalog open from the usual location after restart. [CalorieContext releases](https://github.com/Lolliesoft/Nutrition/releases) · [GitHub release asset fields](https://docs.github.com/en/rest/releases/assets#get-a-release-asset)
 
+### Android and Windows v0.7.300 · Grocery changes
+
+In **Meal planner → Weekly groceries**, open an Android shopping file, edit the quantity, purchase status and package prices, then save a separate changes file for review on the phone. See the [v0.7.300 testing guide](docs/ANDROID_0.7.300.md).
+
 ### Android and Windows v0.7.271–280 · Advisor insights
 
 Open **Health → Health Advisor → Advisor insights** on Android or **Tools → Advisor insights** on Windows. Compare 7 or 30 days with the preceding period, select a date to review portions, find missing nutrient amounts, or preview the effect of upcoming meals. The review uses current saved targets and recorded foods. It runs locally and never adjusts a goal or logs a planned meal on its own.

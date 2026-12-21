@@ -38,6 +38,11 @@ internal static class GroceryStorage
     internal static GroceryLine[] Load(SqliteConnection db, GroceryLine[] lines)
     {
         using var tx = db.BeginTransaction(deferred: true);
+        return Load(db, tx, lines);
+    }
+
+    internal static GroceryLine[] Load(SqliteConnection db, SqliteTransaction tx, GroceryLine[] lines)
+    {
         using var cmd = db.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = "SELECT value FROM settings WHERE key=$key";
@@ -53,8 +58,15 @@ internal static class GroceryStorage
 
     internal static bool Save(SqliteConnection db, GroceryLine line, PackageOptions? packages)
     {
-        if (!line.Valid || packages is { Valid: false }) throw new InvalidDataException("Check this grocery item and its package sizes.");
         using var tx = db.BeginTransaction();
+        if (!Save(db, tx, line, packages)) return false;
+        tx.Commit();
+        return true;
+    }
+
+    internal static bool Save(SqliteConnection db, SqliteTransaction tx, GroceryLine line, PackageOptions? packages)
+    {
+        if (!line.Valid || packages is { Valid: false }) throw new InvalidDataException("Check this grocery item and its package sizes.");
         using var cmd = db.CreateCommand();
         cmd.Transaction = tx;
         string key = Key(line);
@@ -70,7 +82,6 @@ internal static class GroceryStorage
             cmd.Parameters.AddWithValue("$value", JsonSerializer.Serialize(value, OfferJson.Default.GroceryLine));
         }
         cmd.ExecuteNonQuery();
-        tx.Commit();
         return true;
     }
 }
