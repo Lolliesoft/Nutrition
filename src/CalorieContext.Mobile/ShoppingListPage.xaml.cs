@@ -93,6 +93,11 @@ public partial class ShoppingListPage : ContentPage
         SelectFilter(Purchased, filter == ShoppingState.Purchased);
         SelectFilter(Have, filter == ShoppingState.Have);
         var groups = ShoppingList.Groups(items.Where(item => ShoppingList.Matches(item, Query.Text)), filter);
+        var candidates = groups.SelectMany(group => group)
+            .Where(i => i.IsChecked && i.Quantity is { IsValid: true } && !pantry.Stocked(week, i)).ToArray();
+        StockPurchases.IsVisible = candidates.Length > 0;
+        StockPurchases.Text = $"Stock pantry · {candidates.Length}";
+        StockPurchases.CommandParameter = candidates;
         Groceries.ItemsSource = groups.Select(group => new ShoppingRows(group, week, pantry)).ToArray();
         var messages = new List<string>();
         if (UpdateButton.IsVisible)
@@ -199,6 +204,14 @@ public partial class ShoppingListPage : ContentPage
         finally { busy = false; }
     }
 
+    private async void StockPurchasesClicked(object? sender, EventArgs e)
+    {
+        if (busy || StockPurchases.CommandParameter is not ShoppingItem[] { Length: > 0 } selection) return;
+        busy = true;
+        try { await Navigation.PushAsync(new StockPurchasesPage(diary, week, selection)); }
+        finally { busy = false; }
+    }
+
     private async void EditClicked(object? sender, EventArgs e)
     {
         if (sender is Button { CommandParameter: ShoppingItem item })
@@ -235,9 +248,51 @@ public partial class ShoppingListPage : ContentPage
 
     private void SearchChanged(object? sender, TextChangedEventArgs e) => ShowItems();
 
+    private async void ChangesClicked(object? sender, EventArgs e)
+    {
+        if (busy || Platform.CurrentActivity is not MainActivity activity) return;
+        busy = true;
+        try
+        {
+            var choice = await DisplayActionSheetAsync("Windows groceries", "Cancel", null,
+                "Export from Prices & packs", "Review Windows changes");
+            if (choice == "Export from Prices & packs")
+            {
+                if (!items.Any(i => !i.IsDone))
+                    await DisplayAlertAsync("Nothing to export", "Only items still to buy are included.", "OK");
+                else await OpenBudgetAsync();
+                return;
+            }
+            if (choice != "Review Windows changes") return;
+            using var picked = await activity.PickDocumentAsync();
+            if (picked == null) return;
+            var preview = await Task.Run(() =>
+            {
+                using var input = AndroidFileDocument.OpenRead(picked);
+                var buffer = new byte[Core.GrocerySheet.ByteLimit + 1];
+                int count = input.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+                return diary.PreviewChanges(week, Core.GroceryChanges.Decode(buffer.AsSpan(0, count)));
+            });
+            if (Navigation.NavigationStack.LastOrDefault() == this)
+                await Navigation.PushAsync(new GroceryReplyPage(diary, preview));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or SqliteException or
+            UnauthorizedAccessException or Java.Lang.RuntimeException or InvalidOperationException)
+        {
+            await DisplayAlertAsync("Windows groceries", ex is InvalidDataException ? ex.Message :
+                "Couldn’t read that file. Choose the .ccchanges.json file saved on Windows.", "OK");
+        }
+        finally { busy = false; }
+    }
+
     private async void BudgetClicked(object? sender, EventArgs e)
     {
         if (busy || !items.Any(i => !i.IsDone)) return;
+        await OpenBudgetAsync();
+    }
+
+    private async Task OpenBudgetAsync()
+    {
         busy = true;
         try
         {

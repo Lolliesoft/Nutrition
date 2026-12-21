@@ -124,6 +124,8 @@
     <Compile Include="../../src/CalorieContext.Mobile/Pantry.cs" Link="Mobile/Pantry.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/KitchenReview.cs" Link="Mobile/KitchenReview.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/KitchenOverview.cs" Link="Mobile/KitchenOverview.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/WidgetOptions.cs" Link="Mobile/WidgetOptions.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/GroceryReply.cs" Link="Mobile/GroceryReply.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/HomeOverview.cs" Link="Mobile/HomeOverview.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/PlanReview.cs" Link="Mobile/PlanReview.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/PantryRecipes.cs" Link="Mobile/PantryRecipes.cs" />

@@ -44,6 +44,7 @@ internal sealed record DailyOverview(DiaryDaySummary Food, WaterDay Water, Diary
         return $"Good {period}, {FirstName}";
     }
     internal DashboardSettings Dashboard { get; init; } = new();
+    internal DiaryMeal? NextMeal => Dashboard.NextMealCard ? Food.Meals.FirstOrDefault(m => m.Draft.Count != 0) : null;
     internal WeeklyBalance? WeeklyBudget { get; init; }
     internal PlanReview? ConsumedReview { get; init; }
     internal PlanReview? ProjectedReview { get; init; }

@@ -218,10 +218,12 @@ internal sealed record PrepBatch(string Name, Recipe? Scaled, DiaryEntry[] Meals
 
 internal sealed partial class DiaryStore
 {
+    private static GroceryLine EstimateLine(ShoppingItem item) =>
+        new(item.Name.Trim(), item.Quantity?.Unit.Trim() ?? "?", GroceryLine.Quantity(item.Quantity?.Amount));
+
     internal GrocerySheet ShoppingEstimate(MealPlanWeek week, IEnumerable<ShoppingItem> items)
     {
-        var lines = GroceryLine.Group(items.Where(i => !i.IsDone).Select(i =>
-            new GroceryLine(i.Name.Trim(), i.Quantity?.Unit.Trim() ?? "?", GroceryLine.Quantity(i.Quantity?.Amount))));
+        var lines = GroceryLine.Group(items.Where(i => !i.IsDone).Select(EstimateLine));
         using var db = Open();
         return new(1, week.First, week.Last, GroceryStorage.Load(db, lines));
     }

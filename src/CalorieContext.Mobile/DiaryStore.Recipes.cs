@@ -45,6 +45,25 @@ internal sealed partial class DiaryStore
         return ReadRecipes(command);
     }
 
+    // Run only for the recent sort. Diary history is the source of truth, including edits and restores.
+    internal Dictionary<string, DateOnly> RecentRecipeDays(DateOnly today)
+    {
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = """
+            SELECT r.id, MAX(e.day)
+            FROM entries e JOIN recipes r
+              ON r.id = CASE WHEN json_valid(e.nutrition_details) THEN json_extract(e.nutrition_details, '$.RecipeId') END
+            WHERE e.day <= $today AND e.nutrition_details IS NOT NULL
+            GROUP BY r.id;
+            """;
+        command.Parameters.AddWithValue("$today", DayKey(today));
+        using var reader = command.ExecuteReader();
+        Dictionary<string, DateOnly> result = [];
+        while (reader.Read()) result.Add(reader.GetString(0), ReadDayKey(reader.GetString(1)));
+        return result;
+    }
+
     private static IReadOnlyList<Recipe> ReadRecipes(SqliteCommand command, string? onlyId = null)
     {
         // Read the headers and their snapshots in one statement so edits cannot split the view.

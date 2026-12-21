@@ -10,6 +10,36 @@ public partial class DiaryPage
     private DashboardShortcut[] visibleTools = [];
     private PlanReview? displayedReview;
 
+    private async void NextMealClicked(object? sender, EventArgs e)
+    {
+        if (NextMealPanel.BindingContext is DiaryMeal next && next.Draft.FirstOrDefault()?.Day == day)
+            await EditPlannedAsync(next.Draft);
+    }
+
+    // Optional weekly work stays off the first diary render. Ignore stale date changes.
+    private async Task ShowKitchenAsync(DateOnly selected, DateOnly today, int request)
+    {
+        try
+        {
+            var data = await Task.Run(() => diary.ReadKitchenOverview(selected, today));
+            if (request != refreshVersion || day != selected) return;
+            KitchenPeriod.Text = $"Kitchen · {data.Week.DateRange}";
+            KitchenDates.Text = $"Stock today · {data.Low} low · {data.Dates} past date or due within 7 days";
+            KitchenPantry.Text = data.Pantry.Count == 1 ? "Pantry · 1 batch" : $"Pantry · {data.Pantry.Count} batches";
+            KitchenBuy.Text = data.PlanChanged ? $"Review · {data.ToBuy} to buy" : $"Shopping · {data.ToBuy} to buy";
+            KitchenPanel.IsVisible = true;
+        }
+        catch (Exception ex) when (ex is SqliteException or InvalidDataException or IOException)
+        {
+            if (request != refreshVersion) return;
+            KitchenPeriod.Text = "Kitchen";
+            KitchenDates.Text = "Counts unavailable. Open the list to review.";
+            KitchenPantry.Text = "Pantry";
+            KitchenBuy.Text = "Shopping list";
+            KitchenPanel.IsVisible = true;
+        }
+    }
+
     private void RememberExpansion()
     {
         if (display.RememberMeals)

@@ -34,6 +34,8 @@ internal sealed record DashboardSettings
     public bool HideGreeting { get; init; }
     public bool DailyNutritionButton { get; init; }
     public bool WeeklyBudgetButton { get; init; }
+    public bool NextMealCard { get; init; }
+    public bool KitchenCard { get; init; }
     public DailyFocus Focus { get; init; }
     // Null means no explicit choice yet. An empty list means all meals collapsed.
     public string[]? ExpandedMeals { get; init; }
@@ -93,6 +95,7 @@ internal sealed record DashboardSettings
         },
         DashboardPreset.Kitchen => new()
         {
+            NextMealCard = true, KitchenCard = true,
             Links = [DashboardLink.Recipes, DashboardLink.Pantry, DashboardLink.Shopping]
         },
         _ => throw new ArgumentOutOfRangeException(nameof(preset))

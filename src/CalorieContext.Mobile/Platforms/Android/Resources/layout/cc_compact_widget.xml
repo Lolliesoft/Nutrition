@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cc_frame" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/cc_widget_day" android:padding="5dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="27dp" android:gravity="center_vertical">
+
+        <TextView android:id="@+id/cc_title" style="@style/CCWidgetLabel" android:layout_width="0dp"
+            android:layout_weight="1" android:layout_height="match_parent" android:gravity="start|center_vertical"
+            android:paddingStart="5dp" android:textStyle="bold" android:textSize="13sp" android:text="CalorieContext" />
+        <ImageView android:id="@+id/cc_undo" android:layout_width="30dp" android:layout_height="match_parent"
+            android:visibility="gone" android:padding="4dp" android:src="@drawable/cc_w_undo" android:contentDescription="Undo water" />
+        <ImageView android:id="@+id/cc_privacy" android:layout_width="30dp" android:layout_height="match_parent"
+            android:padding="3dp" android:src="@drawable/cc_w_eye" android:contentDescription="Hide totals" />
+
+    </LinearLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:layout_marginBottom="4dp">
+        <LinearLayout android:id="@+id/cc_body" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:orientation="horizontal" android:visibility="gone">
+            <ImageView android:id="@+id/cc_side_ring" android:layout_width="36dp" android:layout_height="match_parent"
+                android:layout_marginStart="4dp" android:visibility="gone" android:scaleType="fitCenter"
+                android:importantForAccessibility="no" />
+            <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent">
+                <ImageView android:id="@+id/cc_ring" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:scaleType="fitCenter" android:importantForAccessibility="no" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:layout_gravity="center" android:gravity="center">
+                    <TextView android:id="@+id/cc_energy" style="@style/CCWidgetLabel" android:text="—"
+                        android:textStyle="bold" android:textSize="16sp" />
+                    <TextView android:id="@+id/cc_caption" style="@style/CCWidgetLabel" android:text="kcal left" android:textSize="10sp"/>
+                </LinearLayout>
+            </FrameLayout>
+        </LinearLayout>
+        <TextView android:id="@+id/cc_message" style="@style/CCWidgetLabel" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:textSize="13sp" android:textStyle="bold" android:text="Show totals" />
+    </FrameLayout>
+    <ImageView android:id="@+id/cc_water_meter" android:layout_width="match_parent" android:layout_height="4dp"
+        android:layout_marginBottom="3dp" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <TextView android:id="@+id/cc_water" style="@style/CCWidgetLabel" android:layout_width="match_parent"
+        android:layout_height="31dp" android:background="@drawable/cc_widget_button" android:textStyle="bold"
+        android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="13sp" android:text="+ Water" />
+</LinearLayout>

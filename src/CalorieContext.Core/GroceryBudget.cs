@@ -130,5 +130,6 @@ public sealed record GrocerySheet(int Version, [property: JsonRequired] DateOnly
 }
 
 [JsonSerializable(typeof(GrocerySheet))]
+[JsonSerializable(typeof(GroceryChanges))]
 [JsonSourceGenerationOptions(UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow)]
 internal partial class GroceryJson : JsonSerializerContext;

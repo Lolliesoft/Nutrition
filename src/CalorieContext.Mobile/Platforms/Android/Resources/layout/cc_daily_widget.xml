@@ -19,6 +19,9 @@
         android:layout_marginBottom="4dp">
         <LinearLayout android:id="@+id/cc_body" android:layout_width="match_parent" android:layout_height="match_parent"
             android:orientation="horizontal" android:visibility="gone">
+            <ImageView android:id="@+id/cc_side_ring" android:layout_width="36dp" android:layout_height="match_parent"
+                android:layout_marginStart="4dp" android:visibility="gone" android:scaleType="fitCenter"
+                android:importantForAccessibility="no" />
             <FrameLayout android:layout_width="0dp" android:layout_weight="0.85" android:layout_height="match_parent">
                 <ImageView android:id="@+id/cc_ring" android:layout_width="match_parent" android:layout_height="match_parent"
                     android:scaleType="fitCenter" android:importantForAccessibility="no" />
@@ -29,9 +32,9 @@
                     <TextView android:id="@+id/cc_caption" style="@style/CCWidgetLabel" android:text="kcal left" android:textSize="10sp"/>
                 </LinearLayout>
             </FrameLayout>
-            <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1.15"
+            <LinearLayout android:id="@+id/cc_macros" android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1.15"
                 android:layout_height="match_parent" android:paddingEnd="6dp">
-                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:id="@+id/cc_row_protein"
                     android:orientation="vertical" android:gravity="center_vertical">
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
                         <TextView android:id="@+id/cc_protein_title" style="@style/CCWidgetLabel" android:text="Protein"
@@ -42,7 +45,7 @@
                     <ImageView android:id="@+id/cc_protein_progress" android:layout_width="match_parent" android:layout_height="3dp"
                         android:scaleType="fitXY" android:importantForAccessibility="no" />
                 </LinearLayout>
-                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:id="@+id/cc_row_carbs"
                     android:orientation="vertical" android:gravity="center_vertical">
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
                         <TextView android:id="@+id/cc_carbs_title" style="@style/CCWidgetLabel" android:text="Carbs"
@@ -53,7 +56,7 @@
                     <ImageView android:id="@+id/cc_carbs_progress" android:layout_width="match_parent" android:layout_height="3dp"
                         android:scaleType="fitXY" android:importantForAccessibility="no" />
                 </LinearLayout>
-                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:id="@+id/cc_row_fat"
                     android:orientation="vertical" android:gravity="center_vertical">
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
                         <TextView android:id="@+id/cc_fat_title" style="@style/CCWidgetLabel" android:text="Fat"

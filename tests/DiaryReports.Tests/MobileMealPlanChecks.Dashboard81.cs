@@ -21,6 +21,7 @@ internal static partial class MobileMealPlanChecks
             "Preserve existing shortcut order and deliberate hiding when upgrading an older Dashboard.");
         CheckDashboard281(folder, day);
         CheckKitchen290(folder, day);
+        CheckMilestone300(folder, day);
         var settings = start.Dashboard with
         {
             Hidden = [DashboardShortcut.Notes], Order = start.Dashboard.Order.Reverse().ToArray(), WaterInShortcutRow = true,

@@ -70,7 +70,7 @@ public partial class DiaryProgressView : ContentView
         double width = EnergyGrid.Width > 0 ? EnergyGrid.Width : 340;
         bool small = width < 305;
         bool compact = overview?.Dashboard.CompactSummary == true;
-        CalorieRing.HeightRequest = compact ? 78 : Math.Clamp(width * .30, 80, 105);
+        CalorieRing.HeightRequest = compact ? 86 : Math.Clamp(width * .32, 86, 115);
         DropCanvas.WidthRequest = small || compact ? 32 : 42;
         DropCanvas.HeightRequest = compact ? 33 : small ? 42 : 54;
         WaterAmount.FontSize = small ? 11 : 12;

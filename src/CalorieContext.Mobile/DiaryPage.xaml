@@ -213,6 +213,29 @@
                     <Grid RowDefinitions="Auto,Auto,Auto,Auto">
                         <VerticalStackLayout x:Name="NutritionSection" Spacing="6">
                             <local:DiaryProgressView x:Name="Progress" />
+                            <Border x:Name="NextMealPanel" IsVisible="False" Style="{StaticResource ReviewCard}" Padding="12,9">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <VerticalStackLayout VerticalOptions="Center" Spacing="3">
+                                        <Label x:Name="NextMealTitle" FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
+                                        <Label x:Name="NextMealItems" FontSize="14" MaxLines="2" LineBreakMode="TailTruncation" />
+                                        <Label x:Name="NextMealEnergy" Style="{StaticResource Caption}" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1" Text="Review" Style="{StaticResource SecondaryButton}" VerticalOptions="Center"
+                                            AutomationId="ReviewNextMeal" Clicked="NextMealClicked" Padding="10,0" FontSize="14" />
+                                </Grid>
+                            </Border>
+                            <Border x:Name="KitchenPanel" IsVisible="False" Style="{StaticResource ReviewCard}" Padding="12,9">
+                                <VerticalStackLayout Spacing="6">
+                                    <Label x:Name="KitchenPeriod" FontAttributes="Bold" TextColor="{DynamicResource Accent}" />
+                                    <Label x:Name="KitchenDates" Style="{StaticResource Caption}" />
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                                        <Button x:Name="KitchenPantry" Style="{StaticResource SecondaryButton}" FontSize="14" Padding="5,3"
+                                                LineBreakMode="WordWrap" CommandParameter="Pantry" Clicked="LinkClicked" />
+                                        <Button Grid.Column="1" x:Name="KitchenBuy" Style="{StaticResource SecondaryButton}" FontSize="14" Padding="5,3"
+                                                LineBreakMode="WordWrap" CommandParameter="Shopping" Clicked="LinkClicked" />
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </Border>
                             <Button x:Name="DailyLink" IsVisible="False" Text="Daily nutrition  ›" AutomationId="DailyNutrition"
                                     Style="{StaticResource SecondaryButton}" Clicked="DailyNutritionClicked" />
                         </VerticalStackLayout>

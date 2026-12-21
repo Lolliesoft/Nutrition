@@ -8,10 +8,9 @@ internal sealed class CalorieArc : IDrawable
 
     public void Draw(ICanvas canvas, RectF bounds)
     {
-        float stroke = Math.Clamp(bounds.Width * .058f, 7, 12);
-        float radius = Math.Min(bounds.Width / 2, bounds.Height) - stroke / 2 - 2;
+        var (radius, stroke, baseline) = ArcLayout.Fit(bounds.Width, bounds.Height);
         if (radius <= 0) return;
-        float cx = bounds.Center.X, cy = bounds.Bottom - stroke / 2 - 1;
+        float cx = bounds.Center.X, cy = bounds.Top + baseline;
         canvas.Antialias = true;
         canvas.StrokeSize = stroke;
         canvas.StrokeLineCap = LineCap.Round;

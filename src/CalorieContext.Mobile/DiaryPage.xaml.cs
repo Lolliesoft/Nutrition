@@ -258,6 +258,7 @@ public partial class DiaryPage : ContentPage
         displayedDay = selected;
         FoodUndoPanel.IsVisible = selected == undoSource && foodUndo != null;
         ShowDiary(summary, status);
+        if (summary?.Dashboard.KitchenCard == true) await ShowKitchenAsync(selected, today, request);
     }
 
     private ScanReminder[] scanReminders = [];
@@ -313,6 +314,15 @@ public partial class DiaryPage : ContentPage
         Greeting.IsVisible = !display.HideGreeting && !string.IsNullOrWhiteSpace(Greeting.Text);
         DailyLink.IsVisible = summary?.Dashboard.DailyNutritionButton == true;
         Progress.ShowDashboard(summary, showNutrients);
+        KitchenPanel.IsVisible = false;
+        NextMealPanel.IsVisible = summary?.NextMeal != null;
+        if (summary?.NextMeal is { } next)
+        {
+            NextMealPanel.BindingContext = next;
+            NextMealTitle.Text = $"Next planned · {next.Name}";
+            NextMealItems.Text = string.Join(", ", next.Draft.Select(entry => entry.Name));
+            NextMealEnergy.Text = DiaryMeal.PlanEnergy(next.Draft) + " · Planned";
+        }
         var budget = summary?.WeeklyBudget;
         BudgetShortcut.BindingContext = budget;
         WeekNotice.IsVisible = summary?.CustomDay == true || summary?.CustomWeek != null;
@@ -749,7 +759,8 @@ public partial class DiaryPage : ContentPage
         {
             var choice = await DisplayActionSheetAsync("Settings", "Close", null, "Themes", "Import Android backup",
                 "Export Android backup", "Restore Windows backup", "Export diary to Windows", "Encrypted diary transfer", "Saved Meals", "Meal planner", "Pantry", "Copy day",
-                "Intermittent fasting", "Diary streak", "Notifications", "Dashboard", "Activities", "USDA search");
+                "Intermittent fasting", "Diary streak", "Notifications", "Dashboard", "Home screen widgets",
+                "Activities", "USDA search", "Version");
             if (choice == "Diary streak")
             {
                 await ShowStreakAsync(showSummary: false);
@@ -762,6 +773,8 @@ public partial class DiaryPage : ContentPage
             {
                 "Themes" when Application.Current is App app => new ThemesPage(app),
                 "Dashboard" => new DashboardSettingsPage(diary, display),
+                "Home screen widgets" => new WidgetSettingsPage(),
+                "Version" => new VersionPage(),
                 "Notifications" => new NotificationSettingsPage(),
                 "Activities" => new ActivityPage(diary, day),
                 "Restore Windows backup" => new BackupImportPage(diary, mainNavigation.SelectDay),

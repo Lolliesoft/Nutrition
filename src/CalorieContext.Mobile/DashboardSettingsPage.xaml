@@ -27,16 +27,13 @@
                 <Label Text="Android home screen" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                 <Border Style="{StaticResource ReviewCard}">
                     <VerticalStackLayout Spacing="6">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <Label Text="Show widget totals" VerticalOptions="Center" />
-                            <Switch Grid.Column="1" x:Name="WidgetTotals" AutomationId="WidgetTotals" SemanticProperties.Description="Show totals on all home screen widgets" />
-                        </Grid>
-                        <Label Text="Long-press your Android home screen, then choose Widgets → CalorieContext. Daily overview shows today’s logged food and water. Quick add opens food, scanning and check-in. Tapping + water logs one serving." Style="{StaticResource Caption}" />
+                        <Button Text="Home screen widgets" Style="{StaticResource SecondaryButton}" Clicked="WidgetsClicked" />
+                        <Label Text="Manage privacy, calories, quick actions and water amounts separately for each widget." Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
                 </Border>
                 <Label Text="Summary cards" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                 <Border Style="{StaticResource ReviewCard}">
-                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="4">
                         <Label Text="Compact calorie summary" VerticalOptions="Center" />
                         <Switch Grid.Column="1" x:Name="Compact" SemanticProperties.Description="Compact calorie summary" AutomationId="CompactSummary" />
                         <Label Grid.Row="1" Text="Daily nutrition shortcut" VerticalOptions="Center" />
@@ -49,6 +46,10 @@
                         <Switch Grid.Row="4" Grid.Column="1" x:Name="BudgetLink" SemanticProperties.Description="Show weekly calorie budget" AutomationId="ShowWeeklyBudget" />
                         <Label Grid.Row="5" Text="Show Health summary first" VerticalOptions="Center" />
                         <Switch Grid.Row="5" Grid.Column="1" x:Name="HealthSummary" SemanticProperties.Description="Show Health summary first" />
+                        <Label Grid.Row="6" Text="Next planned meal" VerticalOptions="Center" />
+                        <Switch Grid.Row="6" Grid.Column="1" x:Name="NextMeal" AutomationId="ShowNextMeal" SemanticProperties.Description="Next planned meal" />
+                        <Label Grid.Row="7" Text="Kitchen summary" VerticalOptions="Center" />
+                        <Switch Grid.Row="7" Grid.Column="1" x:Name="Kitchen" AutomationId="ShowKitchen" SemanticProperties.Description="Kitchen summary" />
                     </Grid>
                 </Border>
                 <VerticalStackLayout Spacing="7" IsVisible="{Binding Source={x:Reference ActivityCard}, Path=IsToggled, x:DataType=Switch}">

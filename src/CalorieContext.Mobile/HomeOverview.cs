@@ -7,6 +7,9 @@ internal sealed record HomeOverview(DateOnly Day, DiaryDaySummary Food, WaterDay
         : Food.Calories.Logged.Subtotal is double amount ? $"{amount:N0}" : "—";
     internal string Caption => !Food.Calories.Logged.IsComplete ? "kcal partial"
         : !Food.Calories.HasTarget ? "kcal logged" : Energy.State == EnergyState.Over ? "kcal over" : "kcal left";
+    internal (string Number, string Label) Display(bool consumed) =>
+        consumed && Food.Calories.Logged.IsComplete && Food.Calories.Logged.Subtotal is double total
+            ? ($"{total:N0}", "kcal logged") : (Calories, Caption);
 
     internal static string Macro(DiaryProgress progress) => progress.Logged.Subtotal is double total
         ? $"{total:0.#} g" + (progress.Logged.IsComplete ? "" : " known") : "—";

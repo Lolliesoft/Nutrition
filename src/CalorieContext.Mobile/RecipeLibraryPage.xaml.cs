@@ -7,6 +7,8 @@ internal sealed class RecipeCard(Recipe recipe, byte[]? image, RecipeSuggestion?
     internal Recipe Recipe => recipe;
     internal RecipeSuggestion? Idea => idea;
     public string Name => recipe.Name;
+    public string CopyDescription => $"Duplicate {Name}";
+    internal double? Calories => portion.Calories;
     public string Meta => recipe.Info.Category.Length > 0 ? $"{recipe.Info.Category} · {recipe.Yield}" : recipe.Yield;
     public string Star => recipe.Info.Favorite ? "★" : "☆";
     public string StarDescription => recipe.Info.Favorite ? $"Remove {Name} from favorites" : $"Add {Name} to favorites";
@@ -94,6 +96,9 @@ public partial class RecipeLibraryPage : ContentPage
     private int draftCount;
     private string suggestionMeal;
     private Button tab;
+    private enum Ordering { Name, Recent, Energy, Servings }
+    private Ordering sort;
+    private Dictionary<string, DateOnly>? recent;
     private string? category;
     private RecipeCard[]? saved;
     private Dictionary<string, byte[]> thumbnails = [];
@@ -117,10 +122,13 @@ public partial class RecipeLibraryPage : ContentPage
                 return;
             bool finished = saved is not null && recipes.Count > saved.Length;
             thumbnails = images;
+            recent = sort == Ordering.Recent ? await Task.Run(() => diary.RecentRecipeDays(DailyNavigation.Today)) : null;
+            if (request != appearanceVersion) return;
             saved = recipes.Select(r => new RecipeCard(r, images.GetValueOrDefault(r.Id))).ToArray();
             suggestions = null;
             if (finished)
             {
+                sort = Ordering.Name;
                 category = null;
                 tab = AllTab;
                 Search.Text = "";
@@ -195,15 +203,82 @@ public partial class RecipeLibraryPage : ContentPage
         }
         CategoryButton.Text = $"{category ?? "Category"} ▾";
         SuggestionMeal.IsVisible = tab == IdeasTab;
+        SortButton.IsVisible = tab != IdeasTab;
+        SortButton.Text = sort switch
+        {
+            Ordering.Recent => "Recent ▾", Ordering.Energy => "Kcal ▾", Ordering.Servings => "Yield ▾", _ => "Sort ▾"
+        };
         SuggestionMeal.Text = $"1 serving · {suggestionMeal} ▾";
         var source = tab == IdeasTab ? suggestions : saved;
         var filtered = source?.Where(c => RecipeInfo.Matches(c.Recipe, Search.Text, category,
             tab == StarredTab, tab == ImportedTab)).ToArray();
+        if (filtered != null && tab != IdeasTab)
+        {
+            filtered = sort switch
+            {
+                Ordering.Recent when recent != null => filtered.Where(c => recent.ContainsKey(c.Recipe.Id))
+                    .OrderByDescending(c => recent[c.Recipe.Id]).ToArray(),
+                Ordering.Energy => filtered.OrderBy(c => c.Calories ?? double.MaxValue).ToArray(),
+                Ordering.Servings => filtered.OrderByDescending(c => c.Recipe.Servings).ToArray(),
+                _ => filtered
+            };
+        }
         Recipes.ItemsSource = filtered;
         ShowStatus(filtered is null ? "Comparing pantry, targets and health checks…" :
             filtered.Length > 0 ? null : saved.Length == 0 ? "Import or create a recipe to get started." :
+            sort == Ordering.Recent && tab != IdeasTab ? "No matching logged recipes. Choose Recent → Name to show all." :
             !string.IsNullOrWhiteSpace(Search.Text) || category != null ? "No matching recipes. Try a different search or category." :
             tab == StarredTab ? "Tap a star in All to save a favorite." : "No imported recipes yet.");
+    }
+
+    private async void SortClicked(object? sender, EventArgs e)
+    {
+        if (opening || saved == null) return;
+        opening = true;
+        try
+        {
+            string[] names = ["Name · A to Z", "Recently logged", "Calories per serving · lowest first", "Servings · highest first"];
+            int index = Array.IndexOf(names, await DisplayActionSheetAsync("Sort recipes", "Cancel", null, names));
+            if (index < 0) return;
+            if ((Ordering)index == Ordering.Recent)
+                recent = await Task.Run(() => diary.RecentRecipeDays(DailyNavigation.Today));
+            sort = (Ordering)index;
+            ApplyFilters();
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            ShowStatus("Couldn’t load recently logged recipes. Try again.");
+        }
+        finally { opening = false; }
+    }
+
+    private async void CopyClicked(object? sender, EventArgs e)
+    {
+        if (opening || sender is not Button { CommandParameter: RecipeCard card }) return;
+        opening = true;
+        try
+        {
+            string suggested = "Copy of " + card.Name;
+            string? name = await DisplayPromptAsync("Duplicate recipe", "Name your new recipe. The original stays the same.",
+                "Create copy", "Cancel", maxLength: Recipe.MaxNameLength,
+                initialValue: suggested.Length <= Recipe.MaxNameLength ? suggested : "");
+            if (name == null) return;
+            if (string.IsNullOrWhiteSpace(name) || saved?.Any(c => c.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)) == true)
+            {
+                await DisplayAlertAsync("Recipe name", "Choose a new, non-empty name.", "OK");
+                return;
+            }
+            var copy = card.Recipe.AsVariation(name);
+            await Task.Run(() => diary.SaveRecipe(copy, editing: false, source: card.Recipe));
+            sort = Ordering.Name;
+            await LoadAsync();
+            Search.Text = copy.Name;
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException or IOException or ArgumentException)
+        {
+            await DisplayAlertAsync("Duplicate recipe", "Couldn’t duplicate this recipe. Reopen the library to check the original.", "OK");
+        }
+        finally { opening = false; }
     }
 
     private async void CategoryClicked(object? sender, EventArgs e)

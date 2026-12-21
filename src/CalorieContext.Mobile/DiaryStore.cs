@@ -1162,6 +1162,7 @@ internal sealed partial class DiaryStore(string databasePath)
 [JsonSerializable(typeof(RecipeMatches))]
 [JsonSerializable(typeof(PersonalGoals))]
 [JsonSerializable(typeof(DashboardSettings))]
+[JsonSerializable(typeof(WidgetOptions))]
 [JsonSerializable(typeof(FoodPreferences))]
 [JsonSerializable(typeof(OverviewSettings))]
 [JsonSerializable(typeof(ActivityGoals))]

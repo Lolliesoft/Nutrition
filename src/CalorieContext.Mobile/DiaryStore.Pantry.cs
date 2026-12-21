@@ -95,6 +95,32 @@ internal sealed partial class DiaryStore
             command.Parameters.Clear();
         }
 
+        if (!SaveBatch(command, reviewed, replacement)) return false;
+        transaction.Commit();
+        return true;
+    }
+
+    internal bool StockPurchases(MealPlanWeek week, IReadOnlyList<(ShoppingItem Item, PantryLocation Location)> selected)
+    {
+        if (selected.Count == 0) return false;
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        var purchased = ReadSavedItems(command, week).Where(i => i.IsChecked).ToHashSet();
+        foreach (var (item, location) in selected)
+        {
+            if (!purchased.Remove(item) || item.Quantity is not { IsValid: true }) return false;
+            var batch = PantryItem.FromShopping(week, item) with { Location = location };
+            if (!batch.IsValid || !SaveBatch(command, null, batch)) return false;
+        }
+        transaction.Commit();
+        return true;
+    }
+
+    private static bool SaveBatch(SqliteCommand command, PantryItem? reviewed, PantryItem? replacement)
+    {
+        command.Parameters.Clear();
         // Reject a second tap, a stale edit or a stale removal in the same write transaction.
         command.CommandText = $"SELECT {PantryColumns} FROM {PantryTable} WHERE id = $id;";
         command.Parameters.AddWithValue("$id", (reviewed ?? replacement!).Id);
@@ -129,7 +155,6 @@ internal sealed partial class DiaryStore
             command.CommandText = $"DELETE FROM {PantryCookTable} WHERE EXISTS (SELECT 1 FROM {PantryCookTable} WHERE id = $id);";
             command.ExecuteNonQuery();
         }
-        transaction.Commit();
         return true;
     }
 }

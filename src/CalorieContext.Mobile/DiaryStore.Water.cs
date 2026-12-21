@@ -141,15 +141,16 @@ internal sealed partial class DiaryStore
         transaction.Commit();
     }
 
-    internal DashboardWaterChange? StepWater(DateOnly day, bool add, TimeOnly time, WaterDay expected)
+    internal DashboardWaterChange? StepWater(DateOnly day, bool add, TimeOnly time, WaterDay expected, int? addMillilitres = null)
     {
+        if (addMillilitres is int selected && (!add || !WaterEntry.IsValidAmount(selected))) return null;
         using var db = Open();
         using var tx = db.BeginTransaction();
         var plan = PlanFor(db, tx, day);
         var before = ReadWaterDay(db, tx, day, plan);
         if (before.Unit != expected.Unit || !before.Entries.SequenceEqual(expected.Entries) ||
             (!add && before.Millilitres == 0)) return null;
-        int amount = before.Unit.QuickAmount();
+        int amount = addMillilitres ?? before.Unit.QuickAmount();
         if (add)
         {
             using var command = db.CreateCommand();

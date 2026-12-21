@@ -55,13 +55,15 @@
                         Style="{StaticResource LibraryTab}" Padding="7,2" BackgroundColor="{DynamicResource AccentSurface}" />
             </Grid>
             <VerticalStackLayout x:Name="Filters" Spacing="6">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
                     <Entry x:Name="Search" Placeholder="Recipe or ingredient" FontSize="15" AutomationId="FindRecipe"
                            SemanticProperties.Description="Search by recipe or ingredient" ClearButtonVisibility="WhileEditing"
                            TextChanged="SearchChanged" ReturnType="Search" />
                     <Button Grid.Column="1" x:Name="CategoryButton" Text="Category ▾" AutomationId="FilterCategory"
-                            Style="{StaticResource LibraryTab}" Clicked="CategoryClicked" MaximumWidthRequest="134"
+                            Style="{StaticResource LibraryTab}" Clicked="CategoryClicked" MaximumWidthRequest="105"
                             Padding="6,0" LineBreakMode="TailTruncation" />
+                    <Button Grid.Column="2" x:Name="SortButton" Text="Sort ▾" AutomationId="SortRecipes"
+                            Style="{StaticResource LibraryTab}" Clicked="SortClicked" Padding="7,0" />
                 </Grid>
                 <Grid ColumnDefinitions="0.6*,1.15*,1.15*,1*" ColumnSpacing="4">
                     <Button x:Name="AllTab" Text="All" Style="{StaticResource LibraryTab}" Clicked="TabClicked" AutomationId="AllRecipes" />
@@ -98,9 +100,14 @@
                                         AutomationId="OpenRecipe" SemanticProperties.Description="{Binding Description}"
                                         BackgroundColor="Transparent" />
                             </Grid>
-                            <Button Grid.Column="1" Text="{Binding Star}" AutomationId="RecipeStar" FontSize="25"
+                            <VerticalStackLayout Grid.Column="1" Spacing="2">
+                            <Button Text="{Binding Star}" AutomationId="RecipeStar" FontSize="25"
                                     VerticalOptions="Start" Style="{StaticResource LibraryTab}" SemanticProperties.Description="{Binding StarDescription}"
                                     CommandParameter="{Binding .}" Clicked="StarClicked" />
+                            <Button Text="Copy" AutomationId="CopyRecipe" FontSize="12" Style="{StaticResource LibraryTab}"
+                                    Padding="0" SemanticProperties.Description="{Binding CopyDescription}"
+                                    CommandParameter="{Binding .}" Clicked="CopyClicked" />
+                            </VerticalStackLayout>
                             <Button Grid.Row="1" Grid.ColumnSpan="2" IsVisible="{Binding Suggested}" Text="{Binding Reason}"
                                     AutomationId="RecipeReason" Margin="0,8,0,0" CommandParameter="{Binding .}" Clicked="ReasonClicked"
                                     Style="{StaticResource LibraryTab}" BackgroundColor="{DynamicResource AccentSurface}" />

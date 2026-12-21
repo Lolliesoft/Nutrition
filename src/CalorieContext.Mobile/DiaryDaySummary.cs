@@ -3,6 +3,18 @@ using CalorieContext.Core;
 namespace CalorieContext.Mobile;
 
 internal enum EnergyState { Unknown, Normal, Near, Over }
+internal readonly record struct ArcLayout(float Radius, float Stroke, float Baseline)
+{
+    // Allow for the outer stroke at the crown AND the round end caps at the baseline.
+    internal static ArcLayout Fit(float width, float height)
+    {
+        const float inset = 2;
+        float stroke = Math.Clamp(Math.Min(width, 2 * height) * .078f, 8, 16);
+        float radius = Math.Min((width - stroke) / 2 - inset, height - stroke - inset * 2);
+        return new(radius, stroke, height - stroke / 2 - inset);
+    }
+}
+
 internal readonly record struct DashboardEnergy(double Fraction, double? Balance, EnergyState State)
 {
     internal static DashboardEnergy From(DiaryProgress? calories)

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="cc_compact_title">CalorieContext · Compact</string>
+    <string name="cc_compact_description">Today’s calories and water in two columns. Totals start hidden.</string>
     <string name="cc_daily_title">CalorieContext · Daily overview</string>
     <string name="cc_quick_title">CalorieContext · Quick add</string>
     <string name="cc_daily_description">Calories, macros and water for today. Totals start hidden.</string>

@@ -5,6 +5,7 @@
              x:Class="CalorieContext.Mobile.ShoppingListPage"
              Title="Shopping list" HideSoftInputOnTapped="True">
     <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Windows" AutomationId="WindowsGroceryChanges" Clicked="ChangesClicked" />
         <ToolbarItem x:Name="ShareAction" Text="Share" AutomationId="ShareShoppingList" Clicked="ShareClicked" />
     </ContentPage.ToolbarItems>
     <ContentPage.Resources>
@@ -48,6 +49,8 @@
                        ClearButtonVisibility="WhileEditing" TextChanged="SearchChanged" ReturnType="Search" />
                 <Button x:Name="BudgetButton" Grid.Column="1" Text="Prices &amp; packs" Style="{StaticResource SecondaryButton}"
                         Padding="7,0" FontSize="13" Clicked="BudgetClicked" />
+                <Button x:Name="StockPurchases" Grid.Column="1" Grid.ColumnSpan="2" Text="Stock pantry" IsVisible="False"
+                        Style="{StaticResource SecondaryButton}" Padding="10,0" FontSize="14" Clicked="StockPurchasesClicked" />
                 <Button x:Name="ExportButton" Grid.Column="2" Text="Grocery apps" Style="{StaticResource SecondaryButton}"
                         BackgroundColor="{DynamicResource AccentSurface}" Padding="12,0" FontSize="14"
                         Clicked="ExportClicked" AutomationId="GroceryApps" />

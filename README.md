@@ -6,6 +6,10 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android and Windows v0.7.300 · Widgets and kitchen tools
+
+Find the Android build number under **Settings → Version**. Customize each widget under **Settings → Home screen widgets**. Try Compact, the redesigned calorie arc, recently logged recipes, the optional Kitchen cards and **Purchased → Stock pantry**. For Windows edits, open the Android list in **Meal planner → Weekly groceries** and save a separate changes file for review on the phone. See the [v0.7.300 test guide](docs/ANDROID_0.7.300.md).
+
 ## Android v0.7.290 · Recipes, Kitchen and home screen widgets
 
 Open **Dashboard → Recipes** to start a recipe, import one, check pantry stock or open the selected week’s shopping list. **Dashboard → Edit → Kitchen** can pin Recipes, Pantry and Shopping above the navigation bar. Daily overview and Quick add are optional Android widgets. Totals start hidden. See the [Android v0.7.290 guide](docs/ANDROID_0.7.290.md) for setup and testing.
