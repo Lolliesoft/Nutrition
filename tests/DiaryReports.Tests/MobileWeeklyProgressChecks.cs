@@ -152,7 +152,8 @@ internal static class MobileWeeklyProgressChecks
     {
         var prior = JsonSerializer.Deserialize("""{"Order":[3,0,1,2,4,5],"Hidden":[2]}""", DiaryJsonContext.Default.DashboardSettings)!;
         Check(prior.IsValid && prior.Order[0] == DashboardShortcut.Barcode && prior.Links[2] == DashboardLink.Workouts &&
-            prior.MoreLinks.Length == 4 && (prior with { LinkStyle = DashboardLinkStyle.MoreOnly }).MoreLinks.Length == 7,
+            prior.MoreLinks.Length == 6 && prior.MoreLinks.Contains(DashboardLink.Pantry) && prior.MoreLinks.Contains(DashboardLink.NewRecipe) &&
+            (prior with { LinkStyle = DashboardLinkStyle.MoreOnly }).MoreLinks.Length == 9,
             "previous Dashboard defaults and hidden row");
         Check(!(prior with { Sections = [] }).IsValid && !(prior with { LinkStyle = (DashboardLinkStyle)99 }).IsValid &&
             !(prior with { Links = [DashboardLink.Goals, DashboardLink.Recap, DashboardLink.Goals] }).IsValid, "invalid configuration");

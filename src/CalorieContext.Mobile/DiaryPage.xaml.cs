@@ -44,6 +44,7 @@ public partial class DiaryPage : ContentPage
         sharedDiaryCheck = new(token => AndroidSharedDiaryFolder.CheckForUpdates(diary, token), ShowSharedDiaryNotice);
         Progress.ProfileRequested += ProfileClicked;
         Progress.WaterRequested += WaterClicked;
+        Progress.WaterStepRequested += WaterStepClicked;
         Progress.NutrientsRequested += NutrientsClicked;
         Progress.InspectNutrient += InspectNutrient;
         Progress.NutritionModeChanged += NutritionModeChanged;
@@ -64,6 +65,8 @@ public partial class DiaryPage : ContentPage
     {
         if (Window is { } window) window.Resumed -= ResumeDashboard;
         refreshVersion++;
+        CloseSummary();
+        ClearWaterUndo();
         CancelSharedDiaryCheck();
         FastingTimer.Pause();
         base.OnDisappearing();
@@ -77,6 +80,20 @@ public partial class DiaryPage : ContentPage
     {
         if (Application.Current is App app)
             await OpenDiaryPageAsync(() => new ThemesPage(app));
+    }
+
+    private void HeaderResized(object? sender, EventArgs e)
+    {
+        if (sender is not Grid { Width: > 0 } header || EditCaption is null || BrandName is null) return;
+        EditCaption.IsVisible = header.Width >= 366;
+        BrandName.FontSize = header.Width < 344 ? 17 : header.Width < 366 ? 19 : 21;
+    }
+
+    private async void EditDashboardClicked(object? sender, EventArgs e)
+    {
+        await displayWrite;
+        displayReset = true;
+        await OpenDiaryPageAsync(() => new DashboardSettingsPage(diary, display));
     }
 
     internal void CancelSharedDiaryCheck() => sharedDiaryCheck.Cancel();
@@ -196,7 +213,7 @@ public partial class DiaryPage : ContentPage
     }
 
     private async void DashboardWorkoutsClicked(object? sender, EventArgs e) =>
-        await OpenDiaryPageAsync(() => new WorkoutHistoryPage(diary, mainNavigation.Connection, day, newWorkouts));
+        await ShowSummaryAsync(workouts: true);
 
     private async void ActivityDetailsClicked(object? sender, EventArgs e) =>
         await OpenDiaryPageAsync(() => new HealthConnectPage(diary, day, mainNavigation.Connection));
@@ -368,9 +385,14 @@ public partial class DiaryPage : ContentPage
 
     private void ShowDate(DateOnly selected, DateOnly today)
     {
+        if (day != selected)
+        {
+            CloseSummary();
+            ClearWaterUndo();
+        }
         day = selected;
-        DateButton.Text = (selected == today ? "Today · " + day.ToString("ddd, MMM d", CultureInfo.CurrentCulture)
-            : day.ToString("ddd, MMM d, yyyy", CultureInfo.CurrentCulture)) + "  ▾";
+        SelectedDate.Text = (selected == today ? "Today · " : "") +
+            day.ToString(selected.Year == today.Year ? "ddd, MMM d" : "MMM d, yyyy", CultureInfo.CurrentCulture);
         SemanticProperties.SetDescription(DateButton, $"Choose diary date, {day:D}");
         bool isToday = selected == today;
         TodayButton.IsVisible = !isToday;

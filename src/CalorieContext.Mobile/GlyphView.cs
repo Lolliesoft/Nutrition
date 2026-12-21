@@ -3,8 +3,8 @@ namespace CalorieContext.Mobile;
 public enum AppGlyph
 {
     Diary, Food, Health, Trends, Water, Streak, Profile, Barcode, Breakfast, Lunch, Dinner,
-    CheckIn, Clock, Information, Pill, Alert, Notes, Plus, ChevronDown, ChevronUp, Customize, Settings, Copy, Bookmark, Recipes, Target, Palette,
-    Pressure, Pulse, Steps, Moon, Scale, Flame
+    CheckIn, Clock, Information, Pill, Alert, Notes, Plus, ChevronDown, ChevronUp, Customize, Settings, Copy, Bookmark, Recipes, Target, Brush,
+    Pressure, Pulse, Steps, Moon, Scale, Flame, Workout, Pencil, ScanLabel, Camera, Minus, Pantry, Basket
 }
 
 public sealed class GlyphView : GraphicsView
@@ -14,6 +14,15 @@ public sealed class GlyphView : GraphicsView
 
     public static readonly BindableProperty TintProperty = BindableProperty.Create(
         nameof(Tint), typeof(Color), typeof(GlyphView), Colors.Transparent, propertyChanged: Redraw);
+
+    public static readonly BindableProperty DetailProperty = BindableProperty.Create(
+        nameof(Detail), typeof(Color), typeof(GlyphView), Colors.Transparent, propertyChanged: Redraw);
+
+    public Color Detail
+    {
+        get => (Color)GetValue(DetailProperty);
+        set => SetValue(DetailProperty, value);
+    }
 
     public AppGlyph Symbol
     {
@@ -74,10 +83,11 @@ public sealed class GlyphView : GraphicsView
             .MoveTo(4, 16).CurveTo(4, 6, 20, 6, 20, 16).MoveTo(12, 8.5f).LineTo(12, 5.5f)
             .MoveTo(3, 17).LineTo(21, 17).MoveTo(6, 20).LineTo(18, 20);
 
-        private static readonly PathF Palette = new PathF()
-            .MoveTo(12, 2).CurveTo(6, 2, 2, 6.3f, 2, 12).CurveTo(2, 17.4f, 6.4f, 22, 12, 22)
-            .CurveTo(14, 22, 15.1f, 20.6f, 14, 18.7f).CurveTo(12.9f, 16.6f, 14, 15, 16.2f, 15)
-            .LineTo(18, 15).CurveTo(21, 15, 22, 13, 22, 10.9f).CurveTo(22, 6, 17.5f, 2, 12, 2);
+        private static readonly PathF Handle = new PathF()
+            .MoveTo(8, 11).LineTo(15.2f, 3.9f).CurveTo(17.1f, 2, 19.7f, 1.3f, 20.9f, 2.7f)
+            .CurveTo(22.1f, 4, 21.4f, 6, 19.6f, 8).LineTo(13, 15.3f).MoveTo(11, 8.2f).LineTo(15.8f, 12.6f);
+        private static readonly PathF Bristles = new PathF()
+            .MoveTo(8, 11).CurveTo(4, 11.6f, 5, 17.9f, 2, 19.4f).CurveTo(7.5f, 21.9f, 13, 19.7f, 13, 15.3f).LineTo(8, 11);
 
         private static readonly PathF Pill = new PathF()
             .MoveTo(5.2f, 18.8f).CurveTo(3.4f, 17, 3.4f, 14, 5.2f, 12.2f).LineTo(12.2f, 5.2f)
@@ -100,13 +110,42 @@ public sealed class GlyphView : GraphicsView
             canvas.StrokeLineJoin = LineJoin.Round;
             switch (view.Symbol)
             {
-                case AppGlyph.Palette:
-                    canvas.DrawPath(Palette);
-                    canvas.FillColor = view.Tint;
-                    canvas.FillCircle(6.4f, 13, 1.4f);
-                    canvas.FillCircle(8.4f, 8, 1.4f);
-                    canvas.FillCircle(13.2f, 6.5f, 1.4f);
-                    canvas.FillCircle(17.6f, 9.5f, 1.4f);
+                case AppGlyph.Brush:
+                    canvas.DrawPath(Handle);
+                    canvas.FillColor = view.Detail;
+                    canvas.FillPath(Bristles);
+                    canvas.DrawPath(Bristles);
+                    canvas.StrokeSize = 1.25f;
+                    canvas.DrawLine(8, 17, 6.1f, 19.6f);
+                    break;
+                case AppGlyph.Workout:
+                    canvas.DrawLine(6, 18, 18, 6);
+                    canvas.DrawLine(3, 13, 11, 21);
+                    canvas.DrawLine(1.5f, 16.5f, 7.5f, 22.5f);
+                    canvas.DrawLine(13, 3, 21, 11);
+                    canvas.DrawLine(16.5f, 1.5f, 22.5f, 7.5f);
+                    break;
+                case AppGlyph.Pencil:
+                    canvas.DrawPath(new PathF().MoveTo(4, 15).LineTo(16, 3).LineTo(20, 7)
+                        .LineTo(8, 19).LineTo(3, 20).LineTo(4, 15));
+                    canvas.DrawLine(13, 6, 17, 10);
+                    canvas.DrawLine(13, 20, 21, 20);
+                    break;
+                case AppGlyph.ScanLabel:
+                    canvas.DrawPath(BarcodeFrame);
+                    canvas.DrawRectangle(7, 7, 10, 10);
+                    canvas.DrawLine(7, 10, 17, 10);
+                    canvas.DrawLine(9.5f, 13.5f, 14.5f, 13.5f);
+                    break;
+                case AppGlyph.Camera:
+                    canvas.DrawPath(new PathF().MoveTo(5, 7).LineTo(7, 7).LineTo(9, 4).LineTo(15, 4)
+                        .LineTo(17, 7).LineTo(20, 7).CurveTo(22, 7, 22, 8, 22, 9)
+                        .LineTo(22, 18).CurveTo(22, 20, 21, 20, 20, 20).LineTo(4, 20)
+                        .CurveTo(2, 20, 2, 19, 2, 18).LineTo(2, 9).CurveTo(2, 7, 3, 7, 5, 7));
+                    canvas.DrawCircle(12, 13, 4);
+                    break;
+                case AppGlyph.Minus:
+                    canvas.DrawLine(5, 12, 19, 12);
                     break;
                 case AppGlyph.Barcode:
                     canvas.DrawPath(BarcodeFrame);
@@ -169,6 +208,22 @@ public sealed class GlyphView : GraphicsView
                     break;
                 case AppGlyph.Dinner:
                     canvas.DrawPath(DinnerDome);
+                    break;
+                case AppGlyph.Pantry:
+                    canvas.DrawRoundedRectangle(4, 3, 16, 18, 2);
+                    canvas.DrawLine(4, 12, 20, 12);
+                    canvas.DrawLine(8, 7, 8, 9);
+                    canvas.DrawLine(8, 15, 8, 17);
+                    break;
+                case AppGlyph.Basket:
+                    canvas.DrawLine(7, 9, 11, 3);
+                    canvas.DrawLine(17, 9, 13, 3);
+                    canvas.DrawLine(2, 9, 22, 9);
+                    canvas.DrawLine(3, 9, 6, 20);
+                    canvas.DrawLine(21, 9, 18, 20);
+                    canvas.DrawLine(6, 20, 18, 20);
+                    canvas.DrawLine(10, 13, 10, 16);
+                    canvas.DrawLine(14, 13, 14, 16);
                     break;
                 case AppGlyph.CheckIn:
                     canvas.DrawRoundedRectangle(5, 5, 14, 16, 2);

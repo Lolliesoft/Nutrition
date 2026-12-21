@@ -308,6 +308,8 @@ public partial class EntryPage : ContentPage
         finally { saving = false; }
     }
 
+    internal Task StartLabelScanAsync() => LabelScan.ScanAsync();
+
     protected override void OnAppearing()
     {
         base.OnAppearing();

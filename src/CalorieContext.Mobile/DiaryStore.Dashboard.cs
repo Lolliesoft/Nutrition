@@ -20,7 +20,7 @@ internal sealed partial class DiaryStore
         {
             if (command.ExecuteScalar() is string json &&
                 JsonSerializer.Deserialize(json, DiaryJsonContext.Default.DashboardSettings) is { IsValid: true } settings)
-                return settings;
+                return settings.UpgradeShortcuts();
         }
         catch (JsonException) { /* A damaged display preference must not hide the diary. */ }
         return new();

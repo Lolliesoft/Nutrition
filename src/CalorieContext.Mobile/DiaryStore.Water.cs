@@ -141,6 +141,96 @@ internal sealed partial class DiaryStore
         transaction.Commit();
     }
 
+    internal DashboardWaterChange? StepWater(DateOnly day, bool add, TimeOnly time, WaterDay expected)
+    {
+        using var db = Open();
+        using var tx = db.BeginTransaction();
+        var plan = PlanFor(db, tx, day);
+        var before = ReadWaterDay(db, tx, day, plan);
+        if (before.Unit != expected.Unit || !before.Entries.SequenceEqual(expected.Entries) ||
+            (!add && before.Millilitres == 0)) return null;
+        int amount = before.Unit.QuickAmount();
+        if (add)
+        {
+            using var command = db.CreateCommand();
+            command.Transaction = tx;
+            command.CommandText = $"INSERT INTO {WaterTable} (day, millilitres, minute_added) VALUES ($day,$amount,$minute);";
+            command.Parameters.AddWithValue("$day", DayKey(day));
+            command.Parameters.AddWithValue("$amount", amount);
+            command.Parameters.AddWithValue("$minute", time.Hour * 60 + time.Minute);
+            command.ExecuteNonQuery();
+        }
+        else
+        {
+            // Consume the newest entries first, preserving timestamps and any remaining portion.
+            // ReadWaterDay puts the imported Windows total first, so it is reduced last.
+            foreach (var entry in before.Entries.Reverse())
+            {
+                int take = (int)Math.Min(amount, entry.Millilitres);
+                SetStepEntry(db, tx, entry with { Millilitres = entry.Millilitres - take });
+                amount -= take;
+                if (amount == 0) break;
+            }
+            using var zero = db.CreateCommand();
+            zero.Transaction = tx;
+            zero.CommandText = $"INSERT OR IGNORE INTO {WaterTransferTable} (day, millilitres) VALUES ($day, 0);";
+            zero.Parameters.AddWithValue("$day", DayKey(day));
+            zero.ExecuteNonQuery();
+        }
+        ValidateWaterTotal(db, tx, day);
+        var after = ReadWaterDay(db, tx, day, plan);
+        tx.Commit();
+        return new(day, before, after);
+    }
+
+    internal bool UndoWaterStep(DashboardWaterChange change)
+    {
+        using var db = Open();
+        using var tx = db.BeginTransaction();
+        var current = ReadWaterDay(db, tx, change.Day, PlanFor(db, tx, change.Day));
+        if (!current.Entries.SequenceEqual(change.After.Entries)) return false;
+        if (change.Delta > 0)
+            SetStepEntry(db, tx, current.Entries[^1] with { Millilitres = 0 });
+        else
+            foreach (var entry in change.Before.Entries.Except(current.Entries))
+                SetStepEntry(db, tx, entry);
+        ValidateRestoredWater();
+        tx.Commit();
+        return true;
+
+        void ValidateRestoredWater()
+        {
+            var restored = ReadWaterDay(db, tx, change.Day, PlanFor(db, tx, change.Day));
+            if (!restored.Entries.SequenceEqual(change.Before.Entries))
+                throw new InvalidOperationException("The water log has changed.");
+        }
+    }
+
+    private static void SetStepEntry(SqliteConnection db, SqliteTransaction tx, WaterEntry entry)
+    {
+        using var command = db.CreateCommand();
+        command.Transaction = tx;
+        command.Parameters.AddWithValue("$day", DayKey(entry.Day));
+        if (entry.IsDailyTotal)
+            command.CommandText = $"UPDATE {WaterTransferTable} SET millilitres=$amount WHERE day=$day;";
+        else
+        {
+            command.Parameters.AddWithValue("$id", entry.Id);
+            if (entry.Millilitres == 0)
+                command.CommandText = $"DELETE FROM {WaterTable} WHERE day=$day AND id=$id;";
+            else
+            {
+                command.CommandText = $"""
+                    INSERT INTO {WaterTable} ({WaterColumns}) VALUES ($id,$day,$amount,$minute)
+                    ON CONFLICT(id) DO UPDATE SET millilitres=excluded.millilitres WHERE day=$day;
+                    """;
+                command.Parameters.AddWithValue("$minute", entry.MinuteAdded!.Value);
+            }
+        }
+        if (entry.IsDailyTotal || entry.Millilitres != 0) command.Parameters.AddWithValue("$amount", entry.Millilitres);
+        if (command.ExecuteNonQuery() != 1) throw new InvalidOperationException("The water log has changed.");
+    }
+
     internal void SaveWater(WaterEntry entry)
     {
         if (entry.IsDailyTotal)

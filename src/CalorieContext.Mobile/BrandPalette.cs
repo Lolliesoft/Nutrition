@@ -5,6 +5,8 @@ internal sealed record BrandPalette(string Name, string Key, int LogoId, int Bac
 {
     internal static IReadOnlyList<BrandPalette> All { get; } =
     [
+        new("Ocean Blue", "ocean_blue", Resource.Drawable.brand_ocean_blue, Resource.Color.brand_ocean_blue,
+            Resource.Color.brand_ocean_blue_ring, Resource.Color.brand_ocean_blue_primary),
         new("Dark Plum", "dark_plum", Resource.Drawable.brand_dark_plum, Resource.Color.brand_dark_plum,
             Resource.Color.brand_dark_plum_ring, Resource.Color.brand_dark_plum_primary),
         new("Soft Blush", "soft_blush", Resource.Drawable.brand_soft_blush, Resource.Color.brand_soft_blush,
@@ -21,8 +23,6 @@ internal sealed record BrandPalette(string Name, string Key, int LogoId, int Bac
             Resource.Color.brand_sage_cream_ring, Resource.Color.brand_sage_cream_primary, LightTile: true),
         new("Charcoal Gold", "charcoal_gold", Resource.Drawable.brand_charcoal_gold, Resource.Color.brand_charcoal_gold,
             Resource.Color.brand_charcoal_gold_ring, Resource.Color.brand_charcoal_gold_primary),
-        new("Ocean Blue", "ocean_blue", Resource.Drawable.brand_ocean_blue, Resource.Color.brand_ocean_blue,
-            Resource.Color.brand_ocean_blue_ring, Resource.Color.brand_ocean_blue_primary),
         new("Terracotta", "terracotta", Resource.Drawable.brand_terracotta, Resource.Color.brand_terracotta,
             Resource.Color.brand_terracotta_ring, Resource.Color.brand_terracotta_primary),
         new("Cyber Yellow", "cyber_yellow", Resource.Drawable.brand_cyber_yellow, Resource.Color.brand_cyber_yellow,

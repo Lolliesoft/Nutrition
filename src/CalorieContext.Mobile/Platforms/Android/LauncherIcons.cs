@@ -17,6 +17,16 @@ internal static class LauncherIcons
         string packageName = context.PackageName!;
         using var launchIntent = context.PackageManager?.GetLaunchIntentForPackage(packageName);
         string? component = launchIntent?.Component?.ClassName;
+        // A user who explicitly returned to Plum before 281 has an Enabled override.
+        // Untouched installations use Default, which now opens Ocean Blue.
+        if (component == DefaultLauncher && launchIntent?.Component is { } current &&
+            context.PackageManager?.GetComponentEnabledSetting(current) == ComponentEnabledState.Enabled)
+        {
+            var plum = BrandPalette.All.Single(p => p.Key == "dark_plum");
+            try { Select(BrandPalette.Default, plum); return plum; }
+            catch (Exception error) when (error is Java.Lang.IllegalArgumentException or Java.Lang.SecurityException
+                or InvalidOperationException) { return BrandPalette.Default; }
+        }
         return BrandPalette.All.FirstOrDefault(palette => ComponentFor(packageName, palette) == component)
             ?? BrandPalette.Default;
     }
@@ -26,20 +36,24 @@ internal static class LauncherIcons
         var context = Android.App.Application.Context;
         var packages = context.PackageManager ?? throw new InvalidOperationException("Android package manager is unavailable.");
         string packageName = context.PackageName!;
-        using var oldIcon = new ComponentName(packageName, ComponentFor(packageName, previous));
+        // A previously selected Ocean Blue has its own alias. Disable that exact
+        // component when switching away so an upgrade never leaves two icons.
+        using var launch = packages.GetLaunchIntentForPackage(packageName);
+        using var oldIcon = new ComponentName(packageName, launch?.Component?.ClassName ?? ComponentFor(packageName, previous));
         using var newIcon = new ComponentName(packageName, ComponentFor(packageName, next));
+        var nextState = next == BrandPalette.Default ? ComponentEnabledState.Default : ComponentEnabledState.Enabled;
         const ComponentEnableOption keepRunning = ComponentEnableOption.DontKillApp;
 
         if (OperatingSystem.IsAndroidVersionAtLeast(33))
         {
-            using var enable = new PackageManager.ComponentEnabledSetting(newIcon, (int)ComponentEnabledState.Enabled, (int)keepRunning);
+            using var enable = new PackageManager.ComponentEnabledSetting(newIcon, (int)nextState, (int)keepRunning);
             using var disable = new PackageManager.ComponentEnabledSetting(oldIcon, (int)ComponentEnabledState.Disabled, (int)keepRunning);
             packages.SetComponentEnabledSettings([enable, disable]);
             return;
         }
 
         var previousState = packages.GetComponentEnabledSetting(newIcon);
-        packages.SetComponentEnabledSetting(newIcon, ComponentEnabledState.Enabled, keepRunning);
+        packages.SetComponentEnabledSetting(newIcon, nextState, keepRunning);
         try
         {
             packages.SetComponentEnabledSetting(oldIcon, ComponentEnabledState.Disabled, keepRunning);

@@ -50,7 +50,8 @@ public partial class FoodSearchPage : ContentPage
         this.scanPicker = builder != null || scanPicker;
         this.importedLine = importedLine;
         InitializeComponent();
-        if (!CanLogHere) ToolbarItems.Remove(PhotoSearchAction);
+        FoodScans.IsVisible = CanLogHere;
+        PickerBarcode.IsVisible = !CanLogHere;
         quickMeal = meal ?? Preferences.Default.Get(QuickMealPreference, "");
         if (!DiaryEntry.Meals.Contains(quickMeal) && meal == null) quickMeal = "";
         FoodSourcePicker.ItemsSource = new[] { "All sources" }.Concat(Sources.Select(source => source.Label()))
@@ -531,6 +532,14 @@ public partial class FoodSearchPage : ContentPage
         await OpenPageAsync(() => new ProblemFoodsPage(diary));
 
     private async void ManualFoodClicked(object? sender, EventArgs e) => await OpenEntryAsync(null);
+
+    private async void ScanLabelClicked(object? sender, EventArgs e)
+    {
+        if (opening || !CanLogHere) return;
+        var entry = new EntryPage(diary, Day, meal: ChosenMeal, destination: destination);
+        await OpenPageAsync(() => entry);
+        if (Navigation.NavigationStack.LastOrDefault() == entry) await entry.StartLabelScanAsync();
+    }
 
     private async void CreateCustomClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new EntryPage(diary, Day, customEditor: true));

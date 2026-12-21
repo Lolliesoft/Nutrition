@@ -79,6 +79,12 @@ public sealed class MainActivity : MauiAppCompatActivity
     protected override async void OnPostResume()
     {
         base.OnPostResume();
+        if (Intent?.GetStringExtra(HomeWidgets.Open) is { } destination &&
+            Microsoft.Maui.Controls.Application.Current is App widgetApp)
+        {
+            Intent.RemoveExtra(HomeWidgets.Open);
+            await widgetApp.OpenWidgetAsync(destination);
+        }
         if (Microsoft.Maui.Controls.Application.Current is App { PendingRecipe: { } share } host)
         {
             host.PendingRecipe = null;

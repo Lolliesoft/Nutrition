@@ -10,7 +10,7 @@ internal static partial class MobileMealPlanChecks
         var start = diary.ReadDailyOverview(day, day);
         Require(start.Dashboard is { RememberMeals: true, RememberNutrition: true, ShowNutrients: false, ExpandedMeals: null }
             && start.Dashboard.ShowWaterByCalories
-            && start.Dashboard.Visible(296).SequenceEqual([DashboardShortcut.Notes, DashboardShortcut.CheckIn, DashboardShortcut.Barcode,
+            && start.Dashboard.Visible(296).SequenceEqual([DashboardShortcut.Barcode, DashboardShortcut.Notes, DashboardShortcut.CheckIn,
                 DashboardShortcut.Fasting, DashboardShortcut.CopyDay]),
             "Water by calories keeps five shortcuts and More on a 320 dp phone with side margins.");
         var legacy = System.Text.Json.JsonSerializer.Deserialize(
@@ -19,6 +19,8 @@ internal static partial class MobileMealPlanChecks
                 DashboardShortcut.Notes, DashboardShortcut.Fasting, DashboardShortcut.CopyDay]) &&
             !(legacy with { Hidden = [DashboardShortcut.Water] }).ShowWaterByCalories,
             "Preserve existing shortcut order and deliberate hiding when upgrading an older Dashboard.");
+        CheckDashboard281(folder, day);
+        CheckKitchen290(folder, day);
         var settings = start.Dashboard with
         {
             Hidden = [DashboardShortcut.Notes], Order = start.Dashboard.Order.Reverse().ToArray(), WaterInShortcutRow = true,

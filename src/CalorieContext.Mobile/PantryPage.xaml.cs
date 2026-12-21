@@ -77,6 +77,7 @@ public partial class PantryPage : ContentPage
             || item.Barcode?.Contains(barcode, StringComparison.Ordinal) == true)
             .ToArray();
         int low = visible.Count(item => item.IsLow);
+        Restock.IsVisible = items.Any(i => i.IsLow);
         int dated = visible.Count(item => item.IsDated(today));
         SetFilter(AllButton, $"All ({visible.Length})", filter == PantryFilter.All);
         SetFilter(LowButton, $"Low ({low})", filter == PantryFilter.Low);
@@ -125,6 +126,23 @@ public partial class PantryPage : ContentPage
         feedback = null;
         filter = sender == LowButton ? PantryFilter.Low : sender == DateButton ? PantryFilter.Dated : PantryFilter.All;
         ShowItems();
+    }
+
+    private async void RestockClicked(object? sender, EventArgs e)
+    {
+        if (busy) return;
+        busy = true;
+        Query.Unfocus();
+        try
+        {
+            var shopping = PreviousShoppingList;
+            await Navigation.PushAsync(new PantryRefillPage(diary, day, count =>
+            {
+                feedback = $"Added {count} to the list · {week.DateRange}";
+                shopping?.SelectState(ShoppingState.ToBuy);
+            }));
+        }
+        finally { busy = false; }
     }
 
     private async void LastCookClicked(object? sender, EventArgs e)

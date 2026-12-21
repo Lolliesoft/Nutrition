@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cc_frame" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:background="@drawable/cc_widget_day" android:padding="5dp">
+    <LinearLayout android:id="@+id/cc_food_tile" style="@style/CCQuickTile" android:contentDescription="Log food">
+        <ImageView android:id="@+id/cc_food_icon" style="@style/CCQuickIcon" android:src="@drawable/cc_w_food" />
+        <TextView android:id="@+id/cc_food" style="@style/CCQuickText" android:text="Log food" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/cc_water_tile" style="@style/CCQuickTile" android:contentDescription="+ Water">
+        <ImageView android:id="@+id/cc_water_icon" style="@style/CCQuickIcon" android:src="@drawable/cc_w_water" />
+        <TextView android:id="@+id/cc_water" style="@style/CCQuickText" android:text="+ Water" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/cc_scan_tile" style="@style/CCQuickTile" android:contentDescription="Scan">
+        <ImageView android:id="@+id/cc_scan_icon" style="@style/CCQuickIcon" android:src="@drawable/cc_w_scan" />
+        <TextView android:id="@+id/cc_scan" style="@style/CCQuickText" android:text="Scan" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/cc_check_tile" style="@style/CCQuickTile" android:contentDescription="Check in">
+        <ImageView android:id="@+id/cc_check_icon" style="@style/CCQuickIcon" android:src="@drawable/cc_w_check" />
+        <TextView android:id="@+id/cc_check" style="@style/CCQuickText" android:text="Check in" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/cc_undo_tile" style="@style/CCQuickTile" android:visibility="gone" android:contentDescription="Undo water">
+        <ImageView android:id="@+id/cc_undo_icon" style="@style/CCQuickIcon" android:src="@drawable/cc_w_undo" />
+        <TextView android:id="@+id/cc_undo" style="@style/CCQuickText" android:text="Undo" />
+    </LinearLayout>
+</LinearLayout>

@@ -2,7 +2,7 @@ namespace CalorieContext.Mobile;
 
 public partial class App : Application
 {
-    private const string AppearanceModeKey = "appearance_mode";
+    internal const string AppearanceModeKey = "appearance_mode";
     private readonly DiaryStore diary;
     private readonly FoodCatalog catalog = new(FileSystem.OpenAppPackageFileAsync);
 
@@ -77,15 +77,19 @@ public partial class App : Application
         ApplyAppearance(RequestedTheme);
         if (Platform.CurrentActivity is MainActivity activity)
             activity.SetTaskPalette(palette);
+        _ = HomeWidgets.RefreshAsync();
     }
 
     internal void SelectThemeMode(AppTheme mode)
     {
         Preferences.Default.Set(AppearanceModeKey, mode.ToString());
         UserAppTheme = mode;
+        _ = HomeWidgets.RefreshAsync();
     }
 
     private DailyNavigation? daily;
+
+    internal Task OpenWidgetAsync(string destination) => daily?.OpenWidgetAsync(destination) ?? Task.CompletedTask;
 
     protected override Window CreateWindow(IActivationState? activationState)
     {
@@ -134,7 +138,11 @@ public partial class App : Application
 
         Resources["ToolbarBackground"] = background;
         Resources["ToolbarText"] = primary;
+        Resources["ToolbarStroke"] = new SolidColorBrush(primary);
         Resources["ToolbarLogo"] = ImageSource.FromFile(Palette.Logo);
+        Resources["BrushTip"] = isDark ? darkAccent : ring;
+        Resources["HydrationSurface"] = Mix(card, Color.FromArgb("#229CD7"), isDark ? 0.18f : 0.095f);
+        Resources["HydrationInk"] = Color.FromArgb(isDark ? "#7EDBFF" : "#137AA7");
         Resources["Accent"] = accent;
         Resources["AccentText"] = onAccent;
         Resources["AccentStroke"] = new SolidColorBrush(accent);

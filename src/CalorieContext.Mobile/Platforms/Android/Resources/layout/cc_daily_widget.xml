@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cc_frame" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/cc_widget_day" android:padding="7dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="27dp" android:gravity="center_vertical">
+        <ImageView android:id="@+id/cc_logo" android:layout_width="24dp" android:layout_height="24dp"
+            android:src="@drawable/brand_ocean_blue" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/cc_title" style="@style/CCWidgetLabel" android:layout_width="0dp"
+            android:layout_weight="1" android:layout_height="match_parent" android:gravity="start|center_vertical"
+            android:paddingStart="5dp" android:textStyle="bold" android:textSize="13sp" android:text="CalorieContext" />
+        <ImageView android:id="@+id/cc_undo" android:layout_width="36dp" android:layout_height="match_parent"
+            android:visibility="gone" android:padding="4dp" android:src="@drawable/cc_w_undo" android:contentDescription="Undo water" />
+        <ImageView android:id="@+id/cc_privacy" android:layout_width="38dp" android:layout_height="match_parent"
+            android:padding="3dp" android:src="@drawable/cc_w_eye" android:contentDescription="Hide totals" />
+        <ImageView android:id="@+id/cc_refresh" android:layout_width="38dp" android:layout_height="match_parent"
+            android:padding="4dp" android:src="@drawable/cc_w_refresh" android:contentDescription="Refresh today" />
+    </LinearLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:layout_marginBottom="4dp">
+        <LinearLayout android:id="@+id/cc_body" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:orientation="horizontal" android:visibility="gone">
+            <FrameLayout android:layout_width="0dp" android:layout_weight="0.85" android:layout_height="match_parent">
+                <ImageView android:id="@+id/cc_ring" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:scaleType="fitCenter" android:importantForAccessibility="no" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:layout_gravity="center" android:gravity="center">
+                    <TextView android:id="@+id/cc_energy" style="@style/CCWidgetLabel" android:text="—"
+                        android:textStyle="bold" android:textSize="16sp" />
+                    <TextView android:id="@+id/cc_caption" style="@style/CCWidgetLabel" android:text="kcal left" android:textSize="10sp"/>
+                </LinearLayout>
+            </FrameLayout>
+            <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1.15"
+                android:layout_height="match_parent" android:paddingEnd="6dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                    android:orientation="vertical" android:gravity="center_vertical">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+                        <TextView android:id="@+id/cc_protein_title" style="@style/CCWidgetLabel" android:text="Protein"
+                            android:layout_width="0dp" android:layout_weight="1" android:gravity="start" android:textSize="11sp" />
+                        <TextView android:id="@+id/cc_protein" style="@style/CCWidgetLabel" android:textStyle="bold"
+                            android:maxWidth="87dp" android:textSize="11sp" android:text="—" />
+                    </LinearLayout>
+                    <ImageView android:id="@+id/cc_protein_progress" android:layout_width="match_parent" android:layout_height="3dp"
+                        android:scaleType="fitXY" android:importantForAccessibility="no" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                    android:orientation="vertical" android:gravity="center_vertical">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+                        <TextView android:id="@+id/cc_carbs_title" style="@style/CCWidgetLabel" android:text="Carbs"
+                            android:layout_width="0dp" android:layout_weight="1" android:gravity="start" android:textSize="11sp" />
+                        <TextView android:id="@+id/cc_carbs" style="@style/CCWidgetLabel" android:textStyle="bold"
+                            android:maxWidth="87dp" android:textSize="11sp" android:text="—" />
+                    </LinearLayout>
+                    <ImageView android:id="@+id/cc_carbs_progress" android:layout_width="match_parent" android:layout_height="3dp"
+                        android:scaleType="fitXY" android:importantForAccessibility="no" />
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                    android:orientation="vertical" android:gravity="center_vertical">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+                        <TextView android:id="@+id/cc_fat_title" style="@style/CCWidgetLabel" android:text="Fat"
+                            android:layout_width="0dp" android:layout_weight="1" android:gravity="start" android:textSize="11sp" />
+                        <TextView android:id="@+id/cc_fat" style="@style/CCWidgetLabel" android:textStyle="bold"
+                            android:maxWidth="87dp" android:textSize="11sp" android:text="—" />
+                    </LinearLayout>
+                    <ImageView android:id="@+id/cc_fat_progress" android:layout_width="match_parent" android:layout_height="3dp"
+                        android:scaleType="fitXY" android:importantForAccessibility="no" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+        <TextView android:id="@+id/cc_message" style="@style/CCWidgetLabel" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:textSize="14sp" android:textStyle="bold" android:text="Show today’s totals" />
+    </FrameLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="31dp"
+        android:orientation="horizontal">
+        <TextView android:id="@+id/cc_water" style="@style/CCWidgetAction" android:text="+ Water" />
+        <TextView android:id="@+id/cc_food" style="@style/CCWidgetAction" android:text="+ Log food" />
+        <TextView android:id="@+id/cc_scan" style="@style/CCWidgetAction" android:text="Scan" android:layout_weight="0.62" />
+    </LinearLayout>
+</LinearLayout>

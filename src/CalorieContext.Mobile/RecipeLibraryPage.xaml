@@ -2,9 +2,9 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:CalorieContext.Mobile"
-             x:Class="CalorieContext.Mobile.RecipeLibraryPage" Title="Recipes" HideSoftInputOnTapped="True">
+             x:Class="CalorieContext.Mobile.RecipeLibraryPage" Title="Recipes" SafeAreaEdges="All" HideSoftInputOnTapped="True">
     <ContentPage.ToolbarItems>
-        <ToolbarItem Text="From pantry" AutomationId="RecipesFromPantry" Clicked="PantryClicked" />
+        <ToolbarItem Text="Leftovers" AutomationId="RecipeLeftovers" Clicked="LeftoversClicked" />
     </ContentPage.ToolbarItems>
 
     <ContentPage.Resources>
@@ -17,13 +17,41 @@
     </ContentPage.Resources>
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8" Padding="14,10">
         <VerticalStackLayout Spacing="6">
-            <Label x:Name="LogDate" AutomationId="RecipeLibraryDate" Style="{StaticResource Caption}" />
-            <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="6">
-                <Button Text="Import recipe" AutomationId="ImportRecipe" Clicked="ImportClicked" Style="{StaticResource LibraryTab}"
-                        BackgroundColor="{DynamicResource AccentSurface}" />
-                <Button Grid.Column="1" Text="Pantry ideas" Style="{StaticResource LibraryTab}" AutomationId="RecipeIdeas"
-                        Clicked="IdeasClicked" BackgroundColor="{DynamicResource AccentSurface}" />
-                <Button Grid.Column="2" x:Name="DraftsButton" IsVisible="False" AutomationId="RecipeDrafts" Clicked="DraftsClicked"
+            <VerticalStackLayout x:Name="KitchenTools" Spacing="7">
+                <Label x:Name="LogDate" AutomationId="RecipeLibraryDate" Style="{StaticResource Caption}" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Grid>
+                        <Button x:Name="InventoryButton" AutomationId="RecipePantry" Style="{StaticResource LibraryTab}"
+                                BackgroundColor="{DynamicResource AccentSurface}" Clicked="InventoryClicked" />
+                        <Grid ColumnDefinitions="24,*" ColumnSpacing="7" InputTransparent="True" Padding="10,12">
+                            <local:GlyphView Symbol="Pantry" WidthRequest="23" HeightRequest="23" VerticalOptions="Center" Tint="{DynamicResource Accent}" />
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                <Label Text="Pantry" FontAttributes="Bold" FontSize="16" TextColor="{DynamicResource Accent}" />
+                                <Label x:Name="Stock" Text="View stock" Style="{StaticResource Caption}" FontSize="13" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Grid>
+                    <Grid Grid.Column="1">
+                        <Button x:Name="ShoppingButton" AutomationId="RecipeShoppingList" Style="{StaticResource LibraryTab}"
+                                BackgroundColor="{DynamicResource WaterSurface}" Clicked="ShoppingClicked" />
+                        <Grid ColumnDefinitions="24,*" ColumnSpacing="7" InputTransparent="True" Padding="10,12">
+                            <local:GlyphView Symbol="Basket" WidthRequest="23" HeightRequest="23" VerticalOptions="Center" Tint="{DynamicResource WaterAccent}" />
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                <Label Text="Shopping list" FontAttributes="Bold" FontSize="16" TextColor="{DynamicResource WaterAccent}" />
+                                <Label x:Name="Groceries" Text="This week" Style="{StaticResource Caption}" FontSize="13" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Grid>
+                </Grid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Text="From pantry" Style="{StaticResource LibraryTab}" AutomationId="RecipesFromPantry" Clicked="PantryClicked"
+                            SemanticProperties.Description="Check saved recipes against pantry ingredients" />
+                    <Button Grid.Column="1" Text="Meal ideas" Style="{StaticResource LibraryTab}" AutomationId="RecipeIdeas" Clicked="IdeasClicked" />
+                </Grid>
+            </VerticalStackLayout>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" x:Name="LibraryHeading">
+                <Label x:Name="LibraryTitle" Text="My recipes" FontSize="20" FontAttributes="Bold" VerticalOptions="Center" SemanticProperties.HeadingLevel="Level2" />
+                <Button Grid.Column="1" x:Name="DraftsButton" IsVisible="False" AutomationId="RecipeDrafts" Clicked="DraftsClicked"
                         Style="{StaticResource LibraryTab}" Padding="7,2" BackgroundColor="{DynamicResource AccentSurface}" />
             </Grid>
             <VerticalStackLayout x:Name="Filters" Spacing="6">
@@ -100,10 +128,10 @@
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
-        <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="8">
-            <Button x:Name="Leftovers" Text="Leftovers" AutomationId="RecipeLeftovers" Clicked="LeftoversClicked"
+        <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8" x:Name="CreateBar">
+            <Button Text="Import recipe" AutomationId="ImportRecipe" Clicked="ImportClicked" Padding="4,5" LineBreakMode="WordWrap"
                     Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" />
-            <Button Grid.Column="1" Text="New recipe" AutomationId="NewRecipe" Clicked="NewRecipeClicked" />
+            <Button Grid.Column="1" Text="+ New recipe" Padding="4,5" LineBreakMode="WordWrap" AutomationId="NewRecipe" Clicked="NewRecipeClicked" />
         </Grid>
     </Grid>
 </ContentPage>

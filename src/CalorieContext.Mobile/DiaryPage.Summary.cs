@@ -1,0 +1,189 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.Maui.Controls.Shapes;
+
+namespace CalorieContext.Mobile;
+
+public partial class DiaryPage
+{
+    private Grid? summarySheet;
+    internal bool ShowHealthSummaryFirst => display.ShowHealthSummary;
+
+    internal async Task ShowSummaryAsync(bool workouts)
+    {
+        if (opening || day != displayedDay || Content is not Grid host || summarySheet != null) return;
+        opening = true;
+        var selected = day;
+        try
+        {
+            var body = new VerticalStackLayout { Spacing = 10, Padding = new Thickness(18, 10, 18, 16) };
+            var heading = new Grid { ColumnDefinitions = [new(GridLength.Star), new(44)] };
+            var title = new Label
+            {
+                Text = workouts ? "Workout summary" : "Health summary", FontAttributes = FontAttributes.Bold,
+                FontSize = 22, VerticalOptions = LayoutOptions.Center
+            };
+            SemanticProperties.SetHeadingLevel(title, SemanticHeadingLevel.Level2);
+            heading.Add(title);
+            var close = new Button { Text = "×", Style = StyleFor("DateStep"), MinimumHeightRequest = 44 };
+            SemanticProperties.SetDescription(close, "Close summary");
+            close.Clicked += (_, _) => CloseSummary();
+            heading.Add(close, 1);
+            body.Add(heading);
+            try
+            {
+                if (workouts)
+                {
+                    var range = new WorkoutPeriod(selected, false);
+                    var (history, goals) = await Task.Run(() => (diary.ReadWorkoutHistory(range.Start, range.End),
+                        diary.ReadActivityGoals(range.End).Weekly));
+                    body.Add(Caption(range.Label));
+                    var latest = history.Entries.FirstOrDefault();
+                    if (latest != null)
+                    {
+                        body.Add(SummaryRow(AppGlyph.Workout, latest.Name + " · " + latest.Duration,
+                            latest.DateLabel + (latest.HasHighlights ? "\n" + latest.Highlights : "")));
+                        body.Add(new Label { Text = history.Summary, FontAttributes = FontAttributes.Bold });
+                    }
+                    else body.Add(Caption("No workouts logged in these seven days."));
+                    if (goals?.Minutes is int target && target > 0)
+                    {
+                        var minutes = history.Entries.Sum(entry => entry.Activity.Minutes);
+                        body.Add(Caption($"{minutes:0.#} / {target} min weekly goal"));
+                        var bar = new ProgressBar { Progress = Math.Clamp(minutes / target, 0, 1) };
+                        bar.SetDynamicResource(ProgressBar.ProgressColorProperty, "Accent");
+                        body.Add(bar);
+                    }
+                    if (newWorkouts > 0) body.Add(Caption($"{newWorkouts} new to review in Health Connect"));
+                    body.Add(SummaryAction("Add check-in", () => OpenDiaryPageAsync(() => new CheckInPage(diary, day))));
+                }
+                else
+                {
+                    var health = await Task.Run(() => diary.ReadHealthOverview(selected));
+                    body.Add(Caption(selected.ToString("D")));
+                    int alerts = health.Checks.Alerts.Count;
+                    string status = alerts > 0 ? $"{alerts} to review" : health.FoodCount == 0 ? "No foods logged" :
+                        health.Checks.Details.Count == 0 ? "Review your checks" : "No alerts in available data";
+                    body.Add(SummaryRow(alerts > 0 ? AppGlyph.Alert : AppGlyph.Health, "Health Advisor", status, async () =>
+                    {
+                        if (health.Checks.Report.Length == 0 || await DisplayAlertAsync($"Health Advisor · {day:MMM d}",
+                            health.Checks.Report, "Edit checks", "Close"))
+                            await OpenDiaryPageAsync(() => new HealthAdvisorPage(diary, health.Advisor));
+                    }));
+                    var reading = health.Biometrics?.Readings.Where(r => r.Day == selected)
+                        .OrderByDescending(r => r.Minute).ThenByDescending(r => r.Id).FirstOrDefault();
+                    body.Add(SummaryRow(AppGlyph.Pulse, "Biometrics", reading == null ? "No saved readings" :
+                        $"{Measurement.For(reading.Metric).Name} · {reading.Amount} {reading.Unit}",
+                        () => OpenDiaryPageAsync(() => new MeasurementsPage(diary, day))));
+                    body.Add(SummaryAction("Health Connect", () =>
+                        OpenDiaryPageAsync(() => new HealthConnectPage(diary, day, mainNavigation.Connection))));
+                }
+            }
+            catch (Exception error) when (error is SqliteException or InvalidDataException)
+            {
+                body.Add(Caption("The summary could not be loaded. Try the full screen."));
+            }
+            if (day != selected || displayedDay != selected || Navigation.NavigationStack.LastOrDefault() != this) return;
+            if (workouts)
+            {
+                body.Add(SummaryAction("View all workouts", () =>
+                    OpenDiaryPageAsync(() => new WorkoutHistoryPage(diary, mainNavigation.Connection, day, newWorkouts)), true));
+                var hint = Caption("Weekly goals · Insights · Saved activities");
+                hint.HorizontalTextAlignment = TextAlignment.Center;
+                body.Add(hint);
+            }
+            else
+            {
+                body.Add(SummaryAction("View all health tools", () => mainNavigation.OpenHealthAsync(this), true));
+                var preference = new Switch { IsToggled = display.ShowHealthSummary };
+                SemanticProperties.SetDescription(preference, "Show this summary first");
+                preference.Toggled += (_, e) => SaveDisplay(display with { ShowHealthSummary = e.Value });
+                var line = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto)] };
+                line.Add(new Label { Text = "Show this summary first", VerticalOptions = LayoutOptions.Center });
+                line.Add(preference, 1);
+                body.Add(line);
+            }
+
+            var dismiss = new Button { BackgroundColor = Colors.Transparent };
+            AutomationProperties.SetIsInAccessibleTree(dismiss, false);
+            dismiss.Clicked += (_, _) => CloseSummary();
+            var panel = new Border
+            {
+                VerticalOptions = LayoutOptions.End, StrokeThickness = 0,
+                StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(22, 22, 0, 0) },
+                Content = new ScrollView { Content = body }
+            };
+            panel.SetDynamicResource(BackgroundColorProperty, "CardSurface");
+            summarySheet = new Grid { BackgroundColor = Color.FromArgb("#60061423"), Children = { dismiss, panel } };
+            // Android ScrollView fills its viewport even when there are only a few rows.
+            // Fit the sheet to those rows, keeping scrolling available at large text sizes.
+            summarySheet.SizeChanged += (sender, _) =>
+            {
+                if (sender is not Grid { Width: > 0, Height: > 0 } sheet) return;
+                double contentHeight = ((IView)body).Measure(sheet.Width, double.PositiveInfinity).Height;
+                if (contentHeight > 0)
+                    panel.HeightRequest = Math.Min(Math.Ceiling(contentHeight) + 2, sheet.Height);
+            };
+            Grid.SetRowSpan(summarySheet, 2);
+            foreach (var child in host.Children.OfType<View>())
+                AutomationProperties.SetExcludedWithChildren(child, true);
+            if (NavigationPage.GetTitleView(this) is View toolbar) toolbar.IsEnabled = false;
+            host.Add(summarySheet);
+            SemanticScreenReader.Default.Announce(title.Text);
+        }
+        finally { opening = false; }
+    }
+
+    private static Style StyleFor(string key) => (Style)Application.Current!.Resources[key];
+    private static Label Caption(string text) => new() { Text = text, Style = StyleFor("Caption") };
+
+    private Button SummaryAction(string text, Func<Task> action, bool primary = false)
+    {
+        var button = new Button { Text = text, Style = StyleFor(primary ? "ActionButton" : "SecondaryButton") };
+        button.Clicked += async (_, _) =>
+        {
+            if (summarySheet == null) return;
+            CloseSummary();
+            await action();
+        };
+        return button;
+    }
+
+    private View SummaryRow(AppGlyph symbol, string title, string detail, Func<Task>? action = null)
+    {
+        var content = new Grid { ColumnDefinitions = [new(28), new(GridLength.Star)], ColumnSpacing = 10,
+            Padding = new Thickness(12, 10), InputTransparent = true };
+        var icon = new GlyphView { Symbol = symbol, HeightRequest = 24, WidthRequest = 24, VerticalOptions = LayoutOptions.Center };
+        icon.SetDynamicResource(GlyphView.TintProperty, "Accent");
+        content.Add(icon);
+        content.Add(new VerticalStackLayout { Spacing = 3, Children =
+            { new Label { Text = title, FontAttributes = FontAttributes.Bold }, Caption(detail) } }, 1);
+        var card = new Grid();
+        if (action != null)
+        {
+            var tap = SummaryAction("", action);
+            SemanticProperties.SetDescription(tap, $"{title}, {detail}");
+            card.Add(tap);
+        }
+        card.Add(content);
+        var border = new Border { Content = card, StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 14 } };
+        border.SetDynamicResource(BackgroundColorProperty, "AccentSurface");
+        return border;
+    }
+
+    private void CloseSummary()
+    {
+        if (summarySheet == null || Content is not Grid host) return;
+        host.Remove(summarySheet);
+        summarySheet = null;
+        foreach (var child in host.Children.OfType<View>())
+            AutomationProperties.SetExcludedWithChildren(child, false);
+        if (NavigationPage.GetTitleView(this) is View toolbar) toolbar.IsEnabled = true;
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        if (summarySheet == null) return base.OnBackButtonPressed();
+        CloseSummary();
+        return true;
+    }
+}

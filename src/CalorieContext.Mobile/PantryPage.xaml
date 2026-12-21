@@ -37,7 +37,11 @@
                 <Button Grid.Column="1" Text="Use soon &amp; reminders" Style="{StaticResource PantryAction}" AutomationId="PantryUseSoon"
                     BackgroundColor="{DynamicResource AccentSurface}" Clicked="ReviewDatesClicked" />
             </Grid>
-            <Label x:Name="Summary" Text="Loading pantry…" Style="{StaticResource Caption}" AutomationId="PantrySummary" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <Label x:Name="Summary" Text="Loading pantry…" Style="{StaticResource Caption}" AutomationId="PantrySummary" VerticalOptions="Center" />
+                <Button Grid.Column="1" x:Name="Restock" IsVisible="False" Text="Restock" AutomationId="RestockPantry"
+                        Style="{StaticResource PantryAction}" BackgroundColor="{DynamicResource AccentSurface}" Clicked="RestockClicked" Padding="12,4" />
+            </Grid>
             <Button x:Name="LastCook" Text="Last cook · View &amp; undo" AutomationId="LastPantryCook" IsVisible="False"
                     Style="{StaticResource PantryAction}" BackgroundColor="{DynamicResource AccentSurface}"
                     Clicked="LastCookClicked" />

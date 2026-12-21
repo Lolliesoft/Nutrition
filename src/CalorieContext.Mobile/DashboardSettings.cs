@@ -4,7 +4,8 @@ namespace CalorieContext.Mobile;
 internal enum DashboardShortcut { Water = 0, Notes = 1, CheckIn = 2, Barcode = 3, Fasting = 4, CopyDay = 5 }
 
 internal enum DashboardSection { Nutrition, Connected, Advisor, Fasting }
-internal enum DashboardLink { Recipes, MealPlan, Workouts, Shopping, Goals, Recap, Kitchen }
+internal enum DashboardLink { Recipes, MealPlan, Workouts, Shopping, Goals, Recap, Kitchen, Pantry, NewRecipe }
+internal enum DashboardPreset { Nutrition, Minimal, Fitness, Health, Kitchen }
 internal enum DashboardLinkStyle { Standard, Icons, MoreOnly }
 
 internal enum DashboardWatchStyle { Standard, Compact, Detailed }
@@ -14,7 +15,9 @@ internal sealed record DashboardSettings
     public DashboardSection[] Sections { get; set; } = Enum.GetValues<DashboardSection>();
     public DashboardLink[] Links { get; set; } = [DashboardLink.Recipes, DashboardLink.MealPlan, DashboardLink.Workouts];
     public DashboardLinkStyle LinkStyle { get; set; }
-    public DashboardShortcut[] Order { get; init; } = Enum.GetValues<DashboardShortcut>();
+    public DashboardShortcut[] Order { get; init; } = [DashboardShortcut.Barcode, DashboardShortcut.Water,
+        DashboardShortcut.Notes, DashboardShortcut.CheckIn, DashboardShortcut.Fasting, DashboardShortcut.CopyDay];
+    public bool ShortcutsCustomized { get; init; }
     public DashboardShortcut[] Hidden { get; init; } = [];
     // Earlier backups omit this property. The serializer's default (false) selects the new layout.
     public bool WaterInShortcutRow { get; init; }
@@ -22,6 +25,7 @@ internal sealed record DashboardSettings
     public bool RememberNutrition { get; init; } = true;
     public bool ShowNutrients { get; init; }
     public bool AdvisorAlerts { get; init; }
+    public bool ShowHealthSummary { get; init; } = true;
     public bool CompactSummary { get; init; }
     public bool HideActivity { get; init; }
     public DashboardWatchStyle WatchStyle { get; set; }
@@ -57,6 +61,7 @@ internal sealed record DashboardSettings
     {
         DashboardLink.MealPlan => "Meal plan",
         DashboardLink.Shopping => "Shopping list",
+        DashboardLink.NewRecipe => "New recipe",
         DashboardLink.Goals => "Goal calendar",
         DashboardLink.Recap => "Weekly recap",
         _ => link.ToString()
@@ -64,6 +69,34 @@ internal sealed record DashboardSettings
 
     internal DashboardLink[] MoreLinks => Enum.GetValues<DashboardLink>()
         .Where(link => LinkStyle == DashboardLinkStyle.MoreOnly || !Links.Contains(link)).ToArray();
+
+    // Presets only arrange existing controls. They never connect a watch or change a health profile.
+    internal static DashboardSettings Preset(DashboardPreset preset) => preset switch
+    {
+        DashboardPreset.Nutrition => new(),
+        DashboardPreset.Minimal => new()
+        {
+            CompactSummary = true, HideActivity = true, HideGreeting = true,
+            LinkStyle = DashboardLinkStyle.MoreOnly, Hidden = [DashboardShortcut.Fasting, DashboardShortcut.CopyDay]
+        },
+        DashboardPreset.Fitness => new()
+        {
+            Sections = [DashboardSection.Connected, DashboardSection.Nutrition, DashboardSection.Fasting, DashboardSection.Advisor],
+            Links = [DashboardLink.Workouts, DashboardLink.Goals, DashboardLink.Recap],
+            WatchStyle = DashboardWatchStyle.Compact, CompactSummary = true
+        },
+        DashboardPreset.Health => new()
+        {
+            Sections = [DashboardSection.Advisor, DashboardSection.Connected, DashboardSection.Nutrition, DashboardSection.Fasting],
+            Links = [DashboardLink.Recap, DashboardLink.Goals, DashboardLink.Recipes],
+            AdvisorAlerts = true, CompactSummary = true, WatchStyle = DashboardWatchStyle.Compact
+        },
+        DashboardPreset.Kitchen => new()
+        {
+            Links = [DashboardLink.Recipes, DashboardLink.Pantry, DashboardLink.Shopping]
+        },
+        _ => throw new ArgumentOutOfRangeException(nameof(preset))
+    };
 
     internal static string Label(DashboardShortcut shortcut) => shortcut switch
     {
@@ -78,6 +111,11 @@ internal sealed record DashboardSettings
 
     internal bool ShowWaterByCalories => !WaterInShortcutRow && !Hidden.Contains(DashboardShortcut.Water);
 
+    // Expanding a meal saved the old default order too. Preserve deliberate arrangements.
+    internal DashboardSettings UpgradeShortcuts() =>
+        !ShortcutsCustomized && !WaterInShortcutRow && Hidden.Length == 0 && Order.SequenceEqual(Enum.GetValues<DashboardShortcut>())
+            ? this with { Order = new DashboardSettings().Order } : this;
+
     internal DashboardShortcut[] Visible(double width)
     {
         // Leave space for More and for the water total with a four-digit goal.
@@ -86,7 +124,7 @@ internal sealed record DashboardSettings
         foreach (var item in Order.Except(Hidden))
         {
             if (item == DashboardShortcut.Water && !WaterInShortcutRow) continue;
-            double required = (item == DashboardShortcut.Water ? 144 : 44) + 3;
+            double required = (item == DashboardShortcut.Water ? 144 : 44) + 4;
             if (available < required) break;
             result.Add(item);
             available -= required;

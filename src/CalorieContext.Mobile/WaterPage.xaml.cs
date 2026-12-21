@@ -46,7 +46,7 @@ public partial class WaterPage : ContentPage
             Units.IsEnabled = !editing;
             CustomAmount.Placeholder = $"Amount ({Unit.Symbol()})";
             SemanticProperties.SetDescription(CustomAmount, CustomAmount.Placeholder);
-            int first = Unit is WaterUnit.FluidOunces or WaterUnit.Cups ? 237 : 250;
+            int first = Unit.QuickAmount();
             int second = first == 237 ? 473 : 500;
             Small.Text = $"+ {Unit.Format(first)}";
             Small.CommandParameter = first;

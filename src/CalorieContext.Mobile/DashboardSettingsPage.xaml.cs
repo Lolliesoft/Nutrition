@@ -11,6 +11,7 @@ public partial class DashboardSettingsPage : ContentPage
     private readonly DashboardLink[] links;
     private readonly List<HealthMeasure> watch;
     private readonly HashSet<DashboardShortcut> hidden;
+    private readonly bool originalWidgetVisibility = HomeWidgets.ShowTotals;
 
     internal DashboardSettingsPage(DiaryStore diary, DashboardSettings settings)
     {
@@ -22,6 +23,21 @@ public partial class DashboardSettingsPage : ContentPage
         watch = [..settings.Watch];
         hidden = [..settings.Hidden];
         InitializeComponent();
+        WidgetTotals.IsToggled = originalWidgetVisibility;
+        PresetChoice.ItemsSource = Enum.GetNames<DashboardPreset>();
+        PresetChoice.SelectedIndexChanged += (_, _) =>
+        {
+            ApplyPreset.IsEnabled = PresetChoice.SelectedIndex >= 0;
+            PresetHint.Text = (DashboardPreset)PresetChoice.SelectedIndex switch
+            {
+                DashboardPreset.Kitchen => "Pin Recipes, Pantry and Shopping list. Meal plan and Workouts stay in •••.",
+                DashboardPreset.Minimal => "Compact calories, fewer tools and no bottom shortcut row. All links stay in •••.",
+                DashboardPreset.Fitness => "Lead with connected activity. Pin Workouts, Goal calendar and Weekly recap.",
+                DashboardPreset.Health => "Show Health Advisor alerts and connected activity first when available.",
+                DashboardPreset.Nutrition => "Full nutrition card with Recipes, Meal plan and Workouts.",
+                _ => "Try a layout, then adjust it. Nothing changes until you save."
+            };
+        };
         WaterByCalories.IsToggled = !settings.WaterInShortcutRow;
         WaterByCalories.Toggled += (_, _) => ShowTools();
         RememberMeals.IsToggled = settings.RememberMeals;
@@ -32,6 +48,7 @@ public partial class DashboardSettingsPage : ContentPage
         Greet.IsToggled = !settings.HideGreeting;
         DailyLink.IsToggled = settings.DailyNutritionButton;
         BudgetLink.IsToggled = settings.WeeklyBudgetButton;
+        HealthSummary.IsToggled = settings.ShowHealthSummary;
         FocusChoice.ItemsSource = Enum.GetNames<DailyFocus>();
         FocusChoice.SelectedIndex = (int)settings.Focus;
         WatchStyle.ItemsSource = new[] { "Standard · two columns", "Compact · single row", "Detailed · trends and goals" };
@@ -46,11 +63,33 @@ public partial class DashboardSettingsPage : ContentPage
 
     private void ResetLayoutClicked(object? sender, EventArgs e)
     {
-        var defaults = new DashboardSettings();
+        PresetChoice.SelectedIndex = -1;
+        ApplyLayout(DashboardPreset.Nutrition);
+    }
+
+    private void ApplyPresetClicked(object? sender, EventArgs e)
+    {
+        if (PresetChoice.SelectedIndex >= 0) ApplyLayout((DashboardPreset)PresetChoice.SelectedIndex);
+    }
+
+    private void ApplyLayout(DashboardPreset preset)
+    {
+        var defaults = DashboardSettings.Preset(preset);
         defaults.Sections.CopyTo(cards, 0);
         defaults.Links.CopyTo(links, 0);
-        LinkStyleChoice.SelectedIndex = 0;
+        defaults.Order.CopyTo(order, 0);
+        hidden.Clear();
+        hidden.UnionWith(defaults.Hidden);
+        AdvisorAlerts.IsToggled = defaults.AdvisorAlerts;
+        Compact.IsToggled = defaults.CompactSummary;
+        ActivityCard.IsToggled = !defaults.HideActivity;
+        Greet.IsToggled = !defaults.HideGreeting;
+        WatchStyle.SelectedIndex = (int)defaults.WatchStyle;
+        WaterByCalories.IsToggled = true;
+        ShowTools();
+        LinkStyleChoice.SelectedIndex = (int)defaults.LinkStyle;
         ShowLayout();
+        PresetHint.Text = $"{preset} layout applied here. Tap Save changes to keep it.";
     }
 
     private void ShowLayout()
@@ -209,11 +248,13 @@ public partial class DashboardSettingsPage : ContentPage
         {
             Sections = [..cards], Links = [..links], LinkStyle = (DashboardLinkStyle)Math.Max(0, LinkStyleChoice.SelectedIndex),
             Order = [..order], Hidden = [..hidden], RememberNutrition = RememberNutrition.IsToggled,
+            ShortcutsCustomized = true,
             Focus = (DailyFocus)Math.Max(0, FocusChoice.SelectedIndex),
             Watch = [..watch], WatchStyle = (DashboardWatchStyle)WatchStyle.SelectedIndex,
             CompactSummary = Compact.IsToggled, HideActivity = !ActivityCard.IsToggled,
             HideGreeting = !Greet.IsToggled, DailyNutritionButton = DailyLink.IsToggled,
             WeeklyBudgetButton = BudgetLink.IsToggled,
+            ShowHealthSummary = HealthSummary.IsToggled,
             WaterInShortcutRow = !WaterByCalories.IsToggled,
             RememberMeals = RememberMeals.IsToggled, AdvisorAlerts = AdvisorAlerts.IsToggled,
             ExpandedMeals = RememberMeals.IsToggled ? settings.ExpandedMeals : null,
@@ -223,6 +264,8 @@ public partial class DashboardSettingsPage : ContentPage
         try
         {
             await Task.Run(() => diary.SaveDashboardSettings(edited));
+            if (originalWidgetVisibility != WidgetTotals.IsToggled)
+                await HomeWidgets.RefreshAsync(WidgetTotals.IsToggled ? "show" : "hide");
             if (Navigation.NavigationStack.LastOrDefault() == this) await Navigation.PopAsync();
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)

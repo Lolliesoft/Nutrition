@@ -6,7 +6,6 @@
              Title="Foods">
     <ContentPage.ToolbarItems>
         <ToolbarItem x:Name="RecipesAction" Text="Recipes" AutomationId="OpenRecipes" Order="Primary" Clicked="RecipesClicked" />
-        <ToolbarItem x:Name="PhotoSearchAction" Text="Find food by photo" AutomationId="FindByPhoto" Order="Secondary" Clicked="PhotoSearchClicked" />
         <ToolbarItem x:Name="SavedLabelsAction" Text="Saved labels" AutomationId="OpenSavedLabels" Order="Secondary" Clicked="SavedLabelsClicked" />
         <ToolbarItem x:Name="ProblemFoodsAction" Text="Problem Foods" Order="Secondary" Clicked="ProblemFoodsClicked" />
     </ContentPage.ToolbarItems>
@@ -33,11 +32,37 @@
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                 <SearchBar x:Name="SearchBox" AutomationId="FoodSearch" Placeholder="Search foods" TextChanged="QueryChanged"
                            SearchButtonPressed="OnlineSearchClicked" />
-                <Grid Grid.Column="1" WidthRequest="48" HeightRequest="48" VerticalOptions="Center">
-                    <Button AutomationId="OpenBarcode" Clicked="BarcodeClicked" Style="{StaticResource FoodScope}"
+                <Grid x:Name="PickerBarcode" Grid.Column="1" WidthRequest="48" HeightRequest="48" VerticalOptions="Center" IsVisible="False">
+                    <Button AutomationId="PickerBarcodeLookup" Clicked="BarcodeClicked" Style="{StaticResource FoodScope}"
                             Padding="0" MinimumWidthRequest="0" SemanticProperties.Description="Barcode lookup" />
                     <local:GlyphView Symbol="Barcode" Tint="{DynamicResource Accent}" WidthRequest="26" HeightRequest="26"
                                      HorizontalOptions="Center" VerticalOptions="Center" />
+                </Grid>
+            </Grid>
+            <Grid x:Name="FoodScans" ColumnDefinitions="*,*,*" ColumnSpacing="5">
+                <Grid>
+                    <Button AutomationId="OpenBarcode" Clicked="BarcodeClicked" Style="{StaticResource FoodScope}"
+                            MinimumWidthRequest="0" SemanticProperties.Description="Barcode lookup" />
+                    <HorizontalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="4" InputTransparent="True">
+                        <local:GlyphView Symbol="Barcode" Tint="{DynamicResource Accent}" WidthRequest="20" HeightRequest="20" />
+                        <Label Text="Barcode" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource Accent}" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </Grid>
+                <Grid Grid.Column="1">
+                    <Button AutomationId="ScanFoodLabel" Clicked="ScanLabelClicked" Style="{StaticResource FoodScope}"
+                            MinimumWidthRequest="0" SemanticProperties.Description="Scan Nutrition Facts" />
+                    <HorizontalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="4" InputTransparent="True">
+                        <local:GlyphView Symbol="ScanLabel" Tint="{DynamicResource Accent}" WidthRequest="20" HeightRequest="20" />
+                        <Label Text="Scan label" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource Accent}" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </Grid>
+                <Grid Grid.Column="2">
+                    <Button AutomationId="FindByPhoto" Clicked="PhotoSearchClicked" Style="{StaticResource FoodScope}"
+                            MinimumWidthRequest="0" SemanticProperties.Description="Find food by photo" />
+                    <HorizontalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="4" InputTransparent="True">
+                        <local:GlyphView Symbol="Camera" Tint="{DynamicResource Accent}" WidthRequest="20" HeightRequest="20" />
+                        <Label Text="Food photo" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource Accent}" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
                 </Grid>
             </Grid>
         </VerticalStackLayout>

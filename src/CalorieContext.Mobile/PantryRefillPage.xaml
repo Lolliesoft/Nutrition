@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.PantryRefillPage" Title="Restock pantry" SafeAreaEdges="All" HideSoftInputOnTapped="True">
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8" Padding="14,10">
+        <VerticalStackLayout Spacing="4">
+            <Label x:Name="Range" FontAttributes="Bold" FontSize="18" />
+            <Label x:Name="Instructions" Text="Enter the quantities to buy. Leave a row blank to skip it." Style="{StaticResource Caption}"/>
+        </VerticalStackLayout>
+        <CollectionView Grid.Row="1" x:Name="Items" SelectionMode="None" AutomationId="PantryRefillRows">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:RefillInput">
+                    <Border Style="{StaticResource ReviewCard}" Margin="0,0,0,7">
+                        <Grid ColumnDefinitions="*,0.58*" ColumnSpacing="8">
+                            <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                                <Label Text="{Binding Name}" FontAttributes="Bold" />
+                                <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" IsVisible="{Binding Available}" VerticalOptions="Center" Spacing="0">
+                                <Label Text="{Binding Unit, StringFormat='Buy ({0})'}" Style="{StaticResource Caption}" HorizontalTextAlignment="End" />
+                                <Entry Text="{Binding Amount, Mode=TwoWay}" SemanticProperties.Description="{Binding Prompt}" Keyboard="Numeric"
+                                       MaxLength="16" HorizontalTextAlignment="End" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="1" Text="{Binding State}" TextColor="{DynamicResource Accent}"
+                                   IsVisible="{Binding Listed}" VerticalOptions="Center" HorizontalTextAlignment="End" FontSize="14"/>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <VerticalStackLayout Grid.Row="2" Spacing="6">
+            <Label x:Name="Message" Style="{StaticResource Caption}" />
+            <Button x:Name="Save" Text="Add to shopping list" AutomationId="AddPantryRefills" IsVisible="False" Clicked="SaveClicked"/>
+            <Button x:Name="ReturnToPantry" Text="Back to pantry" IsVisible="False" Clicked="ReturnClicked"/>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

@@ -30,7 +30,7 @@
     </intent>
   </queries>
   <application android:allowBackup="false" android:supportsRtl="true"
-               android:icon="@drawable/launcher_dark_plum" android:roundIcon="@drawable/launcher_dark_plum">
+               android:icon="@drawable/launcher_ocean_blue" android:roundIcon="@drawable/launcher_ocean_blue">
     <!-- The target must precede its launcher aliases. The default retains the original component name. -->
     <activity android:name="com.lolliesoft.caloriecontext.MainActivity"
               android:configChanges="density|orientation|smallestScreenSize|screenLayout|screenSize|uiMode"
@@ -62,7 +62,14 @@
               android:taskAffinity="com.lolliesoft.caloriecontext.launcher"
               android:theme="@android:style/Theme.NoDisplay" />
     <activity-alias android:name="crc64206274a52335acc2.MainActivity" android:targetActivity="com.lolliesoft.caloriecontext.LauncherActivity"
-                    android:icon="@drawable/launcher_dark_plum" android:enabled="true" android:exported="true">
+                    android:icon="@drawable/launcher_ocean_blue" android:enabled="true" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias android:name=".launcher.dark_plum" android:targetActivity="com.lolliesoft.caloriecontext.LauncherActivity"
+                    android:icon="@drawable/launcher_dark_plum" android:enabled="false" android:exported="true">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />

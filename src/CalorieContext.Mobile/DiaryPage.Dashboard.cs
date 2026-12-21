@@ -68,7 +68,7 @@ public partial class DiaryPage
             item.Margin = new Thickness(0, i == 0 ? 0 : 6, 0, 0);
         }
         LinkBar.IsVisible = display.LinkStyle != DashboardLinkStyle.MoreOnly;
-        Grid[] links = [RecipesLink, PlanLink, WorkoutsLink, ShoppingLink, GoalsLink, RecapLink, KitchenLink];
+        Grid[] links = [RecipesLink, PlanLink, WorkoutsLink, ShoppingLink, GoalsLink, RecapLink, KitchenLink, PantryLink, NewRecipeLink];
         foreach (var link in Enum.GetValues<DashboardLink>())
         {
             var item = links[(int)link];
@@ -95,6 +95,8 @@ public partial class DiaryPage
             case DashboardLink.MealPlan: DashboardPlanClicked(this, EventArgs.Empty); break;
             case DashboardLink.Workouts: DashboardWorkoutsClicked(this, EventArgs.Empty); break;
             case DashboardLink.Shopping: await OpenDiaryPageAsync(() => new ShoppingListPage(diary, catalog, day)); break;
+            case DashboardLink.Pantry: await OpenDiaryPageAsync(() => new PantryPage(diary, catalog, day)); break;
+            case DashboardLink.NewRecipe: await OpenDiaryPageAsync(() => new RecipeEditorPage(diary, catalog)); break;
             case DashboardLink.Goals: await OpenDiaryPageAsync(() => new GoalCalendarPage(diary, mainNavigation, day)); break;
             case DashboardLink.Kitchen: await OpenDiaryPageAsync(() => new KitchenPage(diary, catalog, day, dates: false)); break;
             case DashboardLink.Recap:

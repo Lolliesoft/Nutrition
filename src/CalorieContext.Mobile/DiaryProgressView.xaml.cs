@@ -2,7 +2,24 @@ namespace CalorieContext.Mobile;
 
 public partial class DiaryProgressView : ContentView
 {
-    private readonly ProgressRing ring = new();
+    private readonly CalorieArc ring = new();
+    private readonly WaterDrop drop = new();
+    private static readonly BindableProperty TrackProperty = BindableProperty.Create("MeterTrack", typeof(Color),
+        typeof(DiaryProgressView), Colors.Transparent, propertyChanged: (view, _, value) =>
+        {
+            var meter = (DiaryProgressView)view;
+            meter.ring.Track = (Color)value;
+            meter.RingCanvas.Invalidate();
+        });
+    private static readonly BindableProperty DropInkProperty = BindableProperty.Create("DropInk", typeof(Color),
+        typeof(DiaryProgressView), Colors.Transparent, propertyChanged: (view, _, value) =>
+        {
+            var meter = (DiaryProgressView)view;
+            meter.drop.Ink = (Color)value;
+            meter.DropCanvas.Invalidate();
+        });
+    internal event EventHandler<bool>? WaterStepRequested;
+    internal WaterDay? Water => overview?.Water;
     private bool showNutrients;
     private bool showProjection;
     private DailyOverview? overview;
@@ -27,7 +44,9 @@ public partial class DiaryProgressView : ContentView
         InitializeComponent();
         RingCanvas.Drawable = ring;
         AdditionalTotals.OpenNutrient += (_, nutrient) => InspectNutrient?.Invoke(this, nutrient);
-        SummaryWater.Requested += (_, e) => WaterRequested?.Invoke(this, e);
+        DropCanvas.Drawable = drop;
+        SetDynamicResource(TrackProperty, "ProgressTrack");
+        SetDynamicResource(DropInkProperty, "HydrationInk");
     }
 
     internal void ShowDashboard(DailyOverview? summary, bool nutrients)
@@ -36,11 +55,61 @@ public partial class DiaryProgressView : ContentView
         showNutrients = nutrients;
         bool compact = summary?.Dashboard.CompactSummary == true;
         DayModes.IsVisible = !compact || summary?.CanProject == true;
-        SummaryContent.Spacing = compact ? 3 : 7;
+        SummaryContent.Spacing = compact ? 3 : 5;
         SummaryWater.IsVisible = summary?.Dashboard.ShowWaterByCalories == true;
-        SummaryWater.Show(summary?.Water);
-        CalorieRing.WidthRequest = CalorieRing.HeightRequest = compact && summary?.Food.Calories.HasTarget == true ? 80 : 86;
+        Grid.SetColumnSpan(EnergyColumn, SummaryWater.IsVisible ? 1 : 2);
+        ResizeMeters();
+        ShowWater(summary?.Water);
         RefreshMode();
+    }
+
+    private void EnergyResized(object? sender, EventArgs e) => ResizeMeters();
+
+    private void ResizeMeters()
+    {
+        double width = EnergyGrid.Width > 0 ? EnergyGrid.Width : 340;
+        bool small = width < 305;
+        bool compact = overview?.Dashboard.CompactSummary == true;
+        CalorieRing.HeightRequest = compact ? 78 : Math.Clamp(width * .30, 80, 105);
+        DropCanvas.WidthRequest = small || compact ? 32 : 42;
+        DropCanvas.HeightRequest = compact ? 33 : small ? 42 : 54;
+        WaterAmount.FontSize = small ? 11 : 12;
+        WaterPercent.FontSize = small ? 15 : 19;
+        CaloriesRemaining.FontSize = CaloriesRemaining.Text?.Length > 6 ? 17 : compact || small ? 22 : 28;
+    }
+
+    private void WaterClicked(object? sender, EventArgs e) => WaterRequested?.Invoke(this, e);
+    private void LessWaterClicked(object? sender, EventArgs e) => WaterStepRequested?.Invoke(this, false);
+    private void MoreWaterClicked(object? sender, EventArgs e) => WaterStepRequested?.Invoke(this, true);
+
+    internal void UpdateWater(WaterDay water)
+    {
+        if (overview is null) return;
+        overview = overview with { Water = water };
+        ShowWater(water, animate: true);
+        RefreshMode();
+    }
+
+    private void ShowWater(WaterDay? water, bool animate = false)
+    {
+        this.AbortAnimation("WaterLevel");
+        if (!SummaryWater.IsVisible || water is null) return;
+        var unit = water.Unit;
+        long amount = water.Millilitres;
+        int step = unit.QuickAmount();
+        LessWater.IsEnabled = amount > 0;
+        SemanticProperties.SetDescription(LessWater, $"Remove {unit.Format(Math.Min(step, amount))} of water");
+        SemanticProperties.SetDescription(MoreWater, $"Add {unit.Format(step)} of water");
+        WaterAmount.Text = water.Goal is > 0
+            ? $"{unit.DisplayNumber(amount)} / {unit.Format(water.Goal.Value)}" : unit.Format(amount);
+        WaterPercent.Text = water.Percentage;
+        WaterPercent.IsVisible = water.GoalRatio is not null && water.GoalRatio < 100;
+        SemanticProperties.SetDescription(WaterDetails, $"Open water log, {WaterAmount.Text}, " +
+            (water.GoalRatio is null ? "no goal set" : water.Percentage + " of goal"));
+        double next = Math.Clamp(water.GoalRatio ?? 0, 0, 1);
+        if (!animate || next == drop.Fill) Paint(next);
+        else new Animation(Paint, drop.Fill, next, Easing.CubicOut).Commit(this, "WaterLevel", length: 280);
+        void Paint(double level) { drop.Fill = level; DropCanvas.Invalidate(); }
     }
 
     private void ConsumedClicked(object? sender, EventArgs e) { showProjection = false; RefreshMode(); }
@@ -55,7 +124,8 @@ public partial class DiaryProgressView : ContentView
     {
         if (Window?.Page is not { } page) return;
         const string body = "Consumed shows the calories, macros and nutrients in foods you’ve logged for the selected day.\n\n" +
-            "Projected adds the remaining foods in that day’s meal plan. It lets you preview your totals without logging anything.";
+            "Projected adds the remaining foods in that day’s meal plan without logging them.\n\n" +
+            "The arc shows the share of your calorie target used. It turns yellow at 80% and red above your target.";
         await page.DisplayAlertAsync("Consumed and Projected", body + (overview?.CanProject == true
             ? "\n\nWhen you log a planned meal, it moves to Consumed and counts only once."
             : "\n\nProjected is gray because there are no meals left to log from your plan. Add a meal in Meal plan to enable it."), "Got it");
@@ -79,13 +149,11 @@ public partial class DiaryProgressView : ContentView
         var original = selected?.Calories.Target;
         if (selected != null) selected = ActivityAllowance.Apply(selected, extraKcal);
         Show(selected, showProjection);
-        if (selected?.Calories.HasTarget == true && extraKcal is int extra)
-            CaloriesTarget.Text = $"{original:N0} base + {extra:N0} active = {selected.Calories.Target:N0} kcal";
+        SetNote(CaloriesTarget, selected?.Calories.HasTarget == true && extraKcal is > 0
+            ? $"{original:N0} base + {extraKcal:N0} active = {selected.Calories.Target:N0} kcal" : null);
         FocusSummary.Text = overview is null || selected is null ? null :
             TargetComparison.FocusText(overview.Dashboard.Focus, selected, overview.Water, showProjection);
         FocusStrip.IsVisible = FocusSummary.Text is not null;
-        CaloriesRemaining.FontSize = 17;
-        CaloriesTotal.FontSize = CaloriesTotal.Text.Length > 10 ? 21 : 27;
         var planned = overview?.PlannedEnergy;
         PlanNote.IsVisible = planned is not null;
         PlanNote.Text = planned is not null
@@ -98,39 +166,28 @@ public partial class DiaryProgressView : ContentView
     {
         var calories = day?.Calories;
         bool partial = calories is { Logged.IsComplete: false };
-        CaloriesCaption.Text = (projected, partial) switch
-        {
-            (true, true) => "Known projected calories",
-            (true, false) => "Projected calories",
-            (false, true) => "Known calories",
-            _ => "Calories logged"
-        };
-        CaloriesTotal.Text = projected && calories?.Logged.Subtotal is double total
-            ? PlanMetric.Calories.Format(total) : Nutrition.FormatCalories(calories?.Logged.Subtotal);
-        if (projected)
-        {
-            CaloriesTotal.FontSize = CaloriesTotal.Text.Length > 10 ? 23 : 26;
-            CaloriesRemaining.FontSize = 18;
-            Macros.ColumnSpacing = 8;
-        }
-        SetNote(CaloriesTarget, TargetNote(calories?.Target, "kcal"));
+        string logged = calories?.Logged.Subtotal is double total
+            ? total.ToString(projected ? "#,0.##" : "#,0.#") : "—";
+        string goal = calories is { HasTarget: true } ? $" / {calories.Value.Target:#,0.##}" : "";
+        CaloriesTotal.Text = $"{logged}{goal} kcal" + (partial ? " known" : "");
+        SemanticProperties.SetDescription(CaloriesTotal, (projected ? "Projected " : "Consumed ") + CaloriesTotal.Text);
         SetNote(CaloriesCoverage, CoverageNote(calories));
-        var balance = calories is { } progress && projected ? PlanMetric.Balance(progress) : calories?.Remaining;
+        var energy = DashboardEnergy.From(calories);
         CalorieRing.IsVisible = calories.HasValue;
-        SetTargetButton.IsVisible = !projected && calories is { HasTarget: false } && ProfileRequested is not null;
+        SetTargetButton.IsVisible = calories is { HasTarget: false } && ProfileRequested is not null;
         RingLabels.IsVisible = !SetTargetButton.IsVisible;
-        CaloriesRemaining.IsVisible = balance.HasValue;
-        CaloriesRemaining.Text = balance is double remaining
-            ? Math.Abs(remaining).ToString(projected ? "0.##" : "0.#") : null;
-        RemainingCaption.Text = balance switch
+        CaloriesRemaining.IsVisible = energy.Balance.HasValue;
+        CaloriesRemaining.Text = energy.Balance is double remaining
+            ? Math.Abs(remaining).ToString(projected ? "#,0.##" : "#,0.#") : null;
+        RemainingCaption.Text = energy.Balance switch
         {
             < 0 => "kcal over",
             not null => "kcal left",
             _ when calories is { HasTarget: true } => "Partial data",
             _ => "No target"
         };
-        ring.Fraction = calories?.Fraction ?? 0;
-        ring.OverTarget = balance < 0;
+        ring.Energy = energy;
+        ResizeMeters();
         RingCanvas.Invalidate();
 
         ShowMacro(ProteinTotal, ProteinNote, ProteinBar, ProteinFill, day?.Protein, projected ? PlanMetric.Protein : null);

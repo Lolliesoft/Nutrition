@@ -6,6 +6,14 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.290 · Recipes, Kitchen and home screen widgets
+
+Open **Dashboard → Recipes** to start a recipe, import one, check pantry stock or open the selected week’s shopping list. **Dashboard → Edit → Kitchen** can pin Recipes, Pantry and Shopping above the navigation bar. Daily overview and Quick add are optional Android widgets. Totals start hidden. See the [Android v0.7.290 guide](docs/ANDROID_0.7.290.md) for setup and testing.
+
+## Android v0.7.281 · Nutrition dashboard
+
+Ocean Blue is the default. Use the brush beside the date and streak to change appearance. The calorie arc and water drop share the top card. Tap the drop for the water log, or use + and − and undo the latest adjustment at the top of the dashboard. Recipes, Meal plan and Workouts remain within reach above the navigation bar. See the [Android v0.7.281 guide](docs/ANDROID_0.7.281.md) for testing and navigation.
+
 ## Android and Windows v0.7.271–280 · Advisor insights
 
 Open **Health → Health Advisor → Advisor insights** on Android or **Tools → Advisor insights** on Windows. Compare 7 or 30 days with the preceding period, select a date to review portions, find missing nutrient amounts, or preview the effect of upcoming meals. The review uses current saved targets and recorded foods. It runs locally and never adjusts a goal or logs a planned meal on its own.

@@ -28,6 +28,7 @@ public partial class RecipeLibraryPage : ContentPage
     private readonly DateOnly day;
     private readonly string? meal;
     private readonly EntryDestination destination;
+    private readonly ToolbarItem compactKitchen = new() { Text = "Kitchen", AutomationId = "CompactRecipeTools" };
     private int appearanceVersion;
     private bool opening;
 
@@ -43,6 +44,51 @@ public partial class RecipeLibraryPage : ContentPage
         suggestionMeal = meal ?? "Lunch";
         string action = destination == EntryDestination.Draft ? "Draft for" : "Logging for";
         LogDate.Text = meal is null ? $"{action} {day:D}" : $"{meal} · {day:D}";
+        compactKitchen.Clicked += CompactKitchenClicked;
+        Search.Completed += (_, _) => Search.Unfocus();
+        SizeChanged += (_, _) => FitLibrary();
+        Search.Focused += (_, _) => FitLibrary();
+        Search.Unfocused += (_, _) => FitLibrary();
+        SetKitchenLabels(null);
+    }
+
+    private void FitLibrary()
+    {
+        // A dismissed keyboard can leave the search box focused. Use available space
+        // to restore the full library and keep the tools reachable in landscape.
+        bool compact = Height is > 0 and < 425;
+        KitchenTools.IsVisible = !compact;
+        if (compact && !ToolbarItems.Contains(compactKitchen)) ToolbarItems.Add(compactKitchen);
+        if (!compact && ToolbarItems.Contains(compactKitchen)) ToolbarItems.Remove(compactKitchen);
+        LibraryHeading.IsVisible = CreateBar.IsVisible = !compact || !Search.IsFocused || Drafts.IsVisible;
+    }
+
+    private async void CompactKitchenClicked(object? sender, EventArgs args)
+    {
+        Search.Unfocus();
+        switch (await DisplayActionSheetAsync("Kitchen", "Cancel", null, "Pantry", "Shopping list", "From pantry", "Meal ideas"))
+        {
+            case "Pantry": InventoryClicked(sender, args); break;
+            case "Shopping list": ShoppingClicked(sender, args); break;
+            case "From pantry": PantryClicked(sender, args); break;
+            case "Meal ideas": IdeasClicked(sender, args); break;
+        }
+    }
+
+    private void SetKitchenLabels(KitchenOverview? overview)
+    {
+        Stock.Text = overview?.StockLabel ?? "View stock";
+        Groceries.Text = overview?.ShoppingLabel ?? "View list";
+        SemanticProperties.SetDescription(InventoryButton, $"Pantry, {Stock.Text}");
+        SemanticProperties.SetDescription(ShoppingButton, $"Shopping list, {MealPlanWeek.Containing(day).DateRange}, {Groceries.Text}");
+    }
+
+    private async Task RefreshKitchenAsync(int request)
+    {
+        KitchenOverview? overview = null;
+        try { overview = await Task.Run(() => diary.ReadKitchenOverview(day, DailyNavigation.Today)); }
+        catch (Exception error) when (error is SqliteException or InvalidDataException) { /* The shortcuts still work independently. */ }
+        if (request == appearanceVersion) SetKitchenLabels(overview);
     }
 
     private int draftCount;
@@ -63,6 +109,7 @@ public partial class RecipeLibraryPage : ContentPage
     private async Task LoadAsync()
     {
         int request = ++appearanceVersion;
+        _ = RefreshKitchenAsync(request);
         try
         {
             var (recipes, drafts, images) = await Task.Run(() => (diary.ReadRecipes(), diary.ReadRecipeDrafts(), diary.ReadRecipeThumbnails()));
@@ -122,10 +169,12 @@ public partial class RecipeLibraryPage : ContentPage
 
     private void ShowDrafts(bool show)
     {
+        LibraryTitle.Text = show ? "Import drafts" : saved?.Length is > 0 ? $"My recipes ({saved.Length})" : "My recipes";
         DraftsButton.IsVisible = draftCount > 0;
         DraftsButton.Text = show ? "Library" : $"Drafts ({draftCount})";
         Drafts.IsVisible = show;
         Recipes.IsVisible = Filters.IsVisible = !show;
+        FitLibrary();
         ApplyFilters();
     }
 
@@ -268,6 +317,12 @@ public partial class RecipeLibraryPage : ContentPage
 
     private async void NewRecipeClicked(object? sender, EventArgs e) =>
         await OpenAsync(() => new RecipeEditorPage(diary, catalog));
+
+    private async void InventoryClicked(object? sender, EventArgs e) =>
+        await OpenAsync(() => new PantryPage(diary, catalog, day));
+
+    private async void ShoppingClicked(object? sender, EventArgs e) =>
+        await OpenAsync(() => new ShoppingListPage(diary, catalog, day));
 
     private async void ImportClicked(object? sender, EventArgs e) =>
         await OpenAsync(() => new RecipeImportPage(diary, catalog));

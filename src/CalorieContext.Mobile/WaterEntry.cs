@@ -23,6 +23,14 @@ internal sealed record WaterEntry(long Id, DateOnly Day, long Millilitres, int? 
 internal sealed record WaterDay(IReadOnlyList<WaterEntry> Entries, int? Goal, WaterUnit Unit = default)
 {
     internal long Millilitres => Entries.Sum(static entry => (long)entry.Millilitres);
+    internal double? GoalRatio => Goal is > 0 ? (double)Millilitres / Goal.Value : null;
+    internal string Percentage => GoalRatio is not double ratio ? "" : $"{(ratio is > 0 and < .01 ? "<1" : Math.Floor(ratio * 100 + 1e-9).ToString("N0"))}%";
+}
+
+internal sealed record DashboardWaterChange(DateOnly Day, WaterDay Before, WaterDay After)
+{
+    internal long Delta => After.Millilitres - Before.Millilitres;
+    internal string Message => (Delta > 0 ? "Added " : "Removed ") + Before.Unit.Format(Math.Abs(Delta)) + " of water";
 }
 
 internal readonly record struct WaterDayTotal(DateOnly Day, long Millilitres);

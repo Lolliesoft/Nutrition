@@ -876,6 +876,10 @@ internal static partial class AndroidDiaryTransferChecks
             "Android applies the selected Windows amount as a daily total");
         var total = phone.ReadWaterDay(day).Entries.Single();
         Check(total is { IsDailyTotal: true, Millilitres: 1375 }, "Android shows the imported amount without inventing a drinking time");
+        var dashboardMinus = phone.StepWater(day, false, new TimeOnly(9, 30), phone.ReadWaterDay(day))!;
+        Check(dashboardMinus.After.Entries.Single() is { IsDailyTotal: true, Millilitres: 1125 } &&
+            phone.UndoWaterStep(dashboardMinus) && phone.ReadWaterDay(day).Entries.Single() == total,
+            "Dashboard minus and undo preserve a Windows total without inventing a water entry");
         Equal(0, phone.PreviewImport(correctedFile).WaterChanges.Count, "The received amount never adds to the same day's total twice");
 
         using var androidCopy = new MemoryStream();

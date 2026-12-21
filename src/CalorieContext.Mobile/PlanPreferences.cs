@@ -49,6 +49,8 @@ internal enum WaterUnit { Millilitres, Litres, FluidOunces, Cups }
 
 internal static class WaterMeasure
 {
+    internal static int QuickAmount(this WaterUnit unit) => unit is WaterUnit.FluidOunces or WaterUnit.Cups ? 237 : 250;
+
     internal static readonly string[] Names = ["Millilitres (mL)", "Litres (L)", "US fluid ounces", "US cups"];
     internal static string Symbol(this WaterUnit unit) => unit switch
     {

@@ -28,7 +28,9 @@ public partial class NutritionLabelScanView : ContentView
         isSaving = ownerIsSaving;
     }
 
-    private async void ScanClicked(object? sender, EventArgs e)
+    private async void ScanClicked(object? sender, EventArgs e) => await ScanAsync();
+
+    internal async Task ScanAsync()
     {
         if (IsReading || isSaving() || page is not ContentPage owner)
             return;

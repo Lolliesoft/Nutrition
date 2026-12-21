@@ -4,7 +4,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
 {
     private const string TabKey = "diary_open_tab";
     private const string DateKey = "diary_open_date";
-    private const string WelcomeKey = "profile_welcome_pending";
+    internal const string WelcomeKey = "profile_welcome_pending";
     private DiaryLocation location = DiaryLocation.Restore(Preferences.Default.Get(TabKey, ""), Preferences.Default.Get(DateKey, ""));
     private DateOnly lastLocalDay = Today;
     private NavigationPage? navigation;
@@ -26,6 +26,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         window.Resumed += ResumeVisibleDay;
         window.Stopped += (_, _) =>
         {
+            _ = HomeWidgets.RefreshAsync();
             if (connection.IsValueCreated) connection.Value.Forget();
             (navigation?.CurrentPage as DiaryPage)?.CancelSharedDiaryCheck();
         };
@@ -89,6 +90,45 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
 
     internal Task OpenTargetCalendarAsync(ContentPage from) => SelectTabAsync(from, DailyTab.Trends, targets: true);
 
+    internal Task OpenHealthAsync(ContentPage from) => SelectTabAsync(from, DailyTab.Health);
+
+    // Home-screen actions always refer to the local day, even when the app was
+    // browsing history. Never pop an editor or overwrite an unfinished form.
+    internal async Task OpenWidgetAsync(string destination)
+    {
+        if (opening || navigation?.CurrentPage is not ContentPage page || page is WelcomePage ||
+            destination is not ("today" or "food" or "scan" or "check" or "water")) return;
+        if (!IsCurrentRoot(page))
+        {
+            Android.Widget.Toast.MakeText(Android.App.Application.Context,
+                "Finish the open screen, then tap the widget again.", Android.Widget.ToastLength.Short)?.Show();
+            return;
+        }
+        var today = Today;
+        if (destination == "today")
+        {
+            if (page is DiaryPage dashboard)
+            {
+                SelectDay(today);
+                await dashboard.RefreshSelectedDayAsync();
+            }
+            else await OpenDiaryAsync(page, today);
+            return;
+        }
+        opening = true;
+        try
+        {
+            if (destination == "food") await page.Navigation.PushAsync(new FoodSearchPage(diary, catalog, today));
+            else await OpenQuickChoiceAsync(page, today, destination switch
+            {
+                "scan" => QuickAddAction.Barcode,
+                "check" => QuickAddAction.CheckIn,
+                _ => QuickAddAction.Water
+            });
+        }
+        finally { opening = false; }
+    }
+
     private async Task SelectTabAsync(ContentPage from, DailyTab tab, DateOnly? day = null, AdvisorNutrient? nutrient = null,
         bool targets = false)
     {
@@ -144,10 +184,9 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         AddTab(DailyTab.Food, 1);
         var quick = new Button
         {
-            Text = "+",
             AutomationId = "DailyQuickAdd",
-            FontSize = 26,
-            CornerRadius = 12,
+            CornerRadius = 24,
+            HeightRequest = 48,
             Padding = 0,
             WidthRequest = 48,
             MinimumWidthRequest = 0,
@@ -155,7 +194,11 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         };
         SemanticProperties.SetDescription(quick, "Quick add");
         quick.Clicked += async (_, _) => await QuickAddAsync(page);
-        bar.Add(quick, 2, 0);
+        var plus = new GlyphView { Symbol = AppGlyph.Plus, WidthRequest = 26, HeightRequest = 26,
+            HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
+        plus.SetDynamicResource(GlyphView.TintProperty, "AccentText");
+        bar.Add(new Grid { WidthRequest = 48, HeightRequest = 48, HorizontalOptions = LayoutOptions.Center,
+            VerticalOptions = LayoutOptions.Center, Children = { quick, plus } }, 2, 0);
         AddTab(DailyTab.Health, 3);
         AddTab(DailyTab.Trends, 4);
 
@@ -189,7 +232,13 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
             else
                 button.BackgroundColor = Colors.Transparent;
             SemanticProperties.SetDescription(button, active ? $"{label}, selected" : label);
-            button.Clicked += async (_, _) => await SelectTabAsync(page, tab);
+            button.Clicked += async (_, _) =>
+            {
+                if (tab == DailyTab.Health && page is DiaryPage { ShowHealthSummaryFirst: true } dashboard)
+                    await dashboard.ShowSummaryAsync(workouts: false);
+                else
+                    await SelectTabAsync(page, tab);
+            };
             var icon = new GlyphView
             {
                 Symbol = tab switch

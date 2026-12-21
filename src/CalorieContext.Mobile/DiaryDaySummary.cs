@@ -2,6 +2,18 @@ using CalorieContext.Core;
 
 namespace CalorieContext.Mobile;
 
+internal enum EnergyState { Unknown, Normal, Near, Over }
+internal readonly record struct DashboardEnergy(double Fraction, double? Balance, EnergyState State)
+{
+    internal static DashboardEnergy From(DiaryProgress? calories)
+    {
+        if (calories is not { Fraction: double fraction } known || PlanMetric.Balance(known) is not double balance)
+            return default;
+        return new(Math.Clamp(fraction, 0, 1), balance, balance < 0 ? EnergyState.Over :
+            fraction >= .8 ? EnergyState.Near : EnergyState.Normal);
+    }
+}
+
 internal readonly record struct DiaryProgress(LoggedNutrient Logged, double? Target)
 {
     internal double? Fraction => ComparableTotal is double total ? Math.Min(total / Target!.Value, 1) : null;
