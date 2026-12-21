@@ -1,5 +1,21 @@
 namespace CalorieContext.Mobile;
 
+internal static class DashboardDate
+{
+    internal static string Caption(DateOnly day, DateOnly today, IFormatProvider culture, Func<string, bool> fits)
+    {
+        var month = day.ToString("MMM d", culture);
+        if (day == today)
+        {
+            var full = "Today · " + day.ToString("ddd, MMM d", culture);
+            if (fits(full)) return full;
+            return fits("Today · " + month) ? "Today · " + month : month;
+        }
+        var normal = day.ToString(day.Year == today.Year ? "ddd, MMM d" : "MMM d, yyyy", culture);
+        return fits(normal) ? normal : day.Year == today.Year ? month : day.ToString("d", culture);
+    }
+}
+
 internal readonly record struct DiaryStreak(int Current, int Longest)
 {
     internal static DiaryStreak FromOrderedDays(IEnumerable<DateOnly> days, DateOnly today)

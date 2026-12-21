@@ -85,10 +85,10 @@
     <Grid RowDefinitions="Auto,*,Auto" Padding="12,2,12,0" RowSpacing="6">
         <VerticalStackLayout Spacing="4">
             <Grid x:Name="DateBar" ColumnDefinitions="*,Auto,Auto,44" ColumnSpacing="4">
-                <Grid>
+                <Grid x:Name="DateHost" SizeChanged="DateHostResized">
                     <Button x:Name="DateButton" AutomationId="DiaryDate" Clicked="CalendarClicked" Padding="0"
                             MinimumHeightRequest="44" MinimumWidthRequest="0" Style="{StaticResource SecondaryButton}" />
-                    <Grid InputTransparent="True" ColumnDefinitions="*,18" ColumnSpacing="5" Padding="6,0"
+                    <Grid InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" ColumnDefinitions="*,18" ColumnSpacing="5" Padding="6,0"
                           VerticalOptions="Center" HorizontalOptions="Start">
                         <Label x:Name="SelectedDate" FontSize="14" FontAttributes="Bold" TextColor="{DynamicResource Accent}" VerticalOptions="Center" />
                         <local:GlyphView Grid.Column="1" Symbol="Streak" Tint="{DynamicResource Accent}" WidthRequest="16" HeightRequest="16" VerticalOptions="Center" />
@@ -146,9 +146,11 @@
                     <local:GlyphView Symbol="Copy" Style="{StaticResource DashboardShortcutGlyph}" />
                 </Grid>
                 <Grid Grid.Column="5" x:Name="BarcodeTool">
-                    <Button AutomationId="OpenDashboardBarcode" BackgroundColor="{DynamicResource Accent}" Style="{StaticResource DashboardShortcut}"
+                    <Button AutomationId="OpenDashboardBarcode" Style="{StaticResource ActionButton}"
+                            MinimumWidthRequest="0" MinimumHeightRequest="44" Padding="0"
                             SemanticProperties.Description="Scan a barcode for the selected date" Clicked="BarcodeClicked" />
-                    <local:GlyphView Symbol="Barcode" Tint="{DynamicResource AccentText}" WidthRequest="24" HeightRequest="24" Style="{StaticResource DashboardShortcutGlyph}" />
+                    <local:GlyphView Symbol="Barcode" Tint="{DynamicResource AccentText}" WidthRequest="24" HeightRequest="24"
+                                     HorizontalOptions="Center" VerticalOptions="Center" />
                 </Grid>
                 <Button Grid.Column="6" Text="•••" Style="{StaticResource DashboardShortcut}" IsVisible="False"
                         x:Name="MoreTools" AutomationId="DashboardMoreTools" SemanticProperties.Description="More diary shortcuts" Clicked="MoreToolsClicked" />

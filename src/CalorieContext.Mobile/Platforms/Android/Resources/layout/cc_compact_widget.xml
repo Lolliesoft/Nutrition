@@ -7,6 +7,8 @@
         <TextView android:id="@+id/cc_title" style="@style/CCWidgetLabel" android:layout_width="0dp"
             android:layout_weight="1" android:layout_height="match_parent" android:gravity="start|center_vertical"
             android:paddingStart="5dp" android:textStyle="bold" android:textSize="13sp" android:text="CalorieContext" />
+        <ImageView android:id="@+id/cc_refresh" android:layout_width="30dp" android:layout_height="match_parent"
+            android:padding="4dp" android:src="@drawable/cc_w_refresh" android:contentDescription="Refresh today" />
         <ImageView android:id="@+id/cc_undo" android:layout_width="30dp" android:layout_height="match_parent"
             android:visibility="gone" android:padding="4dp" android:src="@drawable/cc_w_undo" android:contentDescription="Undo water" />
         <ImageView android:id="@+id/cc_privacy" android:layout_width="30dp" android:layout_height="match_parent"

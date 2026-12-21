@@ -24,6 +24,16 @@ internal static class MobileHealthConnectChecks
         var weight = HealthMeasureInfo.Weight;
         HealthRead[] day = [new(steps, HealthReadState.Available, new(321, [Samsung]))];
         var permitted = new HashSet<HealthMeasureInfo> { steps, weight };
+        var hung = new TaskCompletionSource<HealthSourceBatch>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var partial = await HealthSources.DiscoverAsync(window, day, permitted.Contains,
+            (_, _, _) => hung.Task, default, TimeSpan.FromMilliseconds(35)).WaitAsync(TimeSpan.FromSeconds(3));
+        hung.SetResult(new([Garmin]));
+        Check(partial.Incomplete && partial.Options.Single().Source == Samsung,
+            "time-limited source discovery retains displayed readings and ignores late callbacks");
+        var declined = await HealthSources.DiscoverAsync(window, day, permitted.Contains,
+            (_, _, _) => Task.FromCanceled<HealthSourceBatch>(new CancellationToken(true)), default);
+        Check(declined.Incomplete && declined.Options.Single().Source == Samsung,
+            "provider cancellation is independent of leaving the screen");
         var scan = await HealthSources.DiscoverAsync(window, day, permitted.Contains, (metric, range, _) =>
         {
             Check(range == window, "search range");

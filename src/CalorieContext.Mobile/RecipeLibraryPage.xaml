@@ -49,9 +49,12 @@
                     <Button Grid.Column="1" Text="Meal ideas" Style="{StaticResource LibraryTab}" AutomationId="RecipeIdeas" Clicked="IdeasClicked" />
                 </Grid>
             </VerticalStackLayout>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" x:Name="LibraryHeading">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" x:Name="LibraryHeading">
                 <Label x:Name="LibraryTitle" Text="My recipes" FontSize="20" FontAttributes="Bold" VerticalOptions="Center" SemanticProperties.HeadingLevel="Level2" />
-                <Button Grid.Column="1" x:Name="DraftsButton" IsVisible="False" AutomationId="RecipeDrafts" Clicked="DraftsClicked"
+                <Button Grid.Column="1" Text="Reset" x:Name="ResetFilters" Style="{StaticResource LibraryTab}"
+                        IsVisible="False" AutomationId="ResetRecipes" Clicked="ResetClicked" Padding="6,2"
+                        SemanticProperties.Description="Reset recipe filters and sorting" />
+                <Button Grid.Column="2" x:Name="DraftsButton" IsVisible="False" AutomationId="RecipeDrafts" Clicked="DraftsClicked"
                         Style="{StaticResource LibraryTab}" Padding="7,2" BackgroundColor="{DynamicResource AccentSurface}" />
             </Grid>
             <VerticalStackLayout x:Name="Filters" Spacing="6">
@@ -66,12 +69,12 @@
                             Style="{StaticResource LibraryTab}" Clicked="SortClicked" Padding="7,0" />
                 </Grid>
                 <Grid ColumnDefinitions="0.6*,1.15*,1.15*,1*" ColumnSpacing="4">
-                    <Button x:Name="AllTab" Text="All" Style="{StaticResource LibraryTab}" Clicked="TabClicked" AutomationId="AllRecipes" />
-                    <Button Grid.Column="1" x:Name="StarredTab" Text="Favorites" Style="{StaticResource LibraryTab}"
+                    <Button x:Name="AllTab" Text="All" Style="{StaticResource FilterButton}" Clicked="TabClicked" AutomationId="AllRecipes" />
+                    <Button Grid.Column="1" x:Name="StarredTab" Text="Favorites" Style="{StaticResource FilterButton}"
                             Clicked="TabClicked" AutomationId="FavoriteRecipes" />
-                    <Button Grid.Column="2" x:Name="ImportedTab" Text="Imported" Style="{StaticResource LibraryTab}"
+                    <Button Grid.Column="2" x:Name="ImportedTab" Text="Imported" Style="{StaticResource FilterButton}"
                             Clicked="TabClicked" AutomationId="ImportedRecipes" />
-                    <Button Grid.Column="3" x:Name="IdeasTab" Text="For you" Style="{StaticResource LibraryTab}"
+                    <Button Grid.Column="3" x:Name="IdeasTab" Text="For you" Style="{StaticResource FilterButton}"
                             Clicked="TabClicked" AutomationId="ForYou" />
                 </Grid>
                 <Button x:Name="SuggestionMeal" IsVisible="False" Style="{StaticResource LibraryTab}" Clicked="MealClicked"

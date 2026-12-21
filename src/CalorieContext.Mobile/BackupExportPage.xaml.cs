@@ -32,12 +32,15 @@ public partial class BackupExportPage : ContentPage
             using var archive = new FileStream(cachePath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
                 bufferSize: 65536, options: FileOptions.DeleteOnClose);
             var summary = await Task.Run(() => diary.StageVerifiedBackup(archive, cache, createdAt.ToUniversalTime()));
+            long bytes = archive.Length;
+            string size = bytes < 1_048_576 ? $"{Math.Ceiling(bytes / 1024d):N0} KB" : $"{bytes / 1_048_576d:N1} MB";
             prepared = true;
             if (!IsTopPage)
                 return;
 
             if (Platform.CurrentActivity is not MainActivity activity)
                 throw new IOException("Could not open the Android file picker.");
+            ShowStatus($"Backup ready · {size}. Choose a private folder.");
             string stamp = createdAt.ToString("yyyy-MM-dd-HHmmss", CultureInfo.InvariantCulture);
             using var document = await activity.CreateBackupDocumentAsync($"CalorieContext-Android-{stamp}.zip");
             if (document is null)
@@ -50,11 +53,17 @@ public partial class BackupExportPage : ContentPage
             await Task.Run(() => AndroidFileDocument.SaveVerified(document, archive));
             string entries = summary.Entries == 1 ? "1 diary entry" : $"{summary.Entries:N0} diary entries";
             string foods = summary.FoodSettings == 1 ? "1 personalized food" : $"{summary.FoodSettings:N0} personalized foods";
-            ShowStatus($"Backup saved and verified · {entries} · {foods}");
+            var dates = summary.FirstDay is { } start && summary.LastDay is { } end
+                ? start == end ? $" · {start:d}" : $" · {start:d} – {end:d}" : "";
+            ShowStatus($"Backup saved and verified · {size}\n{entries}{dates}\n{foods} · Recipes {summary.Recipes:N0} · Pantry items {summary.PantryItems:N0}");
         }
         catch (InvalidDataException error)
         {
             ShowStatus(error.Message);
+        }
+        catch (SqliteException error) when (error.SqliteErrorCode == 13)
+        {
+            ShowStatus("The device is low on space. Free up storage and retry. Keep your last verified backup.");
         }
         catch (SqliteException)
         {

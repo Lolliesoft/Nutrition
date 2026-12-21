@@ -45,6 +45,18 @@
             <Setter Property="FontSize" Value="23" />
             <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
         </Style>
+        <Style x:Key="FilterButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="MinimumWidthRequest" Value="0" />
+            <Setter Property="Padding" Value="2,4" />
+            <Setter Property="LineBreakMode" Value="WordWrap" />
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Color" Value="{DynamicResource Accent}" />
+        </Style>
+        <Style TargetType="Switch">
+            <Setter Property="OnColor" Value="{DynamicResource Accent}" />
+        </Style>
         <Style TargetType="TimePicker">
             <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}" />
         </Style>

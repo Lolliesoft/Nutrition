@@ -28,6 +28,7 @@ public partial class ShoppingListPage : ContentPage
     private ShoppingState filter;
     private bool busy;
     private bool noDrafts;
+    private (int Index, ShoppingItem Before)? lastChange;
 
     internal void SelectState(ShoppingState state) => filter = state;
 
@@ -38,7 +39,10 @@ public partial class ShoppingListPage : ContentPage
         this.day = day;
         week = MealPlanWeek.Containing(day);
         InitializeComponent();
-        Range.Text = week.DateRange;
+        Range.Text = week.First.Year != week.Last.Year ? week.DateRange
+            : week.First.Month == week.Last.Month ? $"{week.First:MMM d} – {week.Last:d, yyyy}"
+            : week.DateRange;
+        SemanticProperties.SetDescription(Range, week.DateRange);
         ToolbarItems.Remove(ShareAction);
     }
 
@@ -52,6 +56,8 @@ public partial class ShoppingListPage : ContentPage
     private async Task LoadAsync(bool refresh = false)
     {
         busy = true;
+        lastChange = null;
+        UndoPanel.IsVisible = false;
         try
         {
             var (list, inventory) = await Task.Run(() =>
@@ -89,9 +95,9 @@ public partial class ShoppingListPage : ContentPage
         Tally.Text = needed == 0 ? "Nothing to buy" : $"{purchased:N0} of {needed:N0} purchased";
         AtHome.Text = $"{have:N0} at home";
         Progress.Progress = needed == 0 ? 1 : (double)purchased / needed;
-        SelectFilter(ToBuy, filter == ShoppingState.ToBuy);
-        SelectFilter(Purchased, filter == ShoppingState.Purchased);
-        SelectFilter(Have, filter == ShoppingState.Have);
+        FilterButtons.Select(ToBuy, filter == ShoppingState.ToBuy);
+        FilterButtons.Select(Purchased, filter == ShoppingState.Purchased);
+        FilterButtons.Select(Have, filter == ShoppingState.Have);
         var groups = ShoppingList.Groups(items.Where(item => ShoppingList.Matches(item, Query.Text)), filter);
         var candidates = groups.SelectMany(group => group)
             .Where(i => i.IsChecked && i.Quantity is { IsValid: true } && !pantry.Stocked(week, i)).ToArray();
@@ -119,13 +125,6 @@ public partial class ShoppingListPage : ContentPage
         Status.IsVisible = messages.Count > 0;
     }
 
-    private static void SelectFilter(Button button, bool selected)
-    {
-        button.SetDynamicResource(BackgroundColorProperty, selected ? "Accent" : "AccentSurface");
-        button.SetDynamicResource(Button.TextColorProperty, selected ? "AccentText" : "Accent");
-        SemanticProperties.SetDescription(button, selected ? $"{button.Text}, selected" : button.Text);
-    }
-
     private void FilterClicked(object? sender, EventArgs e)
     {
         if (busy)
@@ -147,7 +146,12 @@ public partial class ShoppingListPage : ContentPage
             if (await Task.Run(() => diary.TryToggleShoppingItem(week, index, item)))
             {
                 items[index] = item.Toggled;
+                lastChange = (index, item);
+                UndoMessage.Text = $"{(item.Toggled.IsChecked ? "Purchased" : "To buy")} · {item.Name}";
+                SemanticProperties.SetDescription(UndoButton, $"Undo change to {item.Name}");
+                UndoPanel.IsVisible = true;
                 ShowItems();
+                SemanticScreenReader.Default.Announce(UndoMessage.Text + ". Undo available.");
             }
             else
                 await LoadAsync();
@@ -155,6 +159,35 @@ public partial class ShoppingListPage : ContentPage
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
             await DisplayAlertAsync("Couldn’t save item", "Tap the item again to retry.", "OK");
+        }
+        finally { busy = false; }
+    }
+
+    private async void UndoClicked(object? sender, EventArgs e)
+    {
+        if (busy || lastChange is not { } change) return;
+        busy = true;
+        try
+        {
+            // A Have item must go back to Have. Toggling a second time would mark it purchased.
+            var (index, before) = change;
+            if (!await Task.Run(() => diary.TrySaveShoppingItem(week, index, before.Toggled, before)))
+            {
+                await LoadAsync();
+                await DisplayAlertAsync("List changed", "The list was refreshed. Your more recent change was kept.", "OK");
+                return;
+            }
+            items[index] = before;
+            lastChange = null;
+            UndoPanel.IsVisible = false;
+            filter = before.State;
+            Query.Text = "";
+            ShowItems();
+            SemanticScreenReader.Default.Announce($"Restored {before.Name}.");
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException)
+        {
+            await DisplayAlertAsync("Couldn’t undo", "Check the list and try again.", "OK");
         }
         finally { busy = false; }
     }

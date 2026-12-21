@@ -67,8 +67,7 @@ internal sealed partial class DiaryStore
     private static ShoppingItem[] PlannedGroceries(SqliteCommand command, MealPlanWeek week)
     {
         var drafts = ReadDiaryRange(command.Connection!, command.Transaction!, week.First, week.Last, EntryDestination.Draft);
-        return ShoppingList.Build(drafts, drafts.Any(draft => draft.Nutrition.Details.RecipeId is not null)
-            ? ReadRecipes(command) : []);
+        return ShoppingList.Build(drafts, RecipesForGroceries(command, drafts));
     }
 
     private static List<ShoppingItem> ReadSavedItems(SqliteCommand command, MealPlanWeek week)

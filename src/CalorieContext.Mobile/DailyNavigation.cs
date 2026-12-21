@@ -326,9 +326,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
 
         switch (navigation?.CurrentPage)
         {
-            case DiaryPage diaryPage:
-                await diaryPage.RefreshSelectedDayAsync();
-                break;
+            // DiaryPage already refreshes on every resume, including a change of day.
             case HealthPage health:
                 await health.RefreshSelectedDayAsync();
                 break;

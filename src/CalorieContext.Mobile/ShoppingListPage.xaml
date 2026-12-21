@@ -8,12 +8,6 @@
         <ToolbarItem Text="Windows" AutomationId="WindowsGroceryChanges" Clicked="ChangesClicked" />
         <ToolbarItem x:Name="ShareAction" Text="Share" AutomationId="ShareShoppingList" Clicked="ShareClicked" />
     </ContentPage.ToolbarItems>
-    <ContentPage.Resources>
-        <Style x:Key="ListFilter" TargetType="Button" BasedOn="{StaticResource ActionButton}">
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="Padding" Value="2,4" />
-        </Style>
-    </ContentPage.Resources>
     <Grid Padding="16,12" RowDefinitions="Auto,*,Auto" RowSpacing="10">
         <VerticalStackLayout Spacing="10">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
@@ -37,11 +31,11 @@
                 </VerticalStackLayout>
             </Border>
             <Grid x:Name="Filters" ColumnDefinitions="*,1.25*,*" ColumnSpacing="5" IsVisible="False">
-                <Button x:Name="ToBuy" Text="To buy" Style="{StaticResource ListFilter}" AutomationId="ShoppingToBuy"
+                <Button x:Name="ToBuy" Text="To buy" Style="{StaticResource FilterButton}" AutomationId="ShoppingToBuy"
                         Clicked="FilterClicked" />
-                <Button x:Name="Purchased" Grid.Column="1" Text="Purchased" Style="{StaticResource ListFilter}"
+                <Button x:Name="Purchased" Grid.Column="1" Text="Purchased" Style="{StaticResource FilterButton}"
                         AutomationId="ShoppingPurchased" Clicked="FilterClicked" />
-                <Button x:Name="Have" Grid.Column="2" Text="Have" Style="{StaticResource ListFilter}"
+                <Button x:Name="Have" Grid.Column="2" Text="Have" Style="{StaticResource FilterButton}"
                         AutomationId="ShoppingHave" Clicked="FilterClicked" />
             </Grid>
             <Grid x:Name="Tools" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" IsVisible="False">
@@ -55,6 +49,14 @@
                         BackgroundColor="{DynamicResource AccentSurface}" Padding="12,0" FontSize="14"
                         Clicked="ExportClicked" AutomationId="GroceryApps" />
             </Grid>
+            <Border x:Name="UndoPanel" IsVisible="False" StrokeThickness="0" StrokeShape="RoundRectangle 12"
+                    BackgroundColor="{DynamicResource AccentSurface}" Padding="12,0,4,0">
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label x:Name="UndoMessage" VerticalOptions="Center" MaxLines="2" LineBreakMode="TailTruncation" />
+                    <Button Grid.Column="1" x:Name="UndoButton" Text="Undo" Style="{StaticResource SecondaryButton}"
+                            Clicked="UndoClicked" AutomationId="UndoShoppingChange" />
+                </Grid>
+            </Border>
             <Label x:Name="Status" Text="Loading shopping list…" Style="{StaticResource Caption}" AutomationId="ShoppingStatus" />
         </VerticalStackLayout>
         <CollectionView x:Name="Groceries" Grid.Row="1" SelectionMode="None" IsGrouped="True"

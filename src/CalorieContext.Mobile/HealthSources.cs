@@ -50,8 +50,12 @@ internal sealed record HealthSources(HealthSourceOption[] Options, bool Incomple
     internal static async Task<HealthSources> DiscoverAsync(HealthDay range, IReadOnlyList<HealthRead> displayed,
         Func<HealthMeasureInfo, bool> allowed,
         Func<HealthMeasure, HealthDay, CancellationToken, Task<HealthSourceBatch>> find,
-        CancellationToken token)
+        CancellationToken token, TimeSpan? timeBudget = null)
     {
+        // Discovery supplements the day's readings. Bound the entire scan, even for
+        // providers that keep a native request alive after cancellation.
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
+        budget.CancelAfter(timeBudget ?? TimeSpan.FromSeconds(8));
         var matches = new List<(HealthMeasureInfo Info, HealthSource Source)>();
         bool incomplete = false;
         foreach (var info in HealthMeasureInfo.All)
@@ -60,11 +64,20 @@ internal sealed record HealthSources(HealthSourceOption[] Options, bool Incomple
             if (!allowed(info)) continue;
             var current = displayed.FirstOrDefault(r => r.Info == info)?.Value;
             if (current != null) matches.AddRange(current.Origins.Select(o => (info, o)));
+            if (budget.IsCancellationRequested)
+            {
+                incomplete = true;
+                continue;
+            }
             try
             {
-                var batch = await find(info.Metric, range, token).ConfigureAwait(false);
+                var batch = await find(info.Metric, range, budget.Token).WaitAsync(budget.Token).ConfigureAwait(false);
                 incomplete |= batch.Incomplete;
                 matches.AddRange(batch.Sources.Select(o => (info, o)));
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+            {
+                incomplete = true;
             }
             catch (Exception error) when (error is IOException or TimeoutException)
             {

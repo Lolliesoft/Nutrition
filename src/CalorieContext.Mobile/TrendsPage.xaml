@@ -136,11 +136,16 @@
                                 <Label Text="From" Style="{StaticResource Caption}" />
                                 <Label Grid.Column="1" Text="To" Style="{StaticResource Caption}" />
                                 <Picker x:Name="FromWeight" Grid.Row="1" AutomationId="CompareWeightFrom" Title="From"
-                                        FontSize="13" SelectedIndexChanged="WeightDateChanged" />
+                                        SemanticProperties.Description="Start check-in for weight comparison"
+                                        FontSize="14" SelectedIndexChanged="WeightDateChanged" />
                                 <Picker x:Name="ToWeight" Grid.Column="1" Grid.Row="1" AutomationId="CompareWeightTo" Title="To"
-                                        FontSize="13" SelectedIndexChanged="WeightDateChanged" />
+                                        SemanticProperties.Description="End check-in for weight comparison"
+                                        FontSize="14" SelectedIndexChanged="WeightDateChanged" />
                             </Grid>
-                            <Label Text="Tap a point or drag between check-ins to compare." FontSize="12" Style="{StaticResource Caption}" />
+                            <Label Text="Tap or drag on the chart, or choose two dates above." FontSize="14" Style="{StaticResource Caption}" />
+                            <Button x:Name="WeightReset" AutomationId="ResetWeightRange" Text="Compare first and last check-ins"
+                                    Style="{StaticResource FilterButton}" IsVisible="False" BackgroundColor="{DynamicResource AccentSurface}"
+                                    Clicked="WeightResetClicked" />
                         </VerticalStackLayout>
                     </VerticalStackLayout>
                 </Border>

@@ -86,7 +86,7 @@ internal sealed partial class DiaryStore
         using var transaction = db.BeginTransaction(deferred: false);
         using var command = db.CreateCommand();
         command.Transaction = transaction;
-        var recipe = ReadRecipes(command).SingleOrDefault(item => item.Id == reviewed.Recipe.Id);
+        var recipe = ReadRecipes(command, reviewed.Recipe.Id).SingleOrDefault();
         if (recipe is null || recipe.ScaleToServings(reviewed.Servings) is null)
             return null;
         var stock = new PantryRecipeIndex(ReadPantry(command), today);

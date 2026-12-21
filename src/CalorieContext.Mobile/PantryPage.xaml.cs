@@ -107,9 +107,7 @@ public partial class PantryPage : ContentPage
     private static void SetFilter(Button button, string text, bool selected)
     {
         button.Text = text;
-        button.SetDynamicResource(BackgroundColorProperty, selected ? "Accent" : "AccentSurface");
-        button.SetDynamicResource(Button.TextColorProperty, selected ? "AccentText" : "Accent");
-        SemanticProperties.SetDescription(button, selected ? $"{text}, selected" : text);
+        FilterButtons.Select(button, selected);
     }
 
     private void SearchChanged(object? sender, TextChangedEventArgs e)

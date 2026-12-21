@@ -70,7 +70,10 @@ public partial class DiaryProgressView : ContentView
         double width = EnergyGrid.Width > 0 ? EnergyGrid.Width : 340;
         bool small = width < 305;
         bool compact = overview?.Dashboard.CompactSummary == true;
-        CalorieRing.HeightRequest = compact ? 86 : Math.Clamp(width * .32, 86, 115);
+        // Reserve space for scaled text inside the arc on small displays.
+        var fontScale = Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 1f;
+        CalorieRing.HeightRequest = Math.Max(compact ? 86 : Math.Clamp(width * .32, 86, 115),
+            Math.Min(132, 80 * fontScale));
         DropCanvas.WidthRequest = small || compact ? 32 : 42;
         DropCanvas.HeightRequest = compact ? 33 : small ? 42 : 54;
         WaterAmount.FontSize = small ? 11 : 12;
@@ -107,7 +110,8 @@ public partial class DiaryProgressView : ContentView
         SemanticProperties.SetDescription(WaterDetails, $"Open water log, {WaterAmount.Text}, " +
             (water.GoalRatio is null ? "no goal set" : water.Percentage + " of goal"));
         double next = Math.Clamp(water.GoalRatio ?? 0, 0, 1);
-        if (!animate || next == drop.Fill) Paint(next);
+        if (!animate || next == drop.Fill || OperatingSystem.IsAndroidVersionAtLeast(26)
+            && !Android.Animation.ValueAnimator.AreAnimatorsEnabled()) Paint(next);
         else new Animation(Paint, drop.Fill, next, Easing.CubicOut).Commit(this, "WaterLevel", length: 280);
         void Paint(double level) { drop.Fill = level; DropCanvas.Invalidate(); }
     }

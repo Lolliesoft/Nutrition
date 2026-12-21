@@ -64,8 +64,21 @@ internal sealed partial class DiaryStore
         return result;
     }
 
-    private static IReadOnlyList<Recipe> ReadRecipes(SqliteCommand command, string? onlyId = null)
+    // A plan typically refers to a handful of recipes. Leave the rest of the book
+    // (and especially its ingredient snapshots) in SQLite. Keep below SQLite's variable limit.
+    private static IReadOnlyList<Recipe> RecipesForGroceries(SqliteCommand command, IReadOnlyList<DiaryEntry> drafts)
     {
+        var ids = drafts.Where(d => !d.HasLeftover).Select(d => d.Nutrition.Details.RecipeId)
+            .OfType<string>().Distinct(StringComparer.Ordinal);
+        return ids.Chunk(400).SelectMany(batch => ReadRecipes(command, batch)).ToArray();
+    }
+
+    private static IReadOnlyList<Recipe> ReadRecipes(SqliteCommand parent, params string[] ids)
+    {
+        using var command = parent.Connection!.CreateCommand();
+        command.Transaction = parent.Transaction;
+        var keys = ids.Select((_, index) => "$recipe" + index).ToArray();
+        for (int i = 0; i < keys.Length; i++) command.Parameters.AddWithValue(keys[i], ids[i]);
         // Read the headers and their snapshots in one statement so edits cannot split the view.
         command.CommandText = $"""
             SELECT r.id, r.name, r.servings, r.cooked_grams,
@@ -74,10 +87,9 @@ internal sealed partial class DiaryStore
             FROM main.{RecipeTable} AS r LEFT JOIN main.{IngredientTable} AS i ON i.recipe_id = r.id
             LEFT JOIN main.settings AS s ON s.key = '{ReferencePrefix}' || r.id AND i.position = 0
             LEFT JOIN main.settings AS b ON b.key = '{InfoPrefix}' || r.id AND i.position = 0
-            {(onlyId == null ? "" : "WHERE r.id = $onlyId")}
+            {(keys.Length == 0 ? "" : $"WHERE r.id IN ({string.Join(",", keys)})")}
             ORDER BY r.name COLLATE NOCASE, r.id, i.position;
             """;
-        if (onlyId != null) command.Parameters.AddWithValue("$onlyId", onlyId);
         using var rows = command.ExecuteReader();
         var recipes = new List<Recipe>();
         List<RecipeIngredient>? ingredients = null;

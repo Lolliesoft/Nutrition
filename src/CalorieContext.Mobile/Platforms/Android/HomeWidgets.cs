@@ -129,7 +129,25 @@ internal static class HomeWidgets
         }
     });
 
-    internal static Task RefreshAsync(string? action = null, int id = -1, int stamp = -1, int deleted = -1) => Task.Run(() =>
+    private static readonly object RefreshGate = new();
+    private static Task? scheduled;
+
+    internal static Task RefreshAsync(string? action = null, int id = -1, int stamp = -1, int deleted = -1)
+    {
+        if (action != null || deleted > 0) return RunUpdateAsync(action, id, stamp, deleted);
+        // Multiple providers can receive the same system broadcast. Each pending receiver
+        // still awaits completion. Never combine a user's tap or an instance deletion.
+        lock (RefreshGate) return scheduled ??= RefreshSoonAsync();
+    }
+
+    private static async Task RefreshSoonAsync()
+    {
+        await Task.Delay(180).ConfigureAwait(false);
+        lock (RefreshGate) scheduled = null;
+        await RunUpdateAsync(null, -1, -1, -1).ConfigureAwait(false);
+    }
+
+    private static Task RunUpdateAsync(string? action, int id, int stamp, int deleted) => Task.Run(() =>
     {
         lock (Gate)
         {
@@ -225,6 +243,7 @@ internal static class HomeWidgets
         Preferences.Default.Set("home_widget_quick_ml", water?.Unit.QuickAmount() ?? 0);
         int revision = Preferences.Default.Get("home_widget_revision", 0) + 1;
         Preferences.Default.Set("home_widget_revision", revision);
+        float fontScale = context.Resources?.Configuration?.FontScale ?? 1f;
         foreach (var (item, prefs) in installed)
         {
             bool quick = item.Kind == HomeWidgetKind.Quick, compact = item.Compact;
@@ -240,7 +259,7 @@ internal static class HomeWidgets
                 int[] icons = [Resource.Id.cc_food_icon, Resource.Id.cc_water_icon, Resource.Id.cc_scan_icon, Resource.Id.cc_check_icon];
                 int[] images = [Resource.Drawable.cc_w_food, Resource.Drawable.cc_w_water, Resource.Drawable.cc_w_scan, Resource.Drawable.cc_w_check];
                 bool withUndo = undo != null && prefs.HasWater(item);
-                bool iconsOnly = item.Width > 0 && item.Width < (prefs.Actions.Length + (withUndo ? 1 : 0)) * 51;
+                bool iconsOnly = item.IconsOnly(prefs.Actions.Length + (withUndo ? 1 : 0), fontScale);
                 for (int i = 0; i < tiles.Length; i++)
                 {
                     Show(tiles[i], i < prefs.Actions.Length);
@@ -278,6 +297,9 @@ internal static class HomeWidgets
                 Show(Resource.Id.cc_privacy, totals);
                 Tint(Resource.Id.cc_privacy);
                 Action(Resource.Id.cc_privacy, "hide");
+                Tint(Resource.Id.cc_refresh);
+                Action(Resource.Id.cc_refresh, "refresh");
+                Show(Resource.Id.cc_refresh, item.FitsRefresh(undo != null && prefs.Water, fontScale));
                 Tint(Resource.Id.cc_undo);
                 Show(Resource.Id.cc_undo, undo != null && prefs.Water);
                 if (undo != null && prefs.Water) Action(Resource.Id.cc_undo, "undo");
@@ -296,7 +318,7 @@ internal static class HomeWidgets
                         EnergyState.Near => Argb(0xFFE6AE24u),
                         _ => accent
                     };
-                    bool side = item.SideRing(number, caption, context.Resources?.Configuration?.FontScale ?? 1f, prefs.Water);
+                    bool side = item.SideRing(number, caption, fontScale, prefs.Water);
                     Show(Resource.Id.cc_ring, !side);
                     Show(Resource.Id.cc_side_ring, side);
                     Meter(view, side ? Resource.Id.cc_side_ring : Resource.Id.cc_ring, snapshot.Energy.Fraction, arc, track, true);
@@ -326,8 +348,6 @@ internal static class HomeWidgets
                 {
                     view.SetImageViewResource(Resource.Id.cc_logo, palette.LogoId);
                     Launch(Resource.Id.cc_logo, "today");
-                    Tint(Resource.Id.cc_refresh);
-                    Action(Resource.Id.cc_refresh, "refresh");
                     StyleButton(Resource.Id.cc_food, Resource.Id.cc_food);
                     StyleButton(Resource.Id.cc_scan, Resource.Id.cc_scan);
                     Launch(Resource.Id.cc_food, "food");

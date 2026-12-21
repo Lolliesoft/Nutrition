@@ -185,7 +185,7 @@ public partial class FoodSearchPage : ContentPage
     private async void QueryChanged(object? sender, TextChangedEventArgs e)
     {
         if (initialized && !settingPhotoQuery)
-            await RefreshResultsAsync();
+            await RefreshResultsAsync(typing: true);
     }
 
     private async void RecentOrderClicked(object? sender, EventArgs e)
@@ -276,7 +276,7 @@ public partial class FoodSearchPage : ContentPage
         SemanticProperties.SetDescription(button, scope == selected ? label + ", selected" : label);
     }
 
-    private async Task RefreshResultsAsync()
+    private async Task RefreshResultsAsync(bool typing = false)
     {
         CancelUsdaRequest();
         int request = ++searchVersion;
@@ -318,6 +318,18 @@ public partial class FoodSearchPage : ContentPage
             return;
         }
 
+        var search = new LabelSearch(query);
+        bool settling = typing && query.Length != 0 && !search.IsCode;
+        if (settling && scope != FoodScope.Custom)
+        {
+            // Stop the previous lookup immediately and make stale results untappable.
+            Results.ItemsSource = null;
+            UpdateShortcuts([]);
+            SearchStatus.Text = "Searching foods…";
+            SearchStatus.IsVisible = true;
+            await Task.Delay(160);
+            if (request != searchVersion) return;
+        }
         var searchWords = FoodCatalog.SearchWords(query);
         bool starred = scope == FoodScope.Favorites;
         int sourceIndex = FoodSourcePicker.SelectedIndex;
@@ -334,7 +346,6 @@ public partial class FoodSearchPage : ContentPage
             return;
         }
 
-        var search = new LabelSearch(query);
         var packages = savedProducts.Where(product => search.Matches(product) && (!starred || favorites.Contains(product.Favorite)))
             .Select(product => new FoodSearchResult(product));
         // Codes have a direct index. Avoid opening four unrelated name catalogs.
@@ -399,7 +410,7 @@ public partial class FoodSearchPage : ContentPage
             if (catalogRequest == lookup) catalogRequest = null;
         }
         if (includeBranded)
-            await SearchPackAsync(query, request, ordered);
+            await SearchPackAsync(query, request, ordered, settling);
         else
             ShowResults(ordered, ordered.Length != 0 ? null : !starred ? "No foods match your search."
                 : recentUnavailable ? "Favorites could not load." : FavoritesEmptyMessage());

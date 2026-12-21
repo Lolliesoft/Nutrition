@@ -107,16 +107,9 @@ public partial class TrendsPage : ContentPage
         TargetsCalendar.IsVisible = targets;
         if (showNutrients || targets) ConnectedWeek.SelectWeek(null);
         OverviewRange.IsVisible = OverviewScroll.IsVisible = !showNutrients && !targets;
-        StyleModeButton(OverviewMode, OverviewRange.IsVisible);
-        StyleModeButton(NutrientMode, showNutrients);
-        StyleModeButton(TargetsMode, targets);
-    }
-
-    private static void StyleModeButton(Button button, bool selected)
-    {
-        button.SetDynamicResource(BackgroundColorProperty, selected ? "Accent" : "AccentSurface");
-        button.SetDynamicResource(Button.TextColorProperty, selected ? "AccentText" : "Accent");
-        SemanticProperties.SetDescription(button, selected ? $"{button.Text}, selected" : button.Text);
+        FilterButtons.Select(OverviewMode, OverviewRange.IsVisible);
+        FilterButtons.Select(NutrientMode, showNutrients);
+        FilterButtons.Select(TargetsMode, targets);
     }
 
     private async Task LoadNutrientReportAsync(DateOnly selected)

@@ -362,10 +362,12 @@ public partial class HealthConnectPage : ContentPage
                     : connection.SourceId != null
                     ? $"\nNo readings from {connection.Source} for this day. Try All sources or a different day."
                     : "\nNo readings for this day. Sync your fitness app or try a previous day.";
+            if (sources.Incomplete) status += "\nSource list incomplete. Sync again to retry.";
             ShowStatus(status);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
-        catch (Exception error) when (error is SqliteException or IOException or InvalidDataException)
+        catch (Exception error) when (error is SqliteException or IOException or InvalidDataException
+            or TimeoutException or OperationCanceledException or Java.Lang.SecurityException)
         {
             if (!request.IsCancellationRequested)
             {

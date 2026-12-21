@@ -569,6 +569,10 @@ public partial class EntryPage : ContentPage
         bool valid = TryReadPortion(out var amount);
         Nutrition? nutrition = valid ? NutritionForPortion(amount) : null;
         SaveButton.IsEnabled = valid;
+        if (PortionShortcuts.IsVisible)
+            foreach (var shortcut in PortionShortcuts.Children.OfType<Button>())
+                FilterButtons.Select(shortcut, valid && shortcut.CommandParameter is string text &&
+                    int.TryParse(text, out int grams) && amount == grams);
         string? serving = !UsesServings ? $"{NutritionFact.FormatNumber(amount)} g"
             : recipe is not null || source?.Nutrition.Details.RecipeId is not null ? Recipe.DescribeServings(amount)
             : DiaryEntry.DescribeServing(custom?.Serving ?? product?.Serving ?? source?.Serving, amount);
@@ -814,6 +818,7 @@ public partial class EntryPage : ContentPage
     {
         if (sender is Button { CommandParameter: string grams })
         {
+            generatedPortionAmount = null;
             Portion.Text = grams;
             Portion.Unfocus();
         }
@@ -832,7 +837,7 @@ public partial class EntryPage : ContentPage
             string? choice = await DisplayActionSheetAsync("Serving size", "Cancel", null, labels);
             int index = Array.IndexOf(labels, choice);
             if (index >= 0)
-                SetAmount(Portion, catalogFood.Portions[index].Grams);
+                SelectPortion(PortionUnit.Grams, catalogFood.Portions[index].Grams);
         }
         finally { CatalogPortionButton.IsEnabled = true; }
     }

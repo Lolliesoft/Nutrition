@@ -20,6 +20,14 @@ public partial class WelcomePage : ContentPage
     }
 
 
+    private async void PrivacyClicked(object? sender, EventArgs e)
+    {
+        if (opening) return;
+        opening = true;
+        try { await Navigation.PushAsync(new PrivacyPage()); }
+        finally { opening = false; }
+    }
+
     private async void StartClicked(object? sender, EventArgs e)
     {
         if (opening) return;

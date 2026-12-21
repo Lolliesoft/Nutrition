@@ -20,6 +20,9 @@ public partial class TrendsPage
         finally { closing = false; }
     }
 
+    private void WeightResetClicked(object? sender, EventArgs e) =>
+        SelectWeights(0, weightReadings.Length - 1);
+
     private void WeightDateChanged(object? sender, EventArgs e)
     {
         if (!syncingPickers && FromWeight.SelectedIndex >= 0 && ToWeight.SelectedIndex >= 0)
@@ -37,6 +40,8 @@ public partial class TrendsPage
             ToWeight.SelectedIndex = Math.Max(a, b);
         }
         finally { syncingPickers = false; }
+        WeightReset.IsVisible = weightReadings.Length > 1 &&
+            (FromWeight.SelectedIndex != 0 || ToWeight.SelectedIndex != weightReadings.Length - 1);
         if (selection == weightPlot.Selection) return;
         weightPlot.Selection = selection;
         WeightChange.Text = selection.Single

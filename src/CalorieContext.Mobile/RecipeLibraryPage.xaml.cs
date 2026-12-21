@@ -186,21 +186,30 @@ public partial class RecipeLibraryPage : ContentPage
         ApplyFilters();
     }
 
+    private void ResetClicked(object? sender, EventArgs e)
+    {
+        category = null;
+        sort = Ordering.Name;
+        tab = AllTab;
+        Search.Text = "";
+        Search.Unfocus();
+        ApplyFilters();
+    }
+
     private void SearchChanged(object? sender, TextChangedEventArgs e) => ApplyFilters();
 
     private void ApplyFilters()
     {
         if (saved is null) return;
+        ResetFilters.IsVisible = !Drafts.IsVisible && (tab != AllTab || category != null ||
+            sort != Ordering.Name || !string.IsNullOrWhiteSpace(Search.Text));
         if (Drafts.IsVisible)
         {
             ShowStatus("Unfinished imports · saved on this device");
             return;
         }
         foreach (var button in new[] { AllTab, StarredTab, ImportedTab, IdeasTab })
-        {
-            button.SetDynamicResource(BackgroundColorProperty, tab == button ? "Accent" : "AccentSurface");
-            button.SetDynamicResource(Button.TextColorProperty, tab == button ? "AccentText" : "Accent");
-        }
+            FilterButtons.Select(button, tab == button);
         CategoryButton.Text = $"{category ?? "Category"} ▾";
         SuggestionMeal.IsVisible = tab == IdeasTab;
         SortButton.IsVisible = tab != IdeasTab;
@@ -223,6 +232,9 @@ public partial class RecipeLibraryPage : ContentPage
                 _ => filtered
             };
         }
+        LibraryTitle.Text = filtered == null ? "My recipes" :
+            ResetFilters.IsVisible ? $"{filtered.Length} of {saved.Length}" :
+            saved.Length == 0 ? "My recipes" : $"My recipes ({saved.Length})";
         Recipes.ItemsSource = filtered;
         ShowStatus(filtered is null ? "Comparing pantry, targets and health checks…" :
             filtered.Length > 0 ? null : saved.Length == 0 ? "Import or create a recipe to get started." :

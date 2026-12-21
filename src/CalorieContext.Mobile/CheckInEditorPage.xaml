@@ -9,7 +9,7 @@
                 <Grid x:Name="WeightFields" ColumnDefinitions="2*,*" ColumnSpacing="16" IsVisible="False">
                     <VerticalStackLayout Spacing="4">
                         <Label Text="Weight" Style="{StaticResource Caption}" />
-                        <Entry x:Name="WeightInput" AutomationId="WeightAmountInput" Keyboard="Numeric" MaxLength="14"
+                        <Entry x:Name="WeightInput" ReturnType="Done" Completed="AmountCompleted" AutomationId="WeightAmountInput" Keyboard="Numeric" MaxLength="14"
                                MinimumHeightRequest="48" SemanticProperties.Description="Weight amount" />
                     </VerticalStackLayout>
                     <VerticalStackLayout Grid.Column="1" Spacing="4">
@@ -21,12 +21,12 @@
                 <VerticalStackLayout x:Name="ActivityFields" Spacing="12" IsVisible="False">
                     <VerticalStackLayout Spacing="4">
                         <Label Text="Activity name" Style="{StaticResource Caption}" />
-                        <Entry x:Name="ActivityName" AutomationId="ActivityNameInput" Placeholder="Walking"
+                        <Entry x:Name="ActivityName" ReturnType="Next" Completed="NameCompleted" AutomationId="ActivityNameInput" Placeholder="Walking"
                                MinimumHeightRequest="48" SemanticProperties.Description="Activity name" />
                     </VerticalStackLayout>
                     <VerticalStackLayout Spacing="4">
                         <Label Text="Duration (minutes)" Style="{StaticResource Caption}" />
-                        <Entry x:Name="ActivityMinutes" AutomationId="ActivityMinutesInput" Keyboard="Numeric" MaxLength="14"
+                        <Entry x:Name="ActivityMinutes" ReturnType="Done" Completed="AmountCompleted" AutomationId="ActivityMinutesInput" Keyboard="Numeric" MaxLength="14"
                                MinimumHeightRequest="48" SemanticProperties.Description="Duration in minutes" />
                     </VerticalStackLayout>
                     <Label x:Name="ActivityEnergy" Style="{StaticResource Caption}" IsVisible="False" />

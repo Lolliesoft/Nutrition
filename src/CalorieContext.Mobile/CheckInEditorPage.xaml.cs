@@ -85,6 +85,17 @@ public partial class CheckInEditorPage : ContentPage
         }
     }
 
+    private void NameCompleted(object? sender, EventArgs e) => ActivityMinutes.Focus();
+
+    private async void AmountCompleted(object? sender, EventArgs e)
+    {
+        if (sender is Entry field && IsTopPage)
+        {
+            await field.HideSoftInputAsync(CancellationToken.None);
+            field.Unfocus();
+        }
+    }
+
     private async void SaveClicked(object? sender, EventArgs e)
     {
         if (working)

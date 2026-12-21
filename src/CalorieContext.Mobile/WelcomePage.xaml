@@ -25,6 +25,8 @@
             <Button Text="Get started" AutomationId="WelcomeStart" Clicked="StartClicked" />
             <Button Text="Restore a backup" AutomationId="WelcomeRestore" Clicked="RestoreClicked"
                     Style="{StaticResource SecondaryButton}" />
+            <Button Text="Privacy and permissions" AutomationId="WelcomePrivacy" Clicked="PrivacyClicked"
+                    Style="{StaticResource SecondaryButton}" LineBreakMode="WordWrap" />
             <Button Text="Skip for now" AutomationId="WelcomeSkip" Clicked="SkipClicked"
                     Style="{StaticResource SecondaryButton}" />
         </VerticalStackLayout>

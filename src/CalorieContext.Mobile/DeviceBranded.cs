@@ -64,7 +64,7 @@ public partial class FoodSearchPage
 
     private (string Query, BrandedHit[] Hits)? lastSearch;
 
-    private async Task SearchPackAsync(string query, int request, FoodSearchResult[]? other = null)
+    private async Task SearchPackAsync(string query, int request, FoodSearchResult[]? other = null, bool settled = false)
     {
         var search = new LabelSearch(query);
         if (search.InvalidCode || query.Length < 2)
@@ -83,7 +83,7 @@ public partial class FoodSearchPage
             else
             {
                 ShowResults(other ?? [], "Searching offline labels…");
-                if (!search.IsCode && !DeviceBranded.CanReuse(query)) await Task.Delay(360, token);
+                if (!search.IsCode && !DeviceBranded.CanReuse(query)) await Task.Delay(settled ? 200 : 360, token);
                 var displayed = search.IsCode ? other?.Select(row => row.Product).OfType<SavedProduct>()
                     .Select(product => product.Favorite).ToHashSet() : null;
                 matches = await Task.Run(async () => search.Find(await DeviceBranded.OpenAsync(token), token, displayed), token);

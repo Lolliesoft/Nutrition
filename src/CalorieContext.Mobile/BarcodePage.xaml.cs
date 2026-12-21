@@ -117,9 +117,16 @@ public partial class BarcodePage : ContentPage
     private bool IsCurrent(string barcode) =>
         IsTopPage && resolvedBarcode == barcode && GlobalTradeItemNumber.Normalize(BarcodeInput.Text) == barcode;
 
+    private void CameraSettingsClicked(object? sender, EventArgs e) => AppInfo.Current.ShowSettingsUI();
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (CameraSettings.IsVisible && await Permissions.CheckStatusAsync<Permissions.Camera>() == PermissionStatus.Granted)
+        {
+            CameraSettings.IsVisible = false;
+            ShowStatus("Camera access allowed. Tap Scan with camera when ready.");
+        }
         if (!pantry && scans == null && ingredientPage == null)
         {
             try
@@ -309,12 +316,14 @@ public partial class BarcodePage : ContentPage
         opening = true;
         try
         {
+            CameraSettings.IsVisible = false;
             var permission = await Permissions.RequestAsync<Permissions.Camera>();
             if (!IsTopPage)
                 return;
             if (permission != PermissionStatus.Granted)
             {
-                ShowStatus("Allow camera access to scan, or enter the printed barcode above.");
+                CameraSettings.IsVisible = true;
+                ShowStatus("Allow camera access in Settings, or enter the printed barcode above.");
                 return;
             }
 
@@ -327,7 +336,7 @@ public partial class BarcodePage : ContentPage
             }
             else await Navigation.PushAsync(new BarcodeCameraPage(UseScanAsync));
         }
-        catch (FeatureNotSupportedException)
+        catch (Exception error) when (error is FeatureNotSupportedException or PermissionException or Java.Lang.SecurityException)
         {
             if (IsTopPage)
                 ShowStatus("Enter the printed barcode to look up this product.");

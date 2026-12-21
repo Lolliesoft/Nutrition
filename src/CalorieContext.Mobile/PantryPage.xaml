@@ -8,10 +8,6 @@
         <ToolbarItem Text="Shopping list" AutomationId="PantryShoppingList" Clicked="ShoppingClicked" />
     </ContentPage.ToolbarItems>
     <ContentPage.Resources>
-        <Style x:Key="PantryFilter" TargetType="Button" BasedOn="{StaticResource ActionButton}">
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="Padding" Value="2,4" />
-        </Style>
         <Style x:Key="PantryAction" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="FontSize" Value="14" />
             <Setter Property="Padding" Value="2,0" />
@@ -25,11 +21,11 @@
                            AutomationId="SearchPantry" TextChanged="SearchChanged" />
             </Border>
             <Grid ColumnDefinitions="*,1.2*,1.2*" ColumnSpacing="5">
-                <Button x:Name="AllButton" Text="All" Style="{StaticResource PantryFilter}"
+                <Button x:Name="AllButton" Text="All" Style="{StaticResource FilterButton}"
                         AutomationId="PantryAll" Clicked="FilterClicked" />
-                <Button x:Name="LowButton" Grid.Column="1" Text="Low stock" Style="{StaticResource PantryFilter}"
+                <Button x:Name="LowButton" Grid.Column="1" Text="Low stock" Style="{StaticResource FilterButton}"
                         AutomationId="PantryLow" Clicked="FilterClicked" />
-                <Button x:Name="DateButton" Grid.Column="2" Text="Dates" Style="{StaticResource PantryFilter}"
+                <Button x:Name="DateButton" Grid.Column="2" Text="Dates" Style="{StaticResource FilterButton}"
                         AutomationId="PantryDates" Clicked="FilterClicked" />
             </Grid>
             <Grid ColumnDefinitions="*,1.4*" ColumnSpacing="5">

@@ -209,8 +209,7 @@ internal sealed partial class DiaryStore
         if (shopping)
         {
             var combined = draft.Concat(days.SelectMany(day => day.Added)).OrderBy(food => food.Day).ToArray();
-            var planned = ShoppingList.Build(combined, combined.Any(d => d.Nutrition.Details.RecipeId is not null)
-                ? ReadRecipes(command) : []);
+            var planned = ShoppingList.Build(combined, RecipesForGroceries(command, combined));
             update = new(ReadSavedItems(command, week), planned);
         }
         return new(source, destination, week, targets, logged, draft, days, update);

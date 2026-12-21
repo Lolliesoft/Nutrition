@@ -45,7 +45,7 @@ internal sealed partial class DiaryStore
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         // Recompute inside the write transaction. Never add a stale shortfall or a second copy.
-        var recipe = ReadRecipes(command).FirstOrDefault(recipe => recipe.Id == match.Recipe.Id);
+        var recipe = ReadRecipes(command, match.Recipe.Id).SingleOrDefault();
         if (recipe is null || recipe.Name != match.Recipe.Name)
             return false;
         var current = new PantryRecipeIndex(ReadPantry(command), today).Match(recipe, match.Servings);

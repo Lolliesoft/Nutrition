@@ -401,12 +401,27 @@ public partial class DiaryPage : ContentPage
             ClearWaterUndo();
         }
         day = selected;
-        SelectedDate.Text = (selected == today ? "Today · " : "") +
-            day.ToString(selected.Year == today.Year ? "ddd, MMM d" : "MMM d, yyyy", CultureInfo.CurrentCulture);
+        FitDate(today);
         SemanticProperties.SetDescription(DateButton, $"Choose diary date, {day:D}");
         bool isToday = selected == today;
         TodayButton.IsVisible = !isToday;
         StreakChip.IsVisible = isToday && displayedStreak.HasValue;
+    }
+
+    private void DateHostResized(object? sender, EventArgs e)
+    {
+        if (SelectedDate != null && day != default) FitDate(DailyNavigation.Today);
+    }
+
+    private void FitDate(DateOnly today)
+    {
+        // Allow for padding, the calendar icon and its gap. Measure the actual localized
+        // text at the system font scale, retaining the full date for screen readers.
+        double space = DateHost.Width - 36;
+        var label = SelectedDate.Handler?.PlatformView as Android.Widget.TextView;
+        double density = label?.Resources?.DisplayMetrics?.Density ?? 1;
+        SelectedDate.Text = DashboardDate.Caption(day, today, CultureInfo.CurrentCulture,
+            text => space <= 0 || label?.Paint == null || label.Paint.MeasureText(text) <= space * density);
     }
 
     private async void DashboardRecipesClicked(object? sender, EventArgs e) =>
@@ -760,7 +775,7 @@ public partial class DiaryPage : ContentPage
             var choice = await DisplayActionSheetAsync("Settings", "Close", null, "Themes", "Import Android backup",
                 "Export Android backup", "Restore Windows backup", "Export diary to Windows", "Encrypted diary transfer", "Saved Meals", "Meal planner", "Pantry", "Copy day",
                 "Intermittent fasting", "Diary streak", "Notifications", "Dashboard", "Home screen widgets",
-                "Activities", "USDA search", "Version");
+                "Activities", "USDA search", "Privacy and permissions", "Version");
             if (choice == "Diary streak")
             {
                 await ShowStreakAsync(showSummary: false);
@@ -774,6 +789,7 @@ public partial class DiaryPage : ContentPage
                 "Themes" when Application.Current is App app => new ThemesPage(app),
                 "Dashboard" => new DashboardSettingsPage(diary, display),
                 "Home screen widgets" => new WidgetSettingsPage(),
+                "Privacy and permissions" => new PrivacyPage(),
                 "Version" => new VersionPage(),
                 "Notifications" => new NotificationSettingsPage(),
                 "Activities" => new ActivityPage(diary, day),

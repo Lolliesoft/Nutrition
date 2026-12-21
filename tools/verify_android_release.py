@@ -1,0 +1,127 @@
+"""Check signed CalorieContext APKs against the previous test build and local assets.
+
+Run from the repository root. Requires Java and Android build-tools on the build host.
+This checks upgrade compatibility, not eligibility for store publication.
+"""
+
+import argparse
+import hashlib
+from pathlib import Path
+import re
+import subprocess
+import zipfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = "com.lolliesoft.caloriecontext"
+ABIS = {
+    "ARM64-Phone": {"arm64-v8a"},
+    "x86_64-Emulator": {"x86_64"},
+    "Release-Test": {"arm64-v8a", "x86_64"},
+}
+ASSETS = {
+    "assets/usda-branded.ccb": ROOT / "src/CalorieContext.Mobile/Resources/Raw/usda-branded.ccb",
+    "assets/third-party-notices.txt": ROOT / "docs/ANDROID_DEPENDENCY_NOTICES.txt",
+}
+
+
+def require(condition, detail):
+    if not condition:
+        raise SystemExit(detail)
+
+
+def run(*args):
+    return subprocess.run(args, check=True, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace").stdout
+
+
+def digest(stream):
+    sha = hashlib.sha256()
+    for block in iter(lambda: stream.read(1024 * 1024), b""):
+        sha.update(block)
+    return sha.hexdigest()
+
+
+def read_hash(path):
+    with path.open("rb") as stream:
+        return digest(stream)
+
+
+def check_archives(apk, abis, assets):
+    with zipfile.ZipFile(apk) as archive:
+        names = archive.namelist()
+        require(len(names) == len(set(names)), f"Duplicate entries in {apk.name}")
+        require(archive.testzip() is None, f"Bad archive in {apk.name}")
+        native = {p.split("/")[1] for p in names if p.startswith("lib/") and p.endswith(".so")}
+        require(native == abis, f"Unexpected architectures {native}")
+        ocr = "libmlkit_google_ocr_pipeline.so"
+        require({name for name in names if name.endswith("/" + ocr)} ==
+                {f"lib/{abi}/{ocr}" for abi in abis}, "Check OCR payload per architecture")
+        require("META-INF/NOTICE.txt" in names and archive.read("META-INF/NOTICE.txt").strip(),
+                f"Missing dependency notice in {apk.name}. Rebuild from clean release outputs.")
+        require(all(name in names for name in assets), f"Missing catalog or dependency assets in {apk.name}")
+        require(archive.getinfo("assets/usda-branded.ccb").compress_type == zipfile.ZIP_STORED,
+                "Offline food catalog must remain directly accessible")
+        for name, expected in assets.items():
+            with archive.open(name) as stream:
+                require(digest(stream) == expected, f"Asset mismatch in {apk.name} for {name}")
+        unexpected = [name for name in names if name.lower().endswith(
+            (".keystore", ".jks", ".pfx", ".sqlite", ".sqlite3", ".env", ".p12"))]
+        require(not unexpected, f"Review unexpected files in {apk.name} {unexpected}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("--previous", required=True, type=Path)
+    parser.add_argument("--build-tools", required=True, type=Path)
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--build", required=True, type=int)
+    args = parser.parse_args()
+
+    def executable(name):
+        program = args.build_tools / name
+        return program if program.is_file() else program.with_suffix(".exe")
+
+    def identity(path):
+        info = run(executable("aapt"), "dump", "badging", path)
+        package = re.search(r"^package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'",
+                            info, re.MULTILINE)
+        require(package and package[1] == APP, f"Unexpected app identifier in {path.name}")
+        require("application-debuggable" not in info, f"Debuggable application {path.name}")
+        signature = run("java", "-jar", args.build_tools / "lib/apksigner.jar",
+                        "verify", "--print-certs", path)
+        signers = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]{64})", signature)
+        require(len(signers) == 1, f"Check signing certificate of {path.name}")
+        permissions = run(executable("aapt"), "dump", "permissions", path)
+        grants = set(re.findall(r"uses-permission[^:]*: name='([^']+)'", permissions))
+        require("android.permission.CAMERA" in grants, "Could not read expected permissions")
+        return int(package[2]), package[3], signers[0], grants
+
+    old_code, old_version, certificate, permissions = identity(args.previous)
+    require(old_code < args.build, "The version code must increase for an upgrade")
+    assets = {name: read_hash(source) for name, source in ASSETS.items()}
+    checksums = (args.directory / "SHA256.txt").read_text(encoding="utf-8-sig").splitlines()
+    require(len(checksums) == len(ABIS), "Check SHA256.txt entry count")
+    packages = {f"CalorieContext_v{args.version}_Android-{key}.apk": abis for key, abis in ABIS.items()}
+    require({apk.name for apk in args.directory.glob("*.apk")} == set(packages), "Check package set")
+    for name, abis in packages.items():
+        apk = args.directory / name
+        require(f"{read_hash(apk)}  {name}" in checksums, f"Incorrect SHA-256 for {name}")
+        code, version, signer, grants = identity(apk)
+        require((version, code) == (args.version, args.build), f"Incorrect version in {name}")
+        require(signer == certificate, f"Signing certificate changed in {name}")
+        require(grants == permissions, f"Review permission changes in {name} {grants ^ permissions}")
+        xml = run(executable("aapt"), "dump", "xmltree", apk, "AndroidManifest.xml")
+        require(re.search(r"android:allowBackup\([^)]+\)=\(type 0x12\)0x0\b", xml),
+                "Android system backup must be disabled")
+        require(not re.search(r"android:(?:testOnly|debuggable|usesCleartextTraffic)\([^)]+\)="
+                              r"\(type 0x12\)0x[1-9a-fA-F]", xml), "Review Android manifest settings")
+        run(executable("zipalign"), "-c", "-P", "16", "4", apk)
+        check_archives(apk, abis, assets)
+        print(f"Verified {name} ({apk.stat().st_size / 1e6:.1f} MB)")
+    print(f"Signer and {len(permissions)} requested permissions match v{old_version}.")
+
+
+if __name__ == "__main__":
+    main()

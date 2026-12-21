@@ -6,6 +6,10 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.310 · Daily use and release checks
+
+The Dashboard adapts to the space available for the date. Compact widgets include a refresh control when space permits. Try **Recipes → Reset**, **Shopping list → Undo**, and **Settings → Privacy and permissions**. Backup confirmations now show file size, dates and counts. See the [Android v0.7.310 test guide](docs/ANDROID_0.7.310.md) for the installation, device checks and package verification steps.
+
 ## Android and Windows v0.7.300 · Widgets and kitchen tools
 
 Find the Android build number under **Settings → Version**. Customize each widget under **Settings → Home screen widgets**. Try Compact, the redesigned calorie arc, recently logged recipes, the optional Kitchen cards and **Purchased → Stock pantry**. For Windows edits, open the Android list in **Meal planner → Weekly groceries** and save a separate changes file for review on the phone. See the [v0.7.300 test guide](docs/ANDROID_0.7.300.md).

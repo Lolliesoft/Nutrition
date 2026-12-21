@@ -7,6 +7,12 @@ internal enum WidgetAction { Food, Water, Scan, Check }
 internal sealed record WidgetInstance(int Id, HomeWidgetKind Kind, int Width, int Height)
 {
     internal bool Compact => Kind == HomeWidgetKind.Compact || Kind == HomeWidgetKind.Daily && Width is > 0 and < 238;
+    internal bool IconsOnly(int count, float scale) =>
+        Width > 0 && Width < count * 51 * Math.Max(1f, scale);
+
+    internal bool FitsRefresh(bool withUndo, float scale) =>
+        !Compact || Width == 0 || Width >= 70 + (withUndo ? 30 : 0) + 54 * Math.Max(1f, scale);
+
     internal bool Short => Height is > 0 and < 140;
     // The title, padding and controls consume 76 dp on Daily, up to 79 dp on Compact.
     // Keep the ring beside the text if its inner diameter cannot fit both lines.

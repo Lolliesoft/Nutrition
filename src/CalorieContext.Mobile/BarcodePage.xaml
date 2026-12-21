@@ -45,6 +45,8 @@
                             Style="{StaticResource SecondaryButton}" Padding="10,0" />
                 </Grid>
             </VerticalStackLayout>
+            <Button x:Name="CameraSettings" IsVisible="False" AutomationId="BarcodeCameraSettings"
+                    Text="Open camera permission settings" Style="{StaticResource SecondaryButton}" Clicked="CameraSettingsClicked" />
             <Label x:Name="Status" AutomationId="BarcodeStatus" Style="{StaticResource Caption}" IsVisible="False" />
             <Button x:Name="VersionsButton" IsVisible="False" Style="{StaticResource SecondaryButton}"
                     AutomationId="BarcodeVersions" Clicked="VersionsClicked" />
