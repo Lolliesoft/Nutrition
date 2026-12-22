@@ -12,27 +12,38 @@
                 <Button Text="90 days" Grid.Column="2" x:Name="Quarter" Clicked="PeriodClicked" FontSize="14" Padding="2,0" />
             </Grid>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                <Picker x:Name="Category" Title="Activity" AutomationId="WorkoutCategory" SelectedIndexChanged="FilterChanged" />
-                <Picker x:Name="MetricPicker" Title="Measure" Grid.Column="1" SelectedIndexChanged="FilterChanged" />
+                <Picker x:Name="Category" Title="Activity" AutomationId="WorkoutCategory" SelectedIndexChanged="FilterChanged"
+                        SemanticProperties.Hint="Filter saved workouts by activity" />
+                <Picker x:Name="MetricPicker" Title="Measure" Grid.Column="1" SelectedIndexChanged="FilterChanged"
+                        AutomationId="WorkoutMeasure" SemanticProperties.Hint="Choose a workout measurement" />
             </Grid>
             <Label x:Name="Status" Style="{StaticResource Caption}" Text="Reading saved workouts…" />
             <VerticalStackLayout x:Name="Report" Spacing="12" IsVisible="False">
                 <Border BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 16" Padding="13">
                     <VerticalStackLayout Spacing="8">
-                        <Label x:Name="Total" FontSize="24" FontAttributes="Bold" />
-                    <GraphicsView x:Name="Plot" HeightRequest="165" SemanticProperties.Description="Tap or drag across the chart to inspect a day" />
-                    <Grid ColumnDefinitions="48,*,48" ColumnSpacing="6">
-                        <Button x:Name="PreviousPoint" Style="{StaticResource DateStep}" Text="‹" SemanticProperties.Description="Previous reading" />
-                        <Label x:Name="FocusValue" Grid.Column="1" HorizontalTextAlignment="Center" VerticalOptions="Center" FontAttributes="Bold" FontSize="15" />
-                        <Button x:Name="NextPoint" Grid.Column="2" Style="{StaticResource DateStep}" Text="›" SemanticProperties.Description="Next reading" />
-                    </Grid>
-                        <Label Text="Tap or drag to inspect daily totals." Style="{StaticResource Caption}" />
+                        <Label x:Name="Total" AutomationId="WorkoutTotal" FontSize="24" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+                        <Label x:Name="Sources" AutomationId="WorkoutSources" TextColor="{DynamicResource WaterAccent}"
+                               FontAttributes="Bold" LineHeight="1.25" IsVisible="False" />
+                        <VerticalStackLayout x:Name="Points" Spacing="6">
+                            <GraphicsView x:Name="Plot" HeightRequest="165"
+                                          SemanticProperties.Description="Daily workout totals. Use the reading buttons to explore." />
+                            <Grid ColumnDefinitions="48,*,48" ColumnSpacing="6">
+                                <Button x:Name="PreviousPoint" Style="{StaticResource DateStep}" Text="‹" SemanticProperties.Description="Previous reading" />
+                                <Label x:Name="FocusValue" Grid.Column="1" AutomationId="WorkoutDayTotal" HorizontalTextAlignment="Center"
+                                       VerticalOptions="Center" FontAttributes="Bold" FontSize="15" />
+                                <Button x:Name="NextPoint" Grid.Column="2" Style="{StaticResource DateStep}" Text="›" SemanticProperties.Description="Next reading" />
+                            </Grid>
+                            <Label Text="Tap or drag to inspect daily totals." Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
                         <Label x:Name="Coverage" Style="{StaticResource Caption}" />
+                        <Label x:Name="EnergyNote" IsVisible="False" Style="{StaticResource Caption}"
+                               Text="Only days with recorded active calories appear. A linked Health Connect reading replaces the diary estimate for that workout. Daily activity totals stay separate." />
                     </VerticalStackLayout>
                 </Border>
                 <Border BackgroundColor="{DynamicResource WaterSurface}" StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="15">
                     <VerticalStackLayout Spacing="8">
-                        <Label Text="Last 7 days vs. previous week" FontSize="17" TextColor="{DynamicResource WaterAccent}" FontAttributes="Bold" />
+                        <Label Text="Last 7 days vs. previous week" FontSize="17" TextColor="{DynamicResource WaterAccent}"
+                               FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                         <Label x:Name="Compare" LineHeight="1.25" />
                     </VerticalStackLayout>
                 </Border>

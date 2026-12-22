@@ -106,7 +106,13 @@ internal sealed class OverviewLayoutPage : ContentPage
         {
             var key = order[i];
             string action = hidden.Contains(key) ? "Show" : "Hide";
-            AddRow(health && key == "Appointments" ? "Schedule" : key, order, i, health ? action : null, action, () =>
+            var label = key switch
+            {
+                "Appointments" => "Schedule",
+                "Connected activity" => "Workouts & connected activity",
+                _ => key
+            };
+            AddRow(label, order, i, health ? action : null, action, () =>
             {
                 if (!hidden.Remove(key)) hidden.Add(key);
             });

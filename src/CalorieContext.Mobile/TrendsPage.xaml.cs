@@ -225,14 +225,15 @@ public partial class TrendsPage : ContentPage
 
     private void SetProgressCards(OverviewSettings layout, HistoryComparison[] reports)
     {
-        View[] sections = [CalorieCard, ConnectedWeek, WeightCard, ComparisonCard, MacroCard, WaterCard];
-        int start = WeeklyCards.Children.IndexOf(PinnedCards) + 1;
-        for (int i = 0; i < sections.Length; i++)
+        // Keep saved workouts beside connected activity without invalidating existing layout preferences.
+        View[][] sections = [[CalorieCard], [WorkoutCard, ConnectedWeek], [WeightCard], [ComparisonCard], [MacroCard], [WaterCard]];
+        int position = WeeklyCards.Children.IndexOf(PinnedCards);
+        foreach (var key in layout.Progress)
+        foreach (var section in sections[Array.IndexOf(OverviewSettings.ProgressCards, key)])
         {
-            var section = sections[Array.IndexOf(OverviewSettings.ProgressCards, layout.Progress[i])];
-            if (WeeklyCards.Children[start + i] == section) continue;
+            if (WeeklyCards.Children[++position] == section) continue;
             WeeklyCards.Children.Remove(section);
-            WeeklyCards.Children.Insert(start + i, section);
+            WeeklyCards.Children.Insert(position, section);
         }
         PinnedCards.Clear();
         foreach (var (pin, report) in layout.Pins.Zip(reports))
@@ -283,6 +284,14 @@ public partial class TrendsPage : ContentPage
         if (closing) return;
         closing = true;
         try { await Navigation.PushAsync(new TrainingPage(diary, mainNavigation, end)); }
+        finally { closing = false; }
+    }
+
+    private async void WorkoutInsightsClicked(object? sender, EventArgs e)
+    {
+        if (closing || !WorkoutCard.IsVisible) return;
+        closing = true;
+        try { await Navigation.PushAsync(new WorkoutInsightsPage(diary, end, WorkoutMeasure.ActiveCalories)); }
         finally { closing = false; }
     }
 
@@ -349,18 +358,28 @@ public partial class TrendsPage : ContentPage
         PreviousWeek.IsEnabled = end > DiaryWeek.FirstWeekEnd;
         NextWeek.IsEnabled = end < DateOnly.MaxValue;
         ComparisonCard.IsVisible = CalorieCard.IsVisible = MacroCard.IsVisible = WeightCard.IsVisible = WaterCard.IsVisible = false;
-        PinnedCards.IsVisible = false;
+        PinnedCards.IsVisible = WorkoutCard.IsVisible = false;
         ShowStatus("Loading diary…");
 
         try
         {
-            var (week, body, milestones) = await Task.Run(() => diary.ReadWeekWithBodyProfile(requestedEnd));
+            var (week, body, milestones, workouts) = await Task.Run(() => diary.ReadWeekWithBodyProfile(requestedEnd));
             if (request == loadVersion)
             {
                 MilestonePanel.IsVisible = milestones is not null;
                 MilestoneHeading.Text = milestones?.Next;
                 GoalRemaining.Text = milestones?.Remaining;
                 GoalOutlook.Text = milestones?.Outlook;
+                if (workouts != null)
+                {
+                    WorkoutTotal.Text = workouts.Total;
+                    WorkoutSummary.Text = workouts.Summary;
+                    WorkoutBreakdown.IsVisible = workouts.Known > 0;
+                    WorkoutSources.Text = workouts.Sources;
+                    WorkoutCoverage.Text = workouts.Coverage.Length > 0 ? workouts.Coverage :
+                        "Daily Health Connect totals are separate and may include these workouts.";
+                    WorkoutCard.IsVisible = true;
+                }
                 ShowWeek(week, body);
                 var (layout, reports) = await Task.Run(() => diary.ReadPinnedCharts(requestedEnd));
                 if (request == loadVersion) SetProgressCards(layout, reports);

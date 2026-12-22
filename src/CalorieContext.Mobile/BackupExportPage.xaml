@@ -18,7 +18,8 @@
                     <Label Text="Shopping lists, quantities, categories and purchase status" />
                     <Label Text="Pantry stock, locations, low-stock levels, best-before dates and last cook" />
                     <Label Text="Leftovers, planned portions, remaining amounts and nutrition at cooking time" />
-                    <Label Text="Health Advisor settings, body measurements, weight, and activity" />
+                    <Label Text="Health Advisor settings, body measurements and weight" />
+                    <Label Text="Activity check-ins, recorded calories, saved watch workouts and favorite activities" />
                     <Label Text="Health Schedule, lab results, medication changes, and attached documents" />
                     <Label Text="Activity, sleep and weekly workout goals, including past and scheduled changes" />
                     <Label Text="Water entries, daily water goal, and diary streak setting" />

@@ -603,10 +603,15 @@ internal static class ActivityCalories
         return $"{text} · {known.Sum():N0} active kcal{coverage}";
     }
 
-    internal static WorkoutEntry? SimilarWatch(IReadOnlyList<WorkoutEntry> workouts, ActivityCheckIn activity)
+    internal static WorkoutEntry[] SimilarWatches(IReadOnlyList<WorkoutEntry> workouts, ActivityCheckIn activity)
     {
-        return workouts.FirstOrDefault(e => e.Key != null && e.Activity.Id != activity.Id &&
-            Math.Abs(activity.Minutes - e.Activity.Minutes) <= Math.Max(2, e.Activity.Minutes * .1) &&
-            WorkoutHistory.SameSport(activity, e.Name));
+        // The user can rename and shorten a linked check-in. Its original sport
+        // and measured duration still identify the same recording.
+        return workouts.Where(e => e.Key != null && e.Activity.Id != activity.Id && e.Activity.Day == activity.Day &&
+            (WorkoutHistory.Similar(activity, e.Name, e.Activity.Minutes) ||
+             e.Start is { } start && e.End is { } end && WorkoutHistory.Similar(activity,
+                e.Details?.Kind ?? e.Name, Math.Round((end - start).TotalMinutes, 2))))
+            .OrderBy(e => Math.Abs(activity.Minutes - e.Activity.Minutes)).ThenBy(e => e.Start)
+            .ThenBy(e => e.Activity.Id).ToArray();
     }
 }

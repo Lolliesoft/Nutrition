@@ -26,6 +26,7 @@ internal static partial class AndroidDiaryTransferChecks
             CheckNoteExchange(workspace.FullName);
             CheckWeightExchange(workspace.FullName);
             CheckActivityExchange(workspace.FullName);
+            CheckWorkoutRoundTrip(workspace.FullName);
             CheckDailyTargetExchange(workspace.FullName);
             CheckCustomFoodExchange(workspace.FullName);
             CheckSavedMealExchange(workspace.FullName);

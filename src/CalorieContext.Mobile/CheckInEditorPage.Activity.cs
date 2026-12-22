@@ -1,5 +1,6 @@
 using System.Globalization;
 using CalorieContext.Core;
+using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
@@ -9,6 +10,8 @@ public partial class CheckInEditorPage
     private readonly Action<string>? reuseWorkout;
     private WorkoutEntry[] sessions = [];
     private ActivityPace[] paces = [];
+    private Task<ActivityLibrary>? activityLibrary;
+    private ActivityChoice[] shortcuts = [];
     private Button selected = null!;
     private WeightUnit estimateUnit;
     private WeightCheckIn? basisWeight;
@@ -27,9 +30,7 @@ public partial class CheckInEditorPage
         ActivityHint.IsVisible = true;
         ActivityName.MaxLength = Math.Max(ActivityCheckIn.MaxNameLength, activity?.Name.Length ?? 0);
         ActivityName.Text = activity?.Name;
-        var minutes = (activity?.Minutes ?? 30).ToString(CultureInfo.CurrentCulture);
-        ActivityMinutes.MaxLength = Math.Max(ActivityMinutes.MaxLength, minutes.Length);
-        ActivityMinutes.Text = minutes;
+        DisplayDuration(activity?.Minutes ?? 30);
 
         ChoosePace(savedPace ?? ActivityLibrary.DefaultWalk);
         basisWeight = savedPace != null && energy?.Weight is > 0
@@ -55,8 +56,8 @@ public partial class CheckInEditorPage
         ManualCalories.Text = calories;
 
         // A saved workout already owns its check-in. Selecting it never inserts another row.
-        sessions = context.Workouts.Where(s => s.Key != null && (entry == null || entry.Key == s.Key)).ToArray();
-        WatchPicker.ItemsSource = sessions.Select(s => $"{s.Name} · {s.Start?.LocalDateTime:t}").ToArray();
+        sessions = context.Workouts.Where(s => s.Key != null && (entry?.Key == null || entry.Key == s.Key)).ToArray();
+        WatchPicker.ItemsSource = sessions.Select(s => $"{s.Name} · {s.Start?.LocalDateTime:t} · {s.Source}").ToArray();
         WatchPicker.SelectedIndex = sessions.Length == 0 ? -1 : 0;
         Watch.IsEnabled = entry == null || entry.Key != null;
         ModePanel.IsVisible = entry?.Details?.ActiveKcal == null;
@@ -78,6 +79,53 @@ public partial class CheckInEditorPage
         UpdateActivity();
     }
 
+    private void DisplayDuration(double minutes)
+    {
+        var text = minutes.ToString(CultureInfo.CurrentCulture);
+        ActivityMinutes.MaxLength = Math.Max(ActivityMinutes.MaxLength, text.Length);
+        ActivityMinutes.Text = text;
+    }
+
+    // One date-bound snapshot per editor. Search shares the model so a changed star
+    // is reflected on return without opening the database a second time.
+    private Task<ActivityLibrary> ActivityLibraryAsync()
+    {
+        if (activityLibrary is not { IsFaulted: false })
+            activityLibrary = Task.Run(() =>
+            {
+                var items = diary.ReadActivityShortcuts(day);
+                return new ActivityLibrary(items.Recent, items.Favorites, items.ManualFavorites);
+            });
+        return activityLibrary;
+    }
+
+    private async Task ShowShortcutsAsync()
+    {
+        try
+        {
+            var library = await ActivityLibraryAsync();
+            if (!IsTopPage) return;
+            var choices = library.Shortcuts();
+            if (shortcuts.SequenceEqual(choices)) return;
+            shortcuts = choices;
+            BindableLayout.SetItemsSource(QuickActivities, shortcuts);
+            ShortcutPanel.IsVisible = !UsingWatch && shortcuts.Length > 0;
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException or InvalidDataException)
+        {
+            // History is optional. Search can retry and the editor still works.
+            if (IsTopPage) ShowError("Recent activities and favorites couldn’t load. Tap Search to retry.");
+        }
+    }
+
+    private void ShortcutClicked(object? sender, EventArgs args)
+    {
+        if (working || !IsTopPage || UsingWatch || activity != null ||
+            sender is not Button { CommandParameter: ActivityChoice row }) return;
+        ApplyActivity(row.Name, row.Pace, row.Minutes);
+        SemanticScreenReader.Default.Announce($"{row.Name}. {row.ShortcutDetail}. {ActivityEnergy.Text}. {ActivityHint.Text}");
+    }
+
     private void ChoosePace(ActivityPace choice)
     {
         configuring = true;
@@ -95,13 +143,17 @@ public partial class CheckInEditorPage
         working = true;
         try
         {
-            await Navigation.PushAsync(new ActivityLibraryPage(diary, day, selected == Manual, ApplyActivity));
+            await Navigation.PushAsync(new ActivityLibraryPage(diary, day, ActivityLibraryAsync(), selected == Manual, ApplyActivity));
         }
         finally { working = false; }
     }
 
-    private void ApplyActivity(string name, ActivityPace? pace)
+    private void ApplyActivity(string name, ActivityPace? pace, double? minutes)
     {
+        // Only repeat into a new draft. Keep the original duration during edits
+        // and the typed duration for a new sport picked from All.
+        configuring = true;
+        if (activity == null && minutes is double duration) DisplayDuration(duration);
         if (pace != null)
         {
             selected = Estimate;
@@ -109,7 +161,6 @@ public partial class CheckInEditorPage
         }
         else
         {
-            configuring = true;
             selected = Manual;
             ActivityName.Text = name;
             ManualCalories.Text = null;
@@ -150,6 +201,21 @@ public partial class CheckInEditorPage
         if (Estimating) EstimateWeight.Focus();
         else if (CaloriesFields.IsVisible) ManualCalories.Focus();
         else AmountCompleted(sender, args);
+    }
+
+    private void ActivityInputsChanged(object? sender, EventArgs args)
+    {
+        if (ActivityInputs.Width <= 0) return;
+        var scale = Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 1f;
+        var stack = ActivityInputs.Width < 312 * Math.Max(1f, scale);
+        Grid.SetColumnSpan(DurationFields, stack ? 2 : 1);
+        foreach (var fields in new[] { EstimateFields, CaloriesFields })
+        {
+            Grid.SetRow(fields, stack ? 1 : 0);
+            Grid.SetColumn(fields, stack ? 0 : 1);
+            Grid.SetColumnSpan(fields, stack ? 2 : 1);
+            fields.Margin = stack ? new Thickness(0, 8, 0, 0) : default;
+        }
     }
 
     private ActivityCheckIn? Draft(out string? error)
@@ -214,6 +280,7 @@ public partial class CheckInEditorPage
         }
         var noCalories = selected == Manual && BasisPicker.SelectedIndex == 3;
         var useExisting = UsingWatch && activity == null;
+        ShortcutPanel.IsVisible = !UsingWatch && shortcuts.Length > 0;
         WatchCard.IsVisible = UsingWatch;
         WatchPicker.IsVisible = sessions.Length > 1;
         NameFields.IsVisible = !Estimating && !useExisting;
@@ -292,24 +359,40 @@ public partial class CheckInEditorPage
             ShowError(error ?? "Check the activity details.");
             return;
         }
-        if (activity == null && ActivityCalories.SimilarWatch(sessions, candidate) is { } match)
+        // Review any new match before adding or changing a manual check-in. Editing
+        // only the calories on an intentionally separate activity needs no reminder.
+        var matches = original?.Key == null ? ActivityCalories.SimilarWatches(sessions, candidate) : null;
+        if (matches is { Length: > 0 } && (activity?.Name != candidate.Name || activity.Minutes != candidate.Minutes))
         {
             working = true;
             try
             {
-                const string reuse = "Use saved workout", separate = "Add separate activity";
-                var choice = await DisplayActionSheetAsync(
-                    $"Already recorded?\n{match.Name} · {match.Duration} · {match.Source}", "Cancel", null, reuse, separate);
-                if (choice == reuse && IsTopPage && match.Key is { } key)
+                string Summary(WorkoutEntry entry) => $"{entry.Name} · {entry.Duration} · {entry.Source} · {entry.Start?.LocalDateTime:t}";
+                if (activity != null)
                 {
-                    reuseWorkout?.Invoke(key);
-                    await Navigation.PopAsync();
-                    return;
+                    var text = string.Join("\n", matches.Select(Summary));
+                    if (!await DisplayAlertAsync("Similar workout saved", $"{text}\n\nSave these changes only if this was a separate activity.",
+                        "Keep separate", "Cancel")) return;
                 }
-                if (choice != separate) return;
+                else
+                {
+                    const string separate = "Add separate activity";
+                    string[] options = [.. matches.Select((m, i) => $"Use {i + 1} · {Summary(m)}"), separate];
+                    var choice = await DisplayActionSheetAsync("Already recorded? Use a saved workout to count it once.", "Cancel", null, options);
+                    if (choice != separate)
+                    {
+                        int index = Array.IndexOf(options, choice);
+                        if (index >= 0 && IsTopPage && matches[index].Key is { } key)
+                        {
+                            reuseWorkout?.Invoke(key);
+                            await Navigation.PopAsync();
+                        }
+                        return;
+                    }
+                }
             }
             finally { working = false; }
         }
-        if (IsTopPage) await PersistAsync(() => { diary.SaveActivity(candidate, original); return null; });
+        if (IsTopPage) await PersistAsync(() => { diary.SaveActivity(candidate, original, matches); return null; });
     }
 }

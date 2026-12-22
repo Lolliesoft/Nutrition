@@ -7,6 +7,8 @@
     <ContentPage.Resources>
         <Style x:Key="CheckInAction" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="Padding" Value="10,0" />
+            <Setter Property="MinimumHeightRequest" Value="48" />
+            <Setter Property="LineBreakMode" Value="WordWrap" />
             <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
         </Style>
         <Style x:Key="CheckInCard" TargetType="Border">
@@ -24,7 +26,7 @@
                 <VerticalStackLayout Spacing="12" Margin="0,0,0,8">
                     <Label x:Name="Status" Text="Loading check-ins…" AutomationId="CheckInStatus" Style="{StaticResource Caption}" />
                     <Border x:Name="WeightCard" Style="{StaticResource CheckInCard}" IsVisible="False">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <Grid x:Name="WeightHeading" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10">
                             <VerticalStackLayout Spacing="4" VerticalOptions="Center">
                                 <Label Text="Weight" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
                                 <Label x:Name="WeightValue" AutomationId="CheckInWeight" Style="{StaticResource Caption}" />
@@ -33,12 +35,12 @@
                                     Clicked="WeightClicked" Style="{StaticResource CheckInAction}" VerticalOptions="Center" />
                         </Grid>
                     </Border>
-                    <Grid x:Name="ActivityHeading" ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="0,4,0,0" IsVisible="False">
+                    <Grid x:Name="ActivityHeading" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" Margin="0,4,0,0" IsVisible="False">
                         <VerticalStackLayout Spacing="4" VerticalOptions="Center">
                             <Label Text="Activity" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
                             <Label x:Name="ActivityTotal" AutomationId="CheckInActivityTotal" Style="{StaticResource Caption}" />
                         </VerticalStackLayout>
-                        <Button Grid.Column="1" Text="Add activity" AutomationId="AddActivity" Clicked="AddActivityClicked"
+                        <Button x:Name="AddActivityButton" Grid.Column="1" Text="Add activity" AutomationId="AddActivity" Clicked="AddActivityClicked"
                                 Style="{StaticResource CheckInAction}" VerticalOptions="Center" />
                     </Grid>
                 </VerticalStackLayout>
@@ -52,8 +54,9 @@
                                 <Label Text="{Binding CheckInCaption}" Style="{StaticResource Caption}" />
                             </VerticalStackLayout>
                             <Button Grid.Column="1" Text="Edit" AutomationId="EditActivity" CommandParameter="{Binding .}"
-                                    SemanticProperties.Description="{Binding Name, StringFormat='Edit {0}'}" Clicked="EditActivityClicked"
-                                    Style="{StaticResource SecondaryButton}" FontSize="14" Padding="6,0" />
+                                    SemanticProperties.Description="{Binding Name, StringFormat='Edit {0}'}"
+                                    SemanticProperties.Hint="{Binding CheckInCaption}" Clicked="EditActivityClicked"
+                                    Style="{StaticResource SecondaryButton}" MinimumHeightRequest="48" MinimumWidthRequest="48" FontSize="14" Padding="6,0" />
                         </Grid>
                     </Border>
                 </DataTemplate>

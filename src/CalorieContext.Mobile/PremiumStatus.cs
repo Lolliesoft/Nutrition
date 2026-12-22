@@ -28,7 +28,7 @@ internal static class PremiumFeatures
         "Import Android backup" => PremiumFeature.ImportAndroid,
         "Export Android backup" => PremiumFeature.ExportAndroid,
         "Restore Windows backup" => PremiumFeature.RestoreWindows,
-        "Saved Meals" or "Meal planner" => PremiumFeature.Meals,
+        "Saved meals" or "Meal planner" => PremiumFeature.Meals,
         "Pantry" => PremiumFeature.Pantry,
         _ => null
     };

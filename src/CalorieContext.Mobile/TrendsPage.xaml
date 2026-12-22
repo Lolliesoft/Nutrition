@@ -88,6 +88,29 @@
                     </VerticalStackLayout>
                 </Border>
 
+                <Border x:Name="WorkoutCard" Style="{StaticResource TrendCard}" IsVisible="False">
+                    <VerticalStackLayout Spacing="7">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <local:GlyphView Symbol="Workout" WidthRequest="22" HeightRequest="22"
+                                             Tint="{DynamicResource WaterAccent}" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="Saved workouts" FontSize="19" FontAttributes="Bold"
+                                   SemanticProperties.HeadingLevel="Level2" />
+                        </Grid>
+                        <Label x:Name="WorkoutTotal" AutomationId="TrendWorkoutCalories" FontSize="23"
+                               TextColor="{DynamicResource WaterAccent}" FontAttributes="Bold" />
+                        <Label x:Name="WorkoutSummary" AutomationId="TrendWorkoutSummary" FontAttributes="Bold" />
+                        <Border x:Name="WorkoutBreakdown" StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="12,8"
+                                BackgroundColor="{DynamicResource WaterSurface}">
+                            <Label x:Name="WorkoutSources" AutomationId="TrendWorkoutSources" FontSize="15"
+                                   TextColor="{DynamicResource WaterAccent}" LineHeight="1.25" />
+                        </Border>
+                        <Label x:Name="WorkoutCoverage" AutomationId="TrendWorkoutCoverage" Style="{StaticResource Caption}" />
+                        <Button Text="Workout insights" AutomationId="TrendWorkoutInsights"
+                                SemanticProperties.Hint="Explore saved workout calories, minutes, sessions and distance"
+                                Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"
+                                Clicked="WorkoutInsightsClicked" LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
+                </Border>
                 <local:ConnectedWeekView x:Name="ConnectedWeek" IsVisible="False" />
                 <Border x:Name="WeightCard" Style="{StaticResource TrendCard}" IsVisible="False">
                     <VerticalStackLayout Spacing="7">

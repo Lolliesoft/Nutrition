@@ -136,6 +136,8 @@ public partial class BackupRestorePage : ContentPage
             ("USDA Branded products", summary.BrandedProducts.ToString("N0")),
             ("Weight check-ins", summary.Weights.ToString("N0")),
             ("Activity check-ins", summary.Activities.ToString("N0")),
+            ("With a connected workout", summary.LinkedWorkouts.ToString("N0")),
+            ("Favorite activities", summary.ActivityFavorites.ToString("N0")),
             ("Water entries", summary.WaterEntries.ToString("N0")),
             ("Macro targets", summary.Split?.Summary ?? "Grams"),
             ("Target history", summary.PlanCount == 1 ? "1 saved plan" : $"{summary.PlanCount} saved plans"),

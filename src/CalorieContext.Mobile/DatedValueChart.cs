@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace CalorieContext.Mobile;
 
-internal sealed class DatedValueChart(bool connect = false) : IDrawable
+internal sealed class DatedValueChart(bool connect = false, bool bridgeGaps = true) : IDrawable
 {
     private DateOnly first;
     private DateOnly last;
@@ -116,6 +116,7 @@ internal sealed class DatedValueChart(bool connect = false) : IDrawable
         canvas.FillColor = accent;
         canvas.StrokeSize = 2;
         PointF? previous = null;
+        int previousDay = -1;
         double magnitude = Math.Max(Math.Abs(min), Math.Abs(max));
         foreach (var reading in readings)
         {
@@ -124,7 +125,7 @@ internal sealed class DatedValueChart(bool connect = false) : IDrawable
                 ? (reading.Value - min) / (max - min)
                 : (reading.Value / magnitude - min / magnitude) / (max / magnitude - min / magnitude);
             float y = bottom - (float)fraction * plotHeight;
-            if (connect && previous is PointF point)
+            if (connect && previous is PointF point && (bridgeGaps || reading.Day.DayNumber == previousDay + 1))
                 canvas.DrawLine(point.X, point.Y, x, y);
             if (Selection is { } selected && (reading.Day == selected.From.Day || reading.Day == selected.To.Day))
             {
@@ -135,6 +136,7 @@ internal sealed class DatedValueChart(bool connect = false) : IDrawable
             }
             else canvas.FillCircle(x, y, 3.75f);
             previous = new PointF(x, y);
+            previousDay = reading.Day.DayNumber;
         }
 
         void DrawDate(DateOnly date, float x, float width, HorizontalAlignment alignment) =>

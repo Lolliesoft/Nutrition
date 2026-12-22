@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="CalorieContext.Mobile.CheckInEditorPage" SafeAreaEdges="Container">
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.CheckInEditorPage" SafeAreaEdges="Container" HideSoftInputOnTapped="True">
     <ContentPage.Resources>
         <Style x:Key="ActivitySource" TargetType="Button" BasedOn="{StaticResource FilterButton}">
-            <Setter Property="MinimumHeightRequest" Value="46" />
+            <Setter Property="MinimumHeightRequest" Value="48" />
             <Setter Property="CornerRadius" Value="10" />
         </Style>
         <Style x:Key="ActivityInput" TargetType="Border">
@@ -49,6 +50,34 @@
                             <Button Grid.Column="2" x:Name="Manual" Style="{StaticResource ActivitySource}" Text="Manual" AutomationId="ActivityManual" Clicked="SourceClicked" />
                         </Grid>
                     </Border>
+                    <VerticalStackLayout x:Name="ShortcutPanel" Spacing="4" IsVisible="False">
+                        <Label Text="Recent &amp; favorites" FontSize="14" FontAttributes="Bold"
+                               SemanticProperties.HeadingLevel="Level2" />
+                        <ScrollView Orientation="Horizontal" AutomationId="ActivityShortcuts">
+                            <HorizontalStackLayout x:Name="QuickActivities" Spacing="6">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="local:ActivityChoice">
+                                        <Border Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 12"
+                                                BackgroundColor="{DynamicResource CardSurface}" MinimumWidthRequest="126"
+                                                MaximumWidthRequest="210" MinimumHeightRequest="54">
+                                            <Grid>
+                                                <VerticalStackLayout InputTransparent="True" Padding="10,6" VerticalOptions="Center"
+                                                                     AutomationProperties.IsInAccessibleTree="False">
+                                                    <Label Text="{Binding ShortcutTitle}" FontAttributes="Bold" FontSize="14"
+                                                           TextColor="{DynamicResource Accent}" LineBreakMode="TailTruncation" />
+                                                    <Label Text="{Binding ShortcutDetail}" Style="{StaticResource Caption}"
+                                                           FontSize="13" LineBreakMode="TailTruncation" />
+                                                </VerticalStackLayout>
+                                                <Button Style="{StaticResource SecondaryButton}" Clicked="ShortcutClicked"
+                                                        SemanticProperties.Description="{Binding ShortcutDescription}"
+                                                        CommandParameter="{Binding .}" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </HorizontalStackLayout>
+                        </ScrollView>
+                    </VerticalStackLayout>
                     <Border x:Name="WatchCard" Style="{StaticResource ReviewCard}" IsVisible="False">
                         <VerticalStackLayout Spacing="5">
                             <Label x:Name="WatchTitle" Text="Saved workouts" FontAttributes="Bold" />
@@ -73,18 +102,19 @@
                         </Border>
                     </VerticalStackLayout>
                     <VerticalStackLayout x:Name="NameFields" Spacing="4">
-                        <Grid ColumnDefinitions="*,Auto">
+                        <Grid ColumnDefinitions="*,1.4*" ColumnSpacing="4">
                             <Label Text="Activity name" VerticalOptions="Center" FontSize="14" FontAttributes="Bold" />
                             <Button Grid.Column="1" x:Name="BrowseManual" Text="Recent &amp; favorites" Clicked="BrowseActivities"
-                                    Style="{StaticResource SecondaryButton}" Padding="6,0" FontSize="14" AutomationId="ActivityManualBrowse" />
+                                    Style="{StaticResource FilterButton}" HorizontalOptions="End" AutomationId="ActivityManualBrowse" />
                         </Grid>
                         <Border Style="{StaticResource ActivityInput}">
                             <Entry x:Name="ActivityName" ReturnType="Next" Completed="NameCompleted" AutomationId="ActivityNameInput" Placeholder="Walking"
                                    SemanticProperties.Description="Activity name" />
                         </Border>
                     </VerticalStackLayout>
-                    <Grid x:Name="ActivityInputs" ColumnDefinitions="*,1.25*" ColumnSpacing="10">
-                        <VerticalStackLayout Spacing="4">
+                    <Grid x:Name="ActivityInputs" ColumnDefinitions="*,1.25*" RowDefinitions="Auto,Auto"
+                          ColumnSpacing="10" SizeChanged="ActivityInputsChanged">
+                        <VerticalStackLayout x:Name="DurationFields" Spacing="4">
                             <Label Text="Duration" FontSize="14" FontAttributes="Bold" />
                             <Border Style="{StaticResource ActivityInput}">
                                 <Grid ColumnDefinitions="*,Auto">

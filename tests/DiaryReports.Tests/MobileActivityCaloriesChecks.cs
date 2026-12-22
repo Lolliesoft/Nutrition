@@ -70,9 +70,10 @@ internal static class MobileActivityCaloriesChecks
         Check(store.TryImportWorkout(date, workout, null, TimeZoneInfo.Utc, start.AddHours(1), details, edited),
             "Link the matching workout.");
         var checkIns = store.ReadCheckInDay(date);
-        var match = ActivityCalories.SimilarWatch(checkIns.Workouts, new(0, date, "Walk", 30));
+        var walk = new ActivityCheckIn(0, date, "Walk", 30);
+        var match = ActivityCalories.SimilarWatches(checkIns.Workouts, walk).Single();
         Check(checkIns.Workouts.Length == 5 && match?.Activity == edited && match.ActiveKcal == 132 &&
-            match.CheckInCaption.Contains("Watch") && ActivityCalories.SimilarWatch(checkIns.Workouts, new(0, date, "Run", 30)) == null,
+            match.CheckInCaption.Contains("Watch") && ActivityCalories.SimilarWatches(checkIns.Workouts, new(0, date, "Run", 30)).Length == 0,
             "Reuse one existing watch entry without losing the diary estimate.");
         Check(checkIns.Workouts.Single(w => w.Name == "Stretch").ActiveKcal == null &&
             checkIns.Workouts.Single(w => w.Name == "Ice hockey").ActiveKcal == 0 &&
@@ -93,5 +94,26 @@ internal static class MobileActivityCaloriesChecks
         restored.SaveActivity(cycle.Activity with { Energy = null }, cycle);
         Check(restored.ReadCheckInDay(date).Activities.Single(a => a.Name == "Cycle").Energy == null,
             "Duration only clears any previously entered calories.");
+        var original = checkIns.Workouts.Single(w => w.Key == workout.Key);
+        restored.SaveActivity(edited with { Name = "Park loop", Minutes = 15 }, original);
+        var renamed = restored.ReadCheckInDay(date).Workouts;
+        Check(ActivityCalories.SimilarWatches(renamed, walk).Single().Key == original.Key &&
+            ActivityCalories.SimilarWatches(renamed, walk with { Day = date.AddDays(-1) }).Length == 0,
+            "Use recorded sport and elapsed time even if the check-in is renamed or shortened. Keep dates separate.");
+        var evening = workout with { Id = "evening", Source = new("another.watch", "Another watch"),
+            Start = start.AddHours(6), End = start.AddHours(6.5) };
+        Check(restored.TryImportWorkout(date, evening, null, TimeZoneInfo.Utc, start.AddHours(7),
+            details with { Source = evening.Source.Name }), "A second walk later on the same day can be recorded.");
+        var both = restored.ReadCheckInDay(date).Workouts;
+        var choices = ActivityCalories.SimilarWatches(both, walk);
+        Check(choices.Length == 2 && choices[0].Key == evening.Key && choices[1].Key == original.Key,
+            "Offer every similar saved recording, closest duration first.");
+        stale = false;
+        try { restored.SaveActivity(walk, reviewedWatches: ActivityCalories.SimilarWatches(renamed, walk)); }
+        catch (InvalidOperationException) { stale = true; }
+        Check(stale && restored.ReadCheckInDay(date).Workouts.Length == both.Length,
+            "Recheck new watch matches in the transaction before saving a separate check-in.");
+        restored.SaveActivity(walk, reviewedWatches: choices);
+        Check(restored.ReadCheckInDay(date).Workouts.Length == both.Length + 1, "Allow an explicitly separate walk.");
     }
 }

@@ -155,14 +155,34 @@ internal sealed record WorkoutHistory(WorkoutEntry[] Entries)
     // Only strip it from a recognized estimate, never from arbitrary diary text.
     internal static bool SameSport(ActivityCheckIn entry, string workoutName)
     {
-        string category = Category(workoutName);
-        if (category != "Other") return category == Category(entry.Name);
-        return entry.Name.Equals(workoutName, StringComparison.OrdinalIgnoreCase) ||
-            ActivityCalories.SavedPace(entry)?.Sport.Equals(workoutName, StringComparison.OrdinalIgnoreCase) == true;
+        var saved = ActivityCalories.SavedPace(entry);
+        var sport = saved?.Sport ?? entry.Name;
+        if (sport.Equals(workoutName, StringComparison.OrdinalIgnoreCase)) return true;
+        // Broad chart groups can include different sports. Avoid conflating field
+        // hockey with ice hockey, or an upper-body ergometer with a bike ride.
+        var category = Category(workoutName);
+        if (category == "Hockey" && !sport.Equals("Hockey", StringComparison.OrdinalIgnoreCase) &&
+            !workoutName.Equals("Hockey", StringComparison.OrdinalIgnoreCase)) return false;
+        if (sport.Equals("Arm bike", StringComparison.OrdinalIgnoreCase)) return false;
+        if (category != "Other") return category == Category(sport);
+        return workoutName switch
+        {
+            "Baseball" or "Softball" => sport == "Baseball & softball",
+            "Dancing" => saved?.Category == "Dance",
+            "Skiing" => sport is "Downhill skiing" or "Cross-country skiing",
+            "Paddling" => sport is "Canoeing" or "Kayaking" or "Paddleboarding",
+            _ => false
+        };
     }
 
+    // An unclassified exercise session has no sport to compare. Flag a close
+    // duration for review only; never link a session without explicit consent.
+    internal static bool Similar(ActivityCheckIn entry, string sport, double minutes) =>
+        sport == "Workout" ? Math.Abs(entry.Minutes - minutes) <= 1 :
+        Math.Abs(entry.Minutes - minutes) <= Math.Max(2, minutes * 0.1) && SameSport(entry, sport);
+
     internal static bool Similar(ActivityCheckIn entry, ConnectedWorkout workout) =>
-        Math.Abs(entry.Minutes - workout.Minutes) <= Math.Max(2, workout.Minutes * 0.1) && SameSport(entry, workout.Name);
+        Similar(entry, workout.Name, workout.Minutes);
 
     internal ActivityCheckIn[] PossibleMatches(ConnectedWorkout workout) =>
         Entries.Where(e => e.Key == null && Similar(e.Activity, workout)).Select(e => e.Activity)

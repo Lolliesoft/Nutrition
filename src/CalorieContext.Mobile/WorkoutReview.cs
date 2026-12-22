@@ -54,9 +54,16 @@ internal sealed record WorkoutGoalBar(string Name, double Amount, double Goal, s
     public bool HasNote => Missing > 0;
 }
 
-internal sealed record WorkoutChoice(ConnectedWorkout Workout, DateOnly Day, bool Saved, bool Enrich, ActivityCheckIn[] Matches)
+internal enum WorkoutOverlap { None, Review, Duplicate, Exact }
+
+internal sealed record RecordedWorkout(string Key, string Source, string Name, DateTimeOffset Start, DateTimeOffset End,
+    WorkoutOverlap Overlap);
+
+internal sealed record WorkoutChoice(ConnectedWorkout Workout, DateOnly Day, RecordedWorkout? Existing,
+    bool Enrich, ActivityCheckIn[] Matches, ConnectedWorkout? Peer)
 {
-    internal bool BulkEligible => !Saved && Matches.Length == 0;
+    internal bool Saved => Existing?.Overlap is WorkoutOverlap.Exact or WorkoutOverlap.Duplicate;
+    internal bool BulkEligible => Existing == null && Matches.Length == 0;
 }
 
 internal sealed record WorkoutImport(ConnectedWorkout Workout, DateOnly Day, WorkoutDetails Details);
@@ -69,20 +76,30 @@ internal static class WorkoutReview
     internal static HealthDay Window(DateOnly end, int days, DateOnly today, TimeZoneInfo zone) =>
         new(HealthDay.For(First(end, days, today), zone).Start, HealthDay.For(end, zone).End);
 
-    // Use the store's 80% rule for two unsaved recordings of the same activity as well.
-    internal static bool Overlap(ConnectedWorkout a, ConnectedWorkout b)
+    // Compare elapsed time, even across midnight. Using the longer duration leaves a
+    // brief warm-up inside a much longer session alone. Keep one rule for preview and save.
+    internal static WorkoutOverlap Compare(DateTimeOffset start, DateTimeOffset end, ConnectedWorkout other)
     {
-        long start = Math.Max(a.Start.ToUnixTimeMilliseconds(), b.Start.ToUnixTimeMilliseconds());
-        long end = Math.Min(a.End.ToUnixTimeMilliseconds(), b.End.ToUnixTimeMilliseconds());
-        return a.Key == b.Key || (end - start) * 5 >= 4 * Math.Max((a.End - a.Start).TotalMilliseconds, (b.End - b.Start).TotalMilliseconds);
+        long shared = Math.Min(end.ToUnixTimeMilliseconds(), other.End.ToUnixTimeMilliseconds())
+            - Math.Max(start.ToUnixTimeMilliseconds(), other.Start.ToUnixTimeMilliseconds());
+        if (shared <= 0) return WorkoutOverlap.None;
+        long longer = Math.Max(end.ToUnixTimeMilliseconds() - start.ToUnixTimeMilliseconds(),
+            other.End.ToUnixTimeMilliseconds() - other.Start.ToUnixTimeMilliseconds());
+        return 5 * shared >= 4 * longer ? WorkoutOverlap.Duplicate
+            : 5 * shared >= 3 * longer ? WorkoutOverlap.Review : WorkoutOverlap.None;
     }
+
+    internal static bool Overlap(ConnectedWorkout a, ConnectedWorkout b) =>
+        a.Key == b.Key || Compare(a.Start, a.End, b) == WorkoutOverlap.Duplicate;
 
     internal static IEnumerable<WorkoutChoice> DistinctNew(IEnumerable<WorkoutChoice> choices)
     {
+        var keys = new HashSet<string>();
         var accepted = new List<ConnectedWorkout>();
         foreach (var row in choices)
         {
-            if (!row.BulkEligible || accepted.Any(w => Overlap(w, row.Workout))) continue;
+            if (!row.BulkEligible || !keys.Add(row.Workout.Key) ||
+                accepted.Any(w => Compare(w.Start, w.End, row.Workout) != WorkoutOverlap.None)) continue;
             accepted.Add(row.Workout);
             yield return row;
         }
@@ -91,7 +108,7 @@ internal static class WorkoutReview
     internal static WorkoutChoice[] Review(ConnectedWorkout[] sessions, DiaryStore diary, TimeZoneInfo zone)
     {
         if (sessions.Length == 0) return [];
-        var saved = diary.SavedWorkouts(sessions);
+        var saved = diary.ReviewRecordings(sessions);
         DateOnly LocalDay(ConnectedWorkout w) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(w.Start, zone).DateTime);
         var history = diary.ReadWorkoutHistory(sessions.Min(LocalDay), sessions.Max(LocalDay));
         var byDay = history.Entries.ToLookup(e => e.Activity.Day);
@@ -99,9 +116,12 @@ internal static class WorkoutReview
         {
             var date = LocalDay(w);
             var log = new WorkoutHistory(byDay[date].ToArray());
-            return new WorkoutChoice(w, date, saved.Contains(w.Key),
+            var existing = saved.GetValueOrDefault(w.Key);
+            var peer = existing == null ? sessions.FirstOrDefault(other => other != w &&
+                Compare(other.Start, other.End, w) != WorkoutOverlap.None) : null;
+            return new WorkoutChoice(w, date, existing,
                 log.Entries.Any(e => e.Key == w.Key && e.Start == w.Start && e.End == w.End && e.Details == null),
-                log.PossibleMatches(w));
+                log.PossibleMatches(w), peer);
         }).ToArray();
     }
 }

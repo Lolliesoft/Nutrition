@@ -19,7 +19,7 @@ internal static class MobileFitnessChecks
         await VitalsAsync();
         Sleep();
         var folder = Directory.CreateTempSubdirectory("cc-fitness-");
-        try { Workouts(folder.FullName); }
+        try { Workouts(folder.FullName); WorkoutOverlapReview(folder.FullName); }
         finally { SqliteConnection.ClearAllPools(); folder.Delete(true); }
         Console.WriteLine("Android fitness passed for workout selection, atomic imports, trends, weekly goals, restore, vitals and sleep.");
     }
@@ -90,6 +90,52 @@ internal static class MobileFitnessChecks
         restored.RestoreAndroidBackup(prepared, path, null);
         Check(restored.ReadActivityGoals() == db.ReadActivityGoals() &&
             !WorkoutReview.DistinctNew(WorkoutReview.Review(all, restored, Zone)).Any(), "weekly goals and duplicate checks after restore");
+    }
+
+    private static void WorkoutOverlapReview(string path)
+    {
+        var db = new DiaryStore(Path.Combine(path, "overlap.db"));
+        var start = Start.AddMinutes(-10);
+        var run = new ConnectedWorkout("first", new("garmin.test", "Garmin Connect"), "Running", start, start.AddMinutes(60));
+        var mirror = new ConnectedWorkout("copy", new("samsung.test", "Samsung Health"), "Running",
+            start.AddMinutes(12), start.AddMinutes(72));
+        var partial = mirror with { Id = "later", Start = start.AddMinutes(24), End = start.AddMinutes(84) };
+        var warmup = run with { Id = "warmup", End = start.AddMinutes(10) };
+        var choices = WorkoutReview.Review([run, partial, warmup], db, Zone);
+        Check(choices[0].Peer == partial && choices[1].Peer == run && choices[2].Peer == null &&
+            WorkoutReview.DistinctNew(choices).Select(c => c.Workout).SequenceEqual([run, warmup]),
+            "A short warm-up stays separate, but select new picks a single recording when two apps overlap by 60%.");
+        Check(WorkoutReview.Compare(run.Start, run.End, mirror) == WorkoutOverlap.Duplicate &&
+            WorkoutReview.Compare(run.Start, run.End, partial) == WorkoutOverlap.Review &&
+            WorkoutReview.Compare(run.Start, run.End, partial with { Start = partial.Start.AddMilliseconds(1),
+                End = partial.End.AddMilliseconds(1) }) == WorkoutOverlap.None, "Exact overlap boundaries.");
+        WorkoutImport Item(ConnectedWorkout w) => new(w, DateOnly.FromDateTime(w.Start.UtcDateTime),
+            new(w.Source.Name, w.Name, 5000, 150, 127));
+        var rejected = false;
+        try { db.ImportWorkouts([Item(run), Item(partial)], null, Zone, Now, default); }
+        catch (InvalidDataException) { rejected = true; }
+        Check(rejected && db.ReadWorkoutHistory(Day.AddDays(-1), Day).Entries.Length == 0,
+            "Near matches from two apps cannot be imported together. The batch rolls back.");
+        db.ImportWorkouts([Item(run)], run.Source.Id, Zone, Now, default);
+        var review = WorkoutReview.Review([mirror, partial], db, Zone);
+        Check(review[0].Saved && review[0].Existing?.Source == run.Source.Name &&
+            !review[1].Saved && !review[1].BulkEligible && review[1].Existing?.Overlap == WorkoutOverlap.Review &&
+            db.SavedWorkouts([run, mirror, partial]).SetEquals([run.Key, mirror.Key]),
+            "Find existing recordings across midnight and across source filters without marking partial matches as saved.");
+        bool Save(ConnectedWorkout w, WorkoutChoice? reviewed) =>
+            db.TryImportWorkout(Day, w, w.Source.Id, Zone, Now, Item(w).Details, reviewed: reviewed);
+        Check(!Save(mirror, review[0]) && !Save(partial, null) && !Save(partial, choices[1]) &&
+            Save(partial, review[1]) && !Save(partial, review[1]) &&
+            db.ReadWorkoutHistory(Day.AddDays(-1), Day).Entries.Length == 2,
+            "Only an explicitly reviewed partial match may be saved separately, once.");
+        var elliptical = ActivityCalories.Paces.First(p => p.Sport == "Elliptical");
+        var estimate = new ActivityCheckIn(0, Day, elliptical.Name, 30)
+            { Energy = ActivityCalories.Estimate(elliptical.Met, new(Day, 70, WeightUnit.Kilograms), 30) };
+        Check(WorkoutHistory.Similar(estimate, "Elliptical", 31) &&
+            WorkoutHistory.Similar(estimate, "Workout", 30) && !WorkoutHistory.Similar(estimate, "Workout", 34) &&
+            !WorkoutHistory.Similar(estimate, "Rowing", 30) &&
+            !WorkoutHistory.SameSport(new(0, Day, "Field hockey", 60), "Ice hockey"),
+            "Review estimates with recognized watch sports and very close unclassified sessions, not unrelated sports.");
     }
 
     private static async Task VitalsAsync()

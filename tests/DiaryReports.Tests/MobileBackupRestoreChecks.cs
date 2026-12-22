@@ -54,7 +54,8 @@ internal static class MobileBackupRestoreChecks
         using (var pickerStream = new NonSeekableArchive(archive.ToArray()))
         using (var prepared = DiaryStore.PrepareAndroidBackup(pickerStream, cache))
         {
-            Require(prepared.Summary == new AndroidBackupSummary(SavedAt, Day.AddDays(-1), Day, 2, 1, 1, 1, 1, 1, Targets, true, 0, null, null, PlanCount: 1),
+            Require(prepared.Summary == new AndroidBackupSummary(SavedAt, Day.AddDays(-1), Day, 2, 1, 1, 1, 1, 1, Targets, true, 0, null, null, PlanCount: 1)
+                { LastCheckInDay = Day },
                 "Preview reports the exact dates, counts, and presence of settings in the archive.");
 
             var fresh = new DiaryStore(Path.Combine(root, "fresh.sqlite"));

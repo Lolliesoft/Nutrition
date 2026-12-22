@@ -87,10 +87,27 @@ internal sealed partial class DiaryStore
             { EstimateWeight = estimateWeight, Workouts = workouts };
     }
 
+    internal (ActivityCheckIn[] Recent, string[] Favorites, string[] ManualFavorites) ReadActivityShortcuts(DateOnly through)
+    {
+        // Read both kinds of stars and the dated history from one consistent snapshot.
+        using var db = Open();
+        using var transaction = db.BeginTransaction(deferred: true);
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        return (ReadRecentActivities(command, through),
+            ReadActivityFavorites(command).Order(StringComparer.OrdinalIgnoreCase).ToArray(),
+            ReadActivityFavorites(command, manual: true).Order(StringComparer.OrdinalIgnoreCase).ToArray());
+    }
+
     internal ActivityCheckIn[] ReadRecentActivities(DateOnly through)
     {
         using var db = Open();
         using var command = db.CreateCommand();
+        return ReadRecentActivities(command, through);
+    }
+
+    private static ActivityCheckIn[] ReadRecentActivities(SqliteCommand command, DateOnly through)
+    {
         // Watch imports and manual entries share this table. Only the energy saved
         // with the check-in belongs here, not estimates from a linked workout.
         command.CommandText = $"""
@@ -379,7 +396,7 @@ internal sealed partial class DiaryStore
         return WeightDiaryTransfer.Compare(incoming, local);
     }
 
-    internal void SaveActivity(ActivityCheckIn activity, WorkoutEntry? reviewed = null)
+    internal void SaveActivity(ActivityCheckIn activity, WorkoutEntry? reviewed = null, WorkoutEntry[]? reviewedWatches = null)
     {
         string name = activity.Name.Trim();
         int maxNameLength = activity.Id == 0 ? ActivityCheckIn.MaxNameLength : ActivityDiaryTransfer.MaxNameLength;
@@ -394,10 +411,13 @@ internal sealed partial class DiaryStore
         using var transaction = db.BeginTransaction();
         using var command = db.CreateCommand();
         command.Transaction = transaction;
-        if (reviewed != null)
+        if (reviewed != null || reviewedWatches != null)
         {
-            if (reviewed.Activity.Id != activity.Id || !ReadWorkoutHistory(command, activity.Day, activity.Day).Entries.Contains(reviewed))
+            var current = ReadWorkoutHistory(command, activity.Day, activity.Day).Entries;
+            if (reviewed != null && (reviewed.Activity.Id != activity.Id || !current.Contains(reviewed)))
                 throw new InvalidOperationException("This activity changed. Reopen the check-in to review it.");
+            if (reviewedWatches != null && !ActivityCalories.SimilarWatches(current, activity).SequenceEqual(reviewedWatches))
+                throw new InvalidOperationException("Saved workouts changed. Reopen this check-in to review possible matches.");
             command.Parameters.Clear();
         }
         command.CommandText = activity.Id == 0

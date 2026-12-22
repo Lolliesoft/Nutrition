@@ -10,7 +10,7 @@ internal sealed class WorkoutRow(WorkoutChoice choice, Action changed) : System.
     internal bool Enrich => choice.Enrich;
     internal bool Saved => choice.Saved;
     public bool BulkEligible => choice.BulkEligible;
-    public string SelectLabel => $"Include {Name}, {Detail}";
+    public string SelectLabel => $"Include {Name}, {Duration}, {Detail}. {Note}";
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
     private bool selected;
     public bool Selected
@@ -28,9 +28,28 @@ internal sealed class WorkoutRow(WorkoutChoice choice, Action changed) : System.
     public string Duration => ActivityCheckIn.FormatMinutes(Workout.Minutes);
     public string Detail => $"{choice.Day:MMM d} · {Workout.Source.Name} · {Workout.Start.LocalDateTime:t} – {Workout.End.LocalDateTime:t}";
     public bool CanAdd => !Saved || Enrich;
-    public string Action => Enrich ? "Add details" : Matches.Length > 0 ? "Review possible match" : "Review and save";
-    public string Note => Enrich ? "Saved without workout details" : Saved ? "Already imported or overlapping" :
-        Matches.Length > 0 ? "Similar diary entry · " + Matches[0].Name + " · " + ActivityCheckIn.FormatMinutes(Matches[0].Minutes) : "";
+    public string Action => Enrich ? "Add details" : choice.Existing != null ? "Review overlap"
+        : Matches.Length > 0 ? "Review possible match" : "Review and save";
+    public string Note
+    {
+        get
+        {
+            if (Enrich) return "Saved without workout details";
+            if (choice.Existing?.Overlap == WorkoutOverlap.Exact) return "Already saved";
+            var notes = new List<string>();
+            if (choice.Existing is { } other)
+            {
+                var title = Saved ? "Already covered by" : "Overlaps a saved workout";
+                notes.Add($"{title} · {other.Name} · {other.Source} · {other.Start.LocalDateTime:MMM d}, {other.Start.LocalDateTime:t} – {other.End.LocalDateTime:t}");
+            }
+            else if (choice.Peer is { } peer)
+                notes.Add($"Also recorded at this time · {peer.Source.Name} · {peer.Name} · {peer.Start.LocalDateTime:t}. Choose one recording.");
+            if (!Saved && Matches.Length > 0)
+                notes.Add(Matches.Length == 1 ? $"Similar check-in · {Matches[0].Name} · {ActivityCheckIn.FormatMinutes(Matches[0].Minutes)}"
+                    : $"{Matches.Length} similar check-ins. Choose which to link.");
+            return string.Join("\n", notes);
+        }
+    }
     public bool HasNote => Note.Length > 0;
 }
 
@@ -225,7 +244,7 @@ public partial class WorkoutPage : ContentPage
         if (adding || selected.Length == 0 || !visible) return;
         if (WorkoutReview.DistinctNew(selected).Count() != selected.Length)
         {
-            await DisplayAlertAsync("Overlapping workouts", "Choose one recording of each workout. Two or more selected sessions overlap by at least 80%.", "OK");
+            await DisplayAlertAsync("Overlapping workouts", "Two or more sessions overlap by at least 60%. Choose one recording. Review any separate activities individually.", "OK");
             return;
         }
         var source = SourceId;
@@ -288,7 +307,7 @@ public partial class WorkoutPage : ContentPage
             if (!row.Enrich && row.Matches.Length > 0)
             {
                 string[] options = [.. row.Matches.Select((m, i) =>
-                    $"Link {i + 1} · {m.Name} · {ActivityCheckIn.FormatMinutes(m.Minutes)}"), "Save as a separate activity"];
+                    $"Link {i + 1} · {m.Name} · {m.Details}"), "Save as a separate activity"];
                 var choice = await DisplayActionSheetAsync("Similar check-in on " + date.ToString("MMM d"), "Cancel", null, options);
                 int index = Array.IndexOf(options, choice);
                 if (index < 0 || request.IsCancellationRequested) return;
@@ -309,6 +328,11 @@ public partial class WorkoutPage : ContentPage
             string message = row.Enrich ? "Your saved activity stays unchanged." : link != null
                 ? $"Keeps {link.Name} · {ActivityCheckIn.FormatMinutes(link.Minutes)}. No new entry."
                 : "This creates one activity check-in.";
+            if (!row.Enrich && row.Choice.Existing != null)
+            {
+                message = $"{row.Note}\nBoth workouts will count. Continue only if they were separate activities.\n\n{message}";
+                action = link == null ? "Save separately" : "Link separately";
+            }
             if (!await DisplayAlertAsync(action + "?",
                 $"{date:ddd, MMM d} · {row.Name} · {row.Duration}\n{row.Detail}\n\n{details.Describe(row.Workout.Minutes)}" +
                 $"\n\n{message} Android backups include these details. Workout calories don’t increase your budget again.",
@@ -325,7 +349,8 @@ public partial class WorkoutPage : ContentPage
                 return;
             }
             bool added = await Task.Run(() => diary.TryImportWorkout(date, row.Workout, source, zone, now,
-                details, link, allowSeparate: row.Matches.Length > 0 && link == null, detailsOnly: row.Enrich), request.Token);
+                details, link, allowSeparate: row.Matches.Length > 0 && link == null, detailsOnly: row.Enrich,
+                reviewed: row.Choice), request.Token);
             if (!request.IsCancellationRequested)
                 await LoadAsync(added ? "Saved in Workouts." : "Already saved or changed. Check your workout history.");
         }

@@ -57,7 +57,7 @@
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
-            <Label Text="Sessions appear on their start date. Link a similar check-in to keep your entry. Matching imports and sessions with at least 80% overlap are skipped. Edit or remove saved activities in Check-ins." Style="{StaticResource Caption}" />
+            <Label Text="Sessions appear on their start date. Link a similar check-in to keep your entry. Select new picks one recording when times overlap by 60% or more. Review shorter overlaps individually before saving a second workout. Matching imports and sessions with at least 80% overlap are skipped. Edit or remove saved activities in Check-ins." Style="{StaticResource Caption}" />
         </VerticalStackLayout>
     </ScrollView>
     <Border Grid.Row="1" x:Name="SelectionBar" IsVisible="False" StrokeThickness="0" BackgroundColor="{DynamicResource CardSurface}" Padding="12,8">

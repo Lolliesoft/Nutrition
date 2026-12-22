@@ -78,6 +78,8 @@ The optional `--native` flag also recompresses already-deflated native libraries
 
 Check for `META-INF/NOTICE.txt` and `assets/third-party-notices.txt` before packaging. Incremental builds during v0.7.120 and v0.7.122 omitted Java library metadata, including the first notice. Use a clean build if these files are missing.
 
+For v0.7.336, the same incremental packaging problem dropped 379 entries. Setting aside the generated intermediate `src/CalorieContext.Mobile/obj/Release/net10.0-android/android/bin/com.lolliesoft.caloriecontext.apk` and repeating the Release publish regenerated all 1,607 entries, including both notices, directly from the build inputs. Check that the new unsigned APK has the expected entries before compression. If the package is still incomplete, rebuild from clean Release outputs.
+
 The final v0.7.122 publish produced all 1,601 unsigned entries directly, including both notices. All three DEX files matched v0.7.121 byte for byte.
 
 The v0.7.127 incremental output had 1,222 unsigned entries. For this test package the three DEX files matched v0.7.122 byte for byte. The 379 missing dependency files were identical in v0.7.121 and v0.7.122. Restoring those verified files to a separate unsigned copy preserved all the current build's original entries. The copy went through the same compression, alignment and signing process. Use a clean publish to reproduce from source without previous APKs.

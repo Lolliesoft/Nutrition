@@ -55,7 +55,8 @@ public partial class BackupExportPage : ContentPage
             string foods = summary.FoodSettings == 1 ? "1 personalized food" : $"{summary.FoodSettings:N0} personalized foods";
             var dates = summary.FirstDay is { } start && summary.LastDay is { } end
                 ? start == end ? $" · {start:d}" : $" · {start:d} – {end:d}" : "";
-            ShowStatus($"Backup saved and verified · {size}\n{entries}{dates}\n{foods} · Recipes {summary.Recipes:N0} · Pantry items {summary.PantryItems:N0}");
+            ShowStatus($"Backup saved and verified · {size}\n{entries}{dates}\n{foods} · Recipes {summary.Recipes:N0} · Pantry items {summary.PantryItems:N0}" +
+                $"\nActivity check-ins {summary.Activities:N0} · Favorite activities {summary.ActivityFavorites:N0}");
         }
         catch (InvalidDataException error)
         {

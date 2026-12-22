@@ -49,7 +49,7 @@ public partial class CheckInEditorPage : ContentPage
         ConfigureActivity(context, entry);
     }
 
-    protected override void OnAppearing()
+    protected override async void OnAppearing()
     {
         base.OnAppearing();
         if (Platform.CurrentActivity?.Window is { Attributes: { } attributes } window)
@@ -57,6 +57,7 @@ public partial class CheckInEditorPage : ContentPage
             previousSoftInput ??= attributes.SoftInputMode;
             window.SetSoftInputMode((attributes.SoftInputMode & ~SoftInput.MaskAdjust) | SoftInput.AdjustResize);
         }
+        if (!editingWeight && activity == null) await ShowShortcutsAsync();
     }
 
     protected override void OnDisappearing()

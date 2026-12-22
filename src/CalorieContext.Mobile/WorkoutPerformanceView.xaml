@@ -11,8 +11,10 @@
                         Style="{StaticResource SecondaryButton}" FontSize="14" Clicked="ToggleClicked" />
             </Grid>
             <Label x:Name="Summary" TextColor="{DynamicResource WaterAccent}" FontAttributes="Bold" />
+            <Label x:Name="Energy" AutomationId="WeeklyWorkoutEnergy" FontAttributes="Bold" IsVisible="False" />
             <Label x:Name="Change" Style="{StaticResource Caption}" />
             <VerticalStackLayout x:Name="Breakdown" Spacing="10" IsVisible="False">
+                <Label x:Name="EnergyNote" Style="{StaticResource Caption}" IsVisible="False" />
                 <Label Text="Weekly goals met" FontSize="16" FontAttributes="Bold" />
                 <VerticalStackLayout x:Name="Weeks" Spacing="10">
                     <BindableLayout.ItemTemplate>

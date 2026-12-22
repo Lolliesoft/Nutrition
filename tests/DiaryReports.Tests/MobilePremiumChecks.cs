@@ -35,7 +35,7 @@ internal static class MobilePremiumChecks
         Check(trial.At(now.AddDays(10).AddTicks(-1)).IsTrial && trial.At(now.AddDays(10)).Mode == PremiumMode.Free &&
             !features.Any(trial.At(now.AddDays(10)).Allows), "Expire at the 240-hour boundary.");
         Check(blank.Select(PremiumMode.LastDay, PremiumPlan.Monthly, now).At(now).TrialDay == 10, "Last day fixture.");
-        Check(PremiumFeatures.SettingsFeature("Saved Meals") == PremiumFeature.Meals &&
+        Check(PremiumFeatures.SettingsFeature("Saved meals") == PremiumFeature.Meals &&
               PremiumFeatures.SettingsFeature("Meal planner") == PremiumFeature.Meals &&
               PremiumFeatures.SettingsFeature("Pantry") == PremiumFeature.Pantry &&
               PremiumFeatures.SettingsFeature("Activities") == null && PremiumFeatures.SettingsFeature("Copy day") == null &&

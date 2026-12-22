@@ -8,7 +8,8 @@ public partial class ActivityLibraryPage : ContentPage
 {
     private readonly DiaryStore diary;
     private readonly DateOnly day;
-    private readonly Action<string, ActivityPace?> apply;
+    private readonly Task<ActivityLibrary> load;
+    private readonly Action<string, ActivityPace?, double?> apply;
     private ActivityShelf shelf;
     private ActivityLibrary? library;
     private ObservableCollection<ActivityChoice> rows = [];
@@ -16,10 +17,12 @@ public partial class ActivityLibraryPage : ContentPage
     private bool working;
     private bool IsCurrent => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);
 
-    internal ActivityLibraryPage(DiaryStore diary, DateOnly day, bool recent, Action<string, ActivityPace?> apply)
+    internal ActivityLibraryPage(DiaryStore diary, DateOnly day, Task<ActivityLibrary> load, bool recent,
+        Action<string, ActivityPace?, double?> apply)
     {
         this.diary = diary;
         this.day = day;
+        this.load = load;
         this.apply = apply;
         shelf = recent ? ActivityShelf.Recent : ActivityShelf.All;
         InitializeComponent();
@@ -41,8 +44,7 @@ public partial class ActivityLibraryPage : ContentPage
         Count.Text = "Loading…";
         try
         {
-            library = await Task.Run(() => new ActivityLibrary(diary.ReadRecentActivities(day),
-                diary.ReadActivityFavorites(), diary.ReadActivityFavorites(manual: true)));
+            library = await load;
         }
         catch (Exception ex) when (ex is SqliteException or IOException or InvalidDataException)
         {
@@ -128,7 +130,7 @@ public partial class ActivityLibraryPage : ContentPage
 
     private async void SelectActivity(object? sender, EventArgs args)
     {
-        if (sender is Button { CommandParameter: ActivityChoice row }) await ChooseAsync(row.Name, row.Pace);
+        if (sender is Button { CommandParameter: ActivityChoice row }) await ChooseAsync(row.Name, row.Pace, row.Minutes);
     }
 
     private async void EnterManually(object? sender, EventArgs args)
@@ -137,14 +139,14 @@ public partial class ActivityLibraryPage : ContentPage
         await ChooseAsync(name.Length <= ActivityCheckIn.MaxNameLength ? name : "", null);
     }
 
-    private async Task ChooseAsync(string name, ActivityPace? pace)
+    private async Task ChooseAsync(string name, ActivityPace? pace, double? minutes = null)
     {
         if (working || !IsCurrent) return;
         working = true;
         try
         {
             Query.Unfocus();
-            apply(name, pace);
+            apply(name, pace, minutes);
             await Navigation.PopAsync();
         }
         finally { working = false; }

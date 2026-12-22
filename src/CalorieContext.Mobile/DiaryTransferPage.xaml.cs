@@ -76,6 +76,8 @@ public partial class DiaryTransferPage : ContentPage
                 selection.IncludeSavedMeals ? "Saved meals carry each food’s recorded portion and nutrition." :
                 selection.IncludeCustomFoods ? "This sends the foods saved in Custom Foods." :
                 selection.IncludeDiary ? "The date range applies to diary records." : "Daily targets reflect your current settings.";
+            if (selection.IncludeDiary)
+                Instructions.Text += " Includes food, water, notes, weight and activity check-ins with their recorded calories. Favorite activities and linked watch readings stay on Android.";
             string contents = selection.IncludeCalendar && selection.IncludeTemplates ? "target plan" : selection.IncludeCalendar ? "schedule" : selection.IncludeTemplates ? "templates" :
             selection.IncludeMealDrafts ? "meal drafts" : selection.IncludeSavedMeals ? "saved meals" : selection.IncludeCustomFoods ? "custom foods" :
                 selection.IncludeDiary ? "diary" : "daily targets";

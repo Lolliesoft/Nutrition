@@ -6,6 +6,10 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.336 · Repeat activities and review workout calories
+
+Choose **Dashboard → Check-in → Add activity** for recent and favorite shortcuts. **Progress → Overview → Saved workouts** breaks down active calories and opens workout insights for the selected week. Review overlapping Health Connect sessions before saving. Settings now puts Premium and Help Centre first, with Version and About at the end. See the [v0.7.332–336 guide](docs/ANDROID_0.7.336.md) for backup, Windows transfer and upgrade checks.
+
 ## Android v0.7.331 · Searchable activities and a themed Premium page
 
 Open **Check-in → Add activity → Search** to browse 165 activities by name, category or intensity. Tap a star to save a favorite, or use **Recent** to repeat an activity. Review the duration, weight and calorie source before saving. **Settings → CalorieContext Premium** now pairs the selected theme with the CalorieContext bowl. Development builds remain unlocked by default. See the [v0.7.331 Android guide](docs/ANDROID_0.7.331.md).

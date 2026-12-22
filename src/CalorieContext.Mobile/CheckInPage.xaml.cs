@@ -16,6 +16,8 @@ public partial class CheckInPage : ContentPage
     {
         this.diary = diary;
         InitializeComponent();
+        var display = DeviceDisplay.Current.MainDisplayInfo;
+        ArrangeHeadings(display.Width / display.Density);
         SelectDay(day);
     }
 
@@ -36,6 +38,33 @@ public partial class CheckInPage : ContentPage
         day = selected;
         DateButton.Text = day.ToString("ddd, MMM d, yyyy", CultureInfo.CurrentCulture) + "  ▾";
         SemanticProperties.SetDescription(DateButton, $"Choose check-in date, {day:D}");
+    }
+
+    protected override void OnSizeAllocated(double width, double height)
+    {
+        ArrangeHeadings(width);
+        base.OnSizeAllocated(width, height);
+    }
+
+    // Choose the rows before the CollectionView measures its header. Moving a button
+    // from the inner Grid's SizeChanged leaves Android with the old header height.
+    private void ArrangeHeadings(double width)
+    {
+        if (width <= 0 || WeightHeading == null || ActivityHeading == null) return;
+        var scale = Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 1f;
+        double available = width - 40; // page padding
+        ArrangeAction(WeightHeading, WeightButton, available - WeightCard.Padding.HorizontalThickness - 2 < 288 * scale);
+        ArrangeAction(ActivityHeading, AddActivityButton, available < 288 * scale);
+    }
+
+    private static void ArrangeAction(Grid row, Button action, bool stack)
+    {
+        if (Grid.GetRow(action) == (stack ? 1 : 0)) return;
+        Grid.SetColumnSpan((View)row.Children[0], stack ? 2 : 1);
+        Grid.SetRow(action, stack ? 1 : 0);
+        Grid.SetColumn(action, stack ? 0 : 1);
+        Grid.SetColumnSpan(action, stack ? 2 : 1);
+        row.RowSpacing = stack ? 8 : 0;
     }
 
     private async Task RefreshAsync()

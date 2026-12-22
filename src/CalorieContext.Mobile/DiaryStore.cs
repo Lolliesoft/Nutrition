@@ -103,7 +103,8 @@ internal sealed partial class DiaryStore(string databasePath)
         return ReadWeek(db, transaction, end);
     }
 
-    internal (DiaryWeek Week, BodyProfileStatus Body, WeightMilestones? Milestones) ReadWeekWithBodyProfile(DateOnly end)
+    internal (DiaryWeek Week, BodyProfileStatus Body, WeightMilestones? Milestones, WorkoutEnergy? Workouts)
+        ReadWeekWithBodyProfile(DateOnly end)
     {
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: true);
@@ -112,7 +113,17 @@ internal sealed partial class DiaryStore(string databasePath)
         var first = DateOnly.FromDayNumber(Math.Max(0, today.DayNumber - 27));
         var milestones = body.Settings.TargetKg.HasValue
             ? WeightMilestones.Describe(body, ReadWeights(db, transaction, first, today), today) : null;
-        return (ReadWeek(db, transaction, end), body, milestones);
+        var week = ReadWeek(db, transaction, end);
+        return (week, body, milestones, ReadWeekEnergy(db, transaction, week));
+    }
+
+    private static WorkoutEnergy? ReadWeekEnergy(SqliteConnection db, SqliteTransaction transaction, DiaryWeek week)
+    {
+        if (week.CheckIns.ActivityDays.Count == 0) return null;
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        var workouts = ReadWorkoutHistory(command, week.Days[0].Date, week.Days[^1].Date);
+        return WorkoutEnergy.Create(workouts.Entries);
     }
 
     internal WeeklyReport ReadWeeklyReport(DateOnly end)
@@ -133,6 +144,7 @@ internal sealed partial class DiaryStore(string databasePath)
             {
                 Health = HealthComparisonRow.Create(end, history, activity),
                 Workouts = performance,
+                Energy = ReadWeekEnergy(db, transaction, week),
                 Recap = WeeklyRecap.Create(week, previousLogged, performance.Current)
             };
     }

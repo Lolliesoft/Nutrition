@@ -19,7 +19,10 @@ internal sealed record AndroidBackupSummary(DateTimeOffset CreatedAt, DateOnly? 
     int FoodSettings = 0, int ActivityGoalChanges = 0, int WorkoutGoalChanges = 0, int PlannedWeeks = 0,
     int CustomTargetDays = 0, int TargetTemplates = 0, int NutrientGoals = 0, int CorrectionRules = 0, int CorrectionEdits = 0)
 {
-    internal DateOnly? LatestDiaryDay => new[] { LastDay, LastWaterDay, LastJournalDay }.Max();
+    internal int ActivityFavorites { get; init; }
+    internal long LinkedWorkouts { get; init; }
+    internal DateOnly? LastCheckInDay { get; init; }
+    internal DateOnly? LatestDiaryDay => new[] { LastDay, LastWaterDay, LastJournalDay, LastCheckInDay }.Max();
 }
 
 internal static class BackupInput
@@ -335,8 +338,13 @@ internal sealed partial class DiaryStore
         int biometrics = version >= BiometricsSchemaVersion ? ValidateBiometrics(command) : 0;
         _ = ReadWeekSettings(command, null);
         CalorieContext.Core.GroceryStorage.Validate(command);
-        _ = ReadActivityFavorites(command);
-        _ = ReadActivityFavorites(command, manual: true);
+        int activityFavorites = ReadActivityFavorites(command).Count + ReadActivityFavorites(command, manual: true).Count;
+        long linked = 0;
+        if (version >= WorkoutSchemaVersion)
+        {
+            command.CommandText = "SELECT count(*) FROM connected_workouts;";
+            linked = Convert.ToInt64(command.ExecuteScalar());
+        }
         var activityHistory = ReadActivityHistory(command, DateOnly.MinValue, DateOnly.MaxValue, validate: true);
         int? waterGoal = version >= WaterSchemaVersion ? ReadWaterGoal(source) : null;
         command.CommandText = """
@@ -346,7 +354,9 @@ internal sealed partial class DiaryStore
                    (SELECT COUNT(*) FROM saved_products),
                    (SELECT COUNT(*) FROM weight_checkins),
                    (SELECT COUNT(*) FROM activity_checkins),
-                   EXISTS(SELECT 1 FROM settings WHERE key GLOB 'health_*')
+                   EXISTS(SELECT 1 FROM settings WHERE key GLOB 'health_*'),
+                   (SELECT MAX(day) FROM (SELECT MAX(day) AS day FROM activity_checkins
+                                         UNION ALL SELECT MAX(day) FROM weight_checkins))
             FROM entries;
             """;
         using var summary = command.ExecuteReader();
@@ -363,7 +373,12 @@ internal sealed partial class DiaryStore
             mode ?? (personalGoals.UseEstimates ? TargetAdjustmentMode.Ask : null), notice is not null,
             recipeDrafts, matches.Foods.Count, matches.Remember, photos, book.Count(r => r.Info.Favorite), biometrics,
             scans.Lists, scans.Choices, comparisonDays, foodSettings, activityHistory.Changes.Length, activityHistory.Workouts.Length,
-            plannedWeeks, customDays, templates, nutrientGoals, correctionRules, correctionEdits));
+            plannedWeeks, customDays, templates, nutrientGoals, correctionRules, correctionEdits)
+        {
+            ActivityFavorites = activityFavorites,
+            LinkedWorkouts = linked,
+            LastCheckInDay = summary.IsDBNull(9) ? null : ReadDayKey(summary.GetString(9))
+        });
     }
 
     private static (long Notes, long Saved, long Logs, DateOnly? LastDay) ReadBackupJournal(SqliteCommand command, bool hasNoteClears)

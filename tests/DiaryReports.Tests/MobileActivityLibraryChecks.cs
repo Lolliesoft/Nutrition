@@ -34,7 +34,8 @@ internal static class MobileActivityLibraryChecks
               library.Search(ActivityShelf.All, "treadmill walking 4 mph").First().Pace?.Code == "17361",
             "Decimal speeds and exact numeric terms.");
         Check(library.Search(ActivityShelf.All, "walking slow brisk").Length == 0, "Words must describe the same pace.");
-        Check(library.Search(ActivityShelf.Recent, null).Length == 0 && library.Search(ActivityShelf.Favorites, "").Length == 0 &&
+        Check(library.Shortcuts().Length == 0 && library.Search(ActivityShelf.Recent, null).Length == 0 &&
+              library.Search(ActivityShelf.Favorites, "").Length == 0 &&
               library.Search(ActivityShelf.All, "pickleball").Length == 0, "No invented history, stars or estimates.");
 
         var day = new DateOnly(2026, 12, 22);
@@ -65,6 +66,37 @@ internal static class MobileActivityLibraryChecks
         Check(!library.Search(ActivityShelf.Recent, "hockey").Single().Favorite &&
               library.Search(ActivityShelf.Favorites, null).Select(x => x.Name).SequenceEqual(["Park laps", "Walking"]),
             "All shelves reflect added and removed favorites.");
+
+        var shortcuts = library.Shortcuts();
+        Check(shortcuts.Length == 4 && shortcuts[0] is { Name: "Park laps", Favorite: true, Minutes: 10, Pace: null } &&
+              shortcuts[0].ShortcutDetail.Contains("Duration only") && !shortcuts[0].ShortcutDescription.Contains("24") &&
+              shortcuts[1] is { Name: "Walking", Favorite: true, Minutes: 40 } && shortcuts[1].Pace == walk &&
+              shortcuts[2].Pace == hockey.Pace && !shortcuts[2].Favorite && shortcuts[3].Minutes == 20,
+            "Show the newest activity and a distinct favorite first, deduplicate stars, and never copy device energy.");
+        var overlap = new ActivityLibrary([
+            new(4, day, "walking", 12) { Energy = new(150, "manual-total") },
+            Estimated(walk) with { Minutes = 42.5 },
+            Estimated(ActivityCalories.Paces.First(p => p.Sport == "Walking")) with { Minutes = 20 },
+            new(2, day, "Legacy", 1441)
+        ], ["WALKING", "Cycling"], ["Walking"]);
+        var saved = overlap.Search(ActivityShelf.Favorites, "walking");
+        Check(saved.Single(r => r.Pace != null) is { Pace.Code: "17190", Minutes: 42.5 } &&
+              saved.Single(r => r.Pace == null).Minutes == 12 &&
+              overlap.Shortcuts().Count(r => r.Name.Equals("walking", StringComparison.OrdinalIgnoreCase)) == 2,
+            "Match the latest duration to the exact intensity, and keep same-named manual choices separate.");
+        Check(overlap.Search(ActivityShelf.All, "walking").First().Minutes == null &&
+              overlap.Search(ActivityShelf.Favorites, "walking brisk").Single().Minutes == null &&
+              overlap.Shortcuts().Single(r => r.Name == "Cycling").Minutes == null &&
+              overlap.Shortcuts().Single(r => r.Name == "Legacy").Minutes == null,
+            "Skip duration prefill for All, a different intensity, an unused favorite or a non-repeatable duration.");
+        var busy = new ActivityLibrary(Enumerable.Range(0, 30).Select(i => new ActivityCheckIn(i, day, $"Laps {i}", i + 1)),
+            ["Yoga", "Elliptical", "Cycling"], []);
+        Check(busy.Shortcuts().Select(r => r.Name).SequenceEqual(["Laps 0", "Cycling", "Laps 1", "Elliptical", "Laps 2", "Yoga"]),
+            "Limit the strip to six, leaving space for both groups.");
+        var selected = overlap.Shortcuts().Single(r => r.Pace == walk);
+        var checkInWeight = new WeightCheckIn(day, 80, WeightUnit.Kilograms);
+        Check(ActivityCalories.Estimate(selected.Pace!.Met, checkInWeight, selected.Minutes!.Value) is { Calories: 166.6 },
+            "A repeat with a new weight produces a fresh estimate rather than the old 120 kcal.");
         Console.WriteLine($"Android activity library with {all.Length} sports, {ActivityCalories.Paces.Length} intensities, search, favorites and reuse passed.");
     }
 }

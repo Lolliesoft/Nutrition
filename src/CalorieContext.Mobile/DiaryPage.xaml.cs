@@ -256,7 +256,16 @@ public partial class DiaryPage : ContentPage
         var initial = startup;
         startup = null;
         var read = initial is { } first && first.Day == selected && first.Today == today ? first.Read : null;
-        if (displayedDay != selected && read?.IsCompletedSuccessfully != true)
+        if (read is { IsCompletedSuccessfully: false })
+        {
+            // There is no previous day to clear on cold start. Avoid laying out blank
+            // meters, meal groups and water controls just before the first real data.
+            NotesButton.IsEnabled = false;
+            Progress.IsVisible = false;
+            DiaryStatus.Text = "Loading diary…";
+            DiaryStatus.IsVisible = true;
+        }
+        else if (displayedDay != selected && read == null)
         {
             displayedDay = null;
             ShowDiary(null, "Loading diary…");
@@ -354,6 +363,7 @@ public partial class DiaryPage : ContentPage
         Greeting.IsVisible = !display.HideGreeting && !string.IsNullOrWhiteSpace(Greeting.Text);
         DailyLink.IsVisible = summary?.Dashboard.DailyNutritionButton == true;
         Progress.ShowDashboard(summary, showNutrients);
+        Progress.IsVisible = summary != null;
         KitchenPanel.IsVisible = false;
         NextMealPanel.IsVisible = summary?.NextMeal != null;
         if (summary?.NextMeal is { } next)
@@ -814,10 +824,13 @@ public partial class DiaryPage : ContentPage
         opening = true;
         try
         {
-            var choice = await DisplayActionSheetAsync("Settings", "Close", null, "Themes", "CalorieContext Premium", "Help Centre", "About", "Import Android backup",
-                "Export Android backup", "Restore Windows backup", "Export diary to Windows", "Encrypted diary transfer", "Saved Meals", "Meal planner", "Pantry", "Copy day",
-                "Intermittent fasting", "Diary streak", "Notifications", "Dashboard", "Home screen widgets",
-                "Activities", "USDA search", "Privacy and permissions", "Version");
+            var choice = await DisplayActionSheetAsync("Settings", "Close", null,
+                "CalorieContext Premium", "Help Centre", "Copy day", "Intermittent fasting",
+                "Meal planner", "Saved meals", "Pantry", "Diary streak", "Home screen widgets", "USDA search",
+                "Import Android backup", "Export Android backup", "Restore Windows backup",
+                "Export diary to Windows", "Encrypted diary transfer", "Notifications", "Activities",
+                "Themes", "Dashboard", "Privacy and permissions", "Version", "About");
+            if (choice is null or "Close") return;
             if (choice == "Diary streak")
             {
                 await ShowStreakAsync();
@@ -853,7 +866,7 @@ public partial class DiaryPage : ContentPage
                 "Meal planner" => new MealPlanWeekPage(diary, catalog, day, mainNavigation.SelectDay),
                 "Pantry" => new PantryPage(diary, catalog, day),
                 "Copy day" => new CopyDayPage(diary, day),
-                "Saved Meals" => new SavedMealsPage(diary, catalog, day),
+                "Saved meals" => new SavedMealsPage(diary, catalog, day),
                 "USDA search" => new UsdaApiKeyPage(),
                 _ => null
             };

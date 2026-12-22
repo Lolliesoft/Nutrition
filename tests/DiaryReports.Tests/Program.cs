@@ -344,6 +344,7 @@ MobileFastingAccessChecks.Run();
 MobileActivityCaloriesChecks.Run();
 MobileActivityLibraryChecks.Run();
 MobileActivityStorageChecks.Run();
+MobileWorkoutEnergyChecks.Run();
 MobileDiaryChecks.Run();
 MobileSavedMealChecks.Run();
 MobileProductChecks.Run();

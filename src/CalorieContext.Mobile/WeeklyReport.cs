@@ -60,6 +60,7 @@ internal sealed record WeeklyReport(DateOnly End, int LoggedDays, IReadOnlyList<
     internal WeeklyRecap? Recap { get; init; }
     internal required RecapData Summary { get; init; }
     internal WorkoutPerformance? Workouts { get; init; }
+    internal WorkoutEnergy? Energy { get; init; }
     internal string DateRange => DiaryWeek.FormatRange(End);
     internal HealthComparisonRow[] Health { get; init; } = [];
     internal const string HealthDescription = "Daily averages for logged days. Each measurement uses the last reading per day, unit and context. Days show previous → selected week.";

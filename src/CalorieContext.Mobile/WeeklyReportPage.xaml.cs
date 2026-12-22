@@ -43,7 +43,7 @@ public partial class WeeklyReportPage : ContentPage
             Highlights.Text = string.Join("\n", recap.SummaryLines);
             Highlights.IsVisible = Highlights.Text.Length > 0;
         }
-        WorkoutCard.Show(report.Workouts);
+        WorkoutCard.Show(report.Workouts, report.Energy);
         CoverageNote.Text = WeeklyReport.CoverageDescription;
         BindableLayout.SetItemsSource(NutritionRows, report.Nutrients);
         TargetSummary.Text = report.TargetSummary;

@@ -10,12 +10,12 @@ internal sealed class HistoryPlot
     private Action<int>? selected;
     private int current;
 
-    internal HistoryPlot(GraphicsView view, Button previous, Button next, bool connect)
+    internal HistoryPlot(GraphicsView view, Button previous, Button next, bool connect, bool bridgeGaps = true)
     {
         this.view = view;
         this.previous = previous;
         this.next = next;
-        chart = new(connect);
+        chart = new(connect, bridgeGaps);
         view.Drawable = chart;
         view.StartInteraction += (_, e) => Touch(e.Touches);
         view.DragInteraction += (_, e) => Touch(e.Touches);
