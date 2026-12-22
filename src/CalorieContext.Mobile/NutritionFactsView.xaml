@@ -45,9 +45,27 @@
                         HorizontalOptions="Start" Padding="12,0" FontSize="14" />
                 <VerticalStackLayout x:Name="VitaminRows" IsVisible="False" />
             </VerticalStackLayout>
-            <Label Text="* Percent Daily Values use U.S. FDA references for this portion. A dash means the amount is unavailable."
-                   FontSize="12" Padding="12,7,12,9"
-                   BackgroundColor="{AppThemeBinding Light=#DCDDDF, Dark=#34373B}" />
+            <VerticalStackLayout Padding="12,7,12,9" Spacing="4" BackgroundColor="{AppThemeBinding Light=#DCDDDF, Dark=#34373B}">
+                <Label x:Name="ReferenceNote" AutomationId="FactsReference" FontSize="12" />
+                <VerticalStackLayout x:Name="CanadianFooter" AutomationId="FactsCanadianGuide" IsVisible="False" Spacing="2">
+                    <Label FontSize="12">
+                        <Label.FormattedText>
+                            <FormattedString>
+                                <Span Text="*5% or less is " /><Span Text="a little" FontAttributes="Bold" />
+                                <Span Text=", 15% or more is " /><Span Text="a lot" FontAttributes="Bold" />
+                            </FormattedString>
+                        </Label.FormattedText>
+                    </Label>
+                    <Label FontSize="12">
+                        <Label.FormattedText>
+                            <FormattedString>
+                                <Span Text="*5 % ou moins c’est " /><Span Text="peu" FontAttributes="Bold" />
+                                <Span Text=", 15 % ou plus c’est " /><Span Text="beaucoup" FontAttributes="Bold" />
+                            </FormattedString>
+                        </Label.FormattedText>
+                    </Label>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
         </VerticalStackLayout>
     </Border>
 </ContentView>

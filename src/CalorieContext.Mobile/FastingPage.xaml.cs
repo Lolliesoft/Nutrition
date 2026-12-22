@@ -7,7 +7,28 @@ public partial class FastingPage : ContentPage
     private readonly DiaryStore diary;
     private bool busy;
 
-    internal FastingPage(DiaryStore diary)
+    internal static async Task OpenAsync(Page owner, DiaryStore diary)
+    {
+        // An existing schedule can always be inspected and removed. Do not force
+        // someone through an offer to stop a timer that was already running.
+        if (!PremiumAccess.Allows(PremiumFeature.Fasting))
+        {
+            try
+            {
+                var schedule = await Task.Run(diary.ReadFastingPlan);
+                if (owner.Navigation.NavigationStack.LastOrDefault() != owner) return;
+                if (schedule is null && !await PremiumAccess.RequireAsync(owner, PremiumFeature.Fasting)) return;
+            }
+            catch (Exception error) when (error is SqliteException or InvalidDataException)
+            {
+                await owner.DisplayAlertAsync("Intermittent fasting", "The fasting schedule could not load.", "OK");
+                return;
+            }
+        }
+        await owner.Navigation.PushAsync(new FastingPage(diary));
+    }
+
+    private FastingPage(DiaryStore diary)
     {
         this.diary = diary;
         InitializeComponent();
@@ -17,6 +38,8 @@ public partial class FastingPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        if (Window is { } window) window.Resumed += OnResume;
+        UpdateAccess();
         try { ShowPlan(diary.ReadFastingPlan()); }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
@@ -26,8 +49,20 @@ public partial class FastingPage : ContentPage
 
     protected override void OnDisappearing()
     {
+        if (Window is { } window) window.Resumed -= OnResume;
         Timer.Pause();
         base.OnDisappearing();
+    }
+
+    private void OnResume(object? sender, EventArgs e) => UpdateAccess();
+
+    private void UpdateAccess()
+    {
+        var allowed = PremiumAccess.Allows(PremiumFeature.Fasting);
+        StartDay.IsEnabled = StartTime.IsEnabled = EndTime.IsEnabled = allowed;
+        Automatic.IsEnabled = RepeatDaily.IsEnabled = allowed;
+        PausedNotice.IsVisible = !allowed;
+        SaveSchedule.Text = allowed ? "Save schedule" : "View Premium";
     }
 
     private void ShowPlan(FastingPlan? plan)
@@ -43,7 +78,7 @@ public partial class FastingPage : ContentPage
 
     private async void SaveClicked(object? sender, EventArgs e)
     {
-        if (busy)
+        if (busy || !await PremiumAccess.RequireAsync(this, PremiumFeature.Fasting))
             return;
         if (StartTime.Time is not TimeSpan start || EndTime.Time is not TimeSpan end || start == end)
         {
@@ -69,8 +104,11 @@ public partial class FastingPage : ContentPage
             });
     }
 
-    private async void TimerRequested(object? sender, bool running) =>
+    private async void TimerRequested(object? sender, bool running)
+    {
+        if (busy || (running && !await PremiumAccess.RequireAsync(this, PremiumFeature.Fasting))) return;
         await UpdateAsync(() => diary.SetFastingRunning(running, DateTimeOffset.UtcNow, TimeZoneInfo.Local), Timer.Show, running);
+    }
 
     private async void RemoveClicked(object? sender, EventArgs e)
     {

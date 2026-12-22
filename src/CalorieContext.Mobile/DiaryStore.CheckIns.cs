@@ -7,6 +7,8 @@ internal sealed partial class DiaryStore
 {
     private const string WeightClearsTable = "weight_checkin_clears";
     private const string ActivityTable = "activity_checkins";
+    private const string ActivityFavoritePrefix = "activity_favorite:";
+    private const string ManualFavoritePrefix = "manual_activity_favorite:";
     private const string HistoricActivityColumns = "id, day, name, minutes";
     private const string ActivityBackupColumns = "id, day, " + ActivityDiaryStorage.ActivityColumns;
 
@@ -71,18 +73,96 @@ internal sealed partial class DiaryStore
         var unit = weight?.Unit ?? ReadPreferredWeightUnit(db, transaction);
         using var command = db.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = $"""
-            SELECT id, {ActivityDiaryStorage.ActivityColumns} FROM {ActivityTable} WHERE day = $day ORDER BY id;
-            """;
-        command.Parameters.AddWithValue("$day", DayKey(day));
-        using var reader = command.ExecuteReader();
-        var activities = new List<ActivityCheckIn>();
-        while (reader.Read())
+        var workouts = ReadWorkoutHistory(command, day, day).Entries.OrderBy(w => w.Activity.Id).ToArray();
+        var estimateWeight = weight;
+        if (estimateWeight == null)
         {
-            var value = ActivityDiaryStorage.ReadActivity(reader, 1);
-            activities.Add(new ActivityCheckIn(reader.GetInt64(0), day, value.Name, value.Minutes) { Energy = value.Energy });
+            command.Parameters.Clear();
+            command.CommandText = "SELECT day, amount, unit FROM weight_checkins WHERE day < $day ORDER BY day DESC LIMIT 1;";
+            command.Parameters.AddWithValue("$day", DayKey(day));
+            using var reader = command.ExecuteReader();
+            if (reader.Read()) estimateWeight = ReadWeight(reader);
         }
-        return new CheckInDay(weight, activities, unit);
+        return new CheckInDay(weight, workouts.Select(w => w.Activity).ToArray(), unit)
+            { EstimateWeight = estimateWeight, Workouts = workouts };
+    }
+
+    internal ActivityCheckIn[] ReadRecentActivities(DateOnly through)
+    {
+        using var db = Open();
+        using var command = db.CreateCommand();
+        // Watch imports and manual entries share this table. Only the energy saved
+        // with the check-in belongs here, not estimates from a linked workout.
+        command.CommandText = $"""
+            SELECT {ActivityBackupColumns} FROM {ActivityTable}
+            WHERE day <= $through ORDER BY day DESC, id DESC;
+            """;
+        command.Parameters.AddWithValue("$through", DayKey(through));
+        using var rows = command.ExecuteReader();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var recent = new List<ActivityCheckIn>(30);
+        // Apply the limit after deduplication. SQLite NOCASE only folds ASCII.
+        while (recent.Count < 30 && rows.Read())
+        {
+            string name = rows.GetString(2).Trim();
+            if (!names.Add(name)) continue;
+            var value = ActivityDiaryStorage.ReadActivity(rows, 2);
+            recent.Add(new ActivityCheckIn(rows.GetInt64(0), ReadDayKey(rows.GetString(1)), name, value.Minutes)
+                { Energy = value.Energy });
+        }
+        return recent.ToArray();
+    }
+
+    internal string[] ReadActivityFavorites(bool manual = false)
+    {
+        using var db = Open();
+        using var command = db.CreateCommand();
+        return ReadActivityFavorites(command, manual).Order(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private static bool ValidActivityFavorite(string name) =>
+        name.Length is > 0 and <= ActivityCheckIn.MaxNameLength && name == name.Trim() && !name.Any(char.IsControl);
+
+    private static HashSet<string> ReadActivityFavorites(SqliteCommand command, bool manual = false)
+    {
+        var prefix = manual ? ManualFavoritePrefix : ActivityFavoritePrefix;
+        command.Parameters.Clear();
+        command.CommandText = "SELECT key, value IS 1 FROM settings WHERE key GLOB $pattern;";
+        command.Parameters.AddWithValue("$pattern", prefix + "*");
+        using var rows = command.ExecuteReader();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        while (rows.Read())
+        {
+            string name = rows.GetString(0)[prefix.Length..];
+            if (!rows.GetBoolean(1) || !ValidActivityFavorite(name) || !names.Add(name))
+                throw new InvalidDataException("Invalid activity favorite.");
+        }
+        return names;
+    }
+
+    internal void SetActivityFavorite(string name, bool favorite, bool manual = false)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        name = name.Trim();
+        if (!ValidActivityFavorite(name))
+            throw new ArgumentException($"Enter an activity name up to {ActivityCheckIn.MaxNameLength} characters.", nameof(name));
+
+        // Manual names may coincide with sports. Starring either must not convert the other.
+        // The settings table travels with Android backups, including older diaries.
+        using var db = Open();
+        using var transaction = db.BeginTransaction();
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        if (ReadActivityFavorites(command, manual).TryGetValue(name, out var saved) != favorite)
+        {
+            command.Parameters.Clear();
+            command.CommandText = favorite
+                ? "INSERT INTO settings (key, value) VALUES ($key, 1);"
+                : "DELETE FROM settings WHERE key = $key;";
+            command.Parameters.AddWithValue("$key", (manual ? ManualFavoritePrefix : ActivityFavoritePrefix) + (saved ?? name));
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
     }
 
     internal IReadOnlySet<DateOnly> ReadCheckInDays(DateOnly month) => ReadCheckInDays(month, includeDiary: false);
@@ -299,7 +379,7 @@ internal sealed partial class DiaryStore
         return WeightDiaryTransfer.Compare(incoming, local);
     }
 
-    internal void SaveActivity(ActivityCheckIn activity)
+    internal void SaveActivity(ActivityCheckIn activity, WorkoutEntry? reviewed = null)
     {
         string name = activity.Name.Trim();
         int maxNameLength = activity.Id == 0 ? ActivityCheckIn.MaxNameLength : ActivityDiaryTransfer.MaxNameLength;
@@ -307,19 +387,42 @@ internal sealed partial class DiaryStore
             throw new ArgumentException("Enter an activity name.", nameof(activity));
         if (!ActivityDiaryTransfer.IsValidMinutes(activity.Minutes) || activity.Id == 0 && !ActivityCheckIn.IsValidDuration(activity.Minutes))
             throw new ArgumentOutOfRangeException(nameof(activity));
+        if (!ActivityDiaryTransfer.IsValid(new(name, activity.Minutes, activity.Energy)))
+            throw new ArgumentException("Check the activity calories.", nameof(activity));
 
         using var db = Open();
+        using var transaction = db.BeginTransaction();
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        if (reviewed != null)
+        {
+            if (reviewed.Activity.Id != activity.Id || !ReadWorkoutHistory(command, activity.Day, activity.Day).Entries.Contains(reviewed))
+                throw new InvalidOperationException("This activity changed. Reopen the check-in to review it.");
+            command.Parameters.Clear();
+        }
         command.CommandText = activity.Id == 0
-            ? "INSERT INTO activity_checkins (day, name, minutes) VALUES ($day, $name, $minutes);"
-            : "UPDATE activity_checkins SET name = $name, minutes = $minutes WHERE id = $id AND day = $day;";
+            ? $"""
+                INSERT INTO activity_checkins (day, {ActivityDiaryStorage.ActivityColumns})
+                VALUES ($day, $name, $minutes, $calories, $method, $weight, $rate, $met);
+                """
+            : """
+                UPDATE activity_checkins SET name = $name, minutes = $minutes, calories = $calories,
+                    energy_method = $method, estimate_weight = $weight, estimate_rate = $rate, estimate_met = $met
+                WHERE id = $id AND day = $day;
+                """;
         if (activity.Id != 0)
             command.Parameters.AddWithValue("$id", activity.Id);
         command.Parameters.AddWithValue("$day", DayKey(activity.Day));
         command.Parameters.AddWithValue("$name", name);
         command.Parameters.AddWithValue("$minutes", activity.Minutes);
+        command.Parameters.AddWithValue("$calories", activity.Energy?.Calories ?? 0);
+        command.Parameters.AddWithValue("$method", activity.Energy?.Method ?? ActivityDiaryTransfer.UnavailableEnergy);
+        command.Parameters.AddWithValue("$weight", (object?)activity.Energy?.Weight ?? DBNull.Value);
+        command.Parameters.AddWithValue("$rate", (object?)activity.Energy?.Rate ?? DBNull.Value);
+        command.Parameters.AddWithValue("$met", (object?)activity.Energy?.Met ?? DBNull.Value);
         if (command.ExecuteNonQuery() == 0)
             throw new InvalidOperationException("This activity is no longer available.");
+        transaction.Commit();
     }
 
     internal void DeleteActivity(ActivityCheckIn activity)

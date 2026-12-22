@@ -29,6 +29,9 @@
         </Grid>
         <ScrollView x:Name="SectionsScroll" Grid.Row="1">
             <VerticalStackLayout>
+                <Button AutomationId="AdvisorDisclaimer" Text="For education only. Follow your care plan. Read the health disclaimer ›"
+                        Style="{StaticResource SecondaryButton}" LineBreakMode="WordWrap" Clicked="ReadDisclaimer"
+                        FontSize="13" Padding="6,5" Margin="0,0,0,8" BackgroundColor="{DynamicResource AccentSurface}" />
                 <local:HealthAdvisorEditor x:Name="AdvisorEditor" />
                 <VerticalStackLayout x:Name="CareSection" Spacing="12" IsVisible="False">
                     <Label Text="Conditions" FontSize="21" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />

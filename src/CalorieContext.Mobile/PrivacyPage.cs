@@ -10,11 +10,20 @@ internal sealed class PrivacyPage : ContentPage
         SemanticProperties.SetHeadingLevel(intro, SemanticHeadingLevel.Level1);
         body.Add(intro);
         body.Add(new Label { Text = "You can log food without an account. Camera access, notifications and Health Connect are optional." });
+        var policy = new Button { Text = "Read privacy policy", AutomationId = "ReadPrivacyPolicy", LineBreakMode = LineBreakMode.WordWrap };
+        policy.Clicked += async (_, _) =>
+        {
+            if (Navigation.NavigationStack.LastOrDefault() != this) return;
+            if (Navigation.NavigationStack.SkipLast(1).LastOrDefault() is AboutPolicyPage)
+                await Navigation.PopAsync();
+            else await Navigation.PushAsync(new AboutPolicyPage(AboutTopic.Privacy));
+        };
+        body.Add(policy);
 
         Section("Camera and photos",
-            "Scan a barcode or a nutrition label, or use a food photo for suggestions. Recognition runs on your phone. You can also type a barcode or enter a food manually.");
+            "Recognition runs on your phone. Google ML Kit sends technical usage and performance data to Google for label recognition. You can also type a barcode or enter a food manually.");
         Section("Online tools",
-            "Offline catalogs work without a connection. Online barcode searches send the code to Open Food Facts and, with your API key, USDA. Online USDA searches send your search terms. Check the automatic lookup switch on the barcode screen. Importing a recipe from a link contacts that website.");
+            "The first time a barcode has no local match, you can choose automatic online lookup. Change it on the barcode screen. Online lookup sends the code to Open Food Facts and, with your key, USDA. Online USDA searches send your search terms. Importing a recipe from a link contacts that website.");
         var health = Section("Health Connect",
             "Choose what to share under Health → Health Connect. Access is read-only. Removing access leaves check-ins you already saved in your diary.");
         var details = new Label { Text = HealthPrivacyActivity.Policy, IsVisible = false };
@@ -27,6 +36,15 @@ internal sealed class PrivacyPage : ContentPage
         };
         health.Add(expand);
         health.Add(details);
+        var permissions = new Button { Text = "Manage Health Connect permissions", AutomationId = "PrivacyManageHealth",
+            LineBreakMode = LineBreakMode.WordWrap };
+        permissions.SetDynamicResource(StyleProperty, "SecondaryButton");
+        permissions.Clicked += async (_, _) =>
+        {
+            if (!HealthPlatform.CreateConnection().Provider.Manage())
+                await DisplayAlertAsync("Health Connect", "In Android Settings, open Health Connect and select CalorieContext to change access.", "OK");
+        };
+        health.Add(permissions);
 
         Section("Notifications and widgets",
             "Reminders can appear on your lock screen. Choose reminders under Settings → Notifications. Anyone who can see your home screen can see the totals you choose to show on a widget. Use the eye to hide them.");

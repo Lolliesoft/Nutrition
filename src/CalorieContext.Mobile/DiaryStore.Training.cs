@@ -63,7 +63,7 @@ internal sealed partial class DiaryStore
         using var cmd = db.CreateCommand();
         cmd.Transaction = tx;
         var sessions = ReadWorkoutHistory(cmd, first, end).Entries.Select(e =>
-            (e.Activity.Day, new TrainingSession(e.Name, e.Activity.Minutes, e.Details?.ActiveKcal ?? e.Activity.Energy?.Calories,
+            (e.Activity.Day, new TrainingSession(e.Name, e.Activity.Minutes, e.ActiveKcal,
                 e.Source, e.Details?.Kind, e.Details?.AverageBpm)));
         var water = ReadWeekWater(db, tx, first, end).ToDictionary(e => e.Day, e => (long)e.Millilitres);
         var report = MonthlyFoodStorage.ReadTraining(tx, end, length, water, sessions);

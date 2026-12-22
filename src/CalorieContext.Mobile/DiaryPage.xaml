@@ -6,9 +6,9 @@
              Title="CalorieContext">
     <NavigationPage.TitleView>
         <Grid x:Name="DashboardHeader" ColumnDefinitions="*,Auto,44,44" HorizontalOptions="Fill" VerticalOptions="Center" SizeChanged="HeaderResized">
-            <Grid Padding="6,0,3,0" ColumnDefinitions="34,*" ColumnSpacing="6" VerticalOptions="Center">
+            <Grid Padding="4,0,3,0" ColumnDefinitions="40,*" ColumnSpacing="5" VerticalOptions="Center">
                 <Image AutomationId="DashboardBrandLogo" Source="{DynamicResource ToolbarLogo}" Aspect="AspectFit"
-                       WidthRequest="34" HeightRequest="34" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                       WidthRequest="40" HeightRequest="40" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
                 <VerticalStackLayout Grid.Column="1" Spacing="0" VerticalOptions="Center">
                     <Label x:Name="BrandName" Text="CalorieContext" AutomationId="DashboardBrandName"
                            FontSize="21" FontAttributes="Bold" TextColor="{DynamicResource ToolbarText}"
@@ -20,14 +20,15 @@
             <Grid Grid.Column="1" HeightRequest="48">
                 <Button AutomationId="EditDashboard" BackgroundColor="Transparent" Padding="0" MinimumWidthRequest="44"
                         SemanticProperties.Description="Edit dashboard" Clicked="EditDashboardClicked" />
-                <Border Stroke="{DynamicResource ToolbarStroke}" StrokeThickness="1" StrokeShape="RoundRectangle 18"
-                        VerticalOptions="Center" HorizontalOptions="Center" Padding="7,6" InputTransparent="True">
-                    <HorizontalStackLayout Spacing="4">
-                        <local:GlyphView Symbol="Pencil" Tint="{DynamicResource ToolbarText}" WidthRequest="17" HeightRequest="17" />
-                        <Label x:Name="EditCaption" Text="Edit" FontAttributes="Bold" IsVisible="False" VerticalOptions="Center"
-                               FontSize="12" TextColor="{DynamicResource ToolbarText}" />
-                    </HorizontalStackLayout>
-                </Border>
+                <HorizontalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="4" InputTransparent="True">
+                    <Border Stroke="{DynamicResource ToolbarText}" StrokeThickness="1.5" StrokeShape="RoundRectangle 10"
+                            VerticalOptions="Center" WidthRequest="20" HeightRequest="20" Padding="0">
+                        <local:GlyphView Symbol="Pencil" Tint="{DynamicResource ToolbarText}" WidthRequest="14" HeightRequest="14"
+                                         VerticalOptions="Center" HorizontalOptions="Center" />
+                    </Border>
+                    <Label x:Name="EditCaption" Text="Edit" FontAttributes="Bold" IsVisible="False" VerticalOptions="Center"
+                           FontSize="12" TextColor="{DynamicResource ToolbarText}" />
+                </HorizontalStackLayout>
             </Grid>
             <Grid Grid.Column="2" HeightRequest="48">
                 <Button AutomationId="OpenDiaryProfile" BackgroundColor="Transparent" Padding="0" MinimumWidthRequest="0"
@@ -104,7 +105,7 @@
                     <local:GlyphView Symbol="Streak" Tint="{DynamicResource Accent}" WidthRequest="15" HeightRequest="15"
                                      HorizontalOptions="Start" VerticalOptions="Center" Margin="6,0,0,0" />
                 </Grid>
-                <Grid Grid.Column="3">
+                <Grid x:Name="ThemeTool" Grid.Column="3">
                     <Button AutomationId="OpenDashboardThemes" Style="{StaticResource DashboardShortcut}"
                             SemanticProperties.Description="Themes" Clicked="ThemesClicked" />
                     <local:GlyphView Symbol="Brush" Detail="{DynamicResource BrushTip}" WidthRequest="25" HeightRequest="25" Style="{StaticResource DashboardShortcutGlyph}" />
@@ -212,6 +213,7 @@
                                     Clicked="UndoMealLogClicked" />
                         </Grid>
                     </Border>
+                    <Grid x:Name="StreakCelebrationHost" IsVisible="False" />
                     <Grid RowDefinitions="Auto,Auto,Auto,Auto">
                         <VerticalStackLayout x:Name="NutritionSection" Spacing="6">
                             <local:DiaryProgressView x:Name="Progress" />

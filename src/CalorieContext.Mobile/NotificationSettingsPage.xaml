@@ -35,6 +35,8 @@
                                 AutomationId="WeeklyRecapNotifications" Toggled="Changed" />
                     </Grid>
                     <Label x:Name="Status" AutomationId="ReminderStatus" Style="{StaticResource Caption}" Margin="0,4" />
+                    <Label x:Name="PausedFeatures" AutomationId="PausedReminderFeatures" Style="{StaticResource Caption}"
+                           IsVisible="False" Text="New fasts and pantry reminders are paused. Your settings are saved. End alerts for a fast already in progress can still arrive." />
                 </VerticalStackLayout>
             </Border>
             <Border x:Name="RecapOptions" Style="{StaticResource ReviewCard}" IsVisible="False">

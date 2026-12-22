@@ -64,13 +64,13 @@ internal sealed class ConnectedHealth
 
     internal bool AutoRefresh
     {
-        get => Preferences.Default.Get(AutoKey, true);
+        get => PremiumAccess.Allows(PremiumFeature.Health) && Preferences.Default.Get(AutoKey, true);
         set { Preferences.Default.Set(AutoKey, value); Forget(); }
     }
 
     internal bool DiscoverWorkouts
     {
-        get => Preferences.Default.Get("discover_connected_workouts", true);
+        get => PremiumAccess.Allows(PremiumFeature.Health) && Preferences.Default.Get("discover_connected_workouts", true);
         set => Preferences.Default.Set("discover_connected_workouts", value);
     }
 
@@ -88,7 +88,7 @@ internal sealed class ConnectedHealth
         bool force = false)
     {
         token.ThrowIfCancellationRequested();
-        if (!Provider.Available || !HealthConnectSummary.InRange(date, DailyNavigation.Today))
+        if (!PremiumAccess.Allows(PremiumFeature.Health) || !Provider.Available || !HealthConnectSummary.InRange(date, DailyNavigation.Today))
             return [];
         var plan = Plan;
         var window = HealthDay.For(date, TimeZoneInfo.Local);
@@ -189,7 +189,7 @@ internal sealed class ConnectedPanel
     internal async void Refresh(bool preserveLayout = false, bool manual = false)
     {
         if (!visible || connection == null) return;
-        if ((!manual && !connection.AutoRefresh) || !connection.Provider.Available)
+        if (!PremiumAccess.Allows(PremiumFeature.Health) || (!manual && !connection.AutoRefresh) || !connection.Provider.Available)
         {
             Reset();
             return;

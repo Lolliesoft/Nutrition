@@ -6,6 +6,18 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.331 · Searchable activities and a themed Premium page
+
+Open **Check-in → Add activity → Search** to browse 165 activities by name, category or intensity. Tap a star to save a favorite, or use **Recent** to repeat an activity. Review the duration, weight and calorie source before saving. **Settings → CalorieContext Premium** now pairs the selected theme with the CalorieContext bowl. Development builds remain unlocked by default. See the [v0.7.331 Android guide](docs/ANDROID_0.7.331.md).
+
+## Android v0.7.330 · Activity calories and Premium preview
+
+From **Check-in → Add activity**, estimate active calories from intensity, weight and duration, reuse a saved watch session, or enter calories manually. **Settings → CalorieContext Premium** previews the ten-day trial, monthly and annual plans, cancellation and restore. Development builds open fully unlocked. The simulator runs locally and never takes payment. See the [v0.7.330 Android guide](docs/ANDROID_0.7.330.md) for test scenarios and release limitations.
+
+## Android v0.7.324 · Guided tour and Help Centre
+
+Open **Dashboard → Settings → Help Centre** to try the 20 interactive lessons, search offline or pick up where you paused. New installations offer the tour after setup on the first two active days. **Settings → About** has the health disclaimer, privacy policy, terms, source acknowledgments, software notices and version details. See the [v0.7.324 Android guide](docs/ANDROID_0.7.324.md) for badges, barcode lookup choices, Fitbit and Canadian labels.
+
 ## Android v0.7.318 · Everyday logging and upgrade checks
 
 Try **Foods → Recent** and tap a portion to preview half or double. In **Progress**, tap the date range to choose a week without changing your logging date. Health Connect can show the day's readings while it checks which apps have recently supplied data. The [Android v0.7.318 test guide](docs/ANDROID_0.7.318.md) covers updates, scanning, widgets, reports and Android and Windows backup checks.

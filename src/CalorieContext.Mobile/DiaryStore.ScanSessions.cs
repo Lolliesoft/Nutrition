@@ -274,7 +274,7 @@ internal sealed partial class DiaryStore
         cmd.Transaction = tx;
         Save(db, tx, entry, destination);
         RememberScan(cmd, entry);
-        tx.Commit();
+        CommitFoodLog(tx, entry.Day, destination == EntryDestination.Diary && entry.Id == 0 ? 1 : 0);
     }
 
     private static ScanUndo? ReadScanUndo(SqliteCommand cmd, EntryDestination dest)

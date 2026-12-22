@@ -19,10 +19,11 @@ public partial class DiaryPage
     // Optional weekly work stays off the first diary render. Ignore stale date changes.
     private async Task ShowKitchenAsync(DateOnly selected, DateOnly today, int request)
     {
+        if (!PremiumAccess.Allows(PremiumFeature.Pantry)) return;
         try
         {
             var data = await Task.Run(() => diary.ReadKitchenOverview(selected, today));
-            if (request != refreshVersion || day != selected) return;
+            if (request != refreshVersion || day != selected || !PremiumAccess.Allows(PremiumFeature.Pantry)) return;
             KitchenPeriod.Text = $"Kitchen · {data.Week.DateRange}";
             KitchenDates.Text = $"Stock today · {data.Low} low · {data.Dates} past date or due within 7 days";
             KitchenPantry.Text = data.Pantry.Count == 1 ? "Pantry · 1 batch" : $"Pantry · {data.Pantry.Count} batches";
@@ -198,11 +199,11 @@ public partial class DiaryPage
             case DashboardLink.Recipes: DashboardRecipesClicked(this, EventArgs.Empty); break;
             case DashboardLink.MealPlan: DashboardPlanClicked(this, EventArgs.Empty); break;
             case DashboardLink.Workouts: DashboardWorkoutsClicked(this, EventArgs.Empty); break;
-            case DashboardLink.Shopping: await OpenDiaryPageAsync(() => new ShoppingListPage(diary, catalog, day)); break;
-            case DashboardLink.Pantry: await OpenDiaryPageAsync(() => new PantryPage(diary, catalog, day)); break;
-            case DashboardLink.NewRecipe: await OpenDiaryPageAsync(() => new RecipeEditorPage(diary, catalog)); break;
+            case DashboardLink.Shopping: await OpenDiaryPageAsync(() => new ShoppingListPage(diary, catalog, day), PremiumFeature.Shopping); break;
+            case DashboardLink.Pantry: await OpenDiaryPageAsync(() => new PantryPage(diary, catalog, day), PremiumFeature.Pantry); break;
+            case DashboardLink.NewRecipe: await OpenDiaryPageAsync(() => new RecipeEditorPage(diary, catalog), PremiumFeature.Recipes); break;
             case DashboardLink.Goals: await OpenDiaryPageAsync(() => new GoalCalendarPage(diary, mainNavigation, day)); break;
-            case DashboardLink.Kitchen: await OpenDiaryPageAsync(() => new KitchenPage(diary, catalog, day, dates: false)); break;
+            case DashboardLink.Kitchen: await OpenDiaryPageAsync(() => new KitchenPage(diary, catalog, day, dates: false), PremiumFeature.Pantry); break;
             case DashboardLink.Recap:
                 if (opening) return;
                 opening = true;
@@ -274,6 +275,7 @@ public partial class DiaryPage
             if (await DisplayAlertAsync(Progress.Projected ? "Projected · Health Advisor" : "Consumed · Health Advisor",
                 string.Join("\n\n", review.Alerts), "Review settings", "Close"))
             {
+                if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Health)) return;
                 var settings = await Task.Run(diary.ReadHealthAdvisorSettings);
                 if (Navigation.NavigationStack.LastOrDefault() == this)
                     await Navigation.PushAsync(new HealthAdvisorPage(diary, settings));

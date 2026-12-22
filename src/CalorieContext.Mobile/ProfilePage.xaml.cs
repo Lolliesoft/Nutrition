@@ -58,8 +58,11 @@ public partial class ProfilePage : ContentPage
     private async void EditTargetsClicked(object? sender, EventArgs e) =>
         await OpenEditorAsync(() => new DailyTargetsPage(diary, diary.ReadProfileSettings()));
 
-    private async void EditHealthAdvisorClicked(object? sender, EventArgs e) =>
-        await OpenEditorAsync(() => new HealthAdvisorPage(diary, diary.ReadHealthAdvisorSettings()));
+    private async void EditHealthAdvisorClicked(object? sender, EventArgs e)
+    {
+        if (await PremiumAccess.RequireAsync(this, PremiumFeature.Health))
+            await OpenEditorAsync(() => new HealthAdvisorPage(diary, diary.ReadHealthAdvisorSettings()));
+    }
 
     private async void EditBodyClicked(object? sender, EventArgs e) =>
         await OpenEditorAsync(() => new BodyProfilePage(diary, diary.ReadBodyProfile()));

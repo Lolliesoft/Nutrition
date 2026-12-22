@@ -111,7 +111,7 @@ public partial class BarcodePage : ContentPage
     {
         PrivacyHint.Text = Automatic.IsToggled
             ? "When no local label matches, send the barcode to Open Food Facts and, if you have a key, USDA."
-            : "Search on this device. Only Search online sends the barcode to Open Food Facts and, if you have a key, USDA.";
+            : "Search on this device. Search online once or enable automatic lookup to send unmatched codes to Open Food Facts and, with your key, USDA.";
     }
 
     private bool IsCurrent(string barcode) =>
@@ -192,6 +192,7 @@ public partial class BarcodePage : ContentPage
     {
         if (opening || !IsTopPage || lookup is not null)
             return;
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Barcode)) return;
         BarcodeInput.Unfocus();
         var keepLocal = searchOnline && resolvedBarcode == GlobalTradeItemNumber.Normalize(BarcodeInput.Text) ? offline : [];
         ClearResults();
@@ -222,6 +223,16 @@ public partial class BarcodePage : ContentPage
                 var found = await local;
                 if (!IsCurrent(barcode) || request.IsCancellationRequested) return;
                 offline = found ?? [];
+                if (BarcodeLookup.OfferAutomaticLookup(Preferences.Default.ContainsKey(AutomaticKey), HasMatches, found != null))
+                {
+                    bool enable = await DisplayAlertAsync("Look up missing barcodes online?",
+                        "No local match. Turn on automatic lookup to send this barcode and future unmatched codes to Open Food Facts and, with your API key, USDA. Your diary and camera image stay out of the request. You can turn this off on the barcode screen.",
+                        "Turn on", "Stay offline");
+                    if (!IsCurrent(barcode) || request.IsCancellationRequested) return;
+                    // Turning off an already-off switch does not raise Toggled.
+                    Preferences.Default.Set(AutomaticKey, enable);
+                    Automatic.IsToggled = enable;
+                }
                 if (!BarcodeLookup.UseNetwork(searchOnline, Automatic.IsToggled, HasMatches))
                 {
                     int choices = saved.Count + BarcodeLookup.OtherLabels(offline, saved, []).Length;
@@ -326,6 +337,7 @@ public partial class BarcodePage : ContentPage
     {
         if (opening || !IsTopPage || selecting || automatic && pending != null)
             return;
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Barcode)) return;
         BarcodeInput.Unfocus();
         if (!ZXing.Net.Maui.BarcodeScanning.IsSupported)
         {

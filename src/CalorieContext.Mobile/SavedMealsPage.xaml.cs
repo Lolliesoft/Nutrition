@@ -62,6 +62,7 @@ public partial class SavedMealsPage : ContentPage
         Meals.SelectedItem = null;
         try
         {
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Meals)) return;
             await Navigation.PushAsync(new SavedMealPage(diary, catalog, day, meal, preferredMeal, destination));
         }
         finally

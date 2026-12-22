@@ -24,6 +24,7 @@ internal static partial class MobileMealPlanChecks
         CheckMilestone300(folder, day);
         CheckStability310(folder, day);
         CheckReadiness318(folder, day);
+        CheckStreakAchievements(folder, day);
         var settings = start.Dashboard with
         {
             Hidden = [DashboardShortcut.Notes], Order = start.Dashboard.Order.Reverse().ToArray(), WaterInShortcutRow = true,

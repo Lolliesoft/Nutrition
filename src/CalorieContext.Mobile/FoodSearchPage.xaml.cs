@@ -536,7 +536,7 @@ public partial class FoodSearchPage : ContentPage
     }, pickerPage: builder == null ? this : null, importedLine: importedLine, catalogFood: catalogFood, scanPicker: scanPicker);
 
     private async void RecipesClicked(object? sender, EventArgs e) =>
-        await OpenPageAsync(() => new RecipeLibraryPage(diary, catalog, Day, ChosenMeal, destination));
+        await OpenPageAsync(() => new RecipeLibraryPage(diary, catalog, Day, ChosenMeal, destination), PremiumFeature.Recipes);
 
     private async void ProblemFoodsClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new ProblemFoodsPage(diary));
@@ -555,16 +555,16 @@ public partial class FoodSearchPage : ContentPage
         await OpenPageAsync(() => new EntryPage(diary, Day, customEditor: true));
 
     private async void SavedMealsClicked(object? sender, EventArgs e) =>
-        await OpenPageAsync(() => new SavedMealsPage(diary, catalog, Day, ChosenMeal, destination));
+        await OpenPageAsync(() => new SavedMealsPage(diary, catalog, Day, ChosenMeal, destination), PremiumFeature.Meals);
 
     private async void BarcodeClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new BarcodePage(diary, catalog, Day, ChosenMeal, destination,
-            ingredientSelected is null || builder != null ? null : product => CreateIngredientPage(product.ForRecipe()), builder: builder));
+            ingredientSelected is null || builder != null ? null : product => CreateIngredientPage(product.ForRecipe()), builder: builder), PremiumFeature.Barcode);
 
     private Task OpenEntryAsync(CatalogFood? food, DiaryEntry? recent = null, SavedProduct? product = null, CustomFood? custom = null, RecipeIngredient? portion = null) =>
         OpenPageAsync(() => new EntryPage(diary, Day, food, recent: recent, meal: ChosenMeal, product: product, destination: destination, custom: custom, preferredPortion: portion));
 
-    private async Task OpenPageAsync(Func<ContentPage> createPage)
+    private async Task OpenPageAsync(Func<ContentPage> createPage, PremiumFeature? feature = null)
     {
         if (opening)
             return;
@@ -573,7 +573,8 @@ public partial class FoodSearchPage : ContentPage
         SearchBox.Unfocus();
         try
         {
-            await Navigation.PushAsync(createPage());
+            if (feature is null || await PremiumAccess.RequireAsync(this, feature.Value))
+                await Navigation.PushAsync(createPage());
         }
         finally
         {

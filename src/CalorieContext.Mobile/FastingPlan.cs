@@ -110,6 +110,18 @@ internal sealed record FastingPlan(TimeOnly Start, TimeOnly End, bool Automatic,
     internal FastingPlan StartNow(DateTimeOffset now, TimeZoneInfo zone) =>
         Check(now, zone).Active is null ? this with { Manual = new(now, now + Duration) } : this;
 
+    // A schedule is calculated from the clock, not a series of stored start events.
+    // Project just the window spanning the last instant of access as a one-off timer.
+    // Never save this view over the user's schedule. The original is needed for Stop.
+    internal FastingPlan ForAccess(PremiumStatus access, TimeZoneInfo zone)
+    {
+        if (access.Allows(PremiumFeature.Fasting)) return this;
+        var until = access.PaidUntil ?? access.TrialEnds;
+        var window = until is { } end && end > ScheduleFrom
+            ? Check(end.AddTicks(-1), zone).Active : null;
+        return this with { Automatic = false, Manual = window };
+    }
+
     internal FastingPlan StopNow(DateTimeOffset now, TimeZoneInfo zone)
     {
         if (Check(now, zone).Active is not { } active)

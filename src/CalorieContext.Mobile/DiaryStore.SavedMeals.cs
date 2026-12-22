@@ -293,7 +293,9 @@ internal sealed partial class DiaryStore
     internal void AddSavedMeal(long id, DateOnly day, string meal, EntryDestination destination = EntryDestination.Diary)
     {
         using var db = Open();
+        using var tx = db.BeginTransaction();
         using var command = db.CreateCommand();
+        command.Transaction = tx;
         command.CommandText = $"""
             INSERT INTO {EntryTable(destination)} (day, meal, {FoodColumns})
             SELECT $day, $meal, {FoodColumns} FROM saved_meal_items WHERE meal_id = $id ORDER BY position;
@@ -301,8 +303,10 @@ internal sealed partial class DiaryStore
         command.Parameters.AddWithValue("$day", DayKey(day));
         command.Parameters.AddWithValue("$meal", meal);
         command.Parameters.AddWithValue("$id", id);
-        if (command.ExecuteNonQuery() == 0)
+        int added = command.ExecuteNonQuery();
+        if (added == 0)
             throw new InvalidOperationException("This saved meal is no longer available.");
+        CommitFoodLog(tx, day, destination == EntryDestination.Diary ? added : 0);
     }
 
     internal void DeleteSavedMeal(long id)

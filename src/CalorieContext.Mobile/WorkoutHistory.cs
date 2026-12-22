@@ -76,10 +76,19 @@ internal sealed record WorkoutEntry(ActivityCheckIn Activity, string? Key, DateT
 {
     public string Name => Activity.Name;
     public string Duration => ActivityCheckIn.FormatMinutes(Activity.Minutes);
+    // A linked watch reading supersedes a diary estimate, without altering the synced entry.
+    internal double? ActiveKcal => Details?.ActiveKcal ??
+        (Activity.Energy is { } value && CalorieContext.Core.EnergyBalance.IsActive(value.Method) ? value.Calories : null);
+    public string CheckInCaption => Details?.ActiveKcal is double measured
+        ? $"{Duration} · {measured:N0} active kcal · {Source}"
+        : Key == null ? Activity.Details : $"{Activity.Details} · {Source}";
+    internal string TimeRange => Start is { } start && End is { } end
+        ? $"{start.LocalDateTime:t} – {end.LocalDateTime:t}" : "";
     public string Source => Details?.Source ?? (Key == null ? "Manual / diary" : "Health Connect");
     public string DateLabel => $"{Activity.Day:ddd, MMM d} · {Source}";
     public string Highlights => Details is { } detail
-        ? string.Join("  ·  ", new[] { detail.Distance, detail.Energy, detail.HeartRate }.Where(x => x != "—"))
+        ? string.Join("  ·  ", new[] { detail.Distance, detail.ActiveKcal.HasValue ? detail.Energy :
+            Activity.Energy == null ? "—" : Activity.EnergyLabel, detail.HeartRate }.Where(x => x != "—"))
         : Activity.Energy == null ? "" : Activity.EnergyLabel;
     public string Accessibility => $"{Name}, {DateLabel}, {Duration}. {Highlights}. Open workout details";
     public bool HasHighlights => Highlights.Length > 0;
@@ -93,9 +102,10 @@ internal sealed record WorkoutEntry(ActivityCheckIn Activity, string? Key, DateT
                 return $"{heading}\n{Activity.EnergyLabel}";
             double elapsed = (end - start).TotalMinutes;
             var timing = $"{start.LocalDateTime:g} – {end.LocalDateTime:t}";
-            if (Details == null) return $"{heading}\n{timing}\n\nReview the original workout to add details if it’s still available.";
+            if (Details == null) return $"{heading}\n{timing}\n{Activity.EnergyLabel}\n\nReview the original workout to add details if it’s still available.";
             return $"{heading}\n{timing}\n{Details.Kind} · {ActivityCheckIn.FormatMinutes(elapsed)} elapsed\n\n" +
-                Details.Describe(elapsed) + "\n\nReadings cover the recorded interval. A dash means no value was available.";
+                Details.Describe(elapsed) + (Details.ActiveKcal == null && Activity.Energy != null ? $"\nDiary · {Activity.EnergyLabel}" : "") +
+                "\n\nReadings cover the recorded interval. A dash means no value was available.";
         }
     }
 }
@@ -122,6 +132,8 @@ internal sealed record WorkoutHistory(WorkoutEntry[] Entries)
 
     internal static string Category(string name)
     {
+        if (name.StartsWith("Water walking", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("Water running", StringComparison.OrdinalIgnoreCase)) return "Other";
         foreach (string word in name.ToLowerInvariant().Split([' ', '-', '/', '(', ')', ','], StringSplitOptions.RemoveEmptyEntries))
         {
             switch (word)
@@ -139,12 +151,18 @@ internal sealed record WorkoutHistory(WorkoutEntry[] Entries)
         return "Other";
     }
 
-    internal static bool Similar(ActivityCheckIn entry, ConnectedWorkout workout)
+    // A watch generally names the sport without the Compendium pace suffix.
+    // Only strip it from a recognized estimate, never from arbitrary diary text.
+    internal static bool SameSport(ActivityCheckIn entry, string workoutName)
     {
-        string category = Category(workout.Name);
-        return (category == "Other" ? entry.Name.Equals(workout.Name, StringComparison.OrdinalIgnoreCase) :
-            category == Category(entry.Name)) && Math.Abs(entry.Minutes - workout.Minutes) <= Math.Max(2, workout.Minutes * 0.1);
+        string category = Category(workoutName);
+        if (category != "Other") return category == Category(entry.Name);
+        return entry.Name.Equals(workoutName, StringComparison.OrdinalIgnoreCase) ||
+            ActivityCalories.SavedPace(entry)?.Sport.Equals(workoutName, StringComparison.OrdinalIgnoreCase) == true;
     }
+
+    internal static bool Similar(ActivityCheckIn entry, ConnectedWorkout workout) =>
+        Math.Abs(entry.Minutes - workout.Minutes) <= Math.Max(2, workout.Minutes * 0.1) && SameSport(entry, workout.Name);
 
     internal ActivityCheckIn[] PossibleMatches(ConnectedWorkout workout) =>
         Entries.Where(e => e.Key == null && Similar(e.Activity, workout)).Select(e => e.Activity)

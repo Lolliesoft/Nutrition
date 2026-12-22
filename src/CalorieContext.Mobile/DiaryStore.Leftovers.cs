@@ -139,7 +139,8 @@ internal sealed partial class DiaryStore
             return false;
         if (log is { } destination)
             Save(db, transaction, current.ForDiary(portion, destination.Day, destination.Meal), EntryDestination.Diary);
-        transaction.Commit();
+        if (log.HasValue) CommitFoodLog(transaction, log.Value.Day, 1);
+        else transaction.Commit();
         return true;
     }
 

@@ -222,7 +222,8 @@ public partial class MealPlanWeekPage : ContentPage
 
     private async Task OpenPageAsync(Func<ContentPage> createPage)
     {
-        if (opening || !ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
+        if (opening || !ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this) ||
+            !await PremiumAccess.RequireAsync(this, PremiumFeature.Meals))
             return;
         opening = true;
         try { await Navigation.PushAsync(createPage()); }

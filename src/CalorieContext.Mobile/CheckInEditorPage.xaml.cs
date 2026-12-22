@@ -38,20 +38,15 @@ public partial class CheckInEditorPage : ContentPage
         SetRemoveVisibility(weight is not null);
     }
 
-    internal CheckInEditorPage(DiaryStore diary, DateOnly day, ActivityCheckIn? activity) : this(diary, day)
+    internal CheckInEditorPage(DiaryStore diary, DateOnly day, CheckInDay context, WorkoutEntry? entry,
+        Action<string>? reuse = null) : this(diary, day)
     {
-        this.activity = activity;
+        reuseWorkout = reuse;
+        activity = entry?.Activity;
         Title = activity is null ? "Add activity" : "Edit activity";
-        SaveButton.Text = "Save activity";
         ActivityFields.IsVisible = true;
-        ActivityName.MaxLength = Math.Max(ActivityCheckIn.MaxNameLength, activity?.Name.Length ?? 0);
-        ActivityName.Text = activity?.Name;
-        string? minutes = activity?.Minutes.ToString(CultureInfo.CurrentCulture);
-        ActivityMinutes.MaxLength = Math.Max(ActivityMinutes.MaxLength, minutes?.Length ?? 0);
-        ActivityMinutes.Text = minutes;
-        ActivityEnergy.IsVisible = activity is not null;
-        ActivityEnergy.Text = activity?.EnergyLabel;
         SetRemoveVisibility(activity is not null);
+        ConfigureActivity(context, entry);
     }
 
     protected override void OnAppearing()
@@ -114,27 +109,15 @@ public partial class CheckInEditorPage : ContentPage
             return;
         }
 
-        var name = ActivityName.Text?.Trim();
-        if (string.IsNullOrEmpty(name))
-        {
-            ShowError("Enter an activity name.");
-            return;
-        }
-        if (!Nutrition.TryParseOptionalAmount(ActivityMinutes.Text, activity?.Minutes, out var duration) || duration is not double minutes ||
-            !ActivityCheckIn.IsValidDuration(minutes) && activity?.Minutes != minutes)
-        {
-            ShowError($"Enter a duration greater than zero and up to {ActivityCheckIn.MaxMinutes:N0} minutes.");
-            return;
-        }
-        await PersistAsync(() => { diary.SaveActivity(new ActivityCheckIn(activity?.Id ?? 0, day, name, minutes)); return null; });
+        await SaveActivityAsync();
     }
 
     private async void RemoveClicked(object? sender, EventArgs e)
     {
         if (weight is not null)
             await PersistAsync(() => { diary.DeleteWeight(day); return null; }, removing: true);
-        else if (activity is { } original)
-            await PersistAsync(() => { diary.DeleteActivity(original); return null; }, removing: true);
+        else if (activity is { } recorded)
+            await PersistAsync(() => { diary.DeleteActivity(recorded); return null; }, removing: true);
     }
 
     private async Task PersistAsync(Func<TargetProposal?> change, bool removing = false)
@@ -143,10 +126,12 @@ public partial class CheckInEditorPage : ContentPage
             return;
         working = true;
         FormError.IsVisible = false;
+        ActivityFields.IsEnabled = false;
         SaveButton.IsEnabled = RemoveButton.IsEnabled = false;
         try
         {
-            if (removing && !await DisplayAlertAsync($"Remove this {Subject}?", DateCaption.Text, "Remove", "Cancel"))
+            var warning = original?.Key != null ? $"{DateCaption.Text}\nThis removes the saved workout and its check-in from CalorieContext. Health Connect keeps the original." : DateCaption.Text;
+            if (removing && !await DisplayAlertAsync($"Remove this {Subject}?", warning, "Remove", "Cancel"))
                 return;
             var review = await Task.Run(change);
             await DailyTargetsPage.OfferAsync(this, diary, review);
@@ -166,6 +151,8 @@ public partial class CheckInEditorPage : ContentPage
         {
             working = false;
             SaveButton.IsEnabled = RemoveButton.IsEnabled = true;
+            ActivityFields.IsEnabled = true;
+            if (!editingWeight) UpdateActivity();
         }
     }
 

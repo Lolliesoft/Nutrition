@@ -422,6 +422,7 @@ public partial class EntryPage : ContentPage
     {
         if (saving || recipe is null || recipeCatalog is null)
             return;
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Recipes)) return;
         saving = true;
         try
         {
@@ -435,6 +436,7 @@ public partial class EntryPage : ContentPage
     {
         if (saving || recipe is null)
             return;
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Recipes)) return;
         saving = true;
         try
         {
@@ -453,6 +455,7 @@ public partial class EntryPage : ContentPage
     {
         if (saving || recipe is null)
             return;
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Meals)) return;
 
         var servings = TryReadPortion(out double amount)
             ? new ServingMeasurements(recipe.GramsPerServing, null).Convert(amount, portionUnit, PortionUnit.Servings)
@@ -576,7 +579,8 @@ public partial class EntryPage : ContentPage
         string? serving = !UsesServings ? $"{NutritionFact.FormatNumber(amount)} g"
             : recipe is not null || source?.Nutrition.Details.RecipeId is not null ? Recipe.DescribeServings(amount)
             : DiaryEntry.DescribeServing(custom?.Serving ?? product?.Serving ?? source?.Serving, amount);
-        Facts.ShowPortion(valid ? serving : null, nutrition);
+        Facts.ShowPortion(valid ? serving : null, nutrition,
+            sourceWhenEmpty: source?.Nutrition.Details.CatalogSource ?? food?.Source);
         UpdateHealthChecks(nutrition, valid);
         SetMealCarbPortion(nutrition?.Carbs, valid);
         UpdateCaloriePreview(nutrition?.Calories);

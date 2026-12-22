@@ -30,6 +30,25 @@ public partial class DiaryProgressView : ContentView
     internal event EventHandler<bool>? NutritionModeChanged;
     internal event EventHandler<PlanReview?>? ReviewChanged;
     internal bool Projected => showProjection;
+    internal View GuideCalories => CalorieRing;
+    internal View GuideWater => SummaryWater;
+    internal View? GuideModes => DayModes.IsVisible && overview?.CanProject == true
+        ? showProjection ? ConsumedButton : ProjectedButton : null;
+    internal View GuideNutrients => showNutrients ? MacrosButton : NutrientsButton;
+
+    internal bool TryGuideTab(GuideTopic topic)
+    {
+        if (topic == GuideTopic.Nutrients)
+        {
+            if (!showNutrients && overview?.Food.ExtraNutrients.Count == 0) return false;
+            SetNutritionMode(!showNutrients);
+            return true;
+        }
+        if (overview?.CanProject != true) return false;
+        showProjection = !showProjection;
+        RefreshMode();
+        return true;
+    }
     private int? extraKcal;
 
     internal void SetExtra(int? extra)

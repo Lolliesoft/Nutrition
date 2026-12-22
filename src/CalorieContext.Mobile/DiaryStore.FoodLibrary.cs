@@ -154,7 +154,8 @@ internal sealed partial class DiaryStore
         WriteCustomFood(transaction, food with { Name = food.Name.Trim(), Serving = food.Serving.Trim() }, editing);
         if (entry is not null)
             Save(db, transaction, entry, destination);
-        transaction.Commit();
+        if (entry is { Id: 0 } && destination == EntryDestination.Diary) CommitFoodLog(transaction, entry.Day, 1);
+        else transaction.Commit();
     }
 
     private static string WriteTransferredCustomFood(SqliteTransaction transaction, CustomFoodChange change)

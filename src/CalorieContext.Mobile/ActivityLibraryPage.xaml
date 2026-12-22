@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
+             x:Class="CalorieContext.Mobile.ActivityLibraryPage" Title="Choose activity"
+             SafeAreaEdges="Container">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="14,10,14,0" RowSpacing="6" SafeAreaEdges="SoftInput">
+        <Border Padding="0" StrokeShape="RoundRectangle 14" Stroke="{DynamicResource CardStroke}"
+                BackgroundColor="{DynamicResource CardSurface}">
+            <SearchBar x:Name="Query" Placeholder="Search activities or intensity" TextChanged="FilterChanged"
+                       MinimumHeightRequest="48" AutomationId="ActivitySearch" SemanticProperties.Description="Search activities" />
+        </Border>
+        <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="5">
+            <Button x:Name="AllTab" Style="{StaticResource FilterButton}" Text="All" Clicked="ChangeShelf" AutomationId="ActivitiesAll" />
+            <Button x:Name="RecentsTab" Grid.Column="1" Style="{StaticResource FilterButton}" Text="Recent" Clicked="ChangeShelf" AutomationId="ActivitiesRecent" />
+            <Button x:Name="FavoritesTab" Grid.Column="2" Style="{StaticResource FilterButton}" Text="Favorites" Clicked="ChangeShelf" AutomationId="ActivitiesFavorites" />
+        </Grid>
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8" Padding="4,0">
+            <Picker x:Name="Category" FontSize="15" MinimumHeightRequest="48" SelectedIndexChanged="FilterChanged"
+                    AutomationId="ActivityCategory" SemanticProperties.Description="Activity category" />
+            <Label Grid.Column="1" x:Name="Count" Style="{StaticResource Caption}" VerticalOptions="Center" />
+        </Grid>
+        <CollectionView Grid.Row="3" x:Name="Results" SelectionMode="None" AutomationId="ActivityResults">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:ActivityChoice">
+                    <Border Margin="0,0,0,6" Padding="0" StrokeShape="RoundRectangle 14"
+                            BackgroundColor="{DynamicResource CardSurface}" Stroke="{DynamicResource CardStroke}">
+                        <Grid ColumnDefinitions="*,52">
+                            <VerticalStackLayout Spacing="3" Padding="14,11,0,11" VerticalOptions="Center"
+                                                 InputTransparent="True">
+                                <Label Text="{Binding Title}" FontSize="16" FontAttributes="Bold" />
+                                <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                            <Button Style="{StaticResource SecondaryButton}" Clicked="SelectActivity" CommandParameter="{Binding .}"
+                                    SemanticProperties.Description="{Binding Description}" />
+                            <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Text="{Binding Star}" FontSize="26"
+                                    Clicked="ToggleFavorite" CommandParameter="{Binding .}" Padding="0"
+                                    SemanticProperties.Description="{Binding FavoriteAction}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+            <CollectionView.Footer>
+                <VerticalStackLayout Padding="0,8,0,16" Spacing="8">
+                    <Label x:Name="Empty" Style="{StaticResource Caption}" HorizontalTextAlignment="Center" Margin="12,4" />
+                    <Button Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"
+                            Text="Enter activity manually" AutomationId="ActivityEnterManually" Clicked="EnterManually" />
+                </VerticalStackLayout>
+            </CollectionView.Footer>
+        </CollectionView>
+    </Grid>
+</ContentPage>

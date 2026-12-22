@@ -6,6 +6,8 @@ internal sealed record NutritionFact(string Name, string Unit, Func<Nutrition, d
     double? DailyValue = null, bool Emphasis = false, int Indent = 0)
 {
     internal (string Key, Func<NutritionDetails, double?, NutritionDetails> Set)? Input { get; init; }
+    // Some Canadian rows show the components separately but have just one % DV.
+    internal Func<NutritionDetails, string>? ComponentAmounts { get; init; }
 
     // FDA Daily Value reference amounts for the U.S. Nutrition Facts label.
     internal static readonly NutritionFact[] Main =
@@ -111,17 +113,63 @@ internal sealed record NutritionFact(string Name, string Unit, Func<Nutrition, d
 
     internal (string Amount, string Percent) Format(Nutrition? portion)
     {
-        if (portion is not Nutrition nutrition || Read(nutrition) is not double amount)
+        if (portion is not Nutrition nutrition)
             return ("—", "");
 
+        double? amount = Read(nutrition);
         string percent = "";
-        if (DailyValue is double reference && amount >= 0)
+        if (DailyValue is double reference && amount is double value && value >= 0)
         {
-            double fraction = amount / reference;
+            double fraction = value / reference;
             percent = fraction is > 0 and < 0.01 ? "<1%" : fraction.ToString("0%", CultureInfo.CurrentCulture);
         }
-        return (DiaryTargets.Format(amount, Unit), percent);
+        string text = ComponentAmounts?.Invoke(nutrition.Details)
+            ?? (amount.HasValue ? DiaryTargets.Format(amount.Value, Unit) : "—");
+        return (text, percent);
     }
 
     internal static string FormatNumber(double? amount) => amount?.ToString("0.##", CultureInfo.CurrentCulture) ?? "—";
+}
+
+// Only the displayed label varies by catalog. Editing, storage, food comparisons and
+// recipe calculations always use the individual nutrient fields above.
+internal sealed record NutritionFactsLayout(NutritionFact[] Main, NutritionFact[] Additional, bool Canadian)
+{
+    private static readonly NutritionFactsLayout Us = new(NutritionFact.Main, NutritionFact.VitaminsAndMinerals, false);
+
+    // Health Canada, Table of daily values (2022), general population, parts 1 and 2.
+    // https://www.canada.ca/en/health-canada/services/technical-documents-labelling-requirements/table-daily-values/nutrition-labelling.html
+    private static readonly NutritionFactsLayout Canada = new(
+    [
+        new("Fat", "g", n => n.Fat, 75, Emphasis: true),
+        new("Saturated", "g", n => n.Details.SaturatedFat + n.Details.TransFat, 20, Indent: 1)
+        {
+            // A missing component prevents a combined percentage, even when the other is zero.
+            ComponentAmounts = d => $"{Grams(d.SaturatedFat)}\n+ Trans {Grams(d.TransFat)}"
+        },
+        new("Carbohydrate", "g", n => n.Carbs, Emphasis: true),
+        new("Fibre", "g", n => n.Details.Fiber, 28, Indent: 1),
+        new("Sugars", "g", n => n.Details.TotalSugars, 100, Indent: 1)
+        {
+            ComponentAmounts = d => d.AddedSugars.HasValue
+                ? $"{Grams(d.TotalSugars)}\nAdded sugars {Grams(d.AddedSugars)}" : Grams(d.TotalSugars)
+        },
+        new("Protein", "g", n => n.Protein, Emphasis: true),
+        new("Cholesterol", "mg", n => n.Details.Cholesterol, Emphasis: true),
+        new("Sodium", "mg", n => n.Details.Sodium, 2300, Emphasis: true),
+        new("Potassium", "mg", n => n.Details.Potassium, 3400),
+        new("Calcium", "mg", n => n.Details.Calcium, 1300),
+        new("Iron", "mg", n => n.Details.Iron, 18)
+    ],
+    // The remaining minerals and vitamins have the same references. As in the U.S.
+    // list, total folate cannot be used as dietary folate equivalents.
+    NutritionFact.VitaminsAndMinerals.Where(f => f.Input?.Key is not
+        (nameof(NutritionDetails.Potassium) or nameof(NutritionDetails.Calcium) or nameof(NutritionDetails.Iron))).ToArray(),
+    true);
+
+    private static string Grams(double? amount) => amount.HasValue ? DiaryTargets.Format(amount.Value, "g") : "—";
+
+    internal static NutritionFactsLayout For(Nutrition? portion, CatalogSource? sourceWhenEmpty = null) =>
+        (portion.HasValue ? portion.Value.Details.CatalogSource : sourceWhenEmpty) == CatalogSource.CanadianNutrientFile
+            ? Canada : Us;
 }

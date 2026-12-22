@@ -239,6 +239,9 @@ internal static class MobileFoodCatalogChecks
             Math.Abs(restoredCanadian.Nutrition.Details.Potassium.GetValueOrDefault() - 200.4) < 0.0001 &&
             restored.ReadFoodFavorites().Contains(FoodFavorite.ForCatalog(canadian.Id)),
             "The same logged weight from each catalog keeps its own source, amount, and nutrition after restore.");
+        Require(NutritionFactsLayout.For(restoredCanadian.Nutrition).Canadian
+            && !NutritionFactsLayout.For(restoredSurvey.Nutrition).Canadian,
+            "Restored CNF and USDA apples select their own Nutrition Facts references.");
 
         var restoredFoods = restored.ReadDay(foundationDay);
         Require(restoredFoods.Single(entry => entry.FoodId == broccoli.Id) is { Grams: 76, SourceName: "USDA · Foundation Foods" } saved &&

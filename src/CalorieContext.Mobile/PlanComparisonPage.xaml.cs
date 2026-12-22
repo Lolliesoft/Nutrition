@@ -155,6 +155,7 @@ public partial class PlanComparisonPage : ContentPage
         if (report == null || busy) return;
         var current = report;
         bool remove = selected?.Saved.Count > 0;
+        if (!remove && !await PremiumAccess.RequireAsync(this, PremiumFeature.Meals)) return;
         var dates = selected == null ? current.Days.Where(d => d.CanSave).Select(d => d.Day) : [selected.Day];
         var names = string.Join(", ", dates.Select(d => d.ToString("MMM d")));
         busy = true;

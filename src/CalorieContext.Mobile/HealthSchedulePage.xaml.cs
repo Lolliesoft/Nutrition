@@ -117,7 +117,7 @@ public partial class HealthSchedulePage : ContentPage
 
     private async Task OpenEditorAsync(HealthEvent? item)
     {
-        if (opening)
+        if (opening || !await PremiumAccess.RequireAsync(this, PremiumFeature.Health))
             return;
         opening = true;
         try { await Navigation.PushAsync(new HealthEventPage(diary, item)); }
@@ -126,7 +126,8 @@ public partial class HealthSchedulePage : ContentPage
 
     private async void ImportCalendarClicked(object? sender, EventArgs e)
     {
-        if (opening || Platform.CurrentActivity is not MainActivity activity)
+        if (opening || Platform.CurrentActivity is not MainActivity activity ||
+            !await PremiumAccess.RequireAsync(this, PremiumFeature.Health))
             return;
         opening = true;
         try

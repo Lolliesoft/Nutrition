@@ -44,12 +44,12 @@
                 </VerticalStackLayout>
             </CollectionView.Header>
             <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="local:ActivityCheckIn">
+                <DataTemplate x:DataType="local:WorkoutEntry">
                     <Border Style="{StaticResource CheckInCard}" Margin="0,0,0,8" Padding="12,4,6,4">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <VerticalStackLayout Spacing="3" VerticalOptions="Center">
                                 <Label Text="{Binding Name}" FontAttributes="Bold" />
-                                <Label Text="{Binding Details}" Style="{StaticResource Caption}" />
+                                <Label Text="{Binding CheckInCaption}" Style="{StaticResource Caption}" />
                             </VerticalStackLayout>
                             <Button Grid.Column="1" Text="Edit" AutomationId="EditActivity" CommandParameter="{Binding .}"
                                     SemanticProperties.Description="{Binding Name, StringFormat='Edit {0}'}" Clicked="EditActivityClicked"

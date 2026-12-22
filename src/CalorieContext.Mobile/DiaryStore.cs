@@ -75,14 +75,18 @@ internal sealed partial class DiaryStore(string databasePath)
         if (source == destination)
             throw new ArgumentException("Choose a date different from the destination.", nameof(source));
         using var db = Open();
+        using var tx = db.BeginTransaction();
         using var command = db.CreateCommand();
+        command.Transaction = tx;
         command.CommandText = $"""
             INSERT INTO entries (day, meal, {FoodColumns})
             SELECT $destination, meal, {FoodColumns} FROM entries WHERE day = $source ORDER BY id;
             """;
         command.Parameters.AddWithValue("$destination", DayKey(destination));
         command.Parameters.AddWithValue("$source", DayKey(source));
-        return command.ExecuteNonQuery();
+        int added = command.ExecuteNonQuery();
+        CommitFoodLog(tx, destination, added);
+        return added;
     }
 
     internal (IReadOnlyList<DiaryEntry> Entries, DiaryTargets Targets) ReadDayWithTargets(DateOnly day)
@@ -253,7 +257,14 @@ internal sealed partial class DiaryStore(string databasePath)
         if (entry.HasLeftover)
             throw new InvalidOperationException("Edit this portion through Leftovers in the meal planner.");
         using var db = Open();
-        Save(db, null, entry, destination);
+        if (destination != EntryDestination.Diary || entry.Id != 0 || entry.Day != PlanDay())
+        {
+            Save(db, null, entry, destination);
+            return;
+        }
+        using var tx = db.BeginTransaction();
+        Save(db, tx, entry, destination);
+        CommitFoodLog(tx, entry.Day, 1);
     }
 
     private static void Save(SqliteConnection db, SqliteTransaction? transaction, DiaryEntry entry, EntryDestination destination)

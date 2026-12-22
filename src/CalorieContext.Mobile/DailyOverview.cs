@@ -18,7 +18,8 @@ internal static class DashboardDate
 
 internal readonly record struct DiaryStreak(int Current, int Longest)
 {
-    internal static DiaryStreak FromOrderedDays(IEnumerable<DateOnly> days, DateOnly today)
+    internal static DiaryStreak FromOrderedDays(IEnumerable<DateOnly> days, DateOnly today,
+        Dictionary<int, DateOnly>? firstMilestones = null)
     {
         int current = 0, longest = 0, run = 0;
         int previous = -2;
@@ -30,6 +31,8 @@ internal readonly record struct DiaryStreak(int Current, int Longest)
             if (number == previous)
                 continue;
             run = number == previous + 1 ? run + 1 : 1;
+            if (firstMilestones != null && run > longest && StreakBadge.For(run) != null)
+                firstMilestones.TryAdd(run, day);
             longest = Math.Max(longest, run);
             if (number >= today.DayNumber - 1)
                 current = run;

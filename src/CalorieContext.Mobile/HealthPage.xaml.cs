@@ -221,7 +221,7 @@ public partial class HealthPage : ContentPage
 
     private async Task OpenAsync(Func<ContentPage> createPage)
     {
-        if (opening)
+        if (opening || !await PremiumAccess.RequireAsync(this, PremiumFeature.Health))
             return;
         opening = true;
         try { await Navigation.PushAsync(createPage()); }

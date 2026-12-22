@@ -43,6 +43,9 @@ public partial class NotificationSettingsPage : ContentPage
         Ends.IsToggled = ReminderPreferences.End;
         Advance.IsToggled = ReminderPreferences.Advance;
         Pantry.IsToggled = PantryReminders.Enabled;
+        bool pantryAccess = PremiumAccess.Allows(PremiumFeature.Pantry);
+        bool fastingAccess = PremiumAccess.Allows(PremiumFeature.Fasting);
+        PausedFeatures.IsVisible = Master.IsToggled && !pantryAccess && !fastingAccess;
         Recap.IsToggled = RecapReminders.Enabled;
         RecapOptions.IsVisible = Master.IsToggled && Recap.IsToggled;
         var recap = RecapReminders.Current;
@@ -51,7 +54,7 @@ public partial class NotificationSettingsPage : ContentPage
         Categories.Opacity = Master.IsToggled ? 1 : .55;
         bool blocked = Master.IsToggled && ((Health.IsToggled && !HealthReminders.Allowed)
             || ((Starts.IsToggled || Advance.IsToggled || Ends.IsToggled) && !FastingReminders.Allowed)
-            || (Pantry.IsToggled && !PantryReminders.Allowed) || (Recap.IsToggled && !RecapReminders.Allowed));
+            || (pantryAccess && Pantry.IsToggled && !PantryReminders.Allowed) || (Recap.IsToggled && !RecapReminders.Allowed));
         Status.Text = !allowed ? "Android notifications are off. Allow them on this device to receive reminders."
             : !Master.IsToggled ? "Reminders paused · choices saved"
             : blocked ? "Some reminders are blocked in Android notification settings."
@@ -74,6 +77,10 @@ public partial class NotificationSettingsPage : ContentPage
         Content.IsEnabled = false;
         try
         {
+            // Keep off switches and the end alerts for an in-progress fast
+            // available even when no new fast or pantry alert may be started.
+            if (e.Value && sender == Pantry && !await PremiumAccess.RequireAsync(this, PremiumFeature.Pantry)) return;
+            if (e.Value && sender == Starts && !await PremiumAccess.RequireAsync(this, PremiumFeature.Fasting)) return;
             if (sender == Master)
             {
                 if (e.Value && !await HealthReminders.RequestAppAccessAsync()) return;
@@ -173,6 +180,9 @@ public partial class NotificationSettingsPage : ContentPage
         AppInfo.Current.ShowSettingsUI();
     }
 
-    private async void PantryClicked(object? sender, EventArgs e) =>
-        await Navigation.PushAsync(new PantryReminderPage());
+    private async void PantryClicked(object? sender, EventArgs e)
+    {
+        if (await PremiumAccess.RequireAsync(this, PremiumFeature.Pantry))
+            await Navigation.PushAsync(new PantryReminderPage());
+    }
 }

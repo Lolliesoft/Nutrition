@@ -9,6 +9,10 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <ProjectReference Include="../../src/CalorieContext.Core/CalorieContext.Core.csproj" />
     <Compile Include="../../src/CalorieContext.Mobile/AdvisorCareSettings.cs" Link="Mobile/AdvisorCareSettings.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryGuide.cs" Link="Mobile/DiaryGuide.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/PremiumStatus.cs" Link="Mobile/PremiumStatus.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/ActivityCalories.cs" Link="Mobile/ActivityCalories.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/ActivityLibrary.cs" Link="Mobile/ActivityLibrary.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/CheckIn.cs" Link="Mobile/CheckIn.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/Biometrics.cs" Link="Mobile/Biometrics.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/ActivityGoalHistory.cs" Link="Mobile/ActivityGoalHistory.cs" />
@@ -42,6 +46,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Dashboard.cs" Link="Mobile/DiaryStore.Dashboard.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.BodyProfile.cs" Link="Mobile/DiaryStore.BodyProfile.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DailyOverview.cs" Link="Mobile/DailyOverview.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/StreakAchievements.cs" Link="Mobile/StreakAchievements.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DatedReading.cs" Link="Mobile/DatedReading.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryDaySummary.cs" Link="Mobile/DiaryDaySummary.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryEntry.cs" Link="Mobile/DiaryEntry.cs" />

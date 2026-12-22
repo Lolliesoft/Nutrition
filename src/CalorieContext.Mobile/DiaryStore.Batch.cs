@@ -90,7 +90,8 @@ internal sealed partial class DiaryStore
         // Read back the real transfer IDs allocated by SQLite's AFTER INSERT trigger.
         var after = BatchRows(tx, review.Target).Where(row => changed.Contains(row.Food.Id)).ToArray();
         if (after.Length != (review.Action == BatchAction.Delete ? 0 : changed.Count)) return null;
-        tx.Commit();
+        bool sameDayMove = review.Action == BatchAction.Move && review.Rows[0].Food.Day == review.Target;
+        CommitFoodLog(tx, review.Target, sameDayMove ? 0 : after.Length);
         return new(review, after);
     }
 

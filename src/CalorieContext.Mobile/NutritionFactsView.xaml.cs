@@ -3,16 +3,30 @@ namespace CalorieContext.Mobile;
 public partial class NutritionFactsView : ContentView
 {
     private readonly List<(NutritionFact Fact, Span Amount, Label Percent)> rows = [];
+    private NutritionFactsLayout? displayedLayout;
 
     public NutritionFactsView()
     {
         InitializeComponent();
-        AddRows(MainRows, NutritionFact.Main);
-        AddRows(VitaminRows, NutritionFact.VitaminsAndMinerals);
     }
 
-    internal void ShowPortion(string? serving, Nutrition? portion, bool previouslyLogged = false)
+    internal void ShowPortion(string? serving, Nutrition? portion, bool previouslyLogged = false,
+        CatalogSource? sourceWhenEmpty = null)
     {
+        var layout = NutritionFactsLayout.For(portion, sourceWhenEmpty);
+        if (layout != displayedLayout)
+        {
+            displayedLayout = layout;
+            rows.Clear();
+            MainRows.Children.Clear();
+            VitaminRows.Children.Clear();
+            AddRows(MainRows, layout.Main);
+            AddRows(VitaminRows, layout.Additional);
+            CanadianFooter.IsVisible = layout.Canadian;
+            ReferenceNote.Text = layout.Canadian
+                ? "Canadian Daily Values for this portion. Saturated and trans fats share one percentage. A dash means the amount is unavailable."
+                : "* Percent Daily Values use U.S. FDA references for this portion. A dash means the amount is unavailable.";
+        }
         ServingSize.Text = serving ?? "—";
         AmountHeading.Text = previouslyLogged ? "Amount previously logged" : "Amount for this portion";
         CaloriesAmount.Text = NutritionFact.FormatNumber(portion?.Calories);

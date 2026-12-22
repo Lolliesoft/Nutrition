@@ -26,6 +26,10 @@ internal static class BarcodeLookup
     internal static bool UseNetwork(bool explicitSearch, bool automatic, bool localMatch) =>
         explicitSearch || automatic && !localMatch;
 
+    // A saved false is an explicit choice, including choices made before the tour existed.
+    internal static bool OfferAutomaticLookup(bool hasChoice, bool localMatch, bool catalogLoaded) =>
+        !hasChoice && !localMatch && catalogLoaded;
+
     internal static BrandedVersion[] OtherLabels(BrandedVersion[] offline, IReadOnlyList<SavedProduct> saved,
         IEnumerable<UsdaBrandedResult> online) =>
         offline.Where(v => !saved.Any(s => s.Favorite == v.Product.Favorite)
@@ -175,7 +179,7 @@ internal sealed partial class DiaryStore
             cmd.ExecuteNonQuery();
             RememberScan(cmd, item);
         }
-        tx.Commit();
+        CommitFoodLog(tx, fresh.Day, fresh.Destination == EntryDestination.Diary ? fresh.Entries.Length : 0);
         undo = new(token, fresh.Destination, fresh.Day, fresh.Meal, fresh.Entries.Length);
         return true;
     }

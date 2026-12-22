@@ -22,6 +22,9 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         // Check before the first read creates an empty SQLite file. An upgrade already has a diary.
         bool welcome = Preferences.Default.Get(WelcomeKey, !diary.DatabaseExists);
         Preferences.Default.Set(WelcomeKey, welcome);
+        if (!welcome) GuidePreferences.Visit();
+        if (location.Tab == DailyTab.Health && !PremiumAccess.Allows(PremiumFeature.Health))
+            location = location with { Tab = DailyTab.Diary };
         SetRoot(welcome ? new WelcomePage(diary, SelectDay, RestoreCompleted, FinishWelcome) : CreatePage(location.Tab, launching: true));
         window.Resumed += ResumeVisibleDay;
         window.Stopped += (_, _) =>
@@ -35,6 +38,8 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         void MarkComplete() => Preferences.Default.Set(WelcomeKey, false);
         void FinishWelcome()
         {
+            if (Preferences.Default.Get(WelcomeKey, false))
+                GuidePreferences.Save(TourProgress.Enrol(Today));
             MarkComplete();
             location = location with { Tab = DailyTab.Diary };
             SetRoot(CreatePage(DailyTab.Diary));
@@ -138,6 +143,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         opening = true;
         try
         {
+            if (tab == DailyTab.Health && !await PremiumAccess.RequireAsync(from, PremiumFeature.Health)) return;
             if (day is DateOnly selected)
                 SelectDay(selected);
             await navigation!.PushAsync(CreatePage(tab, nutrient, targets: targets), animated: false);
@@ -273,7 +279,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         finally { opening = false; }
     }
 
-    private async Task QuickAddAsync(ContentPage from)
+    internal async Task QuickAddAsync(ContentPage from)
     {
         if (opening || !IsCurrentRoot(from))
             return;
@@ -294,6 +300,8 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
 
     private async Task OpenQuickChoiceAsync(ContentPage from, DateOnly day, QuickAddAction choice)
     {
+        if (choice == QuickAddAction.Barcode && !await PremiumAccess.RequireAsync(from, PremiumFeature.Barcode)) return;
+        if (choice == QuickAddAction.Biometric && !await PremiumAccess.RequireAsync(from, PremiumFeature.Health)) return;
         if (choice == QuickAddAction.BuildMeal)
         {
             await ScanMealPage.OpenAsync(from, diary, catalog, day);
@@ -318,6 +326,13 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
 
     private async void ResumeVisibleDay(object? sender, EventArgs e)
     {
+        GuidePreferences.Visit();
+        // The trial or paid term can end in the background, even on the same calendar day.
+        if (navigation?.CurrentPage is HealthPage hub && IsCurrentRoot(hub) && !PremiumAccess.Allows(PremiumFeature.Health))
+        {
+            await OpenDiaryAsync(hub, Day);
+            return;
+        }
         if (navigation?.CurrentPage is DiaryPage visible && navigation.Navigation.ModalStack.Count == 0)
             visible.RefreshSharedDiaryNotice();
         var today = Today;

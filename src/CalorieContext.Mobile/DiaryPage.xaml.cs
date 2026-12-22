@@ -71,6 +71,7 @@ public partial class DiaryPage : ContentPage
         onScreen = false;
         if (Window is { } window) window.Resumed -= ResumeDashboard;
         refreshVersion++;
+        DismissStreakCelebration();
         CloseSummary();
         ClearWaterUndo();
         CancelSharedDiaryCheck();
@@ -159,6 +160,7 @@ public partial class DiaryPage : ContentPage
 
     private async Task DiscoverWorkoutsAsync(CancellationToken token)
     {
+        if (!PremiumAccess.Allows(PremiumFeature.Health)) return;
         var connection = mainNavigation.Connection;
         if (!connection.DiscoverWorkouts || !connection.Provider.CanReadWorkouts) return;
         var today = DailyNavigation.Today;
@@ -170,7 +172,8 @@ public partial class DiaryPage : ContentPage
             var batch = await connection.Provider.ReadWorkoutsAsync(window, token);
             var sessions = batch.Completed(window, DateTimeOffset.Now, source);
             var count = await Task.Run(() => WorkoutReview.DistinctNew(WorkoutReview.Review(sessions, diary, zone)).Count(), token);
-            if (token.IsCancellationRequested || !connection.Provider.CanReadWorkouts || source != connection.SourceId ||
+            if (token.IsCancellationRequested || !PremiumAccess.Allows(PremiumFeature.Health) ||
+                !connection.Provider.CanReadWorkouts || source != connection.SourceId ||
                 !connection.AutoRefresh || !connection.DiscoverWorkouts || count == 0) return;
             newWorkouts = count;
             moreWorkouts = batch.Incomplete;
@@ -192,6 +195,7 @@ public partial class DiaryPage : ContentPage
 
     private async Task LoadActivityAsync(CancellationToken token)
     {
+        if (!PremiumAccess.Allows(PremiumFeature.Health)) return;
         var connection = mainNavigation.Connection;
         var selected = mainNavigation.Day;
         var plan = connection.Plan;
@@ -208,7 +212,8 @@ public partial class DiaryPage : ContentPage
         var active = tiles.FirstOrDefault(t => t.Reading.Info.Metric == HealthMeasure.ActiveEnergy)?.Reading;
         if (active == null && goals.Allowance != null)
             active = (await connection.ReadAsync(selected, [ConnectedOverview.Info(HealthMeasure.ActiveEnergy)], token)).FirstOrDefault();
-        if (token.IsCancellationRequested || selected != mainNavigation.Day || plan != connection.Plan || !connection.Provider.Available) return;
+        if (token.IsCancellationRequested || !PremiumAccess.Allows(PremiumFeature.Health) ||
+            selected != mainNavigation.Day || plan != connection.Plan || !connection.Provider.Available) return;
         if (active != null && connection.Provider.Allowed(active.Info))
             Progress.SetExtra(goals.Allowance?.Extra(active, selected, DailyNavigation.Today));
         tiles = tiles.Where(t => connection.Provider.Allowed(t.Reading.Info)).ToArray();
@@ -239,7 +244,7 @@ public partial class DiaryPage : ContentPage
         await ShowSummaryAsync(workouts: true);
 
     private async void ActivityDetailsClicked(object? sender, EventArgs e) =>
-        await OpenDiaryPageAsync(() => new HealthConnectPage(diary, day, mainNavigation.Connection));
+        await OpenDiaryPageAsync(() => new HealthConnectPage(diary, day, mainNavigation.Connection), PremiumFeature.Health);
 
     internal async Task RefreshSelectedDayAsync()
     {
@@ -281,6 +286,8 @@ public partial class DiaryPage : ContentPage
         displayedDay = selected;
         FoodUndoPanel.IsVisible = selected == undoSource && foodUndo != null;
         ShowDiary(summary, status);
+        if (summary != null && !IsWalkthroughActive) TryShowStreakCelebration();
+        if (summary != null) CheckWalkthrough();
         if (summary != null && !connectedReady)
         {
             Dispatcher.Dispatch(() =>
@@ -417,6 +424,8 @@ public partial class DiaryPage : ContentPage
         FastingTimer.Show(summary?.Fasting);
         WaterTool.Show(summary?.Water);
         displayedStreak = summary?.Streak;
+        loggedToday = summary?.Food.Calories.Logged.EntryCount > 0 && day == DailyNavigation.Today;
+        if (!loggedToday || !displayedStreak.HasValue) DismissStreakCelebration();
         StreakChip.IsVisible = displayedStreak.HasValue && !TodayButton.IsVisible;
         if (displayedStreak is { } streak)
         {
@@ -458,15 +467,15 @@ public partial class DiaryPage : ContentPage
     }
 
     private async void DashboardRecipesClicked(object? sender, EventArgs e) =>
-        await OpenDiaryPageAsync(() => new RecipeLibraryPage(diary, catalog, day, null, EntryDestination.Diary));
+        await OpenDiaryPageAsync(() => new RecipeLibraryPage(diary, catalog, day, null, EntryDestination.Diary), PremiumFeature.Recipes);
 
     private async void DashboardPlanClicked(object? sender, EventArgs e) =>
-        await OpenDiaryPageAsync(() => new MealPlanWeekPage(diary, catalog, day, mainNavigation.SelectDay));
+        await OpenDiaryPageAsync(() => new MealPlanWeekPage(diary, catalog, day, mainNavigation.SelectDay), PremiumFeature.Meals);
 
     private async void MovePlannedClicked(object? sender, EventArgs e)
     {
         if (sender is Button { CommandParameter: DiaryMealGroup { HasPlan: true } group })
-            await OpenDiaryPageAsync(() => new MoveMealDraftPage(diary, group.Draft, mainNavigation.SelectDay));
+            await OpenDiaryPageAsync(() => new MoveMealDraftPage(diary, group.Draft, mainNavigation.SelectDay), PremiumFeature.Meals);
     }
 
     private async void PlannedFoodTapped(object? sender, TappedEventArgs e)
@@ -488,6 +497,7 @@ public partial class DiaryPage : ContentPage
         opening = true;
         try
         {
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Meals)) return;
             var entry = draft[0];
             if (draft.Count > 1)
             {
@@ -550,6 +560,9 @@ public partial class DiaryPage : ContentPage
         opening = true;
         try
         {
+            // Existing plans remain visible. Skipping can release reserved portions
+            // even when turning a plan into new diary entries is locked.
+            if (log && !await PremiumAccess.RequireAsync(this, PremiumFeature.Meals)) return;
             string action = log ? "Log" : "Skip";
             string note = log ? "Add only these foods to your diary." : "Remove only these foods from the plan. Logged foods stay unchanged.";
             if (group.Draft.Any(f => f.HasLeftover))
@@ -562,6 +575,7 @@ public partial class DiaryPage : ContentPage
             if (!await DisplayAlertAsync($"{action} {group.Name}?", $"{selected:D}\n{foods}\n\n{note}", action, "Cancel")
                 || day != selected || Navigation.NavigationStack.LastOrDefault() != this)
                 return;
+            if (log && !await PremiumAccess.RequireAsync(this, PremiumFeature.Meals)) return;
             await Task.Run(() => diary.FinishPlannedMeal(selected, group.Name, group.Draft, log));
             if (Navigation.NavigationStack.LastOrDefault() == this)
                 await RefreshSelectedDayAsync();
@@ -652,8 +666,13 @@ public partial class DiaryPage : ContentPage
         }
     }
 
-    private async void FastingClicked(object? sender, EventArgs e) =>
-        await OpenDiaryPageAsync(() => new FastingPage(diary));
+    private async void FastingClicked(object? sender, EventArgs e)
+    {
+        if (opening || displayedDay != day) return;
+        opening = true;
+        try { await FastingPage.OpenAsync(this, diary); }
+        finally { opening = false; }
+    }
 
     private async void FastingRunningRequested(object? sender, bool running)
     {
@@ -662,6 +681,7 @@ public partial class DiaryPage : ContentPage
         FastingTimer.SetBusy(true);
         try
         {
+            if (running && !await PremiumAccess.RequireAsync(this, PremiumFeature.Fasting)) return;
             var plan = await Task.Run(() => diary.SetFastingRunning(running, DateTimeOffset.UtcNow, TimeZoneInfo.Local));
             await FastingReminders.RefreshAsync(running ? plan?.Manual?.Start : null);
             if (day == DailyNavigation.Today && ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
@@ -691,32 +711,17 @@ public partial class DiaryPage : ContentPage
         if (opening)
             return;
         opening = true;
-        try { await ShowStreakAsync(ReferenceEquals(sender, StreakSummary)); }
+        try { await ShowStreakAsync(); }
         finally { opening = false; }
     }
 
-    private async Task ShowStreakAsync(bool showSummary)
+    private async Task ShowStreakAsync()
     {
         try
         {
-            if (showSummary && displayedStreak is { } streak)
-            {
-                await DisplayAlertAsync("Diary streak",
-                    $"Current streak {DiaryStreak.Format(streak.Current)}\nLongest streak {DiaryStreak.Format(streak.Longest)}", "Done");
-                return;
-            }
-            bool visible = await Task.Run(diary.IsStreakVisible);
-            if (!ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
-                return;
-            bool accepted = await DisplayAlertAsync("Diary streak",
-                "Each date through today with food logged counts toward your streak. Tap the badge to see your current and longest streaks.",
-                visible ? "Hide streak" : "Show streak", "Cancel");
-            if (accepted)
-            {
-                await Task.Run(() => diary.SetStreakVisible(!visible));
-                if (ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
-                    await RefreshSelectedDayAsync();
-            }
+            var history = await Task.Run(diary.ReadStreakHistory);
+            if (ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
+                await Navigation.PushAsync(new StreakPage(diary, history));
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
@@ -780,12 +785,16 @@ public partial class DiaryPage : ContentPage
             await OpenDiaryPageAsync(() => new MedicationEditorPage(diary, log));
     }
 
-    private async Task OpenDiaryPageAsync(Func<ContentPage> createPage)
+    private async Task OpenDiaryPageAsync(Func<ContentPage> createPage, PremiumFeature? feature = null)
     {
         if (opening || displayedDay != day)
             return;
         opening = true;
-        try { await Navigation.PushAsync(createPage()); }
+        try
+        {
+            if (feature is { } required && !await PremiumAccess.RequireAsync(this, required)) return;
+            await Navigation.PushAsync(createPage());
+        }
         finally { opening = false; }
     }
 
@@ -805,21 +814,31 @@ public partial class DiaryPage : ContentPage
         opening = true;
         try
         {
-            var choice = await DisplayActionSheetAsync("Settings", "Close", null, "Themes", "Import Android backup",
+            var choice = await DisplayActionSheetAsync("Settings", "Close", null, "Themes", "CalorieContext Premium", "Help Centre", "About", "Import Android backup",
                 "Export Android backup", "Restore Windows backup", "Export diary to Windows", "Encrypted diary transfer", "Saved Meals", "Meal planner", "Pantry", "Copy day",
                 "Intermittent fasting", "Diary streak", "Notifications", "Dashboard", "Home screen widgets",
                 "Activities", "USDA search", "Privacy and permissions", "Version");
             if (choice == "Diary streak")
             {
-                await ShowStreakAsync(showSummary: false);
+                await ShowStreakAsync();
                 return;
             }
+            if (choice == "Intermittent fasting")
+            {
+                await FastingPage.OpenAsync(this, diary);
+                return;
+            }
+            if (PremiumFeatures.SettingsFeature(choice) is { } feature && !await PremiumAccess.RequireAsync(this, feature))
+                return;
             await displayWrite;
             if (choice is "Import Android backup" or "Dashboard") displayReset = true;
 
             ContentPage? page = choice switch
             {
                 "Themes" when Application.Current is App app => new ThemesPage(app),
+                "CalorieContext Premium" => new PremiumPage(),
+                "Help Centre" => new HelpCentrePage(StartWalkthroughAsync),
+                "About" => new AboutPage(() => StartWalkthroughAsync(0, false)),
                 "Dashboard" => new DashboardSettingsPage(diary, display),
                 "Home screen widgets" => new WidgetSettingsPage(),
                 "Privacy and permissions" => new PrivacyPage(),
@@ -835,7 +854,6 @@ public partial class DiaryPage : ContentPage
                 "Pantry" => new PantryPage(diary, catalog, day),
                 "Copy day" => new CopyDayPage(diary, day),
                 "Saved Meals" => new SavedMealsPage(diary, catalog, day),
-                "Intermittent fasting" => new FastingPage(diary),
                 "USDA search" => new UsdaApiKeyPage(),
                 _ => null
             };
@@ -855,6 +873,7 @@ public partial class DiaryPage : ContentPage
         opening = true;
         try
         {
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Meals)) return;
             var selectedDay = day;
             string? name = await DisplayPromptAsync("Save meal", $"Name the foods logged for {meal} on {selectedDay:m}.",
                 "Save", "Cancel", "Meal name", SavedMeal.MaxNameLength);
@@ -866,6 +885,8 @@ public partial class DiaryPage : ContentPage
                 return;
             }
 
+            if (day != selectedDay || Navigation.NavigationStack.LastOrDefault() != this ||
+                !await PremiumAccess.RequireAsync(this, PremiumFeature.Meals)) return;
             await Task.Run(() => diary.SaveMeal(selectedDay, meal, name));
             if (ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
                 await Navigation.PushAsync(new SavedMealsPage(diary, catalog, selectedDay));

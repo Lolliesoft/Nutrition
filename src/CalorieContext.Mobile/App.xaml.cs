@@ -45,6 +45,7 @@ public partial class App : Application
             }
             return;
         }
+        if (!await PremiumAccess.RequireAsync(navigation.CurrentPage, PremiumFeature.Recipes)) return;
         if (navigation.CurrentPage is not RecipeLibraryPage)
             await navigation.PushAsync(new RecipeLibraryPage(diary, catalog, DailyNavigation.Today, null, EntryDestination.Diary), false);
         await navigation.PushAsync(new RecipeImportPage(diary, catalog, shared: share));
@@ -54,6 +55,7 @@ public partial class App : Application
     {
         if (Windows.FirstOrDefault()?.Page is not NavigationPage navigation || navigation.Navigation.ModalStack.Count > 0)
             return;
+        if (!await PremiumAccess.RequireAsync(navigation.CurrentPage, PremiumFeature.Pantry)) return;
         if (navigation.CurrentPage is KitchenPage kitchen)
             await kitchen.ShowDatesAsync();
         else
@@ -62,6 +64,7 @@ public partial class App : Application
 
     internal async Task OpenHealthScheduleAsync()
     {
+        // A notification about an existing event must always open its schedule. Editing is gated there.
         if (Windows.FirstOrDefault()?.Page is NavigationPage navigation && navigation.Navigation.ModalStack.Count == 0
             && navigation.CurrentPage is not HealthSchedulePage)
             await navigation.PushAsync(new HealthSchedulePage(diary));

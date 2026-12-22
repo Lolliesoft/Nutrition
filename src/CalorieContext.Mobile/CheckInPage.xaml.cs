@@ -8,6 +8,7 @@ public partial class CheckInPage : ContentPage
     private readonly DiaryStore diary;
     private DateOnly day;
     private CheckInDay? snapshot;
+    private string? reusedWorkout;
     private int loadVersion;
     private bool opening;
 
@@ -57,11 +58,24 @@ public partial class CheckInPage : ContentPage
             WeightValue.FontSize = weight is null ? 14 : 24;
             WeightValue.FontAttributes = weight is null ? FontAttributes.None : FontAttributes.Bold;
             WeightButton.Text = weight is null ? "Record weight" : "Edit weight";
-            ActivityTotal.Text = checkIns.Activities.Count == 0
-                ? "No activities recorded." : $"{ActivityCheckIn.FormatMinutes(checkIns.ActivityMinutes)} logged";
-            Activities.ItemsSource = checkIns.Activities;
+            ActivityTotal.Text = ActivityCalories.Summary(checkIns.Workouts);
+            Activities.ItemsSource = checkIns.Workouts;
             WeightCard.IsVisible = ActivityHeading.IsVisible = true;
             Status.IsVisible = false;
+            if (reusedWorkout is { } key)
+            {
+                reusedWorkout = null;
+                var saved = checkIns.Workouts.FirstOrDefault(w => w.Key == key);
+                Status.Text = saved == null ? "This workout is no longer available."
+                    : $"{saved.Name} is already in your diary. No duplicate added.";
+                Status.IsVisible = true;
+                SemanticScreenReader.Default.Announce(Status.Text);
+                if (saved != null)
+                    Dispatcher.Dispatch(() =>
+                    {
+                        if (request == loadVersion) Activities.ScrollTo(saved, position: ScrollToPosition.MakeVisible);
+                    });
+            }
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
@@ -79,13 +93,17 @@ public partial class CheckInPage : ContentPage
             await OpenAsync(() => new CheckInEditorPage(diary, day, checkIns.Weight, checkIns.PreferredUnit));
     }
 
-    private async void AddActivityClicked(object? sender, EventArgs e) =>
-        await OpenAsync(() => new CheckInEditorPage(diary, day, activity: null));
+    private async void AddActivityClicked(object? sender, EventArgs e)
+    {
+        if (snapshot is { } checkIns)
+            await OpenAsync(() => new CheckInEditorPage(diary, day, checkIns, null, key => reusedWorkout = key));
+    }
 
     private async void EditActivityClicked(object? sender, EventArgs e)
     {
-        if (sender is Button { CommandParameter: ActivityCheckIn activity } && activity.Day == day)
-            await OpenAsync(() => new CheckInEditorPage(diary, day, activity));
+        if (snapshot is { } checkIns && sender is Button { CommandParameter: WorkoutEntry workout } &&
+            workout.Activity.Day == day && checkIns.Workouts.Contains(workout))
+            await OpenAsync(() => new CheckInEditorPage(diary, day, checkIns, workout));
     }
 
     private async Task OpenAsync(Func<ContentPage> createPage)

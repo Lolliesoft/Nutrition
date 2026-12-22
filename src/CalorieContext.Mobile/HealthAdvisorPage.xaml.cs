@@ -19,6 +19,14 @@ public partial class HealthAdvisorPage : ContentPage
     private readonly CheckBox hydrogenatedOils;
     private readonly CheckBox caffeine;
 
+    private async void ReadDisclaimer(object? sender, EventArgs e)
+    {
+        if (sender is not Button button || !button.IsEnabled || Navigation.NavigationStack.LastOrDefault() != this) return;
+        button.IsEnabled = false;
+        try { await Navigation.PushAsync(new AboutPolicyPage(AboutTopic.Disclaimer)); }
+        finally { button.IsEnabled = true; }
+    }
+
     internal HealthAdvisorPage(DiaryStore diary, HealthAdvisorSettings settings, Action<HealthAdvisorSettings>? updateDraft = null)
     {
         this.diary = diary;

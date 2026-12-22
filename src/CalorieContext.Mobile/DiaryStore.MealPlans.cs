@@ -238,7 +238,7 @@ internal sealed partial class DiaryStore
             SaveMealLogUndo(command, draft, loggedIds, deductions);
         if (all.Count == draft.Count)
             MealDraftSyncStorage.RecordLoggedDraft(transaction, day);
-        transaction.Commit();
+        CommitFoodLog(transaction, day, loggedIds.Count);
         return draft.Count;
     }
 }

@@ -23,13 +23,15 @@ internal sealed record ActivityCheckIn(long Id, DateOnly Day, string Name, doubl
 
     internal DiaryActivityEnergy? Energy { get; init; }
     public string Details => $"{FormatMinutes(Minutes)} · {EnergyLabel}";
-    internal string EnergyLabel => Energy is { } energy ? $"{energy.Calories:#,##0.##} kcal logged" : "Calories unavailable";
+    internal string EnergyLabel => ActivityCalories.EnergyLabel(Energy);
     internal static string FormatMinutes(double minutes) => $"{minutes:#,##0.##} min";
     internal static bool IsValidDuration(double minutes) => minutes is > 0 and <= MaxMinutes;
 }
 
 internal sealed record CheckInDay(WeightCheckIn? Weight, IReadOnlyList<ActivityCheckIn> Activities, WeightUnit PreferredUnit)
 {
+    internal WeightCheckIn? EstimateWeight { get; init; }
+    internal WorkoutEntry[] Workouts { get; init; } = [];
     internal double ActivityMinutes => Activities.Sum(static activity => activity.Minutes);
 }
 

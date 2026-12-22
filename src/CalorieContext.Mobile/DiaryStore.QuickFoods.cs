@@ -226,7 +226,7 @@ internal sealed partial class DiaryStore
             added.Add(entry with { Id = id });
         }
         int generation = Volatile.Read(ref swapGeneration);
-        tx.Commit();
+        CommitFoodLog(tx, review.Day, added.Count);
         return new(review.Day, review.Meal, added.ToArray()) { Generation = generation };
     }
 

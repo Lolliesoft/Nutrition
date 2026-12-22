@@ -168,6 +168,8 @@ public partial class ProfileSetupPage : ContentPage
 
     private bool ReadAdvisor()
     {
+        // The basic setup flow remains usable after expiry without clearing existing checks.
+        if (!PremiumAccess.Allows(PremiumFeature.Health)) return true;
         if (!AdvisorEditor.TryRead(out var advisor, out var error))
         {
             ShowError(error);
@@ -179,7 +181,7 @@ public partial class ProfileSetupPage : ContentPage
 
     private async void CareClicked(object? sender, EventArgs e)
     {
-        if (busy || !ReadAdvisor()) return;
+        if (busy || !await PremiumAccess.RequireAsync(this, PremiumFeature.Health) || !ReadAdvisor()) return;
         busy = true;
         try
         {
@@ -191,6 +193,19 @@ public partial class ProfileSetupPage : ContentPage
             }));
         }
         finally { busy = false; }
+    }
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (step == Step.Advisor) UpdateAdvisorAccess();
+    }
+
+    private void UpdateAdvisorAccess()
+    {
+        AdvisorEditor.IsVisible = PremiumAccess.Allows(PremiumFeature.Health);
+        AdvisorLocked.IsVisible = !AdvisorEditor.IsVisible;
+        ShowCareSummary();
     }
 
     private void ShowCareSummary()
@@ -496,7 +511,7 @@ public partial class ProfileSetupPage : ContentPage
             var label = draft.Goals.Goal is { } goal ? PersonalGoals.Label(goal) : "Track weight";
             WeightContext.Text = Body.Current is { } weight ? $"{label} · Currently {weight.Format(Body.Unit)}" : label;
         }
-        if (step == Step.Advisor) ShowCareSummary();
+        if (step == Step.Advisor) UpdateAdvisorAccess();
         if (step == Step.Method) ShowMethods();
         if (step == Step.Plan) ShowPlan();
         if (step == Step.Review)

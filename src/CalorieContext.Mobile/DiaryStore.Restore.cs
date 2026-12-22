@@ -335,6 +335,8 @@ internal sealed partial class DiaryStore
         int biometrics = version >= BiometricsSchemaVersion ? ValidateBiometrics(command) : 0;
         _ = ReadWeekSettings(command, null);
         CalorieContext.Core.GroceryStorage.Validate(command);
+        _ = ReadActivityFavorites(command);
+        _ = ReadActivityFavorites(command, manual: true);
         var activityHistory = ReadActivityHistory(command, DateOnly.MinValue, DateOnly.MaxValue, validate: true);
         int? waterGoal = version >= WaterSchemaVersion ? ReadWaterGoal(source) : null;
         command.CommandText = """

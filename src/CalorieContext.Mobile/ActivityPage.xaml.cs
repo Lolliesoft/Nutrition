@@ -43,14 +43,14 @@ public partial class ActivityPage : ContentPage
         Status.IsVisible = true;
         try
         {
-            var checkIns = await Task.Run(() => diary.ReadWeekCheckIns(requestedEnd));
+            var (checkIns, workouts) = await Task.Run(() => (diary.ReadWeekCheckIns(requestedEnd),
+                diary.ReadWorkoutHistory(DiaryWeek.FirstDay(requestedEnd), requestedEnd).Entries));
             if (request != loadVersion)
                 return;
 
-            ActivityTotal.Text = checkIns.ActivityDays.Count == 0 ? "No activity logged in this range."
-                : $"{ActivityCheckIn.FormatMinutes(checkIns.ActivityMinutes)} logged";
-            BindableLayout.SetItemsSource(ActivityRows, checkIns.ActivityDays.Select(day =>
-                new DatedSummaryRow(day.Day, ActivityCheckIn.FormatMinutes(day.Minutes))).ToArray());
+            ActivityTotal.Text = workouts.Length == 0 ? "No activity logged in this range." : ActivityCalories.Summary(workouts);
+            BindableLayout.SetItemsSource(ActivityRows, workouts.GroupBy(w => w.Activity.Day).OrderBy(g => g.Key)
+                .Select(g => new DatedSummaryRow(g.Key, ActivityCalories.Summary(g.ToArray()))).ToArray());
             EmptyWeights.IsVisible = checkIns.Weights.Count == 0;
             var unit = checkIns.Weights.LastOrDefault()?.Unit ?? WeightUnit.Kilograms;
             BindableLayout.SetItemsSource(WeightRows, checkIns.Weights.Select(weight =>

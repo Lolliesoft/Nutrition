@@ -425,7 +425,7 @@ public partial class RecipeLibraryPage : ContentPage
 
     private async Task OpenAsync(Func<ContentPage> page)
     {
-        if (opening)
+        if (opening || !await PremiumAccess.RequireAsync(this, PremiumFeature.Recipes))
             return;
         opening = true;
         try { await Navigation.PushAsync(page()); }

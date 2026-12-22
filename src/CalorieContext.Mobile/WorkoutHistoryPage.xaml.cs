@@ -140,6 +140,7 @@ public partial class WorkoutHistoryPage : ContentPage
     private async Task OpenAsync(ContentPage page)
     {
         if (opening || Navigation.NavigationStack.LastOrDefault() != this) return;
+        if (page is WorkoutPage && !await PremiumAccess.RequireAsync(this, PremiumFeature.Health)) return;
         opening = true;
         try { await Navigation.PushAsync(page); }
         finally { opening = false; }

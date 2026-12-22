@@ -45,6 +45,8 @@
                     <VerticalStackLayout x:Name="ActivityChoices" Spacing="9" />
                 </VerticalStackLayout>
                 <VerticalStackLayout x:Name="AdvisorStep" Spacing="12" IsVisible="False">
+                    <Label x:Name="AdvisorLocked" IsVisible="False" Style="{StaticResource Caption}"
+                           Text="Health Advisor settings require Premium. Continue to set your calorie targets. Your saved health checks will stay in place." />
                     <Button Text="Care plans, allergies and food safety" AutomationId="SetupCarePlans"
                             Clicked="CareClicked" Style="{StaticResource SecondaryButton}" LineBreakMode="WordWrap" />
                     <Label x:Name="CareSummary" Style="{StaticResource Caption}" IsVisible="False" />

@@ -101,6 +101,9 @@ def main():
     old_code, old_version, certificate, permissions = identity(args.previous)
     require(old_code < args.build, "The version code must increase for an upgrade")
     assets = {name: read_hash(source) for name, source in ASSETS.items()}
+    if args.build >= 325:
+        assets["assets/chunky-corduroy.png"] = read_hash(
+            ROOT / "src/CalorieContext.Mobile/Resources/Raw/chunky-corduroy.png")
     checksums = (args.directory / "SHA256.txt").read_text(encoding="utf-8-sig").splitlines()
     require(len(checksums) == len(ABIS), "Check SHA256.txt entry count")
     packages = {f"CalorieContext_v{args.version}_Android-{key}.apk": abis for key, abis in ABIS.items()}

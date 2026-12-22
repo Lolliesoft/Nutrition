@@ -60,7 +60,9 @@ internal static class PantryReminders
         using var receiver = PendingIntent.GetBroadcast(context, AlarmId, intent,
             PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
         if (receiver is null) return;
-        if (!Enabled || !Allowed)
+        // An already queued receiver can run without an activity. Pause delivery
+        // before reading pantry contents, without changing the user's preferences.
+        if (!Enabled || !Allowed || !PremiumAccess.Allows(PremiumFeature.Pantry))
         {
             alarms.Cancel(receiver);
             notifications.Cancel(NoticeId);
@@ -95,7 +97,8 @@ internal static class PantryReminders
     internal static bool SendTest()
     {
         var context = AndroidApp.Context;
-        if (!Allowed || context.GetSystemService(Context.NotificationService) is not NotificationManager notifications)
+        if (!PremiumAccess.Allows(PremiumFeature.Pantry) || !Allowed ||
+            context.GetSystemService(Context.NotificationService) is not NotificationManager notifications)
             return false;
         EnsureChannel(notifications);
         return Post(context, notifications, TestId, "Pantry reminder test", "Tap to open your best-before dates.");
@@ -124,7 +127,7 @@ internal static class PantryReminders
         builder.SetContentIntent(open);
         builder.SetAutoCancel(true);
         using var notification = builder.Build();
-        if (notification is null || !Allowed) return false;
+        if (notification is null || !Allowed || !PremiumAccess.Allows(PremiumFeature.Pantry)) return false;
         notifications.Notify(id, notification);
         return true;
     }

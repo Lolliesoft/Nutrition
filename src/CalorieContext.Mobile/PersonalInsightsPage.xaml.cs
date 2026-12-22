@@ -283,6 +283,7 @@ public partial class PersonalInsightsPage : ContentPage
 
     private async void ConnectClicked(object? sender, EventArgs e)
     {
-        if (visible) await Navigation.PushAsync(new HealthConnectPage(diary, end, Connection));
+        if (visible && await PremiumAccess.RequireAsync(this, PremiumFeature.Health))
+            await Navigation.PushAsync(new HealthConnectPage(diary, end, Connection));
     }
 }

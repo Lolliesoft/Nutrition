@@ -16,6 +16,7 @@ public partial class ScanMealPage : ContentPage
         string? meal = null, EntryDestination destination = EntryDestination.Diary, bool resume = false,
         SavedMeal? saved = null, bool edit = false, bool recipe = false, bool duplicate = false)
     {
+        if (!await PremiumAccess.RequireAsync(host, PremiumFeature.Meals)) return;
         try
         {
             var list = await Task.Run(() => diary.ReadScanner(destination).Pending);

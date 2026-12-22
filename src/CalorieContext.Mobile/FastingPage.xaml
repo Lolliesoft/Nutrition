@@ -7,6 +7,8 @@
         <VerticalStackLayout Padding="20,16" Spacing="16">
             <local:FastingTimerView x:Name="Timer" />
             <Label Text="Fasting schedule" FontSize="23" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+            <Label x:Name="PausedNotice" IsVisible="False" Style="{StaticResource Caption}"
+                   Text="New fasts are paused. You can finish or stop a running fast and remove your schedule. Starting a fast or changing a schedule requires Premium." />
             <VerticalStackLayout Spacing="3">
                 <Label Text="Start date" Style="{StaticResource Caption}" />
                 <DatePicker x:Name="StartDay" AutomationId="FastingStartDate" Format="ddd, MMM d, yyyy"

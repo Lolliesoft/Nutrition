@@ -120,14 +120,15 @@ internal sealed partial class DiaryStore
     private static bool ReadStreakVisibility(SqliteConnection db, SqliteTransaction? transaction) =>
         (ReadNumberSetting(db, transaction, StreakKey) ?? 1) == 1;
 
-    private static DiaryStreak ReadStreak(SqliteConnection db, SqliteTransaction transaction, DateOnly today)
+    private static DiaryStreak ReadStreak(SqliteConnection db, SqliteTransaction transaction, DateOnly today,
+        Dictionary<int, DateOnly>? firstMilestones = null)
     {
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = "SELECT DISTINCT day FROM entries WHERE day <= $today ORDER BY day;";
         command.Parameters.AddWithValue("$today", DayKey(today));
         using var rows = command.ExecuteReader();
-        return DiaryStreak.FromOrderedDays(Dates(), today);
+        return DiaryStreak.FromOrderedDays(Dates(), today, firstMilestones);
 
         IEnumerable<DateOnly> Dates()
         {

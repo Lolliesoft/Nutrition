@@ -57,9 +57,10 @@ internal static class FastingReminders
         bool startEnabled = ReminderPreferences.Start, endEnabled = ReminderPreferences.End;
         if (Allowed && (startEnabled || endEnabled || advanceEnabled))
         {
-            var plan = App.OpenDiary(context).ReadFastingPlan();
             var now = DateTimeOffset.UtcNow;
             var zone = TimeZoneInfo.Local;
+            // Recheck access on delivery. A queued start can outlive the trial.
+            var plan = App.OpenDiary(context).ReadFastingPlan()?.ForAccess(PremiumAccess.Current, zone);
             if (startEnabled) starting = plan?.CheckStartReminder(now, zone, ArmedTime(ArmedStartKey)) ?? default;
             if (endEnabled) completion = plan?.CheckCompletion(now, zone, ArmedTime(ArmedEndKey)) ?? default;
             if (advanceEnabled && plan is not null)
@@ -67,7 +68,8 @@ internal static class FastingReminders
                 advance = plan.CheckAdvanceReminder(now, zone, ArmedTime(ArmedAdvanceKey));
                 activeEnd = plan.Check(now, zone).Active?.End;
             }
-            if (startEnabled && manualStart is { } requested && plan?.Manual is { } active && active.Contains(now)
+            if (startEnabled && manualStart is { } requested && PremiumAccess.Allows(PremiumFeature.Fasting)
+                && plan?.Manual is { } active && active.Contains(now)
                 && active.Start.ToUnixTimeMilliseconds() == requested.ToUnixTimeMilliseconds()
                 && Preferences.Default.Get(NotifiedManualStartKey, 0L) != requested.ToUnixTimeMilliseconds())
             {
@@ -86,7 +88,9 @@ internal static class FastingReminders
         UpdateAlarm(context, alarms, StartAction, StartRequest, ArmedStartKey, starting.NextStart);
         if (completion.Due && Allowed && ReminderPreferences.End)
             Notify(context, notifications, EndNotification, "Fast complete", "Your intermittent fast has ended.");
-        if ((starting.Due || manualDue) && Allowed && ReminderPreferences.Start)
+        if (!PremiumAccess.Allows(PremiumFeature.Fasting))
+            notifications.Cancel(StartNotification);
+        else if ((starting.Due || manualDue) && Allowed && ReminderPreferences.Start)
             Notify(context, notifications, StartNotification, "Fast started", "Your intermittent fast has started.");
     }
 

@@ -15,6 +15,7 @@ public partial class DiaryPage
         var selected = day;
         try
         {
+            if (!workouts && !await PremiumAccess.RequireAsync(this, PremiumFeature.Health)) return;
             var body = new VerticalStackLayout { Spacing = 10, Padding = new Thickness(18, 10, 18, 16) };
             var heading = new Grid { ColumnDefinitions = [new(GridLength.Star), new(44)] };
             var title = new Label
@@ -67,15 +68,15 @@ public partial class DiaryPage
                     {
                         if (health.Checks.Report.Length == 0 || await DisplayAlertAsync($"Health Advisor · {day:MMM d}",
                             health.Checks.Report, "Edit checks", "Close"))
-                            await OpenDiaryPageAsync(() => new HealthAdvisorPage(diary, health.Advisor));
+                            await OpenDiaryPageAsync(() => new HealthAdvisorPage(diary, health.Advisor), PremiumFeature.Health);
                     }));
                     var reading = health.Biometrics?.Readings.Where(r => r.Day == selected)
                         .OrderByDescending(r => r.Minute).ThenByDescending(r => r.Id).FirstOrDefault();
                     body.Add(SummaryRow(AppGlyph.Pulse, "Biometrics", reading == null ? "No saved readings" :
                         $"{Measurement.For(reading.Metric).Name} · {reading.Amount} {reading.Unit}",
-                        () => OpenDiaryPageAsync(() => new MeasurementsPage(diary, day))));
+                        () => OpenDiaryPageAsync(() => new MeasurementsPage(diary, day), PremiumFeature.Health)));
                     body.Add(SummaryAction("Health Connect", () =>
-                        OpenDiaryPageAsync(() => new HealthConnectPage(diary, day, mainNavigation.Connection))));
+                        OpenDiaryPageAsync(() => new HealthConnectPage(diary, day, mainNavigation.Connection), PremiumFeature.Health)));
                 }
             }
             catch (Exception error) when (error is SqliteException or InvalidDataException)
@@ -182,6 +183,11 @@ public partial class DiaryPage
 
     protected override bool OnBackButtonPressed()
     {
+        if (guideOverlay != null)
+        {
+            PauseWalkthrough();
+            return true;
+        }
         if (summarySheet == null) return base.OnBackButtonPressed();
         CloseSummary();
         return true;

@@ -501,7 +501,12 @@ public partial class TrendsPage : ContentPage
         if (closing)
             return;
         closing = true;
-        try { await mainNavigation.OpenDiaryAsync(this, selected); }
+        try
+        {
+            if (Navigation.NavigationStack.FirstOrDefault() is DiaryPage)
+                await mainNavigation.OpenRecapDayAsync(this, selected);
+            else await mainNavigation.OpenDiaryAsync(this, selected);
+        }
         finally { closing = false; }
     }
 

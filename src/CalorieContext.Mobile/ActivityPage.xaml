@@ -17,9 +17,9 @@
             <Setter Property="BackgroundColor" Value="{DynamicResource CardSurface}" />
         </Style>
         <DataTemplate x:Key="DayTotal" x:DataType="local:DatedSummaryRow">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Padding="0,4">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Padding="0,4">
                 <Label Text="{Binding Date}" Style="{StaticResource Caption}" />
-                <Label Grid.Column="1" Text="{Binding Value}" FontAttributes="Bold" />
+                <Label Grid.Column="1" Text="{Binding Value}" FontAttributes="Bold" HorizontalTextAlignment="End" />
             </Grid>
         </DataTemplate>
     </ContentPage.Resources>

@@ -63,7 +63,7 @@ internal sealed record DashboardSettings
     internal static (bool ShowEditCaption, double BrandSize) HeaderPresentation(double width, double scale)
     {
         // Reserve the logo, spacing and three touch targets before accounting for Android text scaling.
-        const int reserved = 49 + 3 * 44;
+        const int reserved = 52 + 3 * 44;
         double room = (width - reserved) / Math.Max(1, scale);
         return (room >= 185, room >= 185 ? 21 : room >= 163 ? 19 : Math.Clamp(Math.Floor(room / 7), 14, 17));
     }

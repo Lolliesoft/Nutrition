@@ -88,7 +88,7 @@ public partial class RecipeIngredientPage : ContentPage
     {
         var portion = ReadPortion();
         SaveButton.IsEnabled = portion is not null;
-        Facts.ShowPortion(portion?.Portion, portion?.Nutrition);
+        Facts.ShowPortion(portion?.Portion, portion?.Nutrition, sourceWhenEmpty: original.Nutrition.Details.CatalogSource);
     }
 
     private async void SaveClicked(object? sender, EventArgs e)

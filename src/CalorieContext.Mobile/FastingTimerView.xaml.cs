@@ -17,7 +17,7 @@ public partial class FastingTimerView : ContentView
         plan = fasting;
         IsVisible = plan is not null;
         Render();
-        if (plan is null)
+        if (!IsVisible)
         {
             runningUntil = startingAt = null;
             Pause();
@@ -43,12 +43,19 @@ public partial class FastingTimerView : ContentView
             return;
         var now = DateTimeOffset.UtcNow;
         var zone = TimeZoneInfo.Local;
-        var status = plan.Check(now, zone);
+        var access = PremiumAccess.Current;
+        var status = plan.ForAccess(access, zone).Check(now, zone);
         if ((runningUntil is { } end && now >= end) || (startingAt is { } start && now >= start))
             _ = FastingReminders.RefreshAsync();
         runningUntil = status.Active?.End;
         startingAt = status.NextStart;
         running = status.Active is not null;
+        if (!running && !access.Allows(PremiumFeature.Fasting))
+        {
+            IsVisible = false;
+            Pause();
+            return;
+        }
         Heading.Text = running ? "Fasting now" : "Fasting";
         TimerText.Text = status.Describe(now, zone);
         ToggleTimer.Text = running ? "Stop" : "Start";

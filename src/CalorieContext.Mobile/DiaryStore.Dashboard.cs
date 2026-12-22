@@ -58,7 +58,7 @@ internal sealed partial class DiaryStore
         command.Parameters.AddWithValue("$source", DayKey(source));
         command.Parameters.AddWithValue("$meal", meal);
         if (command.ExecuteNonQuery() != preview.Count) return false;
-        tx.Commit();
+        CommitFoodLog(tx, destination, preview.Count);
         return true;
     }
 

@@ -27,6 +27,7 @@ public partial class PantryReminderPage : ContentPage
         Content.IsEnabled = false;
         try
         {
+            if ((test || enable) && !await PremiumAccess.RequireAsync(this, PremiumFeature.Pantry)) return;
             if ((test || enable) && !ReminderPreferences.Enabled)
             {
                 await DisplayAlertAsync("Reminders paused", "Turn on Notifications in CalorieContext Settings first.", "OK");

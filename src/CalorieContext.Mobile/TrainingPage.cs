@@ -139,10 +139,10 @@ internal sealed class TrainingPage : ContentPage
     {
         var hero = Card(true);
         hero.Add(Row(Stat("Sessions", period.Sessions.Length.ToString()), Stat("Minutes", $"{period.Minutes:N0}"),
-            Stat("Workout kcal", TrainingStat.Number(period.Energy.Value))));
+            Stat("Active kcal", TrainingStat.Number(period.Energy.Value))));
         hero.Add(Note(period.Coverage));
         if (period.Energy.Count < period.Sessions.Length)
-            hero.Add(Note($"Energy recorded for {period.Energy.Count} of {period.Sessions.Length} sessions."));
+            hero.Add(Note($"Active calories available for {period.Energy.Count} of {period.Sessions.Length} sessions. Total and unknown calories are excluded."));
         var nutrition = Card();
         nutrition.Add(Strong("Daily averages"));
         Comparison(nutrition, snapshot.Nutrition(period));
@@ -189,7 +189,7 @@ internal sealed class TrainingPage : ContentPage
         trends.Add(Note($"Previous · {old?.Range ?? "Unavailable"}"));
         trends.Add(Values("Session totals", "Current", "Previous", true));
         trends.Add(Values("Minutes", $"{period.Minutes:N0}", TrainingStat.Number(old?.Minutes)));
-        trends.Add(Values("Energy · kcal", period.Energy.Text("N0"), old?.Energy.Text("N0") ?? "—"));
+        trends.Add(Values("Active kcal", period.Energy.Text("N0"), old?.Energy.Text("N0") ?? "—"));
         trends.Add(Values("Avg. bpm", period.HeartRate.Text("N0"), old?.HeartRate.Text("N0") ?? "—"));
         trends.Add(Values("kcal / min", period.Rate.Text("0.##"), old?.Rate.Text("0.##") ?? "—"));
         trends.Add(Note("Counts are sessions with readings. Pulse averages session means. The energy rate uses only minutes with recorded calories, which can include estimates."));
@@ -304,7 +304,7 @@ internal sealed class TrainingPage : ContentPage
 
     private async Task LoadWatchAsync(Label status)
     {
-        if (pending != null) return;
+        if (pending != null || !await PremiumAccess.RequireAsync(this, PremiumFeature.Health)) return;
         var request = version;
         using var source = new CancellationTokenSource();
         pending = source;
@@ -345,6 +345,7 @@ internal sealed class TrainingPage : ContentPage
     private async Task Open(ContentPage page)
     {
         if (opening) return;
+        if (page is HealthConnectPage && !await PremiumAccess.RequireAsync(this, PremiumFeature.Health)) return;
         opening = true;
         try { await Navigation.PushAsync(page); }
         finally { opening = false; }

@@ -51,9 +51,9 @@ public partial class WelcomePage : ContentPage
         try
         {
             var choice = await DisplayActionSheetAsync("Restore a backup", "Cancel", null, "Android backup", "Windows backup");
-            if (choice == "Android backup")
+            if (choice == "Android backup" && await PremiumAccess.RequireAsync(this, PremiumFeature.ImportAndroid))
                 await Navigation.PushAsync(new BackupRestorePage(diary, selectDay) { RestoreCompleted = restoreCompleted });
-            else if (choice == "Windows backup")
+            else if (choice == "Windows backup" && await PremiumAccess.RequireAsync(this, PremiumFeature.RestoreWindows))
                 await Navigation.PushAsync(new BackupImportPage(diary, selectDay) { ImportCompleted = restoreCompleted });
         }
         finally { opening = false; }

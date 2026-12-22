@@ -12,6 +12,7 @@ internal static class MobileNutritionFactsChecks
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
             CheckNutritionFacts(Path.Combine(folder.FullName, "diary.sqlite"));
+            MobileCanadianFactsChecks.Run();
             CheckNutrientInputs();
             CheckEditedLibraryNutrition(folder.FullName);
             CheckServingMeasurements(folder.FullName);
