@@ -30,6 +30,24 @@ internal static class MobileHealthConnectChecks
         hung.SetResult(new([Garmin]));
         Check(partial.Incomplete && partial.Options.Single().Source == Samsung,
             "time-limited source discovery retains displayed readings and ignores late callbacks");
+
+        var slow = new TaskCompletionSource<HealthValue?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int calls = 0;
+        var reads = await HealthConnectSummary.ReadAsync(window, Garmin.Id, i => i != weight,
+            (_, _, _, _) => ++calls == 1 ? Task.FromResult<HealthValue?>(new(456, [Garmin])) : slow.Task,
+            default, [steps, HealthMeasureInfo.Sleep, HealthMeasureInfo.Activity[1], weight],
+            timeBudget: TimeSpan.FromMilliseconds(150)).WaitAsync(TimeSpan.FromSeconds(5));
+        slow.TrySetResult(new(8, [Garmin]));
+        Check(calls == 2 && reads is [{ Value.Number: 456 }, { State: HealthReadState.Failed, Value: null },
+                { State: HealthReadState.Failed, Value: null }, { State: HealthReadState.NoPermission }],
+            "a slow watch retains successful measurements and distinguishes timeout from permission denial");
+        HealthRead[] absent = [new(steps, HealthReadState.Empty)];
+        var selected = new HealthSourcePlan(Garmin.Id, new Dictionary<HealthMeasure, string?>());
+        Check(partial.MissingHint(absent, selected)?.Contains("Samsung Health") == true &&
+            partial.MissingHint(day, selected) == null && partial.MissingHint([new(steps, HealthReadState.NoPermission)], selected) == null &&
+            partial.MissingHint(absent, new HealthSourcePlan(null, selected.Overrides)) == null &&
+            partial.MissingHint(absent, new HealthSourcePlan(Samsung.Id, selected.Overrides)) == null,
+            "only hint at an alternate known source for a missing filtered measurement");
         var declined = await HealthSources.DiscoverAsync(window, day, permitted.Contains,
             (_, _, _) => Task.FromCanceled<HealthSourceBatch>(new CancellationToken(true)), default);
         Check(declined.Incomplete && declined.Options.Single().Source == Samsung,

@@ -150,7 +150,28 @@ public partial class TrendsPage : ContentPage
     {
         if (closing || weekMode == null) return;
         var choices = ReviewPeriod.Choices;
-        var selected = await DisplayActionSheetAsync("Progress weeks", "Cancel", null, choices);
+        const string jump = "Choose a date", today = "Go to current week";
+        var selected = await DisplayActionSheetAsync("Progress weeks", "Cancel", null, [today, jump, .. choices]);
+        if (!ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this)) return;
+        if (selected == today)
+        {
+            await LoadWeekAsync(ReviewPeriod.Week(DailyNavigation.Today, weekMode.Value).Last);
+            return;
+        }
+        if (selected == jump)
+        {
+            closing = true;
+            var mode = weekMode.Value;
+            try
+            {
+                // Scope this date to Progress. Returning refreshes this week without
+                // changing the Dashboard's logging date or the user's week preference.
+                await Navigation.PushAsync(new DiaryCalendarPage(diary, end,
+                    date => end = ReviewPeriod.Week(date, mode).Last, CalendarMode.Progress));
+            }
+            finally { closing = false; }
+            return;
+        }
         int index = Array.IndexOf(choices, selected);
         if (index < 0 || index == (int)weekMode.Value) return;
         var focus = anchor <= end && anchor >= DiaryWeek.FirstDay(end) ? anchor : end;
@@ -324,7 +345,7 @@ public partial class TrendsPage : ContentPage
         end = requestedEnd;
         ConnectedWeek.SelectWeek(end);
         WeekRange.Text = DiaryWeek.FormatRange(end) + "  ▾";
-        SemanticProperties.SetDescription(WeekRange, $"{DiaryWeek.FormatRange(end)}, {ReviewPeriod.Choices[(int)weekMode.Value]}. Choose week start");
+        SemanticProperties.SetDescription(WeekRange, $"{DiaryWeek.FormatRange(end)}, {ReviewPeriod.Choices[(int)weekMode.Value]}. Choose date or week start");
         PreviousWeek.IsEnabled = end > DiaryWeek.FirstWeekEnd;
         NextWeek.IsEnabled = end < DateOnly.MaxValue;
         ComparisonCard.IsVisible = CalorieCard.IsVisible = MacroCard.IsVisible = WeightCard.IsVisible = WaterCard.IsVisible = false;

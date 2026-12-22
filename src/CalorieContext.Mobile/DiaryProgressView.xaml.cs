@@ -72,12 +72,16 @@ public partial class DiaryProgressView : ContentView
         bool compact = overview?.Dashboard.CompactSummary == true;
         // Reserve space for scaled text inside the arc on small displays.
         var fontScale = Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 1f;
+        // Leave both water controls room even when Android magnifies text.
+        double waterWidth = (width - EnergyGrid.ColumnSpacing) * .4 - 2;
+        WaterHeading.IsVisible = waterWidth >= 88 + 36 * fontScale;
+        bool narrowWater = waterWidth < 115 * fontScale;
         CalorieRing.HeightRequest = Math.Max(compact ? 86 : Math.Clamp(width * .32, 86, 115),
             Math.Min(132, 80 * fontScale));
-        DropCanvas.WidthRequest = small || compact ? 32 : 42;
+        DropCanvas.WidthRequest = narrowWater || compact ? 32 : 42;
         DropCanvas.HeightRequest = compact ? 33 : small ? 42 : 54;
-        WaterAmount.FontSize = small ? 11 : 12;
-        WaterPercent.FontSize = small ? 15 : 19;
+        WaterAmount.FontSize = narrowWater ? 11 : 12;
+        WaterPercent.FontSize = narrowWater ? 15 : 19;
         CaloriesRemaining.FontSize = CaloriesRemaining.Text?.Length > 6 ? 17 : compact || small ? 22 : 28;
     }
 

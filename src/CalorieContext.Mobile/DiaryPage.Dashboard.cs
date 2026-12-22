@@ -97,19 +97,93 @@ public partial class DiaryPage
             Grid.SetRow(item, i);
             item.Margin = new Thickness(0, i == 0 ? 0 : 6, 0, 0);
         }
-        LinkBar.IsVisible = display.LinkStyle != DashboardLinkStyle.MoreOnly;
-        Grid[] links = [RecipesLink, PlanLink, WorkoutsLink, ShoppingLink, GoalsLink, RecapLink, KitchenLink, PantryLink, NewRecipeLink];
-        foreach (var link in Enum.GetValues<DashboardLink>())
+        ShowLinks();
+    }
+
+    private DashboardLink[] renderedLinks = [];
+    private readonly List<(GlyphView Icon, Label Caption)> linkLabels = [];
+    private Button? workoutButton;
+    private Border? workoutBadge;
+    private Label? workoutCount;
+
+    private void ShowLinks()
+    {
+        // Build only the selected shortcuts. A normal diary refresh reuses the same controls.
+        bool show = display.LinkStyle != DashboardLinkStyle.MoreOnly;
+        LinkBar.IsVisible = show;
+        if (!show) return;
+        if (!renderedLinks.SequenceEqual(display.Links))
         {
-            var item = links[(int)link];
-            int slot = Array.IndexOf(display.Links, link);
-            item.IsVisible = slot >= 0;
-            if (slot < 0) continue;
-            Grid.SetColumn(item, slot);
-            foreach (var text in item.Children.OfType<HorizontalStackLayout>().SelectMany(row => row.Children.OfType<Label>()))
-                text.IsVisible = display.LinkStyle != DashboardLinkStyle.Icons;
+            LinkBar.Children.Clear();
+            linkLabels.Clear();
+            workoutButton = null;
+            workoutCount = null;
+            workoutBadge = null;
+            renderedLinks = [..display.Links];
+            for (int i = 0; i < renderedLinks.Length; i++)
+                LinkBar.Add(CreateShortcut(renderedLinks[i]), i);
+        }
+        LinkBarResized(this, EventArgs.Empty);
+    }
+
+    private Grid CreateShortcut(DashboardLink link)
+    {
+        var (symbol, text) = link switch
+        {
+            DashboardLink.Recipes => (AppGlyph.Recipes, "Recipes"),
+            DashboardLink.MealPlan => (AppGlyph.Streak, "Meal plan"),
+            DashboardLink.Workouts => (AppGlyph.Workout, "Workouts"),
+            DashboardLink.Shopping => (AppGlyph.Basket, "Shopping"),
+            DashboardLink.Goals => (AppGlyph.Target, "Goals"),
+            DashboardLink.Recap => (AppGlyph.Trends, "Recap"),
+            DashboardLink.Kitchen => (AppGlyph.Food, "Kitchen"),
+            DashboardLink.Pantry => (AppGlyph.Pantry, "Pantry"),
+            DashboardLink.NewRecipe => (AppGlyph.Plus, "New recipe"),
+            _ => throw new ArgumentOutOfRangeException(nameof(link))
+        };
+        var button = new Button { AutomationId = "Dashboard" + link, Style = (Style)Resources["DashboardShortcut"] };
+        SemanticProperties.SetDescription(button, DashboardSettings.Label(link));
+        button.Clicked += async (_, _) => await OpenLinkAsync(link);
+        var icon = new GlyphView { Symbol = symbol, Style = (Style)Resources["DashboardShortcutGlyph"] };
+        var caption = new Label { Text = text, FontSize = 13, FontAttributes = FontAttributes.Bold, VerticalOptions = LayoutOptions.Center };
+        caption.SetDynamicResource(Label.TextColorProperty, "Accent");
+        linkLabels.Add((icon, caption));
+        var cell = new Grid();
+        cell.Add(button);
+        cell.Add(new HorizontalStackLayout
+        {
+            Spacing = 4, InputTransparent = true, VerticalOptions = LayoutOptions.Center,
+            HorizontalOptions = LayoutOptions.Center, Children = { icon, caption }
+        });
+        if (link == DashboardLink.Workouts)
+        {
+            workoutButton = button;
+            workoutCount = new Label { FontAttributes = FontAttributes.Bold, FontSize = 11, HorizontalTextAlignment = TextAlignment.Center };
+            workoutCount.SetDynamicResource(Label.TextColorProperty, "AccentText");
+            workoutBadge = new Border
+            {
+                InputTransparent = true, HorizontalOptions = LayoutOptions.End, VerticalOptions = LayoutOptions.Start,
+                StrokeThickness = 0, StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 10 },
+                MinimumWidthRequest = 18, Padding = new Thickness(4, 1), Content = workoutCount
+            };
+            workoutBadge.SetDynamicResource(BackgroundColorProperty, "Accent");
+            cell.Add(workoutBadge);
+            UpdateWorkoutBadge();
+        }
+        return cell;
+    }
+
+    private void LinkBarResized(object? sender, EventArgs e)
+    {
+        var scale = Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 1f;
+        var mode = DashboardSettings.LinkPresentation(display.LinkStyle, LinkBar.Width, scale);
+        foreach (var (icon, caption) in linkLabels)
+        {
+            icon.IsVisible = mode != DashboardLinkPresentation.Text;
+            caption.IsVisible = mode != DashboardLinkPresentation.Icons;
         }
     }
+
 
     private async void LinkClicked(object? sender, EventArgs e)
     {

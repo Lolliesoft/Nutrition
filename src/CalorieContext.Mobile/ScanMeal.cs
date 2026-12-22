@@ -5,6 +5,23 @@ namespace CalorieContext.Mobile;
 
 internal static class BarcodeLookup
 {
+    // UPC-A and its zero-prefixed EAN-13 are the same product. Never choose a
+    // package based on the order in which the camera returned multiple labels.
+    internal static (string? Code, string? Hint) SelectFrame(IEnumerable<string?> codes, string? previous)
+    {
+        string? match = null, seen = null;
+        foreach (var code in codes)
+        {
+            if (GlobalTradeItemNumber.Normalize(code) is not { } id || seen == id) continue;
+            if (seen != null) return (null, "More than one barcode. Move closer to one package.");
+            seen = id;
+            match = code;
+        }
+        return seen != null && seen == previous
+            ? (null, "Already scanned. Choose Scan again to repeat.")
+            : (match, null);
+    }
+
     // A manual online lookup applies to this barcode only.
     internal static bool UseNetwork(bool explicitSearch, bool automatic, bool localMatch) =>
         explicitSearch || automatic && !localMatch;

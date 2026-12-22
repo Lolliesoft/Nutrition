@@ -175,6 +175,21 @@ public partial class FoodSearchPage
             var pref = foodPreferences.For(key);
             var library = pref.Library.ToArray();
             PersonalPortion? edit = null;
+            var once = new Dictionary<string, RecipeIngredient>();
+            foreach (var (name, factor) in new[] { ("Half", .5), ("Double", 2d) })
+                if (FoodPreferences.ScaleOnce(basis, factor) is { } portionOption)
+                    once[$"{name} once · {portionOption.Portion} · {portionOption.Energy}"] = portionOption;
+            if (once.Count > 0)
+            {
+                string manage = library.Length == 0 ? "Save a default portion" : "My default portions";
+                string? pick = await DisplayActionSheetAsync($"{basis.Portion} · {basis.Energy}", "Cancel", null,
+                    [.. once.Keys, manage]);
+                if (pick != manage)
+                {
+                    if (pick != null && once.TryGetValue(pick, out var preview)) row.PreviewOnce(preview);
+                    return;
+                }
+            }
             if (library.Length > 0)
             {
                 var titles = library.Select((p, i) => $"{i + 1}. {p.Label} · {p.Apply(basis)?.Portion ?? "Check label"}" +

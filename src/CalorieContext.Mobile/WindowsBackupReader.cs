@@ -174,18 +174,7 @@ internal static class WindowsBackupReader
         {
             using (var database = new FileStream(databasePath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                if (selectedArchive.CanSeek)
-                {
-                    DiaryBackupArchive.Extract(selectedArchive, database);
-                }
-                else
-                {
-                    using var stagedArchive = new FileStream(Path.Combine(workingPath, "backup.zip"), FileMode.CreateNew,
-                        FileAccess.ReadWrite, FileShare.None, bufferSize: 65536, options: FileOptions.DeleteOnClose);
-                    selectedArchive.CopyTo(stagedArchive);
-                    stagedArchive.Position = 0;
-                    DiaryBackupArchive.Extract(stagedArchive, database);
-                }
+                BackupInput.Extract(selectedArchive, database, workingPath, android: false);
             }
             var backup = ReadDiary(databasePath, working);
             keepWorkspace = backup.DocumentWorkspace is not null;

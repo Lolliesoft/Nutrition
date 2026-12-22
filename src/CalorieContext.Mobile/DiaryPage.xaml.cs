@@ -10,6 +10,8 @@ public partial class DiaryPage : ContentPage
     private readonly FoodCatalog catalog;
     private readonly DailyNavigation mainNavigation;
     private readonly ConnectedPanel activity;
+    private readonly ConnectedPanel workouts;
+    private bool connectedReady;
     private readonly SharedDiaryUpdateCheck sharedDiaryCheck;
     private SharedDiaryNotice sharedDiaryNotice;
     private bool opening;
@@ -39,8 +41,8 @@ public partial class DiaryPage : ContentPage
         this.diary = diary;
         this.catalog = catalog;
         this.mainNavigation = mainNavigation;
-        activity = new(this, mainNavigation.Connection, ClearActivity, LoadActivityAsync);
-        _ = new ConnectedPanel(this, mainNavigation.Connection, ClearWorkouts, DiscoverWorkoutsAsync);
+        activity = new(this, null, ClearActivity, LoadActivityAsync);
+        workouts = new(this, null, ClearWorkouts, DiscoverWorkoutsAsync);
         sharedDiaryCheck = new(token => AndroidSharedDiaryFolder.CheckForUpdates(diary, token), ShowSharedDiaryNotice);
         Progress.ProfileRequested += ProfileClicked;
         Progress.WaterRequested += WaterClicked;
@@ -53,16 +55,20 @@ public partial class DiaryPage : ContentPage
         ShowDate(mainNavigation.Day, DailyNavigation.Today);
     }
 
+    private bool onScreen;
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        onScreen = true;
         if (Window is { } window) window.Resumed += ResumeDashboard;
-        RefreshSharedDiaryNotice();
         await RefreshSelectedDayAsync();
+        if (onScreen) RefreshSharedDiaryNotice();
     }
 
     protected override void OnDisappearing()
     {
+        onScreen = false;
         if (Window is { } window) window.Resumed -= ResumeDashboard;
         refreshVersion++;
         CloseSummary();
@@ -74,7 +80,12 @@ public partial class DiaryPage : ContentPage
 
     internal void RefreshSharedDiaryNotice() => _ = sharedDiaryCheck.RefreshAsync();
 
-    private async void ResumeDashboard(object? sender, EventArgs e) => await RefreshSelectedDayAsync();
+    private async void ResumeDashboard(object? sender, EventArgs e)
+    {
+        HeaderResized(DashboardHeader, e);
+        LinkBarResized(LinkBar, e);
+        await RefreshSelectedDayAsync();
+    }
 
     private async void ThemesClicked(object? sender, EventArgs e)
     {
@@ -85,8 +96,10 @@ public partial class DiaryPage : ContentPage
     private void HeaderResized(object? sender, EventArgs e)
     {
         if (sender is not Grid { Width: > 0 } header || EditCaption is null || BrandName is null) return;
-        EditCaption.IsVisible = header.Width >= 366;
-        BrandName.FontSize = header.Width < 344 ? 17 : header.Width < 366 ? 19 : 21;
+        var scale = Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 1f;
+        var layout = DashboardSettings.HeaderPresentation(header.Width, scale);
+        EditCaption.IsVisible = layout.ShowEditCaption;
+        BrandName.FontSize = layout.BrandSize;
     }
 
     private async void EditDashboardClicked(object? sender, EventArgs e)
@@ -126,11 +139,22 @@ public partial class DiaryPage : ContentPage
     }
 
     private int newWorkouts;
+    private bool moreWorkouts;
+
+    private void UpdateWorkoutBadge()
+    {
+        if (workoutBadge == null || workoutCount == null || workoutButton == null) return;
+        workoutBadge.IsVisible = newWorkouts > 0;
+        workoutCount.Text = Math.Min(99, newWorkouts).ToString() + (newWorkouts > 99 || moreWorkouts ? "+" : "");
+        SemanticProperties.SetDescription(workoutButton, newWorkouts > 0
+            ? $"Workouts, {newWorkouts} new in the last seven days" : "Workouts");
+    }
+
     private void ClearWorkouts()
     {
         newWorkouts = 0;
-        WorkoutBadge.IsVisible = false;
-        SemanticProperties.SetDescription(WorkoutsShortcut, "Workouts");
+        moreWorkouts = false;
+        UpdateWorkoutBadge();
     }
 
     private async Task DiscoverWorkoutsAsync(CancellationToken token)
@@ -149,9 +173,8 @@ public partial class DiaryPage : ContentPage
             if (token.IsCancellationRequested || !connection.Provider.CanReadWorkouts || source != connection.SourceId ||
                 !connection.AutoRefresh || !connection.DiscoverWorkouts || count == 0) return;
             newWorkouts = count;
-            WorkoutCount.Text = (count > 99 ? "99" : count.ToString()) + (count > 99 || batch.Incomplete ? "+" : "");
-            WorkoutBadge.IsVisible = true;
-            SemanticProperties.SetDescription(WorkoutsShortcut, $"Workouts, {count} new in the last seven days");
+            moreWorkouts = batch.Incomplete;
+            UpdateWorkoutBadge();
         }
         catch (TimeoutException) { ClearWorkouts(); }
     }
@@ -164,7 +187,7 @@ public partial class DiaryPage : ContentPage
         DashboardReadings.RowDefinitions.Clear();
         DashboardReadings.ColumnDefinitions.Clear();
         Progress.SetExtra(null);
-        SemanticProperties.SetDescription(ActivityDetails, $"Open {mainNavigation.Connection.Provider.Name}");
+        SemanticProperties.SetDescription(ActivityDetails, "Open Health Connect");
     }
 
     private async Task LoadActivityAsync(CancellationToken token)
@@ -258,6 +281,16 @@ public partial class DiaryPage : ContentPage
         displayedDay = selected;
         FoodUndoPanel.IsVisible = selected == undoSource && foodUndo != null;
         ShowDiary(summary, status);
+        if (summary != null && !connectedReady)
+        {
+            Dispatcher.Dispatch(() =>
+            {
+                if (connectedReady || request != refreshVersion) return;
+                connectedReady = true;
+                activity.Activate(mainNavigation.Connection);
+                workouts.Activate(mainNavigation.Connection);
+            });
+        }
         if (summary?.Dashboard.KitchenCard == true) await ShowKitchenAsync(selected, today, request);
     }
 

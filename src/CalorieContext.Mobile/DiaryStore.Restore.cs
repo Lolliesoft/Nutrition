@@ -22,6 +22,46 @@ internal sealed record AndroidBackupSummary(DateTimeOffset CreatedAt, DateOnly? 
     internal DateOnly? LatestDiaryDay => new[] { LastDay, LastWaterDay, LastJournalDay }.Max();
 }
 
+internal static class BackupInput
+{
+    // The document provider may stream from a cloud folder without reporting a
+    // length. Stage just that case, then recheck space for the uncompressed diary.
+    internal static DateTimeOffset Extract(Stream source, Stream database, string folder, bool android,
+        Func<long>? freeSpace = null)
+    {
+        long Available()
+        {
+            if (freeSpace != null) return freeSpace();
+#if ANDROID
+            using var storage = new Android.OS.StatFs(folder);
+            return storage.AvailableBytes;
+#else
+            return new DriveInfo(folder).AvailableFreeSpace;
+#endif
+        }
+        DateTimeOffset Unpack(Stream zip) => android
+            ? DiaryBackupArchive.ExtractAndroid(zip, database, Available())
+            : DiaryBackupArchive.Extract(zip, database, Available());
+
+        if (source.CanSeek) return Unpack(source);
+        using var staged = new FileStream(Path.Combine(folder, "backup.zip"), FileMode.CreateNew,
+            FileAccess.ReadWrite, FileShare.None, bufferSize: 65536, options: FileOptions.DeleteOnClose);
+        var buffer = new byte[128 * 1024];
+        long remaining = 0;
+        int read;
+        while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            if (remaining < read) remaining = Math.Min(Available(), 8 * 1024 * 1024);
+            if (remaining < read)
+                throw new InvalidDataException("There isn’t enough storage to preview this backup. Free space and try again.");
+            staged.Write(buffer, 0, read);
+            remaining -= read;
+        }
+        staged.Position = 0;
+        return Unpack(staged);
+    }
+}
+
 internal sealed class PreparedAndroidBackup(DirectoryInfo workspace, long schemaVersion, AndroidBackupSummary summary) : IDisposable
 {
     internal string DatabasePath => Path.Combine(workspace.FullName, "diary.sqlite");
@@ -174,18 +214,7 @@ internal sealed partial class DiaryStore
             DateTimeOffset createdAt;
             using (var snapshot = new FileStream(snapshotPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                if (archive.CanSeek)
-                {
-                    createdAt = DiaryBackupArchive.ExtractAndroid(archive, snapshot);
-                }
-                else
-                {
-                    using var stagedZip = new FileStream(Path.Combine(workspace.FullName, "backup.zip"), FileMode.CreateNew,
-                        FileAccess.ReadWrite, FileShare.None, bufferSize: 65536, options: FileOptions.DeleteOnClose);
-                    archive.CopyTo(stagedZip);
-                    stagedZip.Position = 0;
-                    createdAt = DiaryBackupArchive.ExtractAndroid(stagedZip, snapshot);
-                }
+                createdAt = BackupInput.Extract(archive, snapshot, workspace.FullName, android: true);
             }
             var (version, summary) = PreviewAndroidBackup(snapshotPath, createdAt);
             return new PreparedAndroidBackup(workspace, version, summary);

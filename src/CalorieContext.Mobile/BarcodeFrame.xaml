@@ -13,6 +13,9 @@
                 <BoxView x:Name="ScanLine" HeightRequest="2" VerticalOptions="Start" Margin="9,0"
                          Color="#FF4D61" TranslationY="52" />
             </Grid>
+            <Label x:Name="ScanHint" IsVisible="False" TextColor="White" BackgroundColor="#DA171219"
+                   FontSize="13" HorizontalTextAlignment="Center" Padding="8,4" VerticalOptions="End"
+                   InputTransparent="True" />
         </Grid>
     </Border>
 </ContentView>

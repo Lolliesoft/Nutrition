@@ -36,6 +36,20 @@ internal sealed record HealthSources(HealthSourceOption[] Options, bool Incomple
 {
     internal const string All = "All sources";
 
+    // Discovery covers recent days. It cannot prove that another app has data
+    // on the selected date, and it must never override a saved source choice.
+    internal string? MissingHint(IEnumerable<HealthRead> displayed, HealthSourcePlan plan)
+    {
+        foreach (var row in displayed)
+        {
+            if (row.State != HealthReadState.Empty || plan.Id(row.Info.Metric) is not { } selected) continue;
+            var alternate = Options.FirstOrDefault(o => o.Source.Id != selected && o.Types.Contains(row.Info));
+            if (alternate != null)
+                return $"{alternate.Source.Name} recently supplied {row.Info.Name}. Check Sources by measurement to change apps.";
+        }
+        return null;
+    }
+
     // Prepare a draft only for measures this app supplies and the user has allowed.
     internal HealthMeasure[] Supported(string source, Func<HealthMeasureInfo, bool> allowed) =>
         Options.Where(o => o.Source.Id == source).SelectMany(o => o.Types)

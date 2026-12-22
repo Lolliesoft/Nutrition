@@ -298,18 +298,17 @@ public partial class FoodSearchPage : ContentPage
         }
         if (scope == FoodScope.Recent)
         {
-            var words = FoodCatalog.SearchWords(query);
             ByDate.Style = (Style)Resources[personalized ? "FoodScope" : "SelectedFoodScope"];
             ForYou.Style = (Style)Resources[personalized ? "SelectedFoodScope" : "FoodScope"];
             if (personalized)
             {
-                var picks = suggestions.Where(p => FoodCatalog.MatchesWords($"{p.Food.Name} {p.Food.Nutrition.Details.ProductSource?.Brand}", words))
+                var picks = FoodSearchHistory.Matches(suggestions, query, p => p.Food)
                     .Take(30).Select(p => new FoodSearchResult(p.Food) { Source = $"{p.Reason} · {p.Food.SourceName ?? "Manual"}" }).ToArray();
                 ShowResults(picks, picks.Length == 0 ? "No suggestions yet. Try Latest or All."
                     : $"Last 30 days{(ChosenMeal == null ? "" : $" · {ChosenMeal} first")} · Problem Foods excluded");
                 return;
             }
-            var results = recentFoods.Where(entry => FoodCatalog.MatchesWords($"{entry.Name} {entry.Nutrition.Details.ProductSource?.Brand}", words))
+            var results = FoodSearchHistory.Matches(recentFoods, query, entry => entry)
                 .Select(entry => new FoodSearchResult(entry)).ToArray();
             string empty = recentUnavailable ? "Recent foods could not load."
                 : recentFoods.Count == 0 ? "Foods you log will appear here."
@@ -604,6 +603,13 @@ internal sealed record FoodSearchResult(string Name, string Portion, string Ener
     public string PortionHint => $"Choose a portion for {Name}, {PortionText}";
     public string QuickDescription => $"Log {Name}, {QuickPortion?.Portion}";
     public string DisplayEnergy => QuickPortion?.Energy ?? Energy;
+    internal void PreviewOnce(RecipeIngredient portion)
+    {
+        QuickPortion = portion;
+        PortionText = portion.Portion + " ▾";
+        foreach (var name in new[] { nameof(PortionText), nameof(DisplayEnergy), nameof(PortionHint), nameof(QuickDescription) })
+            PropertyChanged?.Invoke(this, new(name));
+    }
     public string PortionText { get; internal set; } = "";
     public string DisplayName { get; internal set; } = Name;
     public string DisplaySource { get; internal set; } = Source;

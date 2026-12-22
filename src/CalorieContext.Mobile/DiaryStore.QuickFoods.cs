@@ -54,6 +54,10 @@ internal sealed record FoodPreference
 
 internal sealed record FoodPreferences
 {
+    internal static RecipeIngredient? ScaleOnce(RecipeIngredient basis, double factor) =>
+        factor is .5 or 2 && basis.IsValid && basis.ForPortion(basis.Amount * factor, basis.Unit) is { IsValid: true } scaled
+            ? scaled : null;
+
     public Dictionary<string, FoodPreference> Items { get; init; } = [];
     internal FoodPreference For(FoodFavorite? key) =>
         key is { } id && Items.TryGetValue(ProblemFood.KeyFor(id), out var value) ? value : new();

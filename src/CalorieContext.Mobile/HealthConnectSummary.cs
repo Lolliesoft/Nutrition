@@ -152,8 +152,13 @@ internal static class HealthConnectSummary
     internal static async Task<HealthRead[]> ReadAsync(HealthDay day, string? sourceId,
         Func<HealthMeasureInfo, bool> allowed,
         Func<HealthMeasure, HealthDay, string?, CancellationToken, Task<HealthValue?>> read,
-        CancellationToken token, IReadOnlyList<HealthMeasureInfo>? metrics = null, HealthSourcePlan? plan = null)
+        CancellationToken token, IReadOnlyList<HealthMeasureInfo>? metrics = null, HealthSourcePlan? plan = null,
+        TimeSpan? timeBudget = null)
     {
+        // Limit the whole batch. A slow or non-cooperative provider should not
+        // multiply its per-request timeout by every measurement on the page.
+        using var batch = CancellationTokenSource.CreateLinkedTokenSource(token);
+        batch.CancelAfter(timeBudget ?? TimeSpan.FromSeconds(18));
         var results = new List<HealthRead>();
         foreach (var info in metrics ?? HealthMeasureInfo.All)
         {
@@ -167,7 +172,8 @@ internal static class HealthConnectSummary
             try
             {
                 var selected = plan == null ? sourceId : plan.Id(info.Metric);
-                var value = await read(info.Metric, day, selected, token).ConfigureAwait(false);
+                batch.Token.ThrowIfCancellationRequested();
+                var value = await read(info.Metric, day, selected, batch.Token).WaitAsync(batch.Token).ConfigureAwait(false);
                 // A filtered reading must be attributable to the selected source alone.
                 if (value is not null && (!double.IsFinite(value.Number) || value.Number < 0 ||
                     info.Metric == HealthMeasure.BloodPressure && (value.Diastolic is not double lower || !double.IsFinite(lower) || lower < 0) ||
@@ -177,6 +183,10 @@ internal static class HealthConnectSummary
                     results.Add(new(info, HealthReadState.Failed));
                 else
                     results.Add(new(info, value is null ? HealthReadState.Empty : HealthReadState.Available, value));
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+            {
+                results.Add(new(info, HealthReadState.Failed));
             }
             catch (Exception error) when (error is IOException or TimeoutException)
             {

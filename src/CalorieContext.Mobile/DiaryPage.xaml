@@ -5,7 +5,7 @@
              x:Class="CalorieContext.Mobile.DiaryPage"
              Title="CalorieContext">
     <NavigationPage.TitleView>
-        <Grid ColumnDefinitions="*,Auto,44,44" HorizontalOptions="Fill" VerticalOptions="Center" SizeChanged="HeaderResized">
+        <Grid x:Name="DashboardHeader" ColumnDefinitions="*,Auto,44,44" HorizontalOptions="Fill" VerticalOptions="Center" SizeChanged="HeaderResized">
             <Grid Padding="6,0,3,0" ColumnDefinitions="34,*" ColumnSpacing="6" VerticalOptions="Center">
                 <Image AutomationId="DashboardBrandLogo" Source="{DynamicResource ToolbarLogo}" Aspect="AspectFit"
                        WidthRequest="34" HeightRequest="34" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
@@ -412,84 +412,7 @@
                 </VerticalStackLayout>
             </CollectionView.Footer>
         </CollectionView>
-        <Grid x:Name="LinkBar" Grid.Row="2" ColumnDefinitions="*,*,*" ColumnSpacing="5" Padding="0,0,0,3">
-            <Grid x:Name="RecipesLink">
-                <Button AutomationId="DashboardRecipes" Style="{StaticResource DashboardShortcut}" Clicked="DashboardRecipesClicked"
-                        SemanticProperties.Description="Recipes" />
-                <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
-                    <local:GlyphView Symbol="Recipes" Style="{StaticResource DashboardShortcutGlyph}" />
-                    <Label Text="Recipes" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
-                </HorizontalStackLayout>
-            </Grid>
-            <Grid Grid.Column="1" x:Name="PlanLink">
-                <Button AutomationId="DashboardMealPlan" Style="{StaticResource DashboardShortcut}" Clicked="DashboardPlanClicked"
-                        SemanticProperties.Description="Meal plan" />
-                <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
-                    <local:GlyphView Symbol="Streak" Style="{StaticResource DashboardShortcutGlyph}" />
-                    <Label Text="Meal plan" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
-                </HorizontalStackLayout>
-            </Grid>
-            <Grid Grid.Column="2" x:Name="WorkoutsLink">
-                <Button x:Name="WorkoutsShortcut" AutomationId="DashboardWorkouts" Style="{StaticResource DashboardShortcut}" Clicked="DashboardWorkoutsClicked"
-                        SemanticProperties.Description="Workouts" />
-                <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
-                    <local:GlyphView Symbol="Workout" Style="{StaticResource DashboardShortcutGlyph}" />
-                    <Label Text="Workouts" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
-                </HorizontalStackLayout>
-                <Border x:Name="WorkoutBadge" InputTransparent="True" HorizontalOptions="End" VerticalOptions="Start"
-                        BackgroundColor="{DynamicResource Accent}" IsVisible="False" StrokeThickness="0"
-                        StrokeShape="RoundRectangle 10" MinimumWidthRequest="18" Padding="4,1" Margin="0,-4,-2,0">
-                    <Label x:Name="WorkoutCount" HorizontalTextAlignment="Center" TextColor="{DynamicResource AccentText}" FontAttributes="Bold" FontSize="11" />
-                </Border>
-            </Grid>
-            <Grid x:Name="ShoppingLink" IsVisible="False">
-                <Button AutomationId="DashboardShopping" Style="{StaticResource DashboardShortcut}" Clicked="LinkClicked"
-                        CommandParameter="Shopping" SemanticProperties.Description="Shopping list" />
-                <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
-                    <local:GlyphView Symbol="Basket" Style="{StaticResource DashboardShortcutGlyph}" />
-                    <Label Text="Shopping" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
-                </HorizontalStackLayout>
-            </Grid>
-            <Grid x:Name="GoalsLink" IsVisible="False">
-                <Button AutomationId="DashboardGoals" Style="{StaticResource DashboardShortcut}" Clicked="LinkClicked"
-                        CommandParameter="Goals" SemanticProperties.Description="Goal calendar" />
-                <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
-                    <local:GlyphView Symbol="Target" Style="{StaticResource DashboardShortcutGlyph}" />
-                    <Label Text="Goals" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
-                </HorizontalStackLayout>
-            </Grid>
-            <Grid x:Name="RecapLink" IsVisible="False">
-                <Button AutomationId="DashboardRecap" Style="{StaticResource DashboardShortcut}" Clicked="LinkClicked"
-                        CommandParameter="Recap" SemanticProperties.Description="Weekly recap" />
-                <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
-                    <local:GlyphView Symbol="Trends" Style="{StaticResource DashboardShortcutGlyph}" />
-                    <Label Text="Recap" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
-                </HorizontalStackLayout>
-            </Grid>
-            <Grid x:Name="PantryLink" IsVisible="False">
-                <Button AutomationId="DashboardPantry" Style="{StaticResource DashboardShortcut}" Clicked="LinkClicked"
-                        CommandParameter="Pantry" SemanticProperties.Description="Pantry inventory" />
-                <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
-                    <local:GlyphView Symbol="Pantry" Style="{StaticResource DashboardShortcutGlyph}" />
-                    <Label Text="Pantry" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
-                </HorizontalStackLayout>
-            </Grid>
-            <Grid x:Name="NewRecipeLink" IsVisible="False">
-                <Button AutomationId="DashboardNewRecipe" Style="{StaticResource DashboardShortcut}" Clicked="LinkClicked"
-                        CommandParameter="NewRecipe" SemanticProperties.Description="Create a recipe" />
-                <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
-                    <local:GlyphView Symbol="Plus" Style="{StaticResource DashboardShortcutGlyph}" />
-                    <Label Text="New recipe" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
-                </HorizontalStackLayout>
-            </Grid>
-            <Grid x:Name="KitchenLink" IsVisible="False">
-                <Button AutomationId="DashboardKitchen" Style="{StaticResource DashboardShortcut}" Clicked="LinkClicked"
-                        CommandParameter="Kitchen" SemanticProperties.Description="Kitchen" />
-                <HorizontalStackLayout Spacing="4" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Center">
-                    <local:GlyphView Symbol="Food" Style="{StaticResource DashboardShortcutGlyph}" />
-                    <Label Text="Kitchen" TextColor="{DynamicResource Accent}" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
-                </HorizontalStackLayout>
-            </Grid>
-        </Grid>
+        <Grid x:Name="LinkBar" Grid.Row="2" ColumnDefinitions="*,*,*" ColumnSpacing="5" Padding="0,0,0,3"
+              IsVisible="False" SizeChanged="LinkBarResized" />
     </Grid>
 </ContentPage>

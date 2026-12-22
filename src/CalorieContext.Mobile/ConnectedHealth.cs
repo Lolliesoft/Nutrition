@@ -124,14 +124,14 @@ internal sealed class ConnectedHealth
 // an Android callback already on its way back to the UI thread.
 internal sealed class ConnectedPanel
 {
-    private readonly ConnectedHealth connection;
+    private ConnectedHealth? connection;
     private readonly Action clear;
     private readonly Func<CancellationToken, Task> load;
     private CancellationTokenSource? pending;
     private Window? window;
     private bool visible;
 
-    internal ConnectedPanel(Page owner, ConnectedHealth connection, Action clear, Func<CancellationToken, Task> load)
+    internal ConnectedPanel(Page owner, ConnectedHealth? connection, Action clear, Func<CancellationToken, Task> load)
     {
         this.connection = connection;
         this.clear = clear;
@@ -158,6 +158,15 @@ internal sealed class ConnectedPanel
         };
     }
 
+    // The diary attaches its connection after its first overview, so initial reads
+    // respect the user's saved measurements and only run while the page is visible.
+    internal void Activate(ConnectedHealth source)
+    {
+        if (connection != null) return;
+        connection = source;
+        Refresh();
+    }
+
     private void Resume(object? sender, EventArgs e)
     {
         visible = true;
@@ -179,7 +188,7 @@ internal sealed class ConnectedPanel
 
     internal async void Refresh(bool preserveLayout = false, bool manual = false)
     {
-        if (!visible) return;
+        if (!visible || connection == null) return;
         if ((!manual && !connection.AutoRefresh) || !connection.Provider.Available)
         {
             Reset();

@@ -9,6 +9,10 @@ public partial class BarcodeFrame : ContentView
     private int generation;
     private string? blocked;
     private int dispatchPending;
+    private Window? activeWindow;
+    private bool resume;
+    private IDispatcherTimer? help;
+    private string? lastHint;
     internal event Action<string>? Detected;
 
     public BarcodeFrame()
@@ -18,8 +22,46 @@ public partial class BarcodeFrame : ContentView
         {
             Formats = BarcodeFormat.UpcA | BarcodeFormat.UpcE | BarcodeFormat.Ean8 | BarcodeFormat.Ean13 | BarcodeFormat.Itf,
             AutoRotate = true,
-            Multiple = false
+            Multiple = true
         };
+        Loaded += (_, _) =>
+        {
+            if (activeWindow != null || Window == null) return;
+            activeWindow = Window;
+            activeWindow.Stopped += Stopped;
+            activeWindow.Resumed += Resumed;
+        };
+        Unloaded += (_, _) =>
+        {
+            if (activeWindow == null) return;
+            activeWindow.Stopped -= Stopped;
+            activeWindow.Resumed -= Resumed;
+            activeWindow = null;
+            Pause();
+        };
+    }
+
+    private void Stopped(object? sender, EventArgs e)
+    {
+        if (!Reader.IsDetecting) return;
+        Pause();
+        resume = true;
+    }
+
+    private async void Resumed(object? sender, EventArgs e)
+    {
+        if (!resume) return;
+        var permission = await Permissions.CheckStatusAsync<Permissions.Camera>();
+        if (!resume || activeWindow == null) return;
+        if (permission == PermissionStatus.Granted) Start(blocked);
+        else ShowHint("Camera access is off. Enter the printed number instead.");
+    }
+
+    private void ShowHint(string message)
+    {
+        if (message == lastHint) return;
+        ScanHint.Text = lastHint = message;
+        ScanHint.IsVisible = true;
     }
 
     internal void Start(string? previous = null)
@@ -27,6 +69,16 @@ public partial class BarcodeFrame : ContentView
         Pause();
         Volatile.Write(ref blocked, GlobalTradeItemNumber.Normalize(previous));
         Reader.IsDetecting = true;
+        var request = generation;
+        help = Dispatcher.CreateTimer();
+        help.IsRepeating = false;
+        help.Interval = TimeSpan.FromSeconds(8);
+        help.Tick += (_, _) =>
+        {
+            if (generation == request && Reader.IsDetecting && lastHint == null)
+                ShowHint("Try more light or enter the printed number.");
+        };
+        help.Start();
         if (!OperatingSystem.IsAndroidVersionAtLeast(26) || Android.Animation.ValueAnimator.AreAnimatorsEnabled())
         {
             var sweep = new Animation(position => ScanLine.TranslationY = 9 + 86 * (1 - Math.Abs(2 * position - 1)));
@@ -37,6 +89,11 @@ public partial class BarcodeFrame : ContentView
     internal void Pause()
     {
         Interlocked.Increment(ref generation);
+        resume = false;
+        help?.Stop();
+        help = null;
+        ScanHint.IsVisible = false;
+        lastHint = null;
         Reader.IsDetecting = false;
         ScanLine.AbortAnimation(ScanGuideAnimation);
         ScanLine.TranslationY = 52;
@@ -51,16 +108,17 @@ public partial class BarcodeFrame : ContentView
     private void BarcodesDetected(object? sender, BarcodeDetectionEventArgs e)
     {
         int current = Volatile.Read(ref generation);
-        var previous = Volatile.Read(ref blocked);
-        if (Volatile.Read(ref dispatchPending) != 0 ||
-            e.Results.Select(ReadProductCode).FirstOrDefault(code => code != null &&
-                GlobalTradeItemNumber.Normalize(code) != previous) is not string result) return;
+        if (Volatile.Read(ref dispatchPending) != 0) return;
+        var (result, hint) = BarcodeLookup.SelectFrame(e.Results.Select(ReadProductCode), Volatile.Read(ref blocked));
+        if (result == null && (hint == null || hint == Volatile.Read(ref lastHint))) return;
         if (Interlocked.CompareExchange(ref dispatchPending, 1, 0) != 0) return;
         if (!Dispatcher.Dispatch(() =>
         {
             try
             {
-                if (current != generation || !Reader.IsDetecting || GlobalTradeItemNumber.Normalize(result) == blocked) return;
+                if (current != generation || !Reader.IsDetecting) return;
+                if (hint != null) { ShowHint(hint); return; }
+                if (result == null || GlobalTradeItemNumber.Normalize(result) == blocked) return;
                 Pause();
                 Detected?.Invoke(result);
             }
@@ -78,6 +136,6 @@ public partial class BarcodeFrame : ContentView
                 && expanded.All(char.IsAsciiDigit) => ZXing.OneD.UPCEReader.convertUPCEtoUPCA(expanded),
             _ => null
         };
-        return GlobalTradeItemNumber.Normalize(code) is null ? null : code;
+        return code;
     }
 }

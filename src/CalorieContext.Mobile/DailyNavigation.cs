@@ -176,8 +176,9 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         {
             Padding = new Thickness(6, 3, 6, 4),
             ColumnSpacing = 2,
-            ColumnDefinitions = [new(GridLength.Star), new(GridLength.Star), new(GridLength.Star),
-                new(GridLength.Star), new(GridLength.Star)]
+            // Keep + centered and give Dashboard and Progress more room at larger text sizes.
+            ColumnDefinitions = [new(new GridLength(1.2, GridUnitType.Star)), new(new GridLength(.8, GridUnitType.Star)),
+                new(new GridLength(48)), new(new GridLength(.9, GridUnitType.Star)), new(new GridLength(1.1, GridUnitType.Star))]
         };
         bar.SetDynamicResource(VisualElement.BackgroundColorProperty, "CardSurface");
         AddTab(DailyTab.Diary, 0);

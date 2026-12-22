@@ -41,6 +41,17 @@ internal sealed record WidgetOptions
     internal bool Valid => (DrinkMl == null || WaterEntry.IsValidAmount(DrinkMl.Value))
         && Actions is { Length: >= 1 and <= 4 } && Actions.All(Enum.IsDefined) && Actions.Distinct().Count() == Actions.Length;
     internal bool HasWater(WidgetInstance instance) => instance.Kind == HomeWidgetKind.Quick ? Actions.Contains(WidgetAction.Water) : Water;
+
+    internal static (bool Totals, bool Water) Requirements(IEnumerable<(WidgetInstance Item, WidgetOptions Options)> widgets)
+    {
+        bool water = false;
+        foreach (var (item, options) in widgets)
+        {
+            if (item.Kind != HomeWidgetKind.Quick && options.Totals) return (true, true);
+            water |= options.HasWater(item);
+        }
+        return (false, water);
+    }
     internal int Amount(WaterUnit unit) => DrinkMl ?? unit.QuickAmount();
     internal string Encode() => Valid ? JsonSerializer.Serialize(this, DiaryJsonContext.Default.WidgetOptions)
         : throw new InvalidDataException("Invalid widget settings.");

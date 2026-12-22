@@ -183,15 +183,18 @@ internal static class HomeWidgets
         var today = DailyNavigation.Today;
         var diary = App.OpenDiary(context);
         bool ready = diary.DatabaseExists && !Preferences.Default.Get(DailyNavigation.WelcomeKey, false);
-        bool visible = installed.Any(w => w.Item.Kind != HomeWidgetKind.Quick && w.Options.Totals);
+        var needs = WidgetOptions.Requirements(installed);
         HomeOverview? snapshot = null;
         WaterDay? water = null;
         string? notice = null;
         try
         {
-            if (ready)
+            // Private widgets without a water action and food-only shortcuts
+            // can redraw after a clock, size or theme change without opening SQLite.
+            if (!ready || !needs.Water) undo = null;
+            else
             {
-                if (visible) snapshot = diary.ReadHomeOverview(today);
+                if (needs.Totals) snapshot = diary.ReadHomeOverview(today);
                 water = snapshot?.Water ?? diary.ReadWaterDay(today);
                 if (undo is { } prior && (prior.Day != today || !prior.After.Entries.SequenceEqual(water.Entries))) undo = null;
                 if (action is "drink" or "undo")
@@ -217,6 +220,7 @@ internal static class HomeWidgets
         }
         catch (Exception ex) when (ex is SqliteException or InvalidDataException or IOException)
         {
+            ready = false;
             snapshot = null;
             water = null;
             undo = null;
@@ -333,8 +337,8 @@ internal static class HomeWidgets
                 else
                 {
                     view.SetTextColor(Resource.Id.cc_message, accent);
-                    view.SetTextViewText(Resource.Id.cc_message, water == null ? "Open app" : compact ? "Show totals" : "Show today’s totals");
-                    if (water != null) Action(Resource.Id.cc_message, "show");
+                    view.SetTextViewText(Resource.Id.cc_message, !ready ? "Open app" : compact ? "Show totals" : "Show today’s totals");
+                    if (ready) Action(Resource.Id.cc_message, "show");
                     else Launch(Resource.Id.cc_message, "today");
                 }
 

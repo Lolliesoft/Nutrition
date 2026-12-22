@@ -37,7 +37,13 @@ public static class DiaryBackupArchive
 
     public static DateTimeOffset ExtractAndroid(Stream archive, Stream database) => Extract(archive, database, AndroidFormat);
 
-    private static DateTimeOffset Extract(Stream archive, Stream database, string format)
+    public static DateTimeOffset Extract(Stream archive, Stream database, long availableBytes) =>
+        Extract(archive, database, Format, availableBytes);
+
+    public static DateTimeOffset ExtractAndroid(Stream archive, Stream database, long availableBytes) =>
+        Extract(archive, database, AndroidFormat, availableBytes);
+
+    private static DateTimeOffset Extract(Stream archive, Stream database, string format, long availableBytes = long.MaxValue)
     {
         using var zip = new ZipArchive(archive, ZipArchiveMode.Read, leaveOpen: true);
         var metadata = zip.GetEntry(ManifestName);
@@ -72,6 +78,8 @@ public static class DiaryBackupArchive
             throw new InvalidDataException("Use a version of CalorieContext that supports this backup.");
         if (manifest.DatabaseBytes < 1 || snapshot.Length != manifest.DatabaseBytes || manifest.CreatedAt == default)
             throw new InvalidDataException("The backup is incomplete or damaged.");
+        if (manifest.DatabaseBytes > availableBytes)
+            throw new InvalidDataException("There isn’t enough storage to unpack this backup. Free space and choose the file again.");
 
         using var input = snapshot.Open();
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);

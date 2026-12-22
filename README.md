@@ -6,6 +6,10 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.318 · Everyday logging and upgrade checks
+
+Try **Foods → Recent** and tap a portion to preview half or double. In **Progress**, tap the date range to choose a week without changing your logging date. Health Connect can show the day's readings while it checks which apps have recently supplied data. The [Android v0.7.318 test guide](docs/ANDROID_0.7.318.md) covers updates, scanning, widgets, reports and Android and Windows backup checks.
+
 ## Android v0.7.310 · Daily use and release checks
 
 The Dashboard adapts to the space available for the date. Compact widgets include a refresh control when space permits. Try **Recipes → Reset**, **Shopping list → Undo**, and **Settings → Privacy and permissions**. Backup confirmations now show file size, dates and counts. See the [Android v0.7.310 test guide](docs/ANDROID_0.7.310.md) for the installation, device checks and package verification steps.

@@ -38,7 +38,8 @@ internal sealed class DailyIntakeChart(Func<double, string> formatValue) : IDraw
         float plotHeight = baseline - dirtyRect.Top - 18;
         float slot = dirtyRect.Width / Days.Count;
         double peak = Math.Max(1, Days.Max(day => day.Amount.GetValueOrDefault()));
-        double scale = Math.Max(peak, Math.Max(Reference.GetValueOrDefault(), Days.Max(day => day.Goal.GetValueOrDefault())));
+        double scale = Math.Max(Math.Max(peak, Average.GetValueOrDefault()),
+            Math.Max(Reference.GetValueOrDefault(), Days.Max(day => day.Goal.GetValueOrDefault())));
         canvas.Antialias = true;
         canvas.FontColor = ink;
         canvas.FontSize = labelSize;
@@ -72,19 +73,25 @@ internal sealed class DailyIntakeChart(Func<double, string> formatValue) : IDraw
                 float height = (float)(amount / scale) * plotHeight;
                 DrawBar(canvas, x, slot, baseline, height, amount, partial, partial ? reference : sage);
                 string text = formatValue(amount);
-                if (canvas.GetStringSize(text, Microsoft.Maui.Graphics.Font.Default, labelSize).Width <= slot)
+                float measured = canvas.GetStringSize(text, Microsoft.Maui.Graphics.Font.Default, labelSize).Width;
+                if (measured * 9 / labelSize <= slot - 2)
                 {
+                    if (measured > slot - 2) canvas.FontSize = 9;
                     // Work upwards so clearing the lower guide cannot put text through the higher one.
                     float y = baseline - height - 17;
                     y = AboveGuide(y, Math.Max(dayTargetY, averageY));
                     y = AboveGuide(y, Math.Min(dayTargetY, averageY));
                     DrawLabel(canvas, text, x, y, slot);
+                    canvas.FontSize = labelSize;
                 }
             }
             else if (coverage == TrendCoverage.Unavailable)
                 DrawLabel(canvas, "?", x, baseline - 17, slot);
 
-            DrawLabel(canvas, day.Date.ToString("ddd", culture), x, baseline + 4, slot);
+            string weekday = day.Date.ToString("ddd", culture);
+            if (canvas.GetStringSize(weekday, Microsoft.Maui.Graphics.Font.Default, labelSize).Width > slot - 2)
+                weekday = culture.DateTimeFormat.GetShortestDayName(day.Date.DayOfWeek);
+            DrawLabel(canvas, weekday, x, baseline + 4, slot);
             DrawLabel(canvas, day.Date.ToString("%d", culture), x, baseline + 18, slot);
         }
     }

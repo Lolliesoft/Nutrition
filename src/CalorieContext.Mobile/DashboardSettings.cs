@@ -7,6 +7,7 @@ internal enum DashboardSection { Nutrition, Connected, Advisor, Fasting }
 internal enum DashboardLink { Recipes, MealPlan, Workouts, Shopping, Goals, Recap, Kitchen, Pantry, NewRecipe }
 internal enum DashboardPreset { Nutrition, Minimal, Fitness, Health, Kitchen }
 internal enum DashboardLinkStyle { Standard, Icons, MoreOnly }
+internal enum DashboardLinkPresentation { Both, Text, Icons }
 
 internal enum DashboardWatchStyle { Standard, Compact, Detailed }
 
@@ -58,6 +59,24 @@ internal sealed record DashboardSettings
         DashboardSection.Fasting => "Fasting timer",
         _ => throw new ArgumentOutOfRangeException(nameof(section))
     };
+
+    internal static (bool ShowEditCaption, double BrandSize) HeaderPresentation(double width, double scale)
+    {
+        // Reserve the logo, spacing and three touch targets before accounting for Android text scaling.
+        const int reserved = 49 + 3 * 44;
+        double room = (width - reserved) / Math.Max(1, scale);
+        return (room >= 185, room >= 185 ? 21 : room >= 163 ? 19 : Math.Clamp(Math.Floor(room / 7), 14, 17));
+    }
+
+    // Keep the full action name on the accessible button, even when only an icon will fit.
+    internal static DashboardLinkPresentation LinkPresentation(DashboardLinkStyle style, double width, double scale)
+    {
+        if (style == DashboardLinkStyle.Icons) return DashboardLinkPresentation.Icons;
+        double cell = (width - 10) / 3;
+        double text = 69 * Math.Max(1, scale);
+        return cell < text + 6 ? DashboardLinkPresentation.Icons
+            : cell < text + 32 ? DashboardLinkPresentation.Text : DashboardLinkPresentation.Both;
+    }
 
     internal static string Label(DashboardLink link) => link switch
     {

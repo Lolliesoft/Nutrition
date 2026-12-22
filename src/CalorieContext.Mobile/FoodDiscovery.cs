@@ -30,6 +30,19 @@ internal sealed class FoodDiscovery
 
 internal static class FoodSearchHistory
 {
+    // Preserve the user's selected order for equally relevant results (Latest or For you).
+    internal static IEnumerable<T> Matches<T>(IEnumerable<T> foods, string query, Func<T, DiaryEntry> entry)
+    {
+        var words = FoodCatalog.SearchWords(query);
+        if (words.Length == 0) return foods;
+        var strength = FoodCatalog.MatchStrength(query);
+        return foods.Where(item =>
+        {
+            var food = entry(item);
+            return FoodCatalog.MatchesWords($"{food.Name} {food.Nutrition.Details.ProductSource?.Brand}", words);
+        }).OrderByDescending(item => strength(entry(item).Name));
+    }
+
     private const int Limit = 5;
 
     // Save intentional name searches only. Numbers, product codes, unfinished

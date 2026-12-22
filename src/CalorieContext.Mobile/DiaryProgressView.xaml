@@ -62,7 +62,7 @@
                                 <Button x:Name="LessWater" AutomationId="DashboardWaterMinus" Clicked="LessWaterClicked"
                                         MinimumWidthRequest="0" MinimumHeightRequest="44" Padding="0" Style="{StaticResource SecondaryButton}" />
                             </Grid>
-                            <Label Grid.Column="1" Text="Water" FontSize="12" FontAttributes="Bold" VerticalOptions="Center" />
+                            <Label x:Name="WaterHeading" Grid.Column="1" Text="Water" FontSize="12" FontAttributes="Bold" VerticalOptions="Center" />
                             <Grid Grid.Column="2">
                                 <Border WidthRequest="26" HeightRequest="26" VerticalOptions="Center" HorizontalOptions="Center"
                                         StrokeThickness="0" BackgroundColor="{DynamicResource CardSurface}" StrokeShape="RoundRectangle 13">

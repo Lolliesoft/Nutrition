@@ -17,13 +17,13 @@ internal static class WeeklyReportPdf
     private const int TableHeaderHeight = 22;
     internal static void Write(ReviewDocument report, Stream output)
     {
-        var plum = AColor.Rgb(66, 34, 69);
-        var ink = AColor.Rgb(36, 30, 38);
-        var muted = AColor.Rgb(87, 76, 90);
+        var ocean = AColor.Rgb(15, 76, 104);
+        var ink = AColor.Rgb(23, 42, 51);
+        var muted = AColor.Rgb(69, 90, 101);
         using var document = new PdfDocument();
-        using var title = Text(24, plum, bold: true);
+        using var title = Text(24, ocean, bold: true);
         using var caption = Text(11, muted);
-        using var heading = Text(15, plum, bold: true);
+        using var heading = Text(15, ocean, bold: true);
         using var column = Text(10, AColor.White, bold: true);
         using var body = Text(11, ink);
         using var strong = Text(11, ink, bold: true);
@@ -68,8 +68,10 @@ internal static class WeeklyReportPdf
             canvas.DrawText(report.Title, Margin, 58, title);
             canvas.DrawText(report.Dates, Margin, 80, caption);
             canvas.DrawText(report.Subtitle, Margin, 98, caption);
-            brush.Color = AColor.Rgb(221, 210, 223);
+            brush.Color = AColor.Rgb(191, 212, 222);
             canvas.DrawLine(Margin, 111, PageWidth - Margin, 111, brush);
+            canvas.DrawLine(Margin, 741, PageWidth - Margin, 741, brush);
+            canvas.DrawText(report.Dates, Margin, 760, caption);
             string footer = $"Page {number}";
             canvas.DrawText(footer, PageWidth - Margin - caption.MeasureText(footer), 760, caption);
             top = 123;
@@ -108,7 +110,7 @@ internal static class WeeklyReportPdf
 
                     if (index % 2 == 0)
                     {
-                        brush.Color = AColor.Rgb(246, 242, 246);
+                        brush.Color = AColor.Rgb(237, 245, 249);
                         Canvas().DrawRect(Margin, top, PageWidth - Margin, top + height, brush);
                     }
                     int x = Margin;
@@ -129,7 +131,7 @@ internal static class WeeklyReportPdf
 
             void DrawIntro(bool includeSummary)
             {
-                Canvas().DrawText(name, Margin, top + 15, heading);
+                Canvas().DrawText(includeSummary ? name : name + " (continued)", Margin, top + 15, heading);
                 top += 22;
                 if (includeSummary)
                 {
@@ -138,11 +140,16 @@ internal static class WeeklyReportPdf
                 }
                 if (rows.Length == 0)
                     return;
-                brush.Color = plum;
+                brush.Color = ocean;
                 Canvas().DrawRect(Margin, top, PageWidth - Margin, top + TableHeaderHeight, brush);
                 int x = Margin;
                 for (int i = 0; i < labels.Length; i++)
                 {
+                    // Keep the full heading inside its column, even in dense nutrient tables.
+                    column.TextSize = 10;
+                    float measured = column.MeasureText(labels[i]);
+                    if (measured > widths[i] - 12)
+                        column.TextSize *= (widths[i] - 12) / measured;
                     Canvas().DrawText(labels[i], x + 7, top + 15, column);
                     x += widths[i];
                 }

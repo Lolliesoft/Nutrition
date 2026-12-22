@@ -323,7 +323,6 @@ public partial class HealthConnectPage : ContentPage
             var zone = TimeZoneInfo.Local;
             var range = new HealthDay(HealthDay.For(today.AddDays(1 - HealthConnectSummary.HistoryDays), zone).Start,
                 HealthDay.For(today, zone).End);
-            var sources = await HealthSources.DiscoverAsync(range, rows, Provider.Allowed, Provider.FindSourcesAsync, request.Token);
             var unit = WeightUnit.Kilograms;
             WeightCheckIn? existing = null;
             var row = rows.FirstOrDefault(r => r.Info == HealthMeasureInfo.Weight && r.Value != null);
@@ -337,7 +336,6 @@ public partial class HealthConnectPage : ContentPage
                 UpdateAccess();
                 return;
             }
-            ShowSources(sources);
             BindableLayout.SetItemsSource(Readings, rows.Select(row => HealthResultRow.Create(row, unit)).ToArray());
             if (row != null && HealthConnectSummary.WeightFor(row, date, TimeZoneInfo.Local, unit) is { } weight)
             {
@@ -362,6 +360,16 @@ public partial class HealthConnectPage : ContentPage
                     : connection.SourceId != null
                     ? $"\nNo readings from {connection.Source} for this day. Try All sources or a different day."
                     : "\nNo readings for this day. Sync your fitness app or try a previous day.";
+            ShowStatus(status);
+            var sources = await HealthSources.DiscoverAsync(range, rows, Provider.Allowed, Provider.FindSourcesAsync, request.Token);
+            if (request.IsCancellationRequested || !visible) return;
+            if (rows.Any(r => (r.State != HealthReadState.NoPermission) != Provider.Allowed(r.Info)))
+            {
+                UpdateAccess();
+                return;
+            }
+            ShowSources(sources);
+            if (sources.MissingHint(rows, connection.Plan) is { } hint) status += "\n" + hint;
             if (sources.Incomplete) status += "\nSource list incomplete. Sync again to retry.";
             ShowStatus(status);
         }

@@ -119,9 +119,28 @@ public partial class BarcodePage : ContentPage
 
     private void CameraSettingsClicked(object? sender, EventArgs e) => AppInfo.Current.ShowSettingsUI();
 
+    private async void CheckCameraOnReturn(object? sender, EventArgs args)
+    {
+        if (!CameraSettings.IsVisible && !continuous) return;
+        var granted = await Permissions.CheckStatusAsync<Permissions.Camera>() == PermissionStatus.Granted;
+        if (!IsTopPage) return;
+        if (granted && CameraSettings.IsVisible)
+        {
+            CameraSettings.IsVisible = false;
+            ShowStatus("Camera access allowed. Tap Scan with camera when ready.");
+        }
+        else if (!granted && continuous)
+        {
+            StopContinuous();
+            CameraSettings.IsVisible = true;
+            ShowStatus("Allow camera access in Settings, or enter the printed barcode above.");
+        }
+    }
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (Window is { } window) window.Resumed += CheckCameraOnReturn;
         if (CameraSettings.IsVisible && await Permissions.CheckStatusAsync<Permissions.Camera>() == PermissionStatus.Granted)
         {
             CameraSettings.IsVisible = false;
@@ -152,6 +171,7 @@ public partial class BarcodePage : ContentPage
 
     protected override void OnDisappearing()
     {
+        if (Window is { } window) window.Resumed -= CheckCameraOnReturn;
         DetachCamera();
         if (lookup is not null)
         {
