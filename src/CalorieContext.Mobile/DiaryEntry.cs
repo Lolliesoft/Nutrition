@@ -140,6 +140,27 @@ internal sealed record DiaryEntry(long Id, DateOnly Day, string Meal, string Nam
         : (HasLeftover || Nutrition.Details.RecipeId is not null) && Quantity is double servings
             ? Recipe.DescribeServings(servings) : DescribeServing(Serving, Quantity);
 
+    // The diary contains totals for the portion eaten, not the current library's
+    // per-serving values. Always resize from this snapshot, including corrections.
+    internal DiaryEntry? WithPortion(double amount, PortionUnit unit)
+    {
+        if (HasLeftover || !Enum.IsDefined(unit) || ServingMeasurements.PositiveAmount(amount) is null)
+            return null;
+        var basis = ScanPortion.Ingredient(this);
+        if (unit == basis.Unit && amount == basis.Amount)
+            return this; // Preserve even an older manual entry with no portion metadata.
+        if (basis.ForPortion(amount, unit) is not { } resized || !Recipe.HasFiniteAmounts(resized.Nutrition))
+            return null;
+
+        return this with
+        {
+            Grams = resized.UsesGrams ? amount : null,
+            Quantity = resized.UsesGrams ? null : amount,
+            Serving = resized.UsesGrams ? Serving : Serving ?? "1 serving",
+            Nutrition = resized.Nutrition
+        };
+    }
+
     internal static DiaryEntry FromLibraryServing(DateOnly day, string meal, string name, string serving, Nutrition perServing,
         double amount, PortionUnit unit)
     {

@@ -16,10 +16,18 @@ public partial class ScanMealPage : ContentPage
         string? meal = null, EntryDestination destination = EntryDestination.Diary, bool resume = false,
         SavedMeal? saved = null, bool edit = false, bool recipe = false, bool duplicate = false)
     {
-        if (!await PremiumAccess.RequireAsync(host, PremiumFeature.Meals)) return;
+        // A diary reminder can belong to free "Scan several". Starting Meal Builder,
+        // opening a saved meal or resuming a meal plan still needs meal access.
+        if (PremiumFeatures.OpenMeal(destination, resume, saved != null) is { } required &&
+            !await PremiumAccess.RequireAsync(host, required)) return;
         try
         {
             var list = await Task.Run(() => diary.ReadScanner(destination).Pending);
+            if (resume && list == null)
+            {
+                await host.DisplayAlertAsync("Nothing to resume", "This list has already been finished or cleared.", "OK");
+                return;
+            }
             if (list != null && !resume)
             {
                 var message = $"{list.Meal} · {list.Day:MMM d} · {list.Items.Count} foods. Finish or clear this meal before starting another.";
@@ -229,7 +237,7 @@ public partial class ScanMealPage : ContentPage
 
     private async void SavedClicked(object? sender, EventArgs e)
     {
-        if (saving || editing) return;
+        if (saving || editing || !await PremiumAccess.RequireAsync(this, PremiumFeature.Meals)) return;
         editing = true;
         try
         {
@@ -256,7 +264,8 @@ public partial class ScanMealPage : ContentPage
 
     private async void RecipeClicked(object? sender, EventArgs e)
     {
-        if (review is { } snapshot)
+        if (!saving && !editing && review is { } snapshot &&
+            await PremiumAccess.RequireAsync(this, PremiumFeature.Recipes))
             await OpenEditorAsync(() => new RecipeEditorPage(diary, catalog, scans: snapshot));
     }
 
@@ -280,7 +289,8 @@ public partial class ScanMealPage : ContentPage
 
     private async Task SaveMealAsync(string? copy = null)
     {
-        if (saving || editing || review is not { } pending) return;
+        if (saving || editing || review is not { } pending ||
+            !await PremiumAccess.RequireAsync(this, PremiumFeature.Meals)) return;
         SetSaving(true);
         try
         {
@@ -317,12 +327,16 @@ public partial class ScanMealPage : ContentPage
     private async void SaveClicked(object? sender, EventArgs e)
     {
         if (saving || editing || review is not { } pending) return;
+        var destination = sender != Alternate ? list.Destination :
+            list.Destination == EntryDestination.Diary ? EntryDestination.Draft : EntryDestination.Diary;
+        // Ask before mutating or consuming the pending list. Back returns to this review.
+        if (PremiumFeatures.ScanDestination(destination) is { } feature &&
+            !await PremiumAccess.RequireAsync(this, feature)) return;
         SetSaving(true);
         try
         {
             if (sender == Alternate)
             {
-                var destination = list.Destination == EntryDestination.Diary ? EntryDestination.Draft : EntryDestination.Diary;
                 // The plan already includes other draft foods. Check the selected destination before confirming.
                 var alternate = await Task.Run(() => diary.ReviewScans(pending.Entries, destination));
                 pending = alternate with { ScanToken = pending.ScanToken, Origin = list.Destination };

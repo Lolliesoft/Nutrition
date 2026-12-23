@@ -1,3 +1,4 @@
+using CalorieContext.Core;
 using CalorieContext.Mobile;
 using Microsoft.Data.Sqlite;
 
@@ -6,6 +7,7 @@ internal static class MobileDiaryChecks
     internal static void Run()
     {
         CheckDailyProgress();
+        CheckOverTargetBars();
         CheckLoggedDays();
         Console.WriteLine("Android Diary checks passed for meal groups, nutrition coverage, and calendar dates.");
     }
@@ -38,6 +40,39 @@ internal static class MobileDiaryChecks
         var empty = DiaryDaySummary.Create([], targets);
         Require(empty.Calories.Remaining == 500 && empty.Calories.Fraction == 0 && empty.Calories.Logged.EntryCount == 0,
             "An empty day starts at zero and still has main meal groups.");
+    }
+
+    private static void CheckOverTargetBars()
+    {
+        var day = new DateOnly(2026, 12, 23);
+        var targets = new DiaryTargets(1605, 80, 201, 54);
+        var meal = new DiaryEntry(1, day, "Lunch", "Plate", null, null, new Nutrition(1400, 80, 191, 53)
+        {
+            Details = default(NutritionDetails) with { Sodium = 1000, Fiber = 25 }
+        });
+        var draft = meal with { Id = 2, Nutrition = new Nutrition(1042, 38.8, 119.2, 26.2)
+        {
+            Details = default(NutritionDetails) with { Sodium = 50, Fiber = 1 }
+        } };
+        var selected = DiaryNutrient.Optional.Where(n => n.Name is "Sodium" or "Fibre").ToArray();
+        var goals = selected.Select(n => new PersonalGoal(NutritionField.Additional.Single(f => f.Name == n.Name).Index,
+            n.Name == "Sodium" ? 1000 : 25, n.Name == "Sodium")).ToArray();
+
+        var consumed = DiaryDaySummary.Create([meal], targets, selected, [draft]).WithGoals(goals);
+        var projected = DiaryDaySummary.Totals([meal, draft], targets, selected).WithGoals(goals);
+        Require(!consumed.Protein.OverTarget && !consumed.Carbs.OverTarget && !consumed.Fat.OverTarget
+            && projected.Protein.OverTarget && projected.Carbs.OverTarget && projected.Fat.OverTarget,
+            "Only the totals above the selected view’s macro targets use red, even when the bar is full at equality.");
+        Require(consumed.ExtraNutrients.Count == 2
+            && consumed.ExtraNutrients.All(n => !DiaryProgress.From(n.Balance!.Value).OverTarget)
+            && projected.ExtraNutrients.All(n => DiaryProgress.From(n.Balance!.Value).OverTarget),
+            "Both personal goals and limits turn red only above the amount, independent of whether a goal was met.");
+        var partial = DiaryDaySummary.Totals([meal, draft, meal with { Nutrition = default }], targets, selected).WithGoals(goals);
+        Require(!partial.Protein.OverTarget && partial.ExtraNutrients.All(n => !DiaryProgress.From(n.Balance!.Value).OverTarget)
+            && !new DiaryProgress(new(.1 + .2, 2, 2), .3).OverTarget
+            && new double?[] { null, 0, -1, double.NaN, double.PositiveInfinity }
+                .All(target => !new DiaryProgress(new(10, 1, 1), target).OverTarget),
+            "Partial data, round-off and missing or invalid targets do not trigger over-target colouring.");
     }
 
     private static void CheckLoggedDays()

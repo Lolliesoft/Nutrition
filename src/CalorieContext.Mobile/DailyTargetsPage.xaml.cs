@@ -4,6 +4,7 @@ namespace CalorieContext.Mobile;
 
 public partial class DailyTargetsPage : ContentPage
 {
+    private static readonly TargetReviewThreshold[] Thresholds = Enum.GetValues<TargetReviewThreshold>();
     private readonly DiaryStore diary;
     private readonly ProfileSettings original;
 
@@ -24,6 +25,9 @@ public partial class DailyTargetsPage : ContentPage
             ReviewInfo.Text = $"{targets.Targets.Calories:N0} → {proposal.Proposed.Calories:N0} kcal";
             ReviewInfo.IsVisible = true;
         }
+        ThresholdChoice.ItemsSource = Thresholds.Select(value => value == TargetReviewThreshold.EveryChange
+            ? "Every change" : $"{(int)value} kcal or more").ToArray();
+        ThresholdChoice.SelectedIndex = Array.IndexOf(Thresholds, diary.ReviewThreshold);
         UpdateChoice.ItemsSource = Enum.GetValues<TargetAdjustmentMode>().Select(mode => mode.Label()).ToArray();
         UpdateChoice.SelectedIndex = (int)targets.Mode;
         TargetsEditor.Edited += UpdateModeChanged;
@@ -54,21 +58,27 @@ public partial class DailyTargetsPage : ContentPage
     {
         if (UpdateChoice.SelectedIndex < 0) return;
         var mode = (TargetAdjustmentMode)UpdateChoice.SelectedIndex;
+        ThresholdPanel.IsVisible = mode != TargetAdjustmentMode.Fixed;
         if (mode == TargetAdjustmentMode.Fixed)
         {
             UpdateHint.Text = "Your targets stay the same until you edit them.";
             return;
         }
+        ThresholdLabel.Text = mode == TargetAdjustmentMode.Ask
+            ? "When to ask on this device" : "When to ask for Health Connect weights";
+        SemanticProperties.SetDescription(ThresholdChoice, ThresholdLabel.Text);
         if (basis is not null && TargetAdjustments.Estimate(original, basis, out var reason) is null)
         {
             UpdateHint.Text = $"Updates paused. {reason}";
             return;
         }
-        string action = mode == TargetAdjustmentMode.Ask ? "Review a new estimate" : "Update automatically";
+        string action = mode == TargetAdjustmentMode.Ask
+            ? "After weight or profile changes, we compare the new estimate with your saved target. Small changes add up."
+            : "Weight check-ins and profile edits update targets automatically. We ask before using a saved Health Connect weight to change targets.";
         string macros = TargetsEditor.Split is not null ? "Your percentages stay linked." :
             original.Goals.Method == TargetMethod.Recommended ? "Recommended macros follow calories. Custom grams stay fixed." :
             "Your custom grams stay fixed.";
-        UpdateHint.Text = $"{action} when your latest weight or profile changes. {macros}";
+        UpdateHint.Text = $"{action} {macros}";
     }
 
     internal static async Task OfferAsync(ContentPage page, DiaryStore diary, TargetProposal? offer)
@@ -101,6 +111,7 @@ public partial class DailyTargetsPage : ContentPage
                     "Keep manual target", "Go back")) return;
 
             var mode = (TargetAdjustmentMode)UpdateChoice.SelectedIndex;
+            var threshold = ThresholdChoice.SelectedIndex >= 0 ? Thresholds[ThresholdChoice.SelectedIndex] : diary.ReviewThreshold;
             if (mode != original.Mode && mode != TargetAdjustmentMode.Fixed)
             {
                 if (edited.Calories is null || basis is null)
@@ -123,6 +134,11 @@ public partial class DailyTargetsPage : ContentPage
             await Task.Run(() => diary.SaveProfileSettings(original, updated, estimateBasis: proposal?.Body ??
                 (mode != original.Mode && mode != TargetAdjustmentMode.Fixed ? basis : null),
                 explicitChange: accepted ? proposal!.Reason : TargetChange.Manual));
+            if (mode != TargetAdjustmentMode.Fixed && threshold != diary.ReviewThreshold)
+            {
+                Preferences.Default.Set(App.ReviewThresholdKey, (int)threshold);
+                diary.ReviewThreshold = threshold;
+            }
             if (Navigation.NavigationStack.LastOrDefault() == this) await Navigation.PopAsync();
         }
         catch (InvalidOperationException error)

@@ -99,6 +99,8 @@ public partial class BarcodePage : ContentPage
 
     private bool IsTopPage => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);
 
+    private PremiumFeature? DestinationFeature => PremiumFeatures.ScanDestination(destination, pantry, ingredientPage != null);
+
     private bool IsCurrent(string barcode) =>
         IsTopPage && resolvedBarcode == barcode && GlobalTradeItemNumber.Normalize(BarcodeInput.Text) == barcode;
 
@@ -177,7 +179,7 @@ public partial class BarcodePage : ContentPage
     {
         if (opening || !IsTopPage || lookup is not null)
             return;
-        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Barcode)) return;
+        if (DestinationFeature is { } feature && !await PremiumAccess.RequireAsync(this, feature)) return;
         var keepLocal = searchOnline && resolvedBarcode == GlobalTradeItemNumber.Normalize(BarcodeInput.Text) ? offline : [];
         ClearResults();
         if (GlobalTradeItemNumber.Normalize(BarcodeInput.Text) is not string barcode)
@@ -318,7 +320,7 @@ public partial class BarcodePage : ContentPage
     {
         if (opening || !IsTopPage || selecting || automatic && pending != null)
             return;
-        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Barcode)) return;
+        if (DestinationFeature is { } feature && !await PremiumAccess.RequireAsync(this, feature)) return;
         if (!ZXing.Net.Maui.BarcodeScanning.IsSupported)
         {
             ShowStatus("This device can use the printed barcode number. Camera scanning is unavailable.");

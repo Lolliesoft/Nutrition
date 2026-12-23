@@ -326,7 +326,6 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
 
     private async Task OpenQuickChoiceAsync(ContentPage from, DateOnly day, QuickAddAction choice)
     {
-        if (choice == QuickAddAction.Barcode && !await PremiumAccess.RequireAsync(from, PremiumFeature.Barcode)) return;
         if (choice == QuickAddAction.Biometric && !await PremiumAccess.RequireAsync(from, PremiumFeature.Health)) return;
         if (choice == QuickAddAction.BuildMeal)
         {

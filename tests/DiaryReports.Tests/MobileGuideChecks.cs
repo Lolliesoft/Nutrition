@@ -46,6 +46,9 @@ internal static class MobileGuideChecks
             guide[(int)GuideTopic.Premium].Matches("Android backup premium"),
             "Users can discover new measurements, activity, trial and recovery instructions by keyword.");
         Check(guide[(int)GuideTopic.Windows].RequiredFeature == PremiumFeature.RestoreWindows &&
+            guide[(int)GuideTopic.Barcode].RequiredFeature == null &&
+            guide[(int)GuideTopic.Barcode].Matches("free scan several") &&
+            guide[(int)GuideTopic.Premium].Matches("barcodes free") &&
             guide[(int)GuideTopic.Restore].RequiredFeature == PremiumFeature.ImportAndroid &&
             guide[(int)GuideTopic.Backup].RequiredFeature == PremiumFeature.ExportAndroid &&
             guide[(int)GuideTopic.Sources].RequiredFeature == PremiumFeature.Health &&
@@ -53,6 +56,20 @@ internal static class MobileGuideChecks
             guide[(int)GuideTopic.Activities].RequiredFeature == null &&
             guide[(int)GuideTopic.Storage].RequiredFeature == null,
             "Help shortcuts must follow the same access rules as Settings and the Dashboard.");
+        var edits = DiaryGuide.ExtraFor((int)GuideTopic.EditPortion);
+        Check(edits is { First: GuideTopic.EditPortion, Last: GuideTopic.Celebrations } &&
+            (int)GuideTopic.Privacy == 38 && DiaryGuide.ExtraFor(38)?.First == GuideTopic.Premium &&
+            guide.Skip(edits.Start).Take(edits.Count).All(l => l.RequiredFeature == null),
+            "Diary edits and goals should be freely accessible without moving existing short tour steps.");
+        Check(guide[(int)GuideTopic.EditPortion].Matches("edit barcode servings") &&
+            guide[(int)GuideTopic.EditPortion].Matches("custom food correct nutrients") &&
+            guide[(int)GuideTopic.EditPortion].Matches("portion grams") &&
+            guide[(int)GuideTopic.TargetBars].Matches("red macros nutrients projected") &&
+            guide[(int)GuideTopic.Nutrients].Matches("red bar") &&
+            guide[(int)GuideTopic.ReviewTargets].Matches("weight 25 kcal undo") &&
+            guide[(int)GuideTopic.Celebrations].Matches("sleep activity animations") &&
+            guide[(int)GuideTopic.Connect].Matches("watch banner"),
+            "Help search should find portion edits, dashboard colours, target reviews and goal celebrations.");
         Check(guide.Single(l => l.Topic == GuideTopic.Barcode).Matches("privacy permissions") &&
             BarcodeLookup.AutomaticKey == "automatic_barcode_online" &&
             BarcodeLookup.UseNetwork(false, BarcodeLookup.AutomaticDefault, false) &&

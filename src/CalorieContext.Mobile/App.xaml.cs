@@ -3,6 +3,7 @@ namespace CalorieContext.Mobile;
 public partial class App : Application
 {
     internal const string AppearanceModeKey = "appearance_mode";
+    internal const string ReviewThresholdKey = "target_review_kcal";
     private readonly DiaryStore diary;
     private readonly FoodCatalog catalog = new(FileSystem.OpenAppPackageFileAsync);
 
@@ -26,7 +27,11 @@ public partial class App : Application
     internal static DiaryStore OpenDiary(Android.Content.Context context)
     {
         var directory = context.NoBackupFilesDir?.AbsolutePath ?? FileSystem.AppDataDirectory;
-        return new DiaryStore(Path.Combine(directory, "diary.sqlite"));
+        var threshold = (TargetReviewThreshold)Preferences.Default.Get(ReviewThresholdKey, (int)TargetReviewThreshold.Kcal25);
+        return new DiaryStore(Path.Combine(directory, "diary.sqlite"))
+        {
+            ReviewThreshold = Enum.IsDefined(threshold) ? threshold : TargetReviewThreshold.Kcal25
+        };
     }
 
     internal RecipeShare? PendingRecipe { get; set; }
@@ -179,6 +184,10 @@ public partial class App : Application
         Resources["CardStroke"] = new SolidColorBrush(Mix(card, accent, isDark ? 0.27f : 0.18f));
         Resources["Divider"] = Mix(card, accent, isDark ? 0.22f : 0.11f);
         Resources["ProgressTrack"] = Mix(card, accent, isDark ? 0.33f : 0.24f);
+        Resources["OverTarget"] = DashboardBar.OverTarget;
+        Resources["ProteinFill"] = Color.FromArgb(isDark ? "#9CC8A9" : "#507460");
+        Resources["CarbsFill"] = Color.FromArgb(isDark ? "#E7B873" : "#A66C22");
+        Resources["FatFill"] = Color.FromArgb(isDark ? "#D4A8CD" : "#885685");
         Resources["MealTotalsSurface"] = Mix(card, accent, isDark ? 0.16f : 0.10f);
         Resources["MealProteinText"] = Color.FromArgb(isDark ? "#A9E8C3" : "#285440");
         Resources["MealCarbsText"] = Color.FromArgb(isDark ? "#FFE2A8" : "#704510");

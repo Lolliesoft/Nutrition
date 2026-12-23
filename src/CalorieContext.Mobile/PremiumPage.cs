@@ -132,12 +132,12 @@ internal sealed class PremiumPage : ContentPage
         }
         var list = new VerticalStackLayout();
         Row(Icon(AppGlyph.Diary), "Basic diary & food search");
+        Row(Icon(AppGlyph.Barcode), "Barcode scanner");
         Row(Icon(AppGlyph.Steps), "Activity check-ins");
         foreach (var item in Enum.GetValues<PremiumFeature>())
         {
             View icon = item switch
             {
-                PremiumFeature.Barcode => Icon(AppGlyph.Barcode),
                 PremiumFeature.Health => Icon(AppGlyph.Health),
                 PremiumFeature.Meals => Icon(AppGlyph.Bookmark),
                 PremiumFeature.Recipes => Icon(AppGlyph.Recipes),
@@ -181,14 +181,13 @@ internal sealed class PremiumPage : ContentPage
         }
     }
 
-    private const string FreeAccess = "Your entries stay saved. Food search, diary logging and activity check-ins stay free.";
+    private const string FreeAccess = "Your entries stay saved. Barcode scanning, food search, diary logging and activity check-ins stay free.";
 
     private static string TrialEnd(PremiumStatus current) =>
         $"Ends {LocalDate(current.TrialEnds)} with no automatic charge. Windows restore is included. Android backup import and export require Premium.";
 
     private static string FeatureDescription(PremiumFeature item) => item switch
     {
-        PremiumFeature.Barcode => "Look up a product by scanning its package. Searching foods by name stays free.",
         PremiumFeature.Health => "Use Health Advisor, record measurements and review Health Connect readings.",
         PremiumFeature.Meals => "Save a meal to use again or plan your week before logging it.",
         PremiumFeature.Recipes => "Create or import recipes and see nutrition per serving.",
@@ -216,7 +215,7 @@ internal sealed class PremiumPage : ContentPage
         }
 
         Benefit(AppGlyph.Copy, "Android backups and Windows restore");
-        Benefit(AppGlyph.Barcode, "Barcode scanner, health tools and fasting");
+        Benefit(AppGlyph.Health, "Health tools and intermittent fasting");
         Benefit(AppGlyph.Recipes, "Meal planning, recipes, pantry and shopping");
 
         // Until the store provides localized offers, never present a purchase or restore action.

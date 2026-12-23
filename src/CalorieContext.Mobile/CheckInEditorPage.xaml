@@ -33,10 +33,10 @@
                     </VerticalStackLayout>
                 </Grid>
                 <VerticalStackLayout x:Name="ActivityFields" Spacing="10" IsVisible="False">
-                    <Border StrokeShape="RoundRectangle 18" StrokeThickness="0" BackgroundColor="#0B435E" Padding="0">
+                    <Border StrokeShape="RoundRectangle 18" StrokeThickness="0" BackgroundColor="{DynamicResource DockDepth}" Padding="0">
                         <Grid MinimumHeightRequest="117">
-                            <GraphicsView x:Name="Landscape" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
-                            <VerticalStackLayout Padding="16,12,0,12" VerticalOptions="Center">
+                            <local:ActivityBanner x:Name="Banner" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
+                            <VerticalStackLayout x:Name="BannerText" Padding="16,12,0,12" VerticalOptions="Center" HorizontalOptions="Start">
                                 <Label x:Name="EnergyKind" TextColor="White" FontAttributes="Bold" FontSize="15" />
                                 <Label x:Name="ActivityEnergy" TextColor="White" FontAttributes="Bold" FontSize="32" AutomationId="ActivityEnergy" />
                                 <Label x:Name="EnergySource" FontSize="13" TextColor="#E1F6FA" />

@@ -34,6 +34,13 @@ internal readonly record struct DiaryProgress(LoggedNutrient Logged, double? Tar
 
     internal bool HasTarget => Target is double target && double.IsFinite(target) && target > 0;
 
+    // Fraction is capped at 100%. Compare the underlying amounts with the same
+    // rounding tolerance as the calorie arc and the projected balance text.
+    internal bool OverTarget => PlanMetric.Balance(this) is < 0;
+
+    internal static DiaryProgress From(NutrientBalance balance) =>
+        new(new(balance.Known, balance.Reported, balance.Count), balance.Target?.Amount);
+
     private double? ComparableTotal => Logged.IsComplete && HasTarget ? Logged.Subtotal : null;
 }
 

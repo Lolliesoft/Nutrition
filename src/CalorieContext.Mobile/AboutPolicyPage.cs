@@ -91,8 +91,8 @@ internal sealed class AboutPolicyPage : ContentPage
         else
             Section("Trial and free access",
                 $"Your {LocalTrial.Days}-day trial begins when you first open the app. No payment details are required and there is no automatic charge. You can check the end time under Settings → CalorieContext Premium.",
-                "The trial includes barcode scanning, Health, saved meals, meal plans, recipes, pantry, shopping lists, fasting and Windows backup restore. Importing or exporting a full Android backup requires Premium from day one.",
-                "When the trial ends, those features require Premium. Your diary stays on this device and basic food logging and activity check-ins remain available. Purchases are unavailable in this version.");
+                "The trial includes Health, saved meals, meal plans, recipes, pantry, shopping lists, fasting and Windows backup restore. These features require Premium after the trial ends. Importing or exporting a full Android backup requires Premium from day one.",
+                "Your diary stays on this device. Barcode scanning, food search, basic food logging and activity check-ins stay free. Purchases are unavailable in this version.");
         Section("Your records",
             "Review servings, targets, scanned values and imported information before relying on them. Keep your device, API keys, backups and transfer passphrases private. Check what a file contains before sharing it or replacing your diary.");
         Section("Health decisions",

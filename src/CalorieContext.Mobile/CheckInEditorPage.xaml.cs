@@ -106,7 +106,9 @@ public partial class CheckInEditorPage : ContentPage
                 ShowError("Enter a weight greater than zero.");
                 return;
             }
-            await PersistAsync(() => diary.SaveWeight(new WeightCheckIn(day, value, unit)));
+            WeightChange? weightChange = null;
+            await PersistAsync(() => diary.SaveWeight(new WeightCheckIn(day, value, unit), out weightChange),
+                savedWeight: () => weightChange);
             return;
         }
 
@@ -121,7 +123,8 @@ public partial class CheckInEditorPage : ContentPage
             await PersistAsync(() => { diary.DeleteActivity(recorded); return null; }, removing: true);
     }
 
-    private async Task PersistAsync(Func<TargetProposal?> change, bool removing = false)
+    private async Task PersistAsync(Func<TargetProposal?> change, bool removing = false,
+        Func<WeightChange?>? savedWeight = null)
     {
         if (working)
             return;
@@ -135,7 +138,9 @@ public partial class CheckInEditorPage : ContentPage
             if (removing && !await DisplayAlertAsync($"Remove this {Subject}?", warning, "Remove", "Cancel"))
                 return;
             var review = await Task.Run(change);
-            await DailyTargetsPage.OfferAsync(this, diary, review);
+            if (IsTopPage && savedWeight != null &&
+                GoalResultPage.AfterWeight(diary, savedWeight(), review) is { } result)
+                Navigation.InsertPageBefore(result, this);
             if (IsTopPage)
                 await Navigation.PopAsync();
         }

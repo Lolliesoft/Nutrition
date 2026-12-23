@@ -9,6 +9,7 @@ import hashlib
 from pathlib import Path
 import re
 import subprocess
+import xml.etree.ElementTree as ET
 import zipfile
 
 
@@ -28,6 +29,23 @@ ASSETS = {
 def require(condition, detail):
     if not condition:
         raise SystemExit(detail)
+
+
+def check_control_ids(mobile):
+    """MAUI throws on the second assignment, even before the page is visible."""
+    name_key = "{http://schemas.microsoft.com/winfx/2009/xaml}Name"
+    for markup in mobile.glob("*.xaml"):
+        code = markup.with_suffix(".xaml.cs")
+        if not code.is_file():
+            continue
+        source = code.read_text(encoding="utf-8-sig")
+        assigned = set(re.findall(r"\b(\w+)\s*\.\s*AutomationId\s*=(?!=|>)", source))
+        if not assigned:
+            continue
+        for control in ET.parse(markup).iter():
+            name = control.get(name_key)
+            require(name not in assigned or "AutomationId" not in control.attrib,
+                    f"{markup.name}: {name}.AutomationId assigned in both XAML and code")
 
 
 def run(*args):
@@ -159,6 +177,7 @@ def main():
         require("android.permission.CAMERA" in grants, "Could not read expected permissions")
         return int(package[2]), package[3], signers[0], grants
 
+    check_control_ids(ROOT / "src/CalorieContext.Mobile")
     old_code, old_version, certificate, permissions = identity(args.previous)
     require(old_code < args.build, "The version code must increase for an upgrade")
     assets = {name: read_hash(source) for name, source in ASSETS.items()}

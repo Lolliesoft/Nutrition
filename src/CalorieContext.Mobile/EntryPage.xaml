@@ -20,10 +20,6 @@
         </Grid.RowDefinitions>
         <ScrollView x:Name="FoodScroll">
             <VerticalStackLayout Padding="20,14,20,14" Spacing="12">
-                <VerticalStackLayout x:Name="CorrectionActions" Spacing="4" IsVisible="False">
-                    <Label x:Name="CorrectionMarker" Style="{StaticResource Caption}"/>
-                    <Button Text="Correct nutrients" Style="{StaticResource PortionShortcut}" Clicked="CorrectClicked" AutomationId="CorrectNutrients"/>
-                </VerticalStackLayout>
                 <VerticalStackLayout x:Name="FoodHeading" Spacing="4">
                     <Label x:Name="FoodName" FontSize="25" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
                     <Label x:Name="CatalogSource" AutomationId="EntryFoodSource" Style="{StaticResource Caption}"
@@ -31,6 +27,7 @@
                     <Label x:Name="ProductBrand" AutomationId="EntryProductBrand" Style="{StaticResource Caption}" IsVisible="False" />
                     <Label x:Name="PublishedServing" Style="{StaticResource Caption}" IsVisible="False" />
                     <Label x:Name="ServingBasis" Style="{StaticResource Caption}" IsVisible="False" />
+                    <Label x:Name="PortionHint" Style="{StaticResource Caption}" IsVisible="False" />
                     <Button x:Name="SwapFood" Text="Find alternatives" AutomationId="FindFoodSwaps"
                             Style="{StaticResource PortionShortcut}" Clicked="SwapClicked" IsVisible="False" />
                     <Button x:Name="ReviewBarcodeButton" Text="Compare offline labels" AutomationId="ReviewSavedBarcode"
@@ -125,7 +122,7 @@
                 </VerticalStackLayout>
                 <Border x:Name="CaloriePreview" BackgroundColor="{DynamicResource WaterSurface}" StrokeThickness="0"
                         StrokeShape="RoundRectangle 14" Padding="14,9">
-                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="5">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="5">
                         <Label x:Name="PreviewDate" Grid.ColumnSpan="2" Style="{StaticResource Caption}" />
                         <Label Grid.Row="1" Text="This portion" />
                         <Label x:Name="PortionCalories" Grid.Row="1" Grid.Column="1" AutomationId="PortionCalories"
@@ -134,8 +131,16 @@
                         <Label x:Name="ProjectedCalories" Grid.Row="2" Grid.Column="1" AutomationId="ProjectedCalories"
                                FontAttributes="Bold" HorizontalTextAlignment="End" />
                         <Label x:Name="ProjectionNote" Grid.Row="3" Grid.ColumnSpan="2" Style="{StaticResource Caption}" IsVisible="False" />
+                        <Label x:Name="PortionMacros" Grid.Row="4" Grid.ColumnSpan="2" AutomationId="PortionMacros"
+                               Style="{StaticResource Caption}" IsVisible="False" />
                     </Grid>
                 </Border>
+                <VerticalStackLayout x:Name="CorrectionActions" Spacing="4" IsVisible="False">
+                    <Label x:Name="CorrectionMarker" Style="{StaticResource Caption}"/>
+                    <Button Text="Correct nutrients" Style="{StaticResource PortionShortcut}" Clicked="CorrectClicked" AutomationId="CorrectNutrients"/>
+                </VerticalStackLayout>
+                <Button x:Name="ManualDetailsButton" Text="Edit manual details" AutomationId="EditManualDetails"
+                        Style="{StaticResource PortionShortcut}" Clicked="ManualDetailsClicked" IsVisible="False" />
                 <VerticalStackLayout x:Name="DailyImpacts" IsVisible="False" Spacing="8" />
                 <Border x:Name="HealthChecks" IsVisible="False"
                         BackgroundColor="{DynamicResource AccentSurface}" StrokeThickness="0"
@@ -156,7 +161,8 @@
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                     <VerticalStackLayout x:Name="CatalogFields" IsVisible="False" Spacing="2">
                         <Label x:Name="PortionLabel" Text="Portion (g)" Style="{StaticResource Caption}" />
-                        <Entry x:Name="Portion" AutomationId="EntryPortion" Keyboard="Numeric" MaxLength="10" ReturnType="Done" Completed="PortionCompleted"
+                        <!-- EntryPage assigns one automation ID for the active portion type. -->
+                        <Entry x:Name="Portion" Keyboard="Numeric" MaxLength="10" ReturnType="Done" Completed="PortionCompleted"
                                MinimumHeightRequest="48" SemanticProperties.Description="Portion in grams" />
                     </VerticalStackLayout>
                     <VerticalStackLayout x:Name="MealFields" Grid.Column="1" Spacing="2">

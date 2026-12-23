@@ -2,8 +2,11 @@ namespace CalorieContext.Mobile;
 
 public partial class HealthPage
 {
+    protected override bool OnBackButtonPressed() => MovementAwards.Close(this) || base.OnBackButtonPressed();
+
     private void ClearWatchTiles()
     {
+        MovementAwards.Close(this);
         WatchTiles.Clear();
         WatchTiles.RowDefinitions.Clear();
         WatchLegend.IsVisible = false;
@@ -76,6 +79,10 @@ public partial class HealthPage
             if (layout.ConnectedTrends) legend.Add($"{DiaryWeek.FirstDay(day):MMM d} – {day:MMM d}");
             if (layout.ConnectedChanges) legend.Add($"Change vs {day.AddDays(-1):MMM d}");
             WatchLegend.Text = string.Join("  ·  ", legend);
+            await MovementAwards.CheckAsync(this, diary, day,
+                tiles.Where(t => provider.Allowed(t.Reading.Info)).Select(t => t.Reading),
+                () => !token.IsCancellationRequested && day == mainNavigation.Day && connection.Plan == source && provider.Available,
+                goals);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or
             UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException or TimeoutException)

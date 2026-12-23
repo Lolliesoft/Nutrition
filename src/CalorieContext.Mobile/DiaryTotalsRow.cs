@@ -54,8 +54,7 @@ internal sealed class DiaryTotalsRow : Grid
                 if (progress.Fraction is double ratio)
                 {
                     var bar = new ProgressBar { Progress = ratio, HeightRequest = 6, Margin = new Thickness(0, 3) };
-                    string tint = progress.Met == true ? "MealProteinText" : target.Maximum ? "HealthAlert" : "MealCarbsText";
-                    bar.SetDynamicResource(ProgressBar.ProgressColorProperty, tint);
+                    bar.SetDynamicResource(ProgressBar.ProgressColorProperty, DashboardBar.NutrientTint(progress));
                     bar.SetDynamicResource(ProgressBar.BackgroundColorProperty, "ProgressTrack");
                     AutomationProperties.SetIsInAccessibleTree(bar, false);
                     cell.Add(bar);

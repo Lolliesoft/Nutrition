@@ -19,7 +19,6 @@ public partial class EntryPage : ContentPage
     private readonly FoodCatalog? recipeCatalog;
     private readonly Nutrition recipeBatch;
     private readonly ServingMeasurements servingMeasurements;
-    private readonly bool recordedLibraryPortion;
     private PortionUnit portionUnit;
     private double? generatedPortionAmount;
     private readonly bool customEditor;
@@ -29,13 +28,11 @@ public partial class EntryPage : ContentPage
     private readonly DiaryEntry? source;
     private readonly EntryDestination destination;
     private readonly bool measured;
-    private readonly bool savedServing;
     private readonly Uri? providerUri;
     private bool Planning => destination == EntryDestination.Draft;
-    private bool IsLibraryPortion => product is not null || custom is not null || recordedLibraryPortion;
-    private bool UsesServings => (recipe is not null || IsLibraryPortion || savedServing) && portionUnit == PortionUnit.Servings;
+    private bool IsLibraryPortion => product is not null || custom is not null || servingMeasurements.HasValues;
+    private bool UsesServings => portionUnit == PortionUnit.Servings;
     private double? GramsPerServing => recipe?.GramsPerServing ?? servingMeasurements.Weight;
-    private double? ServingAmount => product is not null || custom is not null ? 1 : source?.Quantity;
     private string PortionError => UsesServings ? "Enter a number of servings greater than zero." : "Enter a portion greater than zero grams.";
     private LoggedNutrient? loggedCalories;
     private readonly List<NutrientCheckView> dailyChecks = [];
@@ -56,7 +53,8 @@ public partial class EntryPage : ContentPage
         CustomFood? custom = null, bool customEditor = false, Recipe? recipe = null, FoodCatalog? recipeCatalog = null,
         double? initialCatalogGrams = null, double initialRecipeServings = 1, double initialLabelServings = 1,
         Action<ScanPortion>? scanPortion = null, ScanMeal? scans = null, ScanPortion? editingScan = null,
-        bool fromScanner = false, ScanDefaults? previousScan = null, RecipeIngredient? preferredPortion = null)
+        bool fromScanner = false, ScanDefaults? previousScan = null, RecipeIngredient? preferredPortion = null,
+        bool manualDetails = false)
     {
         this.diary = diary;
         this.day = day;
@@ -74,23 +72,17 @@ public partial class EntryPage : ContentPage
         this.original = original;
         this.destination = destination;
         source = original ?? recent ?? (customEditor ? custom?.ForDiary(day, DiaryEntry.Meals[0], 1) : null);
-        servingMeasurements = (custom?.PerServing.Details.ServingMeasurements
-            ?? product?.Nutrition.Details.ServingMeasurements
-            ?? source?.Nutrition.Details.ServingMeasurements).GetValueOrDefault();
-        recordedLibraryPortion = !customEditor && custom is null && product is null && food is null && recipe is null
-            && servingMeasurements.HasValues && source is { Serving.Length: > 0 }
-            && (ServingMeasurements.PositiveAmount(source.Grams) is not null || ServingMeasurements.PositiveAmount(source.Quantity) is not null);
-        portionUnit = recordedLibraryPortion && ServingMeasurements.PositiveAmount(source!.Grams) is not null
-            ? PortionUnit.Grams : PortionUnit.Servings;
+        // Resolve the unit from what was logged. A package can have a serving
+        // count without a gram conversion, even after its label has been deleted.
+        var recorded = source is null || customEditor ? null : ScanPortion.Ingredient(source);
+        servingMeasurements = custom?.PerServing.Details.ServingMeasurements
+            ?? product?.Nutrition.Details.ServingMeasurements ?? recorded?.Measurements ?? default;
+        portionUnit = recorded?.Unit ?? (food is null ? PortionUnit.Servings : PortionUnit.Grams);
         if (editingScan != null) portionUnit = editingScan.Unit;
         else if (previousScan != null) portionUnit = previousScan.Unit;
         else if (preferredPortion != null) portionUnit = preferredPortion.Unit;
-        bool savedGrams = (Planning ? source : recent)?.Grams is double grams && double.IsFinite(grams) && grams > 0;
-        savedServing = (Planning || recent?.Nutrition.Details is { CustomFoodId: not null } or { RecipeId: not null }
-            || source?.Nutrition.Details.ProductSource?.Source == ProductSource.UsdaBranded)
-            && source is { Grams: null, Serving.Length: > 0, Quantity: double quantity }
-            && double.IsFinite(quantity) && quantity > 0;
-        measured = !customEditor && (recipe is not null || IsLibraryPortion || food is not null || savedGrams || savedServing);
+        measured = !customEditor && !manualDetails &&
+            (recipe is not null || product is not null || custom is not null || food is not null || recorded is not null);
         favorite = customEditor || original is not null ? null
             : custom is not null ? FoodFavorite.ForCustom(custom.Id)
             : product is not null ? product.Favorite
@@ -180,7 +172,14 @@ public partial class EntryPage : ContentPage
         {
             CatalogFields.IsVisible = true;
             Facts.IsVisible = true;
-            FoodName.Text = recipe?.Name ?? custom?.Name ?? product?.Name ?? food?.Name ?? source!.Name;
+            FoodName.Text = recorded?.Name ?? recipe?.Name ?? custom?.Name ?? product?.Name ?? food!.Name;
+            if (original != null)
+            {
+                PortionHint.IsVisible = true;
+                PortionHint.Text = Planning ? "Changing the amount updates only this draft food."
+                    : "Changing the amount updates only this diary entry.";
+                ManualDetailsButton.IsVisible = original.SourceName is null && !original.HasLeftover;
+            }
             Portion.AutomationId = recipe is not null ? "RecipePortionAmount" : product is not null ? "ProductServings"
                 : UsesServings ? "PortionServings" : "PortionGrams";
             ConfigurePortionOptions();
@@ -190,7 +189,7 @@ public partial class EntryPage : ContentPage
                 : previousScan != null ? previousScan.Amount
                 : recipe is not null ? initialRecipeServings
                 : custom != null || product != null ? initialLabelServings
-                : UsesServings ? ServingAmount : source?.Grams ?? initialCatalogGrams ?? 100;
+                : recorded?.Amount ?? initialCatalogGrams ?? 100;
             if (scanPortion != null)
             {
                 Title = "Scanned portion";
@@ -205,6 +204,11 @@ public partial class EntryPage : ContentPage
         else
         {
             ManualFields.IsVisible = true;
+            if (manualDetails)
+            {
+                Title = "Edit manual details";
+                ServingLabel.Text = "Description of this portion (optional)";
+            }
             SaveToLibraryRow.IsVisible = !customEditor && !Planning && source is null;
             ExtraNutrition.IsVisible = customEditor || SaveToLibraryRow.IsVisible;
             if (ExtraNutrition.IsVisible)
@@ -282,6 +286,20 @@ public partial class EntryPage : ContentPage
     }
 
     private bool entryChanged;
+
+    private async void ManualDetailsClicked(object? sender, EventArgs e)
+    {
+        if (saving || original == null) return;
+        saving = true;
+        try
+        {
+            if (entryChanged && !await DisplayAlertAsync("Use saved portion?",
+                "Editing the manual details will discard unsaved changes to the amount or meal.", "Continue", "Cancel")) return;
+            await Navigation.PushAsync(new EntryPage(diary, day, original: original, destination: destination,
+                recipeCatalog: recipeCatalog, manualDetails: true));
+        }
+        finally { saving = false; }
+    }
 
     private async void CorrectClicked(object? sender, EventArgs e)
     {
@@ -571,18 +589,20 @@ public partial class EntryPage : ContentPage
 
     private void UpdateMeasuredPortion()
     {
-        bool valid = TryReadPortion(out var amount);
-        Nutrition? nutrition = valid ? NutritionForPortion(amount) : null;
+        bool valid = TryReadPortion(out var amount, out var entry);
+        Nutrition? nutrition = entry?.Nutrition;
         SaveButton.IsEnabled = valid;
         if (PortionShortcuts.IsVisible)
             foreach (var shortcut in PortionShortcuts.Children.OfType<Button>())
                 FilterButtons.Select(shortcut, valid && shortcut.CommandParameter is string text &&
                     int.TryParse(text, out int grams) && amount == grams);
         string? serving = !UsesServings ? $"{NutritionFact.FormatNumber(amount)} g"
-            : recipe is not null || source?.Nutrition.Details.RecipeId is not null ? Recipe.DescribeServings(amount)
-            : DiaryEntry.DescribeServing(custom?.Serving ?? product?.Serving ?? source?.Serving, amount);
+            : entry?.PortionDescription ?? Recipe.DescribeServings(amount);
         Facts.ShowPortion(valid ? serving : null, nutrition,
             sourceWhenEmpty: source?.Nutrition.Details.CatalogSource ?? food?.Source);
+        PortionMacros.IsVisible = valid && source is not null;
+        if (PortionMacros.IsVisible && nutrition is { } values)
+            PortionMacros.Text = $"Protein {Nutrition.FormatGrams(values.Protein)} · Carbs {Nutrition.FormatGrams(values.Carbs)} · Fat {Nutrition.FormatGrams(values.Fat)}";
         UpdateHealthChecks(nutrition, valid);
         SetMealCarbPortion(nutrition?.Carbs, valid);
         UpdateCaloriePreview(nutrition?.Calories);
@@ -609,6 +629,12 @@ public partial class EntryPage : ContentPage
         if (IsLibraryPortion && GramsPerServing is double grams)
         {
             ServingBasis.Text = $"1 serving = {grams:G} g";
+            ServingBasis.IsVisible = true;
+        }
+        else if (source != null && UsesServings && source.Serving != "1 serving")
+        {
+            ServingBasis.Text = source.Serving is { Length: > 0 } label
+                ? $"1 serving = {label}" : "1 serving is the original logged portion.";
             ServingBasis.IsVisible = true;
         }
     }
@@ -848,41 +874,32 @@ public partial class EntryPage : ContentPage
         finally { CatalogPortionButton.IsEnabled = true; }
     }
 
-    private bool TryReadPortion(out double amount)
+    private bool TryReadPortion(out double amount) => TryReadPortion(out amount, out _);
+
+    // Use exactly the same entry for preview and save. In particular, a catalog
+    // match is useful for portion choices but must not replace recorded nutrition.
+    private bool TryReadPortion(out double amount, out DiaryEntry? entry)
     {
+        entry = null;
         bool valid = Nutrition.TryParseOptionalAmount(Portion.Text, generatedPortionAmount, out var parsed);
         amount = parsed.GetValueOrDefault();
-        return valid && amount > 0 && (!IsLibraryPortion || ServingScale(amount).HasValue);
-    }
-
-    private double? ServingScale(double amount)
-    {
-        if (!recordedLibraryPortion)
-            return servingMeasurements.Convert(amount, portionUnit, PortionUnit.Servings);
-
-        var entry = source!;
-        var weight = ServingMeasurements.PositiveAmount(entry.Grams);
-        var baseUnit = weight.HasValue ? PortionUnit.Grams : PortionUnit.Servings;
-        double? originalAmount = weight ?? entry.Quantity;
-        return ServingMeasurements.PositiveAmount(servingMeasurements.Convert(amount, portionUnit, baseUnit) / originalAmount);
-    }
-
-    private Nutrition NutritionForPortion(double amount)
-    {
-        if (recipe is not null)
-            return recipe.ForPortion(recipeBatch, amount, portionUnit);
-        if (IsLibraryPortion)
-            return (custom?.PerServing ?? product?.Nutrition ?? source!.Nutrition).Scale(ServingScale(amount)!.Value);
-        if (savedServing)
-            return source!.Nutrition.Scale(amount / source.Quantity!.Value);
-        if (source is { Grams: double savedGrams } && amount == savedGrams)
-            return source.Nutrition;
-
-        if (source is { Grams: > 0, Nutrition.Details.Corrections: not 0 })
-            return source.Nutrition.Scale(amount / source.Grams.Value);
-        return food is not null
-            ? food.Per100Grams.ForGrams(amount)
-            : source!.Nutrition.Scale(amount / source.Grams!.Value);
+        if (!valid || ServingMeasurements.PositiveAmount(amount) is null) return false;
+        var meal = MealPicker.SelectedItem as string ?? DiaryEntry.Meals[0];
+        if (source is not null)
+        {
+            if (source.WithPortion(amount, portionUnit) is not { } resized) return false;
+            entry = resized with { Id = original?.Id ?? 0, Day = day, Meal = meal };
+            return true;
+        }
+        if (IsLibraryPortion && servingMeasurements.Convert(amount, portionUnit, PortionUnit.Servings) is null)
+            return false;
+        var portion = recipe?.ForDiary(day, meal, recipeBatch, amount, portionUnit)
+            ?? custom?.ForDiary(day, meal, amount, portionUnit)
+            ?? product?.ForDiary(day, meal, amount, portionUnit)
+            ?? new DiaryEntry(0, day, meal, food!.Name, amount, food.Id, food.Per100Grams.ForGrams(amount));
+        if (!Recipe.HasFiniteAmounts(portion.Nutrition)) return false;
+        entry = portion;
+        return true;
     }
 
     private async void SaveClicked(object? sender, EventArgs e)
@@ -896,7 +913,7 @@ public partial class EntryPage : ContentPage
         CustomFood? libraryItem = null;
         if (measured)
         {
-            if (!TryReadPortion(out var amount))
+            if (!TryReadPortion(out var amount, out var portion) || portion is null)
             {
                 ShowError(PortionError, Portion);
                 return;
@@ -916,19 +933,7 @@ public partial class EntryPage : ContentPage
                 finally { saving = false; }
                 return;
             }
-            if (recipe is not null)
-                entry = recipe.ForDiary(day, meal, recipeBatch, amount, portionUnit);
-            else if (custom is not null)
-                entry = custom.ForDiary(day, meal, amount, portionUnit);
-            else if (product is not null)
-                entry = product.ForDiary(day, meal, amount, portionUnit);
-            else if (recordedLibraryPortion)
-                entry = source! with { Id = id, Day = day, Meal = meal, Grams = UsesServings ? null : amount,
-                    Quantity = UsesServings ? amount : null, Nutrition = NutritionForPortion(amount) };
-            else if (savedServing)
-                entry = source! with { Id = id, Day = day, Meal = meal, Quantity = amount, Nutrition = NutritionForPortion(amount) };
-            else
-                entry = new(id, day, meal, food?.Name ?? source!.Name, amount, food?.Id ?? source?.FoodId, NutritionForPortion(amount));
+            entry = portion;
         }
         else
         {

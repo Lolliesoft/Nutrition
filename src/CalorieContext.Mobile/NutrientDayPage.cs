@@ -55,8 +55,7 @@ internal sealed class NutrientDayPage : ContentPage
         if (total.Fraction is double fraction)
         {
             var bar = new ProgressBar { Progress = fraction, HeightRequest = 7 };
-            bar.SetDynamicResource(ProgressBar.ProgressColorProperty, total.Met == true ? "MealProteinText" :
-                total.Target?.Maximum == true ? "HealthAlert" : "MealCarbsText");
+            bar.SetDynamicResource(ProgressBar.ProgressColorProperty, DashboardBar.NutrientTint(total));
             bar.SetDynamicResource(ProgressBar.BackgroundColorProperty, "AccentSurface");
             summary.Add(bar);
         }

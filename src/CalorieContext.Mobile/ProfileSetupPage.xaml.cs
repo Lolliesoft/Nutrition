@@ -249,8 +249,8 @@ public partial class ProfileSetupPage : ContentPage
             var preview = PreviewSavedMode();
             ExistingDetail.Text = preview.Targets.Calories != original.Targets.Calories
                 ? $"{original.Targets.Calories:N0} → {preview.Targets.Calories:N0} kcal when you save your profile."
-                : original.Mode == TargetAdjustmentMode.Ask && options.Estimate is not null &&
-                    options.Estimate.Targets.Calories != original.Targets.Calories
+                : original.Mode == TargetAdjustmentMode.Ask && Body.Current?.Day <= diary.PlanDay() &&
+                    diary.ReviewThreshold.ShouldReview(original.Targets.Calories, options.Estimate?.Targets.Calories)
                     ? "After saving, you can review a new estimate before changing your targets."
                     : "Save your profile and keep your current daily targets.";
         }

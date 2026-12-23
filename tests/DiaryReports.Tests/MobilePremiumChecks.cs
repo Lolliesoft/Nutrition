@@ -11,6 +11,17 @@ internal static class MobilePremiumChecks
 
         var now = new DateTimeOffset(2028, 1, 31, 23, 45, 0, TimeSpan.Zero);
         var features = Enum.GetValues<PremiumFeature>();
+        Check(!Enum.IsDefined(typeof(PremiumFeature), "Barcode") &&
+            PremiumFeatures.ScanDestination(EntryDestination.Diary) == null &&
+            PremiumFeatures.OpenMeal(EntryDestination.Diary, resume: true, fromSaved: false) == null,
+            "Barcode lookup, diary logging and resuming unfinished diary scans are always free.");
+        Check(PremiumFeatures.ScanDestination(EntryDestination.Draft) == PremiumFeature.Meals &&
+            PremiumFeatures.ScanDestination(EntryDestination.Diary, pantry: true) == PremiumFeature.Pantry &&
+            PremiumFeatures.ScanDestination(EntryDestination.Diary, ingredient: true) == PremiumFeature.Recipes &&
+            PremiumFeatures.OpenMeal(EntryDestination.Diary, resume: false, fromSaved: false) == PremiumFeature.Meals &&
+            PremiumFeatures.OpenMeal(EntryDestination.Diary, resume: true, fromSaved: true) == PremiumFeature.Meals &&
+            PremiumFeatures.OpenMeal(EntryDestination.Draft, resume: true, fromSaved: false) == PremiumFeature.Meals,
+            "Free scans must not unlock Meal Builder, saved meals, plans, recipes or pantry.");
         var included = new PremiumStatus(PremiumMode.Unlocked, PremiumPlan.Annual);
         Check(!included.IsPaid && !included.IsTrial && features.All(included.Allows) &&
             !included.Allows((PremiumFeature)999), "Private editions include known tools without inventing a payment.");

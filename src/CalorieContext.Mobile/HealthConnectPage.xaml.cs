@@ -67,6 +67,8 @@ public partial class HealthConnectPage : ContentPage
         RefreshOnOpen();
     }
 
+    protected override bool OnBackButtonPressed() => MovementAwards.Close(this) || base.OnBackButtonPressed();
+
     protected override void OnDisappearing()
     {
         visible = false;
@@ -106,6 +108,7 @@ public partial class HealthConnectPage : ContentPage
 
     private void Clear()
     {
+        MovementAwards.Close(this);
         pending?.Cancel();
         pending = null;
         preview = null;
@@ -158,7 +161,7 @@ public partial class HealthConnectPage : ContentPage
     private async void ByMeasureClicked(object? sender, EventArgs e)
     {
         if (!visible || pending != null) return;
-        if (discovered == null) await SyncAsync();
+        if (discovered == null) await SyncAsync(showAwards: false);
         if (visible && Provider.Available && discovered is { } sources)
             await Navigation.PushAsync(new SourceChoicesPage(connection, sources));
     }
@@ -384,7 +387,7 @@ public partial class HealthConnectPage : ContentPage
     private async void SourceClicked(object? sender, EventArgs e)
     {
         if (pending != null) return;
-        if (SourceOptions.Count == 0) await SyncAsync();
+        if (SourceOptions.Count == 0) await SyncAsync(showAwards: false);
         if (!visible || SourceOptions.Count == 0) return;
         SourcePicker.IsVisible = !SourcePicker.IsVisible;
         UpdateSourceButton();
@@ -400,7 +403,7 @@ public partial class HealthConnectPage : ContentPage
 
     private async void SyncClicked(object? sender, EventArgs e) => await SyncAsync();
 
-    private async Task SyncAsync()
+    private async Task SyncAsync(bool showAwards = true)
     {
         if (!visible || !UpdateAccess()) return;
         using var request = new CancellationTokenSource();
@@ -480,6 +483,9 @@ public partial class HealthConnectPage : ContentPage
             if (sources.MissingHint(rows, connection.Plan) is { } hint) status += "\n" + hint;
             if (sources.Incomplete) status += "\nSource list incomplete. Sync again to retry.";
             ShowStatus(status);
+            if (showAwards)
+                await MovementAwards.CheckAsync(this, diary, date, rows.Where(r => Provider.Allowed(r.Info)),
+                    () => visible && !request.IsCancellationRequested && day == date && Provider.Available);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception error) when (error is SqliteException or IOException or InvalidDataException
@@ -513,7 +519,7 @@ public partial class HealthConnectPage : ContentPage
         try
         {
             var value = row.Value!;
-            var prompt = $"{weight.Format(weight.Unit)} · {weight.Day:D} at {value.Measured!.Value.LocalDateTime:t}\n{value.Sources}\n\nThis adds a weight check-in to your diary, including backups and Windows transfers. Your targets stay the same.";
+            var prompt = $"{weight.Format(weight.Unit)} · {weight.Day:D} at {value.Measured!.Value.LocalDateTime:t}\n{value.Sources}\n\nThis adds a weight check-in to your diary, including backups and Windows transfers. Your daily targets only change if you approve an update.";
             if (!await DisplayAlertAsync("Save this weight?", prompt, "Save check-in", "Cancel")
                 || request.IsCancellationRequested) return;
 
@@ -527,13 +533,19 @@ public partial class HealthConnectPage : ContentPage
                 return;
             }
 
-            bool saved = await Task.Run(() => diary.TryImportWeight(weight), request.Token);
+            var (saved, review, change) = await Task.Run(() =>
+            {
+                bool added = diary.TryImportWeight(weight, out var proposal, out var delta);
+                return (added, proposal, delta);
+            }, request.Token);
             if (request.IsCancellationRequested) return;
             SaveWeight.IsVisible = false;
             preview = null;
             WeightStatus.Text = saved ? $"Saved {weight.Format(weight.Unit)} to check-ins · {weight.Day:MMM d}"
                 : $"A check-in already exists for {weight.Day:MMM d}. Your entry is unchanged.";
             SemanticScreenReader.Default.Announce(WeightStatus.Text);
+            if (saved && visible && GoalResultPage.AfterWeight(diary, change, review) is { } result)
+                await Navigation.PushAsync(result);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception error) when (error is SqliteException or IOException or InvalidDataException)

@@ -38,10 +38,10 @@ public partial class WelcomePage : ContentPage
         var status = PremiumAccess.Current;
         AccessHeading.Text = status.Heading;
         AccessDetail.Text = status.IsTrial
-            ? $"Try scanning, recipes, Health and Windows restore until {status.TrialEnds?.ToLocalTime():g}. No automatic charge. Android backups require Premium."
+            ? $"Barcode scanning is always free. Try recipes, Health and Windows restore until {status.TrialEnds?.ToLocalTime():g}. No automatic charge. Android backups require Premium."
             : status.Allows(PremiumFeature.ImportAndroid)
                 ? "Your access includes all features and both types of backup."
-                : "Keep logging food and activities for free. Restoring a backup requires Premium.";
+                : "Keep scanning barcodes and logging food and activities for free. Restoring a backup requires Premium.";
     }
 
     private async void AccessClicked(object? sender, EventArgs e) => await OpenAsync(() => new PremiumPage());

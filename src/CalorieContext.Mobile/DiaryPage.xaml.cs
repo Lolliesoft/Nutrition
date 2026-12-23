@@ -70,6 +70,7 @@ public partial class DiaryPage : ContentPage
     protected override void OnDisappearing()
     {
         onScreen = false;
+        MovementAwards.Close(this);
         if (Window is { } window) window.Resumed -= ResumeDashboard;
         refreshVersion++;
         DismissStreakCelebration();
@@ -264,7 +265,15 @@ public partial class DiaryPage : ContentPage
         }
         SemanticProperties.SetDescription(ActivityDetails, string.Join(". ", details));
         ActivitySection.IsVisible = ConnectedActivity.IsVisible = true;
+        await MovementAwards.CheckAsync(this, diary, selected, tiles.Select(t => t.Reading),
+            () => CanCelebrate(selected) && !token.IsCancellationRequested && plan == connection.Plan &&
+                connection.Provider.Available, goals, dailyActivity?.Saved);
     }
+
+    private bool CanCelebrate(DateOnly selected) => onScreen && !opening && selected == displayedDay &&
+        selected == mainNavigation.Day && !IsWalkthroughActive && !ShowingStreakCelebration &&
+        summarySheet == null && !WaterUndoPanel.IsVisible && !FoodUndoPanel.IsVisible && !UndoPanel.IsVisible &&
+        !TargetNoticePanel.IsVisible;
 
     private async void DashboardWorkoutsClicked(object? sender, EventArgs e) =>
         await ShowSummaryAsync(workouts: true);
@@ -361,6 +370,13 @@ public partial class DiaryPage : ContentPage
             });
         }
         if (summary.Dashboard.KitchenCard) await ShowKitchenAsync(selected, today, request);
+        if (selected == today && summary.Activity is { } activityDay && CelebrationSettingsPage.Activity &&
+            (activityDay.Goals.Weekly != null || (activityDay.Goals.ActiveKcal != null && activityDay.Saved.Energy.Sessions > 0)))
+        {
+            var energy = connectedEnergy is { } live && live.Date == selected ? live.Reading : null;
+            await MovementAwards.CheckAsync(this, diary, selected, energy == null ? [] : [energy],
+                () => request == refreshVersion && CanCelebrate(selected), activityDay.Goals, activityDay.Saved, summary.FirstName);
+        }
     }
 
     private ScanReminder[] scanReminders = [];
@@ -896,7 +912,7 @@ public partial class DiaryPage : ContentPage
         {
             var choice = await DisplayActionSheetAsync("Settings", "Close", null,
                 "CalorieContext Premium", "Help Centre", "Copy day", "Intermittent fasting",
-                "Meal planner", "Saved meals", "Pantry", "Diary streak", "Home screen widgets", "USDA search",
+                "Meal planner", "Saved meals", "Pantry", "Diary streak", "Celebrations", "Home screen widgets", "USDA search",
                 "Import Android backup", "Export Android backup", "Restore Windows backup",
                 "Export diary to Windows", "Encrypted diary transfer", "Notifications", "Activities",
                 "Themes", "Dashboard", "Diary storage", "Privacy and permissions", "Version", "About");
@@ -921,6 +937,7 @@ public partial class DiaryPage : ContentPage
                 "Themes" when Application.Current is App app => new ThemesPage(app),
                 "CalorieContext Premium" => new PremiumPage(),
                 "Help Centre" => new HelpCentrePage(StartWalkthroughAsync),
+                "Celebrations" => new CelebrationSettingsPage(),
                 "About" => new AboutPage(() => StartWalkthroughAsync(0, false)),
                 "Dashboard" => new DashboardSettingsPage(diary, display),
                 "Home screen widgets" => new WidgetSettingsPage(),

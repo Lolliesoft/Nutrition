@@ -20,6 +20,33 @@ internal static class MobileActivityLibraryChecks
               ActivityCalories.Paces.All(p => p.Reference.StartsWith("https://pacompendium.com/") && p.Reference.EndsWith('/')),
             "Unique Compendium presets and source links.");
         Check(ActivityLibrary.DefaultWalk is { Code: "17190", Met: 3.8 }, "Keep the existing default.");
+        Check(ActivityIllustration.For(ActivityLibrary.DefaultWalk.Sport) == ActivityArt.Shoe &&
+              ActivityIllustration.For("Treadmill run") == ActivityArt.Shoe &&
+              ActivityIllustration.For("  ICE HOCKEY  ") == ActivityArt.Hockey &&
+              ActivityIllustration.For("Strength training") == ActivityArt.Dumbbell &&
+              ActivityIllustration.For("Weightlifting") == ActivityArt.Dumbbell &&
+              ActivityIllustration.For("Weight training") == ActivityArt.Dumbbell &&
+              ActivityIllustration.For("Stationary cycling") == ActivityArt.Bicycle &&
+              ActivityIllustration.For("Bike ride") == ActivityArt.Bicycle,
+            "Manual, Health Connect and default activity names select the matching illustration.");
+        foreach (var pace in ActivityCalories.Paces)
+        {
+            var expected = pace.Sport switch
+            {
+                "Ice hockey" => ActivityArt.Hockey,
+                "Strength" or "Kettlebell swings" or "Squats & deadlifts" => ActivityArt.Dumbbell,
+                "Hiking" or "Backpacking" or "Stair climbing" or "Unicycling" => ActivityArt.SportsKit,
+                _ when pace.Category == "Walking & running" => ActivityArt.Shoe,
+                _ when pace.Category == "Cycling" => ActivityArt.Bicycle,
+                _ => ActivityArt.SportsKit
+            };
+            Check(ActivityIllustration.For(pace.Sport) == expected && ActivityIllustration.For(pace.Name) == expected,
+                $"Artwork stays the same when selecting or reopening {pace.Name}.");
+        }
+        Check(new string?[] { null, "   ", "Roller hockey", "Field hockey", "Water walking", "Arm bike",
+                "Running errands", "Ice hockey · Coach", "Yoga", "My custom activity" }
+            .All(name => ActivityIllustration.For(name) == ActivityArt.SportsKit),
+            "Use the sports kit for unknown activities and similar names for other sports.");
         Check(library.Search(ActivityShelf.All, "bIkE").Any(a => a.Name == "Cycling") &&
               library.Search(ActivityShelf.All, "cross trainer").Any(a => a.Name == "Elliptical"), "Search aliases.");
         Check(library.Search(ActivityShelf.All, "hockey", "Winter sports").Select(x => x.Name).SequenceEqual(["Ice hockey"]),

@@ -27,7 +27,7 @@ internal sealed class GuideOverlay : AbsoluteLayout
         var title = invitation ? (index == 0 ? "Take a guided tour?" : "Continue your guided tour?") : lesson.Title;
         var message = invitation
             ? (index == 0
-                ? "Learn to log food, read your calorie gauge and track water. Explore recipes, Health and more in part two. In Help Centre you’ll also find short tours of daily shortcuts, activity and backups."
+                ? "Learn to log food, edit portions, read your calorie gauge and track water. Explore recipes and Health in part two. Find short tours of diary edits, goals and more in Help Centre."
                 : $"Pick up at “{lesson.Title}”. Your progress is saved in Settings → Help Centre.")
             : lesson.Summary;
 
@@ -42,7 +42,7 @@ internal sealed class GuideOverlay : AbsoluteLayout
             Padding = 0, AutomationId = "GuideSpotlight", IsVisible = false };
         SemanticProperties.SetDescription(focus, lesson.Topic switch
         {
-            GuideTopic.Nutrients => "Try the other nutrition tab",
+            GuideTopic.Nutrients or GuideTopic.TargetBars => "Try the other nutrition tab",
             GuideTopic.Plans => "Try another mode or open meal plan",
             _ => actionText
         });

@@ -15,6 +15,11 @@
                         <Label Text="Daily target updates" FontAttributes="Bold" FontSize="17" />
                         <Picker x:Name="UpdateChoice" AutomationId="TargetUpdateMode" Title="Daily target updates"
                                 MinimumHeightRequest="48" SelectedIndexChanged="UpdateModeChanged" />
+                        <VerticalStackLayout x:Name="ThresholdPanel" Spacing="2" IsVisible="False" Margin="0,4,0,0">
+                            <Label x:Name="ThresholdLabel" FontAttributes="Bold" />
+                            <Picker x:Name="ThresholdChoice" AutomationId="TargetReviewThreshold"
+                                    MinimumHeightRequest="48" Title="When to ask on this device" />
+                        </VerticalStackLayout>
                         <Label x:Name="UpdateHint" AutomationId="TargetUpdateHint" Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
                 </Border>

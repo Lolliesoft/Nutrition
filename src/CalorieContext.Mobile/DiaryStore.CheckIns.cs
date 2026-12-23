@@ -3,6 +3,8 @@ using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
+internal sealed record WeightChange(BodyProfileStatus Before, BodyProfileStatus After, WeightGoal? Goal, string? FirstName);
+
 internal sealed partial class DiaryStore
 {
     private const string WeightClearsTable = "weight_checkin_clears";
@@ -281,42 +283,64 @@ internal sealed partial class DiaryStore
         _ => throw new InvalidDataException("The diary contains an unreadable weight unit.")
     };
 
-    // Check and insert in one immediate transaction. Like other imports, this can set a
-    // missing goal baseline, but never recalculates the user's calorie or macro plan.
-    internal bool TryImportWeight(WeightCheckIn weight)
+    private enum WeightWrite { CheckIn, Import, ConfirmedImport }
+
+    // Programmatic imports never suggest or apply targets. Only an explicit save
+    // from Health Connect can offer a review, even in automatic mode.
+    internal bool TryImportWeight(WeightCheckIn weight) =>
+        TryWriteWeight(weight, WeightWrite.Import, out _, out _);
+
+    internal bool TryImportWeight(WeightCheckIn weight, out TargetProposal? review) =>
+        TryImportWeight(weight, out review, out _);
+
+    internal bool TryImportWeight(WeightCheckIn weight, out TargetProposal? review, out WeightChange? change) =>
+        TryWriteWeight(weight, WeightWrite.ConfirmedImport, out review, out change);
+
+    internal TargetProposal? SaveWeight(WeightCheckIn weight) => SaveWeight(weight, out _);
+
+    internal TargetProposal? SaveWeight(WeightCheckIn weight, out WeightChange? change)
     {
+        TryWriteWeight(weight, WeightWrite.CheckIn, out var review, out change);
+        return review;
+    }
+
+    private bool TryWriteWeight(WeightCheckIn weight, WeightWrite source, out TargetProposal? review,
+        out WeightChange? change)
+    {
+        review = null;
+        change = null;
         if (!WeightCheckIn.IsValidAmount(weight.Amount, weight.Unit))
             throw new ArgumentOutOfRangeException(nameof(weight));
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: false);
-        if (ReadWeights(db, transaction, weight.Day, weight.Day).Count != 0) return false;
-        WriteWeightWithGoalBaseline(db, transaction, weight);
+        if (source != WeightWrite.CheckIn && ReadWeights(db, transaction, weight.Day, weight.Day).Count != 0)
+            return false;
+        var before = source == WeightWrite.Import ? null : ReadBodyProfile(db, transaction);
+        var settings = WriteWeightWithGoalBaseline(db, transaction, weight, before?.Settings);
+        if (before is not null && weight.Day <= PlanDay() &&
+            (before.Current is null || weight.Day >= before.Current.Day) &&
+            TargetAdjustments.WeightChanged(before.Current, weight))
+        {
+            var goals = ReadPersonalGoals(db, transaction);
+            change = new(before, new(settings, weight), goals.Goal, goals.FirstName);
+            review = AdjustPlan(db, transaction, CurrentPlan(db, transaction), fromWeight: true,
+                change: change, reviewOnly: source == WeightWrite.ConfirmedImport);
+        }
         transaction.Commit();
         return true;
     }
 
-    internal TargetProposal? SaveWeight(WeightCheckIn weight)
-    {
-        if (!WeightCheckIn.IsValidAmount(weight.Amount, weight.Unit))
-            throw new ArgumentOutOfRangeException(nameof(weight));
-        using var db = Open();
-        using var transaction = db.BeginTransaction();
-        var previous = ReadLatestWeight(db, transaction);
-        WriteWeightWithGoalBaseline(db, transaction, weight);
-        TargetProposal? review = null;
-        if (weight.Day <= PlanDay() && (previous is null || weight.Day >= previous.Day) &&
-            TargetAdjustments.WeightChanged(previous, weight))
-            review = AdjustPlan(db, transaction, CurrentPlan(db, transaction), fromWeight: true);
-        transaction.Commit();
-        return review;
-    }
-
-    private static void WriteWeightWithGoalBaseline(SqliteConnection db, SqliteTransaction transaction, WeightCheckIn weight)
+    private static BodyProfile WriteWeightWithGoalBaseline(SqliteConnection db, SqliteTransaction transaction,
+        WeightCheckIn weight, BodyProfile? body = null)
     {
         WriteWeight(db, transaction, weight);
-        var body = ReadBodySettings(db, transaction);
+        body ??= ReadBodySettings(db, transaction);
         if (body is { TargetKg: not null, BaselineKg: null })
-            WriteBodySettings(db, transaction, body with { BaselineKg = weight.AmountIn(WeightUnit.Kilograms) });
+        {
+            body = body with { BaselineKg = weight.AmountIn(WeightUnit.Kilograms) };
+            WriteBodySettings(db, transaction, body);
+        }
+        return body;
     }
 
     private static void WriteWeight(SqliteConnection db, SqliteTransaction transaction, WeightCheckIn weight)

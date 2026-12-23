@@ -113,7 +113,7 @@ public partial class DiaryPage
             GuideTopic.Barcode => BarcodeTool.IsVisible ? BarcodeTool : MoreTools,
             GuideTopic.Portion or GuideTopic.Favorites or GuideTopic.History or GuideTopic.Photos => Tab("DailyTabFood"),
             GuideTopic.Water => Progress.GuideWater.IsVisible ? Progress.GuideWater : WaterTool.IsVisible ? WaterTool : MoreTools,
-            GuideTopic.Nutrients => Progress.GuideNutrients,
+            GuideTopic.Nutrients or GuideTopic.TargetBars => Progress.GuideNutrients,
             GuideTopic.Plans => Progress.GuideModes ?? Link(DashboardLink.MealPlan),
             GuideTopic.QuickAdd => Tab("DailyQuickAdd"),
             GuideTopic.Streak => StreakChip.IsVisible ? StreakChip : null,
@@ -133,12 +133,34 @@ public partial class DiaryPage
     private Task TryHighlightAsync(GuideLesson lesson)
     {
         if (opening || !onScreen) return Task.CompletedTask;
-        if (lesson.Topic is GuideTopic.Nutrients or GuideTopic.Plans && Progress.TryGuideTab(lesson.Topic))
+        var tab = lesson.Topic == GuideTopic.TargetBars ? GuideTopic.Nutrients : lesson.Topic;
+        if (tab is GuideTopic.Nutrients or GuideTopic.Plans && Progress.TryGuideTab(tab))
         {
             guideOverlay?.Place();
             return Task.CompletedTask;
         }
         return ExploreAsync(lesson);
+    }
+
+    private async Task ChooseLoggedFoodAsync(GuideOverlay active)
+    {
+        var date = day;
+        bool Current() => onScreen && guideOverlay == active && day == date &&
+            Navigation.NavigationStack.LastOrDefault() == this && Navigation.ModalStack.Count == 0;
+        var foods = await Task.Run(() => diary.ReadDay(date));
+        if (!Current()) return;
+        if (foods.Count == 0)
+        {
+            if (await DisplayAlertAsync($"No foods logged on {date:D}", "Pick another date in the calendar, then tap Choose a logged food again.",
+                "Open calendar", "Cancel") && Current())
+                await Navigation.PushAsync(new DiaryCalendarPage(diary, date, mainNavigation.SelectDay));
+            return;
+        }
+        var choices = foods.Select((food, i) => $"{i + 1}. {food.Meal} · {food.Name}" +
+            (food.HasPortion ? $" · {food.PortionDescription}" : "")).ToArray();
+        string? choice = await DisplayActionSheetAsync($"Logged foods · {date:D}", "Cancel", null, choices);
+        int index = Array.IndexOf(choices, choice);
+        if (index >= 0 && Current()) await EditLoggedFoodAsync(foods[index]);
     }
 
     private async Task ExploreAsync(GuideLesson lesson)
@@ -153,6 +175,11 @@ public partial class DiaryPage
             if (topic == GuideTopic.QuickAdd)
             {
                 await mainNavigation.QuickAddAsync(this);
+                return;
+            }
+            if (topic == GuideTopic.EditPortion)
+            {
+                await ChooseLoggedFoodAsync(active);
                 return;
             }
             if (topic == GuideTopic.Streak)
@@ -184,7 +211,7 @@ public partial class DiaryPage
                 GuideTopic.Portion or GuideTopic.Favorites or GuideTopic.History or GuideTopic.Photos =>
                     new FoodSearchPage(diary, catalog, day),
                 GuideTopic.Water => new WaterPage(diary, day),
-                GuideTopic.Nutrients => new DiaryNutrientsPage(diary, await Task.Run(diary.ReadDiaryNutrients)),
+                GuideTopic.Nutrients or GuideTopic.TargetBars => new DiaryNutrientsPage(diary, await Task.Run(diary.ReadDiaryNutrients)),
                 GuideTopic.Plans => new MealPlanWeekPage(diary, catalog, day, mainNavigation.SelectDay),
                 GuideTopic.Recipes or GuideTopic.Kitchen => new RecipeLibraryPage(diary, catalog, day, null, EntryDestination.Diary),
                 GuideTopic.Advisor => new HealthAdvisorPage(diary, await Task.Run(diary.ReadHealthAdvisorSettings)),
@@ -204,6 +231,8 @@ public partial class DiaryPage
                 GuideTopic.Transfer => new DiaryTransferPage(diary, day, mainNavigation.SelectDay),
                 GuideTopic.Storage => new DiaryMaintenancePage(diary),
                 GuideTopic.Privacy => new PrivacyPage(),
+                GuideTopic.ReviewTargets => new DailyTargetsPage(diary, await Task.Run(diary.ReadProfileSettings)),
+                GuideTopic.Celebrations => new CelebrationSettingsPage(),
                 _ => null
             };
             if (page != null && onScreen && guideOverlay == active && Navigation.NavigationStack.LastOrDefault() == this)

@@ -26,7 +26,9 @@ public partial class CheckInEditorPage
         original = entry;
         var energy = activity?.Energy;
         var savedPace = ActivityCalories.SavedPace(activity);
-        Landscape.Drawable = new ActivityLandscape();
+        // Leave room for large type and longer data source names without stretching the illustration.
+        Banner.SizeChanged += (_, _) => BannerText.MaximumWidthRequest = Math.Max(0, Banner.Width * .74);
+        BannerText.SizeChanged += (_, _) => Banner.SetTextWidth(BannerText.Width);
         ActivityHint.IsVisible = true;
         ActivityName.MaxLength = Math.Max(ActivityCheckIn.MaxNameLength, activity?.Name.Length ?? 0);
         ActivityName.Text = activity?.Name;
@@ -280,6 +282,9 @@ public partial class CheckInEditorPage
         }
         var noCalories = selected == Manual && BasisPicker.SelectedIndex == 3;
         var useExisting = UsingWatch && activity == null;
+        var sport = UsingWatch ? SelectedSession?.Details?.Kind ?? SelectedSession?.Name
+            : Estimating ? SelectedPace?.Sport : ActivityName.Text;
+        Banner.Show(ActivityIllustration.For(sport));
         ShortcutPanel.IsVisible = !UsingWatch && shortcuts.Length > 0;
         WatchCard.IsVisible = UsingWatch;
         WatchPicker.IsVisible = sessions.Length > 1;

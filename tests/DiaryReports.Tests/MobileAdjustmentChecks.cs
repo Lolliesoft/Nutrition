@@ -12,6 +12,8 @@ internal static class MobileAdjustmentChecks
         try
         {
             CheckReview(folder.FullName);
+            CheckThresholds(folder.FullName);
+            CheckConfirmedWeight(folder.FullName);
             CheckAutomatic(folder.FullName);
             CheckProfile(folder.FullName);
             CheckOverrides(folder.FullName);
@@ -43,6 +45,7 @@ internal static class MobileAdjustmentChecks
     {
         var day = First;
         var diary = Create(Path.Combine(folder, "review.sqlite"), () => day, TargetMethod.Recommended);
+        diary.ReviewThreshold = TargetReviewThreshold.EveryChange;
         var original = diary.ReadProfileSettings();
         Require(original.Mode == TargetAdjustmentMode.Ask && original.Adjustment is null, "Upgrading must not opt in.");
         day = day.AddDays(1);
@@ -79,11 +82,85 @@ internal static class MobileAdjustmentChecks
             proposal.Profile with { Targets = proposal.Proposed }, estimateBasis: proposal.Body, explicitChange: proposal.Reason);
     }
 
+    private static void CheckThresholds(string folder)
+    {
+        var day = First;
+        var diary = Create(Path.Combine(folder, "threshold.sqlite"), () => day, TargetMethod.Recommended);
+        var plan = diary.ReadProfileSettings();
+        var initial = diary.ReadBodyProfile();
+        day = First.AddDays(1);
+        Require(diary.ReviewThreshold == TargetReviewThreshold.Kcal25 &&
+            !TargetReviewThreshold.EveryChange.ShouldReview(2000, 2000) &&
+            TargetReviewThreshold.EveryChange.ShouldReview(2000, 2001) &&
+            !TargetReviewThreshold.Kcal25.ShouldReview(null, 2100) &&
+            !TargetReviewThreshold.Kcal25.ShouldReview(2000, null) &&
+            !TargetReviewThreshold.Kcal25.ShouldReview(2000, 2024) &&
+            TargetReviewThreshold.Kcal25.ShouldReview(2000, 1975) &&
+            !TargetReviewThreshold.Kcal50.ShouldReview(2000, 1951) &&
+            TargetReviewThreshold.Kcal50.ShouldReview(2000, 2050),
+            "Review thresholds are inclusive in either direction and require two different calorie values.");
+
+        Require(diary.SaveWeight(new(day, 79, WeightUnit.Kilograms), out var small) is null &&
+            small is { Goal: WeightGoal.Maintain, FirstName: "Sam", After.Current.Amount: 79 } &&
+            small.Before == initial && small.After == diary.ReadBodyProfile() &&
+            diary.ReadProfileSettings() == plan, "A small change still provides updated measurements.");
+        var review = diary.SaveWeight(new(day, 78.4, WeightUnit.Kilograms), out var changed);
+        Require(review is not null && changed is not null && review.PreviousBody == changed.Before &&
+            review.Body == changed.After && changed.Before.Current?.Amount == 79 &&
+            review.Proposed.Calories == plan.Targets.Calories - 25 && diary.ReadTargets() == plan.Targets,
+            "Small changes accumulate against the saved plan, with the last check-in as the previous BMI basis.");
+        diary.ReviewThreshold = TargetReviewThreshold.Kcal50;
+        Require(diary.SaveWeight(new(day, 83.2, WeightUnit.Kilograms)) is null &&
+            diary.SaveWeight(new(day, 83.25, WeightUnit.Kilograms))?.Proposed.Calories == plan.Targets.Calories + 50,
+            "Raising the threshold suppresses a 49 kcal change and offers review at 50.");
+        double pounds = new WeightCheckIn(day, 83.25, WeightUnit.Kilograms).AmountIn(WeightUnit.Pounds);
+        Require(diary.SaveWeight(new(day, pounds, WeightUnit.Pounds), out var equivalent) is null && equivalent is null &&
+            diary.SaveWeight(new(First, 70, WeightUnit.Kilograms), out var older) is null && older is null &&
+            diary.SaveWeight(new(day.AddDays(1), 71, WeightUnit.Kilograms), out var future) is null && future is null,
+            "Unit-only conversions, older entries and future weights do not trigger reviews or celebrations.");
+        Console.WriteLine("Android review thresholds passed for cumulative changes, endpoints and measurement snapshots.");
+    }
+
+    private static void CheckConfirmedWeight(string folder)
+    {
+        var day = First;
+        var diary = Create(Path.Combine(folder, "connected.sqlite"), () => day, TargetMethod.Customize, split: Split);
+        var original = diary.ReadProfileSettings();
+        day = First.AddDays(2);
+        var weight = new WeightCheckIn(day, 78, WeightUnit.Kilograms);
+        Require(diary.TryImportWeight(weight, out var review, out var change) &&
+            review is { Reason: TargetChange.ReviewedWeight } && change is not null &&
+            review.PreviousBody == change.Before && review.Body == change.After && change.After.Current == weight &&
+            review.Proposed == Split.Calculate(review.Proposed.Calories) && diary.ReadProfileSettings() == original,
+            "An explicitly saved latest Health Connect weight offers review without changing the linked plan.");
+        Require(!diary.TryImportWeight(weight with { Amount = 76 }, out var duplicate, out var rejected) &&
+            duplicate is null && rejected is null && diary.ReadCheckInDay(day).Weight == weight &&
+            diary.TryImportWeight(weight with { Day = First.AddDays(1), Amount = 70 }, out var older, out var changeBack) &&
+            older is null && changeBack is null, "Imports never overwrite check-ins or celebrate backfills.");
+        var automatic = original with { Adjustment = TargetAdjustmentMode.Automatic };
+        diary.SaveProfileSettings(original, automatic);
+        day = day.AddDays(1);
+        Require(diary.TryImportWeight(new(day, 79, WeightUnit.Kilograms), out var small) && small is null,
+            "Automatic mode still respects the review threshold for Health Connect.");
+        day = day.AddDays(1);
+        Require(diary.TryImportWeight(new(day, 77, WeightUnit.Kilograms), out var offer) &&
+            offer is { Reason: TargetChange.ReviewedWeight } && diary.ReadProfileSettings() == automatic &&
+            diary.ReadDailyOverview(day, day).TargetUpdate is null && diary.ReadPlanHistory().Count == 1,
+            "Automatic mode offers review only for imports and keeps saved targets until accepted.");
+        diary.SaveProfileSettings(automatic, automatic with { Adjustment = TargetAdjustmentMode.Fixed });
+        day = day.AddDays(1);
+        Require(diary.TryImportWeight(new(day, 75, WeightUnit.Kilograms), out var fixedReview, out var fixedChange) &&
+            fixedReview is null && fixedChange?.After.Current?.Amount == 75 && diary.ReadTargets() == original.Targets,
+            "Fixed targets permit weight feedback without changing targets or prompting for review.");
+        Console.WriteLine("Android confirmed weight import passed for review, duplicate handling and target preferences.");
+    }
+
     private static void CheckAutomatic(string folder)
     {
         var day = First;
         var path = Path.Combine(folder, "automatic.sqlite");
         var diary = Create(path, () => day, TargetMethod.Customize, split: Split);
+        diary.ReviewThreshold = TargetReviewThreshold.Kcal50;
         var original = diary.ReadProfileSettings();
         var automatic = original with { Adjustment = TargetAdjustmentMode.Automatic };
         diary.SaveProfileSettings(original, automatic);
@@ -109,7 +186,8 @@ internal static class MobileAdjustmentChecks
         using var backup = DiaryStore.PrepareAndroidBackup(archive, folder);
         var copy = new DiaryStore(Path.Combine(folder, "restored.sqlite")) { PlanDay = () => day };
         copy.RestoreAndroidBackup(backup, folder, null);
-        Require(backup.Summary.HasTargetUpdate && backup.Summary.Adjustment == TargetAdjustmentMode.Automatic &&
+        Require(copy.ReviewThreshold == TargetReviewThreshold.Kcal25 &&
+            backup.Summary.HasTargetUpdate && backup.Summary.Adjustment == TargetAdjustmentMode.Automatic &&
             copy.ReadProfileSettings() == diary.ReadProfileSettings() && copy.ReadPlanHistory().SequenceEqual(diary.ReadPlanHistory()) &&
             copy.ReadDailyOverview(day, day).TargetUpdate == notice, "Full backup retains update preferences, reason and undo.");
         day = day.AddDays(1);

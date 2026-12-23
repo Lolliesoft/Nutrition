@@ -152,7 +152,7 @@ public partial class DiaryProgressView : ContentView
         if (Window?.Page is not { } page) return;
         const string body = "Consumed shows the calories, macros and nutrients in foods you’ve logged for the selected day.\n\n" +
             "Projected adds the remaining foods in that day’s meal plan without logging them.\n\n" +
-            "The arc shows the share of your calorie target used. It turns yellow at 80% and red above your target.";
+            "The calorie arc turns yellow at 80% of your target. The arc and each macro or nutrient bar turn red above their own target.";
         await page.DisplayAlertAsync("Consumed and Projected", body + (overview?.CanProject == true
             ? "\n\nWhen you log a planned meal, it moves to Consumed and counts only once."
             : "\n\nProjected is gray because there are no meals left to log from your plan. Add a meal in Meal plan to enable it."), "Got it");
@@ -217,9 +217,9 @@ public partial class DiaryProgressView : ContentView
         ResizeMeters();
         RingCanvas.Invalidate();
 
-        ShowMacro(ProteinTotal, ProteinNote, ProteinBar, ProteinFill, day?.Protein, projected ? PlanMetric.Protein : null);
-        ShowMacro(CarbsTotal, CarbsNote, CarbsBar, CarbsFill, day?.Carbs, projected ? PlanMetric.Carbs : null);
-        ShowMacro(FatTotal, FatNote, FatBar, FatFill, day?.Fat, projected ? PlanMetric.Fat : null);
+        ShowMacro(ProteinTotal, ProteinNote, ProteinBar, ProteinFill, nameof(ProteinFill), day?.Protein, projected ? PlanMetric.Protein : null);
+        ShowMacro(CarbsTotal, CarbsNote, CarbsBar, CarbsFill, nameof(CarbsFill), day?.Carbs, projected ? PlanMetric.Carbs : null);
+        ShowMacro(FatTotal, FatNote, FatBar, FatFill, nameof(FatFill), day?.Fat, projected ? PlanMetric.Fat : null);
         NutritionTabs.IsVisible = day is not null && NutrientsRequested is not null;
         SummaryDivider.IsVisible = !NutritionTabs.IsVisible;
         AdditionalTotals.Totals = day?.ExtraNutrients;
@@ -281,13 +281,14 @@ public partial class DiaryProgressView : ContentView
         SemanticProperties.SetDescription(button, selected ? $"{button.Text}, selected" : button.Text);
     }
 
-    private static void ShowMacro(Label value, Label note, Grid bar, BoxView fill, DiaryProgress? metric, PlanMetric? planned)
+    private static void ShowMacro(Label value, Label note, Grid bar, BoxView fill, string tint, DiaryProgress? metric, PlanMetric? planned)
     {
         value.Text = planned is not null && metric?.Logged.Subtotal is double amount
             ? planned.Format(amount) : Nutrition.FormatGrams(metric?.Logged.Subtotal);
         double fraction = Math.Clamp(metric?.Fraction ?? 0, 0, 1);
         bar.IsVisible = metric.HasValue;
         fill.IsVisible = fraction > 0;
+        fill.SetDynamicResource(BoxView.ColorProperty, metric?.OverTarget == true ? "OverTarget" : tint);
         bar.ColumnDefinitions[0].Width = new GridLength(fraction, GridUnitType.Star);
         bar.ColumnDefinitions[1].Width = new GridLength(1 - fraction, GridUnitType.Star);
         var notes = new[] { CoverageNote(metric), TargetNote(metric?.Target, "g"),

@@ -60,7 +60,7 @@ internal static class PremiumAccess
         opening = true;
         try { await from.Navigation.PushAsync(new PremiumPage(feature)); }
         finally { opening = false; }
-        // Never replay a blocked scan, restore, or other action after returning from the offer.
+        // Never replay a blocked action after returning from the offer.
         return false;
     }
 }

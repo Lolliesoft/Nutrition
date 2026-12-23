@@ -199,6 +199,7 @@ public partial class DiaryPage
 
     protected override bool OnBackButtonPressed()
     {
+        if (MovementAwards.Close(this)) return true;
         if (guideOverlay != null)
         {
             PauseWalkthrough();

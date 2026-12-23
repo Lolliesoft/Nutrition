@@ -593,7 +593,7 @@ public partial class FoodSearchPage : ContentPage
 
     private async void BarcodeClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new BarcodePage(diary, catalog, Day, ChosenMeal, destination,
-            ingredientSelected is null || builder != null ? null : product => CreateIngredientPage(product.ForRecipe()), builder: builder), PremiumFeature.Barcode);
+            ingredientSelected is null || builder != null ? null : product => CreateIngredientPage(product.ForRecipe()), builder: builder));
 
     private Task OpenEntryAsync(CatalogFood? food, DiaryEntry? recent = null, SavedProduct? product = null, CustomFood? custom = null, RecipeIngredient? portion = null) =>
         OpenPageAsync(() => new EntryPage(diary, Day, food, recent: recent, meal: ChosenMeal, product: product, destination: destination, custom: custom, preferredPortion: portion));

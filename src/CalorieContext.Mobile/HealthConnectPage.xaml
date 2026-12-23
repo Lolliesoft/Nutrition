@@ -12,18 +12,21 @@
             <Setter Property="BackgroundColor" Value="{DynamicResource CardSurface}" />
         </Style>
     </ContentPage.Resources>
+    <Grid>
     <ScrollView>
         <VerticalStackLayout Padding="14,10,14,22" Spacing="12">
-            <Border Style="{StaticResource ConnectCard}" StrokeThickness="0" BackgroundColor="{DynamicResource WaterSurface}">
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                    <local:GlyphView Symbol="Pulse" WidthRequest="26" HeightRequest="26" VerticalOptions="Center" Tint="{DynamicResource WaterAccent}" />
-                    <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
-                        <Label x:Name="AccessTitle" AutomationId="ConnectionStatus" FontAttributes="Bold" FontSize="18" SemanticProperties.HeadingLevel="Level1" />
-                        <Label x:Name="AccessSummary" Style="{StaticResource Caption}" />
+            <Border StrokeShape="RoundRectangle 16" StrokeThickness="0" Padding="0" Background="{DynamicResource DockBackground}">
+                <Grid ColumnDefinitions="58*,42*" MinimumHeightRequest="132">
+                    <VerticalStackLayout Padding="16,12,0,12" Spacing="4" VerticalOptions="Center">
+                        <Label x:Name="AccessTitle" AutomationId="ConnectionStatus" FontAttributes="Bold" FontSize="17"
+                               TextColor="White" SemanticProperties.HeadingLevel="Level1" />
+                        <Label x:Name="AccessSummary" TextColor="{DynamicResource DockInk}" FontSize="14" />
+                        <Button x:Name="Manage" Text="Manage  ›" AutomationId="ManageHealthAccess" Clicked="ManageClicked"
+                                SemanticProperties.Description="Manage CalorieContext read permissions in Health Connect"
+                                HorizontalOptions="Start" Margin="0,4,0,0" Padding="14,4" FontSize="15" LineBreakMode="WordWrap"
+                                BackgroundColor="#20FFFFFF" TextColor="White" />
                     </VerticalStackLayout>
-                    <Button Grid.Column="2" x:Name="Manage" Text="Manage" AutomationId="ManageHealthAccess" Clicked="ManageClicked"
-                            SemanticProperties.Description="Manage CalorieContext read permissions in Health Connect"
-                            Style="{StaticResource SecondaryButton}" Padding="4,0" FontSize="15" />
+                    <local:HealthWatchBanner Grid.Column="1" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
                 </Grid>
             </Border>
             <Button Text="Check connection  ›" Style="{StaticResource SecondaryButton}" Clicked="DiagnosticsClicked"
@@ -129,4 +132,5 @@
             <Button Text="How your data is used" Style="{StaticResource SecondaryButton}" Clicked="PrivacyClicked" AutomationId="HealthPrivacy" />
         </VerticalStackLayout>
     </ScrollView>
+    </Grid>
 </ContentPage>

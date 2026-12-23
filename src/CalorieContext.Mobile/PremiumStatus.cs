@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace CalorieContext.Mobile;
 
-internal enum PremiumFeature { Barcode, Health, Meals, Recipes, Pantry, Shopping, Fasting, ExportAndroid, ImportAndroid, RestoreWindows }
+internal enum PremiumFeature { Health = 1, Meals, Recipes, Pantry, Shopping, Fasting, ExportAndroid, ImportAndroid, RestoreWindows }
 internal enum PremiumMode { Free, Trial, LastDay, Active, Canceled, Expired, Unlocked }
 internal enum PremiumPlan { Annual, Monthly }
 
@@ -10,7 +10,6 @@ internal static class PremiumFeatures
 {
     internal static string Name(this PremiumFeature feature) => feature switch
     {
-        PremiumFeature.Barcode => "Barcode scanner",
         PremiumFeature.Health => "Health",
         PremiumFeature.Meals => "Saved meals & meal plans",
         PremiumFeature.Recipes => "Recipes",
@@ -22,6 +21,14 @@ internal static class PremiumFeatures
         PremiumFeature.RestoreWindows => "Restore Windows backup",
         _ => throw new ArgumentOutOfRangeException(nameof(feature))
     };
+
+    // The scanner is free. Only destinations that use paid tools need an access check.
+    internal static PremiumFeature? ScanDestination(EntryDestination destination, bool pantry = false, bool ingredient = false) =>
+        pantry ? PremiumFeature.Pantry : ingredient ? PremiumFeature.Recipes :
+        destination == EntryDestination.Diary ? null : PremiumFeature.Meals;
+
+    internal static PremiumFeature? OpenMeal(EntryDestination destination, bool resume, bool fromSaved) =>
+        resume && !fromSaved && destination == EntryDestination.Diary ? null : PremiumFeature.Meals;
 
     internal static PremiumFeature? SettingsFeature(string? action) => action switch
     {
@@ -43,7 +50,7 @@ internal readonly record struct PremiumStatus(PremiumMode Mode, PremiumPlan Plan
 
     internal bool Allows(PremiumFeature feature) => Enum.IsDefined(feature) &&
         (Mode == PremiumMode.Unlocked || IsPaid ||
-        IsTrial && feature is PremiumFeature.Barcode or PremiumFeature.Health or PremiumFeature.Meals
+        IsTrial && feature is PremiumFeature.Health or PremiumFeature.Meals
             or PremiumFeature.Recipes or PremiumFeature.Pantry or PremiumFeature.Shopping or PremiumFeature.Fasting
             or PremiumFeature.RestoreWindows);
 

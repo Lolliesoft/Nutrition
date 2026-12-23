@@ -6,6 +6,18 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.360 · Diary portions and dashboard targets
+
+Tap a logged food to resize its portion and review the recalculated nutrition before saving. Each macro and nutrient bar turns red above its own target. **Settings → Help Centre → Diary edits & goals** is the fourth optional tour, bringing the Help Centre to 43 lessons. The temporary Premium preview has been removed. See the [v0.7.360 testing guide](docs/ANDROID_0.7.360.md).
+
+## Android v0.7.359 · Goal celebrations and target review
+
+Celebrate progress toward weight, activity and sleep goals. Review changes to estimated targets alongside a saved weight. Barcode scanning stays free after the trial. For this build, **Settings → CalorieContext Premium → My access → Test mode · Preview** opens sample celebrations and membership screens. See the [v0.7.359 testing guide](docs/ANDROID_0.7.359.md).
+
+## Android v0.7.358 · Activity illustrations
+
+Add activity and Edit activity show a theme-aware shoe, hockey stick and puck, dumbbell or bicycle. Other activities use a sports kit. The banner is drawn locally. See the [v0.7.358 guide](docs/ANDROID_0.7.358.md).
+
 ## Android v0.7.357 · Getting started, privacy and Premium access
 
 Welcome offers profile setup, a Dashboard shortcut and direct Windows restore. Profile explains BMI, estimated BMR and maintenance. The Help Centre includes 39 lessons with three optional short tours. Privacy and permissions shows device access and choices. See the [v0.7.355–357 guide](docs/ANDROID_0.7.357.md).

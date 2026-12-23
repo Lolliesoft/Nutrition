@@ -116,7 +116,7 @@
                     <Label x:Name="ProteinTotal" AutomationId="ProteinTotal" Text="—" FontAttributes="Bold" />
                     <Grid x:Name="ProteinBar" Style="{StaticResource MacroBar}" ColumnDefinitions="0,*">
                         <BoxView Grid.ColumnSpan="2" Style="{StaticResource MacroBarSegment}" Color="{DynamicResource ProgressTrack}" />
-                        <BoxView x:Name="ProteinFill" Style="{StaticResource MacroBarSegment}" Color="{AppThemeBinding Light=#507460, Dark=#9CC8A9}" />
+                        <BoxView x:Name="ProteinFill" Style="{StaticResource MacroBarSegment}" />
                     </Grid>
                     <Label x:Name="ProteinNote" Style="{StaticResource MetricNote}" IsVisible="False" />
                 </VerticalStackLayout>
@@ -125,7 +125,7 @@
                     <Label x:Name="CarbsTotal" AutomationId="CarbsTotal" Text="—" FontAttributes="Bold" />
                     <Grid x:Name="CarbsBar" Style="{StaticResource MacroBar}" ColumnDefinitions="0,*">
                         <BoxView Grid.ColumnSpan="2" Style="{StaticResource MacroBarSegment}" Color="{DynamicResource ProgressTrack}" />
-                        <BoxView x:Name="CarbsFill" Style="{StaticResource MacroBarSegment}" Color="{AppThemeBinding Light=#A66C22, Dark=#E7B873}" />
+                        <BoxView x:Name="CarbsFill" Style="{StaticResource MacroBarSegment}" />
                     </Grid>
                     <Label x:Name="CarbsNote" Style="{StaticResource MetricNote}" IsVisible="False" />
                 </VerticalStackLayout>
@@ -134,7 +134,7 @@
                     <Label x:Name="FatTotal" AutomationId="FatTotal" Text="—" FontAttributes="Bold" />
                     <Grid x:Name="FatBar" Style="{StaticResource MacroBar}" ColumnDefinitions="0,*">
                         <BoxView Grid.ColumnSpan="2" Style="{StaticResource MacroBarSegment}" Color="{DynamicResource ProgressTrack}" />
-                        <BoxView x:Name="FatFill" Style="{StaticResource MacroBarSegment}" Color="{AppThemeBinding Light=#885685, Dark=#D4A8CD}" />
+                        <BoxView x:Name="FatFill" Style="{StaticResource MacroBarSegment}" />
                     </Grid>
                     <Label x:Name="FatNote" Style="{StaticResource MetricNote}" IsVisible="False" />
                 </VerticalStackLayout>

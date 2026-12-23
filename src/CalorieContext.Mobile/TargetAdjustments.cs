@@ -3,6 +3,9 @@ using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
 
+// Stored on this device in kcal, independently of the diary and its backups.
+internal enum TargetReviewThreshold { EveryChange = 0, Kcal25 = 25, Kcal50 = 50 }
+
 // These numbers are part of the Android backup format.
 internal enum TargetAdjustmentMode { Ask = 0, Automatic = 1, Fixed = 2 }
 internal enum TargetChange
@@ -13,6 +16,18 @@ internal enum TargetChange
 
 internal static class TargetAdjustments
 {
+    // Compare the whole calories displayed in the review against the saved plan.
+    // A smaller change doesn't move that baseline, so it can accumulate over time.
+    internal static bool ShouldReview(this TargetReviewThreshold threshold, double? current, double? suggested)
+    {
+        if (current is not double saved || suggested is not double estimate ||
+            !double.IsFinite(saved) || !double.IsFinite(estimate)) return false;
+        if (!Enum.IsDefined(threshold)) threshold = TargetReviewThreshold.Kcal25;
+        double difference = Math.Abs(Math.Round(estimate, MidpointRounding.AwayFromZero) -
+            Math.Round(saved, MidpointRounding.AwayFromZero));
+        return difference > 0 && difference >= (int)threshold;
+    }
+
     internal static string Label(this TargetAdjustmentMode mode) => mode switch
     {
         TargetAdjustmentMode.Ask => "Ask before updating",
@@ -58,7 +73,10 @@ internal static class TargetAdjustments
     }
 }
 
-internal sealed record TargetProposal(ProfileSettings Profile, BodyProfileStatus Body, DiaryTargets Proposed, TargetChange Reason);
+internal sealed record TargetProposal(ProfileSettings Profile, BodyProfileStatus Body, DiaryTargets Proposed, TargetChange Reason)
+{
+    internal BodyProfileStatus? PreviousBody { get; init; }
+}
 
 internal sealed record TargetNotice(Guid Id, DateOnly Day, DiaryTargets Before, DiaryTargets After,
     MacroSplit? Split, TargetChange Reason)
@@ -73,6 +91,7 @@ internal sealed partial class DiaryStore
 {
     private const string AdjustmentKey = "target_adjustment";
     private const string NoticeKey = "target_notice";
+    internal TargetReviewThreshold ReviewThreshold { get; set; } = TargetReviewThreshold.Kcal25;
 
     private static TargetAdjustmentMode? ReadAdjustment(SqliteConnection db, SqliteTransaction? tx = null)
     {
@@ -116,20 +135,26 @@ internal sealed partial class DiaryStore
 
     // Always evaluate the saved inputs inside the caller's transaction. Ask returns a draft
     // to review after commit. Automatic commits targets, history and the undo snapshot together.
-    private TargetProposal? AdjustPlan(SqliteConnection db, SqliteTransaction tx, DayPlan before, bool fromWeight)
+    private TargetProposal? AdjustPlan(SqliteConnection db, SqliteTransaction tx, DayPlan before, bool fromWeight,
+        WeightChange? change = null, bool reviewOnly = false)
     {
         var profile = ReadProfileSettings(db, tx);
         if (profile.Mode != TargetAdjustmentMode.Fixed && profile.Targets.Calories.HasValue)
         {
-            var body = ReadBodyProfile(db, tx);
+            var body = change?.After ?? ReadBodyProfile(db, tx);
             if (body.Current?.Day <= PlanDay() &&
                 TargetAdjustments.Estimate(profile, body, out _) is DiaryTargets next &&
                 next.Calories != profile.Targets.Calories)
             {
-                if (profile.Mode == TargetAdjustmentMode.Ask)
+                // A user-confirmed Health Connect import may offer a review, never an automatic edit.
+                if (profile.Mode == TargetAdjustmentMode.Ask || reviewOnly)
                 {
                     RecordPlan(db, tx, before, TargetChange.Profile);
-                    return new(profile, body, next, fromWeight ? TargetChange.ReviewedWeight : TargetChange.ReviewedProfile);
+                    if (!ReviewThreshold.ShouldReview(profile.Targets.Calories, next.Calories)) return null;
+                    return new(profile, body, next, fromWeight ? TargetChange.ReviewedWeight : TargetChange.ReviewedProfile)
+                    {
+                        PreviousBody = change?.Before
+                    };
                 }
                 var cause = fromWeight ? TargetChange.AutomaticWeight : TargetChange.AutomaticProfile;
                 next.Save(tx, beforeEdit: profile.Targets);

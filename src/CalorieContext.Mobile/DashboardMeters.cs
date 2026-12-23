@@ -1,4 +1,15 @@
+using CalorieContext.Core;
+
 namespace CalorieContext.Mobile;
+
+internal static class DashboardBar
+{
+    internal static readonly Color OverTarget = Color.FromArgb("#D84047");
+
+    internal static string NutrientTint(NutrientBalance balance) =>
+        DiaryProgress.From(balance).OverTarget ? "OverTarget" :
+        balance.Met == true || balance.Target?.Maximum == true ? "MealProteinText" : "MealCarbsText";
+}
 
 // Only the dashboard uses a half ring. The weight and goal charts still use ProgressRing.
 internal sealed class CalorieArc : IDrawable
@@ -19,7 +30,7 @@ internal sealed class CalorieArc : IDrawable
         if (Energy.Fraction <= 0) return;
         canvas.StrokeColor = Energy.State switch
         {
-            EnergyState.Over => Color.FromArgb("#D84047"),
+            EnergyState.Over => DashboardBar.OverTarget,
             EnergyState.Near => Color.FromArgb("#EFB500"),
             _ => Color.FromArgb("#388373")
         };
