@@ -77,6 +77,13 @@ internal sealed class TargetPlanOptions
 
 internal sealed record EnergyEstimate(int Resting, int Maintenance, double Factor, int Adjustment, DiaryTargets Targets)
 {
+    internal string GoalStep => Adjustment switch
+    {
+        0 => "Your goal keeps the estimate at maintenance.",
+        < 0 => $"Your weight loss goal subtracts {-Adjustment:N0} kcal/day from maintenance.",
+        _ => $"Your weight gain goal adds {Adjustment:N0} kcal/day to maintenance."
+    };
+
     // Adult resting energy estimate (Mifflin et al., 1990, PMID 2305711).
     // The activity factors, goal step and macro split are app defaults, separate from the equation.
     internal static EnergyEstimate? Calculate(PersonalGoals goals, BodyProfileStatus body,
@@ -151,5 +158,39 @@ internal sealed record EnergyEstimate(int Resting, int Maintenance, double Facto
         if (advisor.MealCarbs is { Enabled: true, Target: double carbs } && targets.Carbs.HasValue)
             return $"Keep your separate {carbs:0.##} g carb target per meal or snack in mind. The plan shows a daily total.";
         return null;
+    }
+}
+
+// Shared by the recommendation, setup review and saved profile. The numbers in the
+// explanation come from the same draft or saved calculation as the visible value.
+internal readonly record struct ProfileMetric(string Label, string Amount, string Title, string Explanation)
+{
+    internal static ProfileMetric Bmr(EnergyEstimate estimate) => new(
+        "Estimated BMR", $"{estimate.Resting:N0} kcal/day", "Basal metabolic rate (BMR)",
+        "BMR is the energy your body uses at complete rest for basic functions like breathing and keeping your heart beating.\n\n" +
+        $"CalorieContext estimates your resting energy at {estimate.Resting:N0} kcal/day using your age, sex, height and current weight. " +
+        "This estimate excludes activity. Maintenance includes your usual activity.");
+
+    internal static ProfileMetric Maintenance(EnergyEstimate estimate) => new(
+        "Maintenance", $"{estimate.Maintenance:N0} kcal/day", "Maintenance calories",
+        "Maintenance is the average daily energy intake that would keep your weight roughly steady over time.\n\n" +
+        $"We multiply your estimated resting energy by {estimate.Factor:0.###} for your usual activity, including exercise. " +
+        $"That gives about {estimate.Maintenance:N0} kcal/day before any adjustment for your weight goal.");
+
+    internal static ProfileMetric Bmi(BodyProfileStatus body)
+    {
+        var bmi = body.Bmi;
+        var detail = bmi is double value
+            ? $"Your BMI is {value:0.0}. It updates when your height or latest weight changes."
+            : (body.Settings.HeightCm, body.Current) switch
+            {
+                (null, null) => "Add your height and current weight to see your BMI.",
+                (null, _) => "Add your height to see your BMI.",
+                (_, null) => "Add your current weight to see your BMI.",
+                _ => "Check your height and weight to see your BMI."
+            };
+        return new("BMI", bmi?.ToString("0.0") ?? "—", "Body mass index (BMI)",
+            "BMI compares your weight with your height. We divide weight in kilograms by height in meters squared.\n\n" +
+            detail + "\n\nBMI is a screening measure. It cannot distinguish muscle from fat or diagnose a health condition.");
     }
 }

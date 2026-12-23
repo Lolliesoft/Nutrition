@@ -4,32 +4,69 @@ namespace CalorieContext.Mobile;
 internal enum GuideTopic
 {
     Dates, Calories, Meal, Barcode, Portion, Water, Nutrients, Plans, QuickAdd, Streak,
-    Favorites, Recipes, Kitchen, Advisor, Measurements, Connect, Progress, Fasting, Themes, Backup
+    Favorites, Recipes, Kitchen, Advisor, Measurements, Connect, Progress, Fasting, Themes, Backup,
+    Profile, History, Photos, Notes, Copy, Widgets,
+    Activities, Budget, Sources, FoodExercise, Milestones, Insights,
+    Premium, Windows, Restore, Reminders, Transfer, Storage, Privacy
 }
 
 internal sealed record GuideLesson(GuideTopic Topic, string Category, string Title, string Summary,
     string Action, string Where, string Try, string Tip)
 {
+    private readonly string searchText = $"{Category} {Title} {Summary} {Action} {Where} {Try} {Tip}".Replace('-', ' ');
+
     internal bool Matches(string? search) => string.IsNullOrWhiteSpace(search) ||
-        search.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).All(word =>
-            new[] { Category, Title, Summary, Action, Where, Try, Tip }.Any(s =>
-                s.Contains(word, StringComparison.OrdinalIgnoreCase)));
+        search.Replace('-', ' ').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).All(word =>
+            searchText.Contains(word, StringComparison.OrdinalIgnoreCase));
+
+    // Reading a lesson is always available. Opening the tool uses its usual access check.
+    internal PremiumFeature? RequiredFeature => Topic switch
+    {
+        GuideTopic.Barcode => PremiumFeature.Barcode,
+        GuideTopic.Plans => PremiumFeature.Meals,
+        GuideTopic.Recipes or GuideTopic.Kitchen => PremiumFeature.Recipes,
+        GuideTopic.Advisor or GuideTopic.Connect or GuideTopic.Sources or GuideTopic.Insights => PremiumFeature.Health,
+        GuideTopic.Backup => PremiumFeature.ExportAndroid,
+        GuideTopic.Restore => PremiumFeature.ImportAndroid,
+        GuideTopic.Windows => PremiumFeature.RestoreWindows,
+        _ => null // FastingPage checks access itself so a running timer can still be stopped.
+    };
+}
+
+internal sealed record ExtraTour(string Name, GuideTopic First, GuideTopic Last)
+{
+    internal int Start => (int)First;
+    internal int End => (int)Last;
+    internal int Count => End - Start + 1;
+    internal bool Contains(int step) => step >= Start && step <= End;
+    internal int Resume(int saved) => Contains(saved) ? saved : Start;
 }
 
 internal static class DiaryGuide
 {
+    // Keep the original two-part tour and its saved completion position stable on upgrades.
     internal const int PerDay = 10;
+    internal const int CoreCount = 2 * PerDay;
+    internal static readonly ExtraTour[] ExtraTours =
+    [
+        new("Everyday shortcuts", GuideTopic.Profile, GuideTopic.Widgets),
+        new("Activity & insights", GuideTopic.Activities, GuideTopic.Insights),
+        new("Premium, backups & privacy", GuideTopic.Premium, GuideTopic.Privacy)
+    ];
+
+    internal static ExtraTour? ExtraFor(int step) => ExtraTours.FirstOrDefault(t => t.Contains(step));
+
     private const string Start = "Getting started", Food = "Food and nutrition", Cook = "Recipes and meal planning",
         Health = "Health and fitness", Reports = "Reports and progress", Backup = "Backup and synchronization",
-        Tips = "Tips and tricks";
+        Tips = "Tips and tricks", Account = "Access and privacy";
 
     internal static readonly GuideLesson[] Lessons =
     [
         new(GuideTopic.Dates, Start, "Welcome to CalorieContext",
-            "The date sets where new entries go. Tap it to open the calendar. You can try each feature or just read along.",
+            "Use the bottom bar to switch between Dashboard, Foods, Health and Progress. The diamond + opens Quick add. Check the date before logging.",
             "Open calendar", "Dashboard → date",
-            "A dot marks a day with food logged. Choose a day to review its meals. Tap Go to today on the dashboard to return. No account is required.",
-            "The tour uses your real diary. Quick adds save immediately. Find the tour again in Settings → Help Centre."),
+            "Tap the date to open the calendar. A dot marks a day with food logged. Choose a date to see its meals. To return, tap Go to today on the Dashboard.",
+            "No account is required. Open the gear in the top right for Settings → Help Centre. Try a single lesson or a short tour on workouts, backups or daily shortcuts."),
         new(GuideTopic.Calories, Start, "Read your calorie gauge",
             "The arc fills as you log food. It turns yellow at 80% and red above your target. Use Profile to set or review your target.",
             "Review profile", "Dashboard → profile icon → Choose calorie targets",
@@ -38,13 +75,13 @@ internal static class DiaryGuide
         new(GuideTopic.Meal, Start, "Log a meal",
             "Use + beside Breakfast, Lunch, Dinner or Snacks. Choose Add food if a menu opens, then search by name and check the portion.",
             "Try breakfast", "Dashboard → + beside Breakfast",
-            "Choose All → All sources and search for banana. Tap the food name to check the portion and meal. Use Back to leave or Add to diary to save.",
-            "The + next to a search result can log it immediately. To reuse a whole meal, expand it on the dashboard and tap the bookmark."),
+            "Foods opens in All. Choose All sources and search for banana. Tap its name, check the portion and meal, then use Back to leave or Add to diary to save.",
+            "The + beside a search result can log it immediately. Tap Undo when offered. Recent recalls past portions. Expand a meal on the Dashboard and tap the bookmark to save it."),
         new(GuideTopic.Barcode, Food, "Find a packaged food",
             "Scan the barcode or enter its printed number. Your saved labels and the offline catalog are checked first. Verify the product and serving.",
             "Open barcode lookup", "Dashboard → barcode, or Foods → Barcode",
-            "Unmatched codes go to Open Food Facts and, with your API key, USDA by default. If no label matches, tap Enter package label.",
-            "Turn off automatic barcode lookup in Settings → Privacy and permissions. You can still tap Search online for one code. Foods → Scan label reads Nutrition Facts."),
+            "Use Scan with camera or Scan several. A local match works offline. By default, unmatched codes go to Open Food Facts and, with your API key, USDA. If no label matches, tap Enter package label.",
+            "Change Look up unmatched barcodes online in Settings → Privacy and permissions. You can still search online for one code. If a review loses connection, keep using the local label or retry when connected."),
         new(GuideTopic.Portion, Food, "Check Nutrition Facts",
             "Choose a food by name to open its details. Change the portion and watch the calories and nutrient amounts update before you log it.",
             "Find a food", "Foods → All → food name",
@@ -63,12 +100,12 @@ internal static class DiaryGuide
         new(GuideTopic.Plans, Cook, "Consumed or Projected?",
             "Consumed counts logged foods. Projected adds the foods still planned for this date. With no plans left to log, Projected is off or hidden.",
             "Open meal plan", "Dashboard → Meal plan, or Settings → Meal planner",
-            "Choose the same day in Meal planner. Tap Add food, choose a food and use Add to draft. Return to the dashboard and tap Projected to preview it.",
+            "Choose the same day in Meal planner. Tap Add food, choose a food and use Add to draft. Return to the Dashboard and tap Projected. Tap the information icon for the difference between views.",
             "When you eat it, expand the planned meal and tap Log breakfast or the matching meal button. This moves it to Consumed. Adding it separately could count it twice."),
         new(GuideTopic.QuickAdd, Tips, "Use Quick add",
             "The diamond + opens shortcuts for your selected day from any main tab. Choose a meal, log water, scan a barcode or add a check-in.",
             "Try Quick add", "Centre + on the bottom navigation bar",
-            "Check the date at the top. Choose a meal to open Foods with it selected, or tap Cancel to go back.",
+            "Check the date at the top. Choose a meal to open Foods with it selected, or tap Cancel to go back. Add check-in lets you record weight or search for an activity.",
             "Home screen widgets use today’s date. To log several foods on an earlier day, choose the date on the dashboard, then tap + → Meal Builder."),
         new(GuideTopic.Streak, Start, "Your first diary streak",
             "Logging food on consecutive days builds your streak. Every milestone celebrates showing up. You keep your badges even after a break.",
@@ -104,12 +141,12 @@ internal static class DiaryGuide
             "Sync Fitbit, Garmin or Samsung with its companion app. In Health Connect, choose which readings CalorieContext can read.",
             "Review Health Connect", "Health → Health Connect → Open",
             "Allow the companion app to write the reading. Tap Connect & sync or Manage to grant read access. Choose the day and source, then tap Sync now.",
-            "Missing a reading? Check All sources and the date. A dash isn’t zero. Use Check connection for help or Manage to change access."),
+            "Missing a reading? Check All sources and the date. A dash isn’t zero. Use Check connection for help. Compare activity sources shows which apps supplied a reading."),
         new(GuideTopic.Progress, Reports, "Read your progress",
             "Choose a week to compare calories and weight. Browsing weeks in Overview keeps your dashboard date unchanged.",
             "Open Progress", "Progress → Overview → date range",
             "Tap the date range → Choose a date. With at least two weights in the week, drag across the graph to compare them. Try Nutrients to explore intake.",
-            "Tap a day on the calorie chart to open that diary. Before sharing a Weekly report, check the selected sections and who will receive it."),
+            "Tap a day on the calorie chart to open that diary. Look for Food & exercise and weight milestones in Overview. Check the selected sections before sharing a Weekly report."),
         new(GuideTopic.Fasting, Health, "Manage fasting reminders",
             "Intermittent fasting is optional. You can review a schedule, set a start date and times, or control a timer manually.",
             "View fasting settings", "Settings → Intermittent fasting",
@@ -121,10 +158,108 @@ internal static class DiaryGuide
             "In Settings → Dashboard, use the arrows to arrange cards and shortcuts. Tap Save changes. Hidden shortcuts are still in the ••• menu.",
             "Add a CalorieContext widget to your Android home screen. Check what others can see in Settings → Home screen widgets."),
         new(GuideTopic.Backup, Backup, "Protect your diary",
-            "Export an Android backup before updating or changing phones. To exchange data with Windows, choose a diary transfer instead.",
-            "Review backup options", "Settings → Export Android backup",
-            "Choose password protection for a .ccbackup file, or save an unencrypted ZIP. Keep the password separately. Wait for verification. Settings → Notifications offers backup reminders every 7 or 30 days. Import Android backup shows a preview before replacing your diary.",
-            "For Windows, Export diary to Windows saves food entries. Encrypted diary transfer offers more options. Store the passphrase separately. Barcode lookup never backs up the diary.")
+            "Premium includes Android backup and restore. During your 10-day trial you can bring in a Windows backup. Each has its own option in Settings.",
+            "Open Android export", "Settings → Export Android backup",
+            "Turn on Protect with a password for a .ccbackup file. Enter the same 12–256 characters twice. Keep the password separately. It cannot be reset. Choose a private folder and wait for verification.",
+            "A standard Android ZIP is unencrypted. Keep a copy off your phone. Find the guided tour for Premium, backups & privacy in Help Centre to try reminders, Windows transfers and recovery."),
+
+        new(GuideTopic.Profile, Start, "Understand your calorie targets",
+            "Tap the information icon beside body mass index (BMI) in Body measurements. When an estimate is available, Personal goals explains basal metabolic rate (BMR) and maintenance calories too.",
+            "Open profile", "Dashboard → profile icon → Choose calorie targets",
+            "Review your age, height, weight and usual activity. Choose Recommended for an estimate, Customize to make changes or Manual to enter your own targets. Review the numbers before saving.",
+            "If you skipped setup, use Set up profile. Check the weight and units under Body measurements. Visit Target history to review past changes."),
+        new(GuideTopic.History, Food, "Repeat part of a meal",
+            "Meal history lets you choose individual foods from a previous meal. Recent in Foods is a quick way to find just one item.",
+            "Open Foods", "Foods → Meal history",
+            "Check the destination date. Try Recent or Frequent, filter by meal and tap Choose. Review the selected foods, portions and destination meal before tapping Add selected foods.",
+            "Use Older for more history. Meals after the chosen date won’t appear. Repeating foods creates new entries and leaves the original meal in place."),
+        new(GuideTopic.Photos, Food, "Scan a label or use a food photo",
+            "Scan label reads printed Nutrition Facts. Food photo suggests names to search for a dish. You review the result and portion in both cases.",
+            "Open Foods", "Foods → Scan label or Food photo",
+            "For a package, photograph the whole label and check the serving size, units and each value. To find a dish, tap Food photo, centre one dish and choose a suggestion to search offline.",
+            "A photo can’t measure your portion. Use Type a name if the suggestions miss. For a printed barcode, choose Barcode instead. Enter food manually is available without the camera."),
+        new(GuideTopic.Notes, Tips, "Keep a note for the day",
+            "Record a reminder or a thought about your meals. The date above the editor tells you which day the note belongs to.",
+            "Open diary notes", "Dashboard → notes icon or ••• → Diary notes",
+            "Check the date, then write a note. Save note keeps your changes. Choose Cancel to leave without saving. If prompted, confirm only if you want to discard your edits.",
+            "To find it again, choose the same date on the Dashboard and open Notes. To remove it, clear the text and confirm the change."),
+        new(GuideTopic.Copy, Tips, "Copy a day of food",
+            "Choose the day that should receive the foods first. Copy day adds new food entries alongside any foods already logged there.",
+            "Review copy options", "Dashboard → date → Settings → Copy day",
+            "Check Copy to, then tap Copy from to choose a different day. Back leaves both days unchanged. Tap Copy foods only once when you’re ready to add the entries.",
+            "This copies food entries only. To repeat just a few items, open Foods → Meal history. Repeating the same copy can duplicate foods."),
+        new(GuideTopic.Widgets, Tips, "Set up a home screen widget",
+            "On Android, touch and hold your home screen, choose Widgets → CalorieContext and drag Daily overview, Compact or Quick add into place.",
+            "Review widgets", "Settings → Home screen widgets",
+            "Select the widget you added. Choose the totals or Quick add buttons you want on it, check the drink size and tap Save widget. You can customize each copy separately.",
+            "Widgets use today’s date. Anyone looking at the home screen can see visible totals. Tap the eye on the widget or turn off Show totals in settings."),
+
+        new(GuideTopic.Activities, Health, "Add or repeat an activity",
+            "Search activities by name, star a favorite and check the duration and intensity. Recent & favorites gives you shortcuts for next time.",
+            "Open check-ins", "Quick add → Add check-in → Add activity",
+            "Search for walking, choose an activity and review its duration and weight. Tap How we estimate calories for the calculation. Only Save activity records the check-in.",
+            "A repeated manual entry needs fresh calories. If the app finds a similar watch workout, review its time and source. Link or use the saved session to avoid counting one workout twice."),
+        new(GuideTopic.Budget, Health, "Active, net and extra calories",
+            "Net subtracts active calories from logged food. The calorie gauge shows how much is left in your budget. You choose whether activity changes that budget.",
+            "Review activity goals", "Profile → Activity & sleep goals → Adjust today’s calorie budget",
+            "Choose Saved workouts or Health Connect. With 300 active kcal, 100 already included and a 150 kcal cap, the allowance is 150. Eating 1,200 kcal still gives 900 net. Use Back to leave without saving.",
+            "The adjustment starts off. Your target may already cover regular activity. Save goals changes today’s allowance. To show it, use Edit dashboard → Activity & net calories."),
+        new(GuideTopic.Sources, Health, "Compare activity sources",
+            "See which connected apps supplied steps, distance and active energy for one day. A missing value is different from a reported zero.",
+            "Open Health Connect", "Health → Health Connect → Sync now",
+            "Sync your watch in its companion app first. When activity data is available, tap Compare activity sources. Compare the date and readings, then tap Review activity choices to preview a source.",
+            "Backing out keeps the current choices. Saving applies the source across dates. Selecting one source helps avoid counting the same activity twice."),
+        new(GuideTopic.FoodExercise, Reports, "Compare food and exercise",
+            "Food & exercise uses saved workouts. Your Dashboard may use all-day Health Connect readings, so the two totals can differ.",
+            "Open Progress", "Progress → Overview → Food & exercise",
+            "Choose a week with saved workouts and tap a row to see the dates it covers. Net uses workout days with complete food and active calorie totals. Protein has its own coverage.",
+            "In Saved workouts, tap Workout insights to explore activities over time. To include Food & exercise in a Weekly report PDF, select both nutrition and workouts."),
+        new(GuideTopic.Milestones, Reports, "Follow weight milestones",
+            "With a start and target weight, see the quarter, halfway, three-quarter and goal markers. You can tap + Check-in to add a reading.",
+            "Open Progress", "Progress → Overview → Weight",
+            "Set a target in Profile → Body measurements. Drag between two readings to see the change. Estimated dates depend on your recent trend continuing toward the goal.",
+            "An estimate needs at least three dated weigh-ins spanning seven days in the last four weeks, including one in the last week. Maintenance goals and flat trends have different summaries."),
+        new(GuideTopic.Insights, Health, "Explore Advisor insights",
+            "For you highlights patterns in your logged meals and enabled checks. You can see which dates and missing values affected a result.",
+            "View Advisor insights", "Health → Advisor insights → For you",
+            "If a summary opens first, tap View all health tools. Compare the 7-day and 30-day views. Tap a dated example to check the foods and portions behind an observation.",
+            "Missing information can affect what you see. Review any conflicting settings in Health Advisor. Reading an observation leaves your targets unchanged."),
+
+        new(GuideTopic.Premium, Account, "Understand your 10-day trial",
+            "Open Premium to check your access. The trial includes barcode scanning, Health, saved meals, meal planning, recipes, pantry, shopping, fasting and Windows restore.",
+            "Check my access", "Settings → CalorieContext Premium",
+            "Under My access, check the trial day and end date or review your plan status. Android backup import and export require Premium even during the trial. All Help Centre lessons are free to read.",
+            "The trial ends without an automatic charge. You can still log food, search Foods and add activity check-ins for free. If you cancel a paid plan, access continues until the paid period ends."),
+        new(GuideTopic.Windows, Backup, "Restore a Windows backup",
+            "Bring your desktop diary to Android during the 10-day trial or with Premium. You can also start from the welcome screen.",
+            "Open Windows restore", "Settings → Restore Windows backup",
+            "On Windows, open Backup and restore → Create backup. Copy the ZIP to the phone. Tap Choose backup ZIP, check the dates, counts and items to import, then review any changes before confirming.",
+            "Back leaves the import unapplied. For an Android ZIP or .ccbackup, use Import Android backup instead. Open .ccdiary files with Encrypted diary transfer."),
+        new(GuideTopic.Restore, Backup, "Preview an Android restore",
+            "Restoring an Android backup replaces this device’s diary and saved settings. Check the preview carefully. Import and export require Premium.",
+            "Open Android import", "Settings → Import Android backup",
+            "Choose an Android ZIP or .ccbackup. A protected file needs its original password. Check the saved date and entry counts. Back leaves your diary unchanged.",
+            "When you have local data, save the recovery copy first. Canceling that save cancels the restore. A protected file uses the same password for recovery. Import the before-restore copy to undo a replacement."),
+        new(GuideTopic.Reminders, Backup, "Set a backup reminder",
+            "Choose a reminder every 7 or 30 days. The reminder opens the export screen. You choose when and where to save a file.",
+            "Review notifications", "Settings → Notifications → Backup reminders",
+            "Allow Android notifications and turn on Notifications in the app. Check the last verified export and choose an interval. Choose Off to stop only the backup reminders.",
+            "Expect a reminder around 9 a.m. local time. Android may delay delivery. A verified export restarts the interval. Nothing uploads automatically. Export requires Premium."),
+        new(GuideTopic.Transfer, Backup, "Exchange diary changes with Windows",
+            "Encrypted diary transfer lets you review selected changes on each device. For food entries and portions alone, use Export diary to Windows.",
+            "Open diary transfer", "Settings → Encrypted diary transfer",
+            "Choose the contents and dates. Diary only includes food, weight, activities, notes and water. Keep the passphrase separate from your .ccdiary file. Review the import on Windows.",
+            "To bring changes back, choose Import encrypted diary on Android. Review edits before applying them. Saved watch details and favorite activities stay on Android."),
+        new(GuideTopic.Storage, Backup, "Check diary storage",
+            "Review food entry counts, database size and attachment space. Run check looks for problems on this device and leaves your entries in place.",
+            "Open diary storage", "Settings → Diary storage → Run check",
+            "Wait for the check to finish. Unused space is part of the database size. Your diary can reuse it automatically, even if you never compact the database.",
+            "Before using Compact diary, keep a recent verified backup. Leave the page open until the operation finishes. The storage total excludes the food catalogue and exported backups."),
+        new(GuideTopic.Privacy, Account, "Review privacy and permissions",
+            "Check which features use the network and which permissions you’ve granted. You can search the bundled food catalogue without an internet connection.",
+            "Review privacy", "Settings → Privacy and permissions",
+            "Check Look up unmatched barcodes online. Turn it off to stop automatic online requests for missing codes. Check Health Connect permissions separately if you use connected readings.",
+            "For the privacy policy, disclaimer and licenses, open Settings → About. Before sharing reports, exports or backups, review what’s included and who can open the file.")
     ];
 }
 
@@ -133,12 +268,12 @@ internal static class DiaryGuide
 internal readonly record struct TourProgress(int LastDay, int DaysUsed, int OfferedDay, int Step, bool Disabled)
 {
     internal static TourProgress Enrol(DateOnly date) => new(date.DayNumber, 1, -1, 0, false);
-    internal bool Finished => Step == DiaryGuide.Lessons.Length;
+    internal bool Finished => Step == DiaryGuide.CoreCount;
     internal bool CanOffer => !Disabled && !Finished && DaysUsed is 1 or 2 && OfferedDay != LastDay;
     internal TourProgress Visit(DateOnly date) => DaysUsed is 1 or 2 && date.DayNumber > LastDay
         ? this with { LastDay = date.DayNumber, DaysUsed = DaysUsed + 1 } : this;
     internal TourProgress Offered() => this with { OfferedDay = LastDay };
-    internal TourProgress MoveTo(int step) => this with { Step = Math.Clamp(step, 0, DiaryGuide.Lessons.Length) };
+    internal TourProgress MoveTo(int step) => this with { Step = Math.Clamp(step, 0, DiaryGuide.CoreCount) };
     internal TourProgress TurnOff() => Offered() with { Disabled = true };
 
     internal string Encode() => FormattableString.Invariant($"{LastDay}|{DaysUsed}|{OfferedDay}|{Step}|{(Disabled ? 1 : 0)}");
@@ -148,7 +283,7 @@ internal readonly record struct TourProgress(int LastDay, int DaysUsed, int Offe
             int.TryParse(day, out int d) && d >= 0 && d <= DateOnly.MaxValue.DayNumber &&
             int.TryParse(used, out int u) && u is >= 0 and <= 3 &&
             int.TryParse(offer, out int o) && o >= -1 && o <= d &&
-            int.TryParse(step, out int s) && s >= 0 && s <= DiaryGuide.Lessons.Length)
+            int.TryParse(step, out int s) && s >= 0 && s <= DiaryGuide.CoreCount)
             return new(d, u, o, s, raw.EndsWith('1'));
         return default;
     }

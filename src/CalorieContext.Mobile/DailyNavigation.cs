@@ -18,6 +18,8 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
 
     internal Window CreateWindow()
     {
+        // Start on first foreground use, never from a widget, reminder or broadcast receiver.
+        PremiumAccess.StartSession();
         var window = new Window();
         // Check before the first read creates an empty SQLite file. An upgrade already has a diary.
         bool firstVisit = !Preferences.Default.ContainsKey(WelcomeKey);
@@ -47,6 +49,8 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         }
         void RestoreCompleted()
         {
+            if (Preferences.Default.Get(WelcomeKey, false))
+                GuidePreferences.Save(TourProgress.Enrol(Today));
             MarkComplete();
             if (navigation?.Navigation.NavigationStack.FirstOrDefault() is not WelcomePage start) return;
             if (navigation.CurrentPage == start)

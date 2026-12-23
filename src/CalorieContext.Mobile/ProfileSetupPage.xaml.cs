@@ -46,7 +46,7 @@ public partial class ProfileSetupPage : ContentPage
         Water.Text = current.WaterGoal is int ml ? current.Unit.Input(ml) : "";
         Water.TextChanged += ClearError;
         RecommendedCard.Configure(TargetMethod.Recommended, AppGlyph.Target,
-            "Calculate calories and macros from my profile.", async (_, _) => await ChooseAsync(TargetMethod.Recommended));
+            "Preview calories and macros based on my profile.", async (_, _) => await ChooseAsync(TargetMethod.Recommended));
         CustomizeCard.Configure(TargetMethod.Customize, AppGlyph.Customize,
             "Start with the estimate and adjust the numbers.", CustomizeClicked);
         ManualCard.Configure(TargetMethod.Manual, AppGlyph.Notes,
@@ -316,8 +316,9 @@ public partial class ProfileSetupPage : ContentPage
         {
             var t = plan.Targets;
             SuggestedCalories.Text = $"{t.Calories:N0} kcal";
-            EstimateDetail.Text = $"Estimated BMR · {plan.Resting:N0} kcal\nMaintenance · {plan.Maintenance:N0} kcal\n" +
-                (plan.Adjustment == 0 ? "Goal · Maintain weight" : $"Goal adjustment · {plan.Adjustment:+0;-0} kcal");
+            SuggestedBmr.Show(ProfileMetric.Bmr(plan));
+            SuggestedMaintenance.Show(ProfileMetric.Maintenance(plan));
+            EstimateDetail.Text = plan.GoalStep;
             SuggestedProtein.Text = $"{t.Protein}\u00a0g";
             SuggestedCarbs.Text = $"{t.Carbs}\u00a0g";
             SuggestedFat.Text = $"{t.Fat}\u00a0g";
@@ -379,10 +380,11 @@ public partial class ProfileSetupPage : ContentPage
     {
         if (options?.Estimate is not { } plan) return;
         await DisplayAlertAsync("How we estimate your targets",
-            $"The Mifflin–St Jeor equation estimates resting energy (BMR) from your age, sex, height and current weight.\n\n" +
-            $"We multiply by {plan.Factor:0.###} for your usual activity to estimate maintenance (TDEE). This already includes exercise.\n\n" +
-            "Our starting plan adjusts maintenance by −300 kcal for loss, +300 for gain or zero to maintain. " +
-            "Protein and carbs use 4 kcal/g and fat uses 9. Grams are rounded.\n\n" +
+            $"We use the Mifflin–St Jeor equation to estimate the energy you use at rest ({plan.Resting:N0} kcal/day).\n\n" +
+            $"Your usual activity, including exercise, brings the estimate to {plan.Maintenance:N0} kcal/day to maintain your weight. " +
+            $"{plan.GoalStep} The suggested target is {plan.Targets.Calories:N0} kcal/day.\n\n" +
+            "We split the calories into 20% protein, 50% carbs and 30% fat, then round to whole grams. " +
+            "Each gram of protein or carbs supplies 4 kcal and each gram of fat supplies 9.\n\n" +
             "These are estimates. Use your prescribed targets if you have them.\n\nMifflin et al., 1990 · PMID 2305711", "OK");
     }
 

@@ -73,6 +73,7 @@ public partial class BackupImportPage : ContentPage
         if (busy)
             return;
 
+        if (!encryptedDiary && !await PremiumAccess.RequireAsync(this, PremiumFeature.RestoreWindows)) return;
         SetBusy(true);
         AndroidUri? document = null;
         try
@@ -688,6 +689,7 @@ public partial class BackupImportPage : ContentPage
 
         if (backup is not { } selected || preview is not { } summary)
             return;
+        if (!encryptedDiary && !await PremiumAccess.RequireAsync(this, PremiumFeature.RestoreWindows)) return;
 
         bool useTargets = IncludeTargets;
         var sections = SelectedSections;

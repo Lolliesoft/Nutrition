@@ -47,14 +47,44 @@ def read_hash(path):
         return digest(stream)
 
 
-def check_task_icons(xml):
-    """Compare resource IDs in the packaged manifest, including generated .NET activities."""
+def manifest_components(xml):
+    """Read aapt's packaged manifest, including generated .NET activities."""
     components = {}
     for element, block in re.findall(
             r"^ +E: (application|activity|activity-alias) .*\n((?: +A: .*\n)+)", xml, re.MULTILINE):
         attrs = {key: value.split(' (Raw:')[0].strip('"') for key, value in
                  re.findall(r"android:(\w+)\([^)]+\)=(.+)", block)}
         components["application" if element == "application" else attrs.get("name")] = attrs
+    return components
+
+
+def check_health_privacy(xml, grants):
+    """Check the final read-only scopes and the system entry to the in-app privacy notice."""
+    disclosed = {"android.permission.health.READ_" + kind for kind in (
+        "STEPS", "DISTANCE", "ACTIVE_CALORIES_BURNED", "HEART_RATE", "SLEEP",
+        "WEIGHT", "BODY_FAT", "EXERCISE", "RESTING_HEART_RATE", "BLOOD_PRESSURE", "BLOOD_GLUCOSE")}
+    requested = {item for item in grants if item.startswith("android.permission.health.")}
+    require(requested == disclosed, f"Review Health Connect disclosure for {requested ^ disclosed}")
+
+    components = manifest_components(xml)
+    activity = APP + ".HealthPrivacyActivity"
+    require(components.get(activity, {}).get("exported") == "(type 0x12)0x0",
+            "Missing or directly exported Health Connect privacy activity")
+    entry = APP + ".ViewPermissionUsageActivity"
+    alias = components.get(entry, {})
+    require(alias.get("targetActivity") == activity and alias.get("exported") == "(type 0x12)0xffffffff"
+            and alias.get("permission") == "android.permission.START_VIEW_PERMISSION_USAGE",
+            "Check Health Connect privacy alias and its system permission")
+    # The same strings also appear in <queries>. Inspect only the intended alias.
+    blocks = re.findall(r"^( +)E: activity-alias .*\n((?:\1 .*\n)+)", xml, re.MULTILINE)
+    require(any(f'"{entry}"' in block and "E: intent-filter " in block
+                and '"android.intent.action.VIEW_PERMISSION_USAGE"' in block
+                and '"android.intent.category.HEALTH_PERMISSIONS"' in block for _, block in blocks),
+            "Health Connect cannot find the privacy notice")
+
+
+def check_task_icons(xml):
+    components = manifest_components(xml)
 
     prefix = APP + ".launcher."
     aliases = {name: attrs for name, attrs in components.items()
@@ -97,7 +127,7 @@ def check_archives(apk, abis, assets):
             with archive.open(name) as stream:
                 require(digest(stream) == expected, f"Asset mismatch in {apk.name} for {name}")
         unexpected = [name for name in names if name.lower().endswith(
-            (".keystore", ".jks", ".pfx", ".sqlite", ".sqlite3", ".env", ".p12"))]
+            (".keystore", ".jks", ".pfx", ".sqlite", ".sqlite3", ".env", ".p12", ".ccbackup", ".ccdiary"))]
         require(not unexpected, f"Review unexpected files in {apk.name} {unexpected}")
 
 
@@ -135,6 +165,8 @@ def main():
     if args.build >= 325:
         assets["assets/chunky-corduroy.png"] = read_hash(
             ROOT / "src/CalorieContext.Mobile/Resources/Raw/chunky-corduroy.png")
+    if args.build >= 357:
+        assets["assets/apache-2.0.txt"] = read_hash(ROOT / "docs/APACHE-2.0.txt")
     checksums = (args.directory / "SHA256.txt").read_text(encoding="utf-8-sig").splitlines()
     require(len(checksums) == len(ABIS), "Check SHA256.txt entry count")
     packages = {f"CalorieContext_v{args.version}_Android-{key}.apk": abis for key, abis in ABIS.items()}
@@ -149,6 +181,8 @@ def main():
         xml = run(executable("aapt"), "dump", "xmltree", apk, "AndroidManifest.xml")
         if code >= 343:
             check_task_icons(xml)
+        if code >= 357:
+            check_health_privacy(xml, grants)
         require(re.search(r"android:allowBackup\([^)]+\)=\(type 0x12\)0x0\b", xml),
                 "Android system backup must be disabled")
         require(not re.search(r"android:(?:testOnly|debuggable|usesCleartextTraffic)\([^)]+\)="

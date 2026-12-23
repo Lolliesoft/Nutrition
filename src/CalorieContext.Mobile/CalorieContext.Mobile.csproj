@@ -13,8 +13,8 @@
     <ApplicationId>com.lolliesoft.caloriecontext</ApplicationId>
     <AndroidLaunchActivity>com.lolliesoft.caloriecontext.MainActivity</AndroidLaunchActivity>
     <RunActivity>$(AndroidLaunchActivity)</RunActivity>
-    <ApplicationDisplayVersion>0.7.354</ApplicationDisplayVersion>
-    <ApplicationVersion>355</ApplicationVersion>
+    <ApplicationDisplayVersion>0.7.357</ApplicationDisplayVersion>
+    <ApplicationVersion>358</ApplicationVersion>
     <!-- Keep the seekable, already compressed USDA blocks in the APK. -->
     <AndroidStoreUncompressedFileExtensions>$(AndroidStoreUncompressedFileExtensions);.ccb</AndroidStoreUncompressedFileExtensions>
   </PropertyGroup>
@@ -22,6 +22,14 @@
     <AndroidPackageFormats>apk</AndroidPackageFormats>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
   </PropertyGroup>
+  <!-- Private APKs can exercise features while the store is unavailable. No in-app override. -->
+  <PropertyGroup Condition="'$(PrivateDevelopmentApk)' == 'true'">
+    <DefineConstants>$(DefineConstants);PRIVATE_DEVELOPMENT_APK</DefineConstants>
+  </PropertyGroup>
+  <Target Name="RejectPrivateStoreBuild" BeforeTargets="PrepareForBuild"
+          Condition="'$(PrivateDevelopmentApk)' == 'true' and '$(AndroidPackageFormats)' != 'apk'">
+    <Error Text="Private access is only available when building an APK." />
+  </Target>
   <ItemGroup>
     <Compile Include="../NutritionDiary.Wpf/HealthSchedule/HealthSchedule.cs" Link="Shared/HealthSchedule.cs" />
     <Compile Include="../NutritionDiary.Wpf/HealthSchedule/HealthCalendarFile.cs" Link="Shared/HealthCalendarFile.cs" />

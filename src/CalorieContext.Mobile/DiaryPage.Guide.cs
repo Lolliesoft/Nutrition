@@ -45,23 +45,28 @@ public partial class DiaryPage
     {
         if (Content is not Grid host) return;
         RemoveGuide();
+        var tour = DiaryGuide.ExtraFor(index);
         var progress = GuidePreferences.Visit().Offered();
-        GuidePreferences.Save(single ? progress : progress.MoveTo(index));
-        if (index == DiaryGuide.Lessons.Length)
-        {
-            TryShowStreakCelebration();
-            SemanticScreenReader.Default.Announce("Tour complete. Replay any lesson in Settings, Help Centre.");
-            return;
-        }
-
-        var topic = DiaryGuide.Lessons[index].Topic;
+        GuidePreferences.Save(single || tour != null ? progress : progress.MoveTo(index));
+        if (!single && tour != null) GuidePreferences.SaveStep(tour, index);
+        var lesson = DiaryGuide.Lessons[index];
         foreach (var child in host.Children.OfType<View>()) AutomationProperties.SetExcludedWithChildren(child, true);
         if (NavigationPage.GetTitleView(this) is View toolbar) toolbar.IsEnabled = false;
-        guideOverlay = new GuideOverlay(index, invitation, single, () => invitation ? null : GuideTarget(topic),
+        guideOverlay = new GuideOverlay(index, invitation, single, () => invitation ? null : GuideTarget(lesson.Topic),
             () =>
             {
                 if (single) PauseWalkthrough();
-                else ShowStep(invitation ? index : index + 1);
+                else if (invitation) ShowStep(index);
+                else if (index == (tour?.End ?? DiaryGuide.CoreCount - 1))
+                {
+                    if (tour == null)
+                        GuidePreferences.Save(GuidePreferences.Read().MoveTo(DiaryGuide.CoreCount));
+                    else
+                        GuidePreferences.SaveStep(tour, tour.Start);
+                    PauseWalkthrough();
+                    SemanticScreenReader.Default.Announce("Tour complete. Replay any lesson in Settings, Help Centre.");
+                }
+                else ShowStep(index + 1);
             },
             () => ShowStep(index - 1), PauseWalkthrough,
             () =>
@@ -69,7 +74,7 @@ public partial class DiaryPage
                 GuidePreferences.Save(GuidePreferences.Read().TurnOff());
                 PauseWalkthrough();
             },
-            () => ExploreAsync(topic), () => TryHighlightAsync(topic));
+            () => ExploreAsync(lesson), () => TryHighlightAsync(lesson));
         Grid.SetRowSpan(guideOverlay, 2);
         host.Add(guideOverlay);
     }
@@ -106,40 +111,45 @@ public partial class DiaryPage
             GuideTopic.Meal => Meals.GetVisualTreeDescendants().OfType<Button>()
                 .FirstOrDefault(b => b.AutomationId == "AddMealFood" && b.CommandParameter is "Breakfast"),
             GuideTopic.Barcode => BarcodeTool.IsVisible ? BarcodeTool : MoreTools,
-            GuideTopic.Portion or GuideTopic.Favorites => Tab("DailyTabFood"),
+            GuideTopic.Portion or GuideTopic.Favorites or GuideTopic.History or GuideTopic.Photos => Tab("DailyTabFood"),
             GuideTopic.Water => Progress.GuideWater.IsVisible ? Progress.GuideWater : WaterTool.IsVisible ? WaterTool : MoreTools,
             GuideTopic.Nutrients => Progress.GuideNutrients,
             GuideTopic.Plans => Progress.GuideModes ?? Link(DashboardLink.MealPlan),
             GuideTopic.QuickAdd => Tab("DailyQuickAdd"),
             GuideTopic.Streak => StreakChip.IsVisible ? StreakChip : null,
             GuideTopic.Recipes or GuideTopic.Kitchen => Link(DashboardLink.Recipes),
-            GuideTopic.Advisor or GuideTopic.Connect => Tab("DailyTabHealth"),
-            GuideTopic.Measurements => CheckTool.IsVisible ? CheckTool : Tab("DailyQuickAdd"),
-            GuideTopic.Progress => Tab("DailyTabTrends"),
+            GuideTopic.Advisor or GuideTopic.Connect or GuideTopic.Sources or GuideTopic.Insights => Tab("DailyTabHealth"),
+            GuideTopic.Measurements or GuideTopic.Activities => CheckTool.IsVisible ? CheckTool : Tab("DailyQuickAdd"),
+            GuideTopic.Progress or GuideTopic.FoodExercise or GuideTopic.Milestones => Tab("DailyTabTrends"),
             GuideTopic.Fasting => FastTool.IsVisible ? FastTool : MoreTools,
             GuideTopic.Themes => ThemeTool,
+            GuideTopic.Notes => NotesTool.IsVisible ? NotesTool : MoreTools,
+            GuideTopic.Copy => CopyTool.IsVisible ? CopyTool : MoreTools,
+            GuideTopic.Budget => EnergyDetails,
             _ => null
         };
     }
 
-    private Task TryHighlightAsync(GuideTopic topic)
+    private Task TryHighlightAsync(GuideLesson lesson)
     {
         if (opening || !onScreen) return Task.CompletedTask;
-        if (topic is GuideTopic.Nutrients or GuideTopic.Plans && Progress.TryGuideTab(topic))
+        if (lesson.Topic is GuideTopic.Nutrients or GuideTopic.Plans && Progress.TryGuideTab(lesson.Topic))
         {
             guideOverlay?.Place();
             return Task.CompletedTask;
         }
-        return ExploreAsync(topic);
+        return ExploreAsync(lesson);
     }
 
-    private async Task ExploreAsync(GuideTopic topic)
+    private async Task ExploreAsync(GuideLesson lesson)
     {
         if (guideOverlay is not { } active || opening || !onScreen ||
             Navigation.NavigationStack.LastOrDefault() != this || Navigation.ModalStack.Count != 0) return;
+        var topic = lesson.Topic;
         opening = true;
         try
         {
+            if (lesson.RequiredFeature is { } required && !await PremiumAccess.RequireAsync(this, required)) return;
             if (topic == GuideTopic.QuickAdd)
             {
                 await mainNavigation.QuickAddAsync(this);
@@ -155,35 +165,45 @@ public partial class DiaryPage
                 await FastingPage.OpenAsync(this, diary);
                 return;
             }
-            // The lessons remain readable. Opening the actual tools follows
-            // the same rules as the dashboard, before any page starts work.
-            PremiumFeature? feature = topic switch
+            if (topic == GuideTopic.Notes)
             {
-                GuideTopic.Barcode => PremiumFeature.Barcode,
-                GuideTopic.Plans => PremiumFeature.Meals,
-                GuideTopic.Recipes or GuideTopic.Kitchen => PremiumFeature.Recipes,
-                GuideTopic.Advisor or GuideTopic.Connect => PremiumFeature.Health,
-                GuideTopic.Backup => PremiumFeature.ExportAndroid,
-                _ => null
-            };
-            if (feature is { } required && !await PremiumAccess.RequireAsync(this, required)) return;
+                if (displayedDay == day) await Navigation.PushModalAsync(new DiaryNotePage(diary, day, displayedNote));
+                return;
+            }
+            if (topic == GuideTopic.Restore)
+            {
+                await displayWrite;
+                displayReset = true;
+            }
             ContentPage? page = topic switch
             {
                 GuideTopic.Dates => new DiaryCalendarPage(diary, day, mainNavigation.SelectDay),
-                GuideTopic.Calories => new ProfilePage(diary),
+                GuideTopic.Calories or GuideTopic.Profile => new ProfilePage(diary),
                 GuideTopic.Meal => new FoodSearchPage(diary, catalog, day, "Breakfast"),
                 GuideTopic.Barcode => new BarcodePage(diary, catalog, day, null, EntryDestination.Diary),
-                GuideTopic.Portion or GuideTopic.Favorites => new FoodSearchPage(diary, catalog, day),
+                GuideTopic.Portion or GuideTopic.Favorites or GuideTopic.History or GuideTopic.Photos =>
+                    new FoodSearchPage(diary, catalog, day),
                 GuideTopic.Water => new WaterPage(diary, day),
                 GuideTopic.Nutrients => new DiaryNutrientsPage(diary, await Task.Run(diary.ReadDiaryNutrients)),
                 GuideTopic.Plans => new MealPlanWeekPage(diary, catalog, day, mainNavigation.SelectDay),
                 GuideTopic.Recipes or GuideTopic.Kitchen => new RecipeLibraryPage(diary, catalog, day, null, EntryDestination.Diary),
                 GuideTopic.Advisor => new HealthAdvisorPage(diary, await Task.Run(diary.ReadHealthAdvisorSettings)),
-                GuideTopic.Measurements => new CheckInPage(diary, day),
-                GuideTopic.Connect => new HealthConnectPage(diary, day, mainNavigation.Connection),
-                GuideTopic.Progress => new TrendsPage(diary, mainNavigation),
+                GuideTopic.Measurements or GuideTopic.Activities => new CheckInPage(diary, day),
+                GuideTopic.Connect or GuideTopic.Sources => new HealthConnectPage(diary, day, mainNavigation.Connection),
+                GuideTopic.Progress or GuideTopic.FoodExercise or GuideTopic.Milestones => new TrendsPage(diary, mainNavigation),
                 GuideTopic.Themes when Application.Current is App app => new ThemesPage(app),
                 GuideTopic.Backup => new BackupExportPage(diary),
+                GuideTopic.Copy => new CopyDayPage(diary, day),
+                GuideTopic.Widgets => new WidgetSettingsPage(),
+                GuideTopic.Budget => new ActivityGoalsPage(diary, await Task.Run(() => diary.ReadActivityHistory())),
+                GuideTopic.Insights => new AdvisorInsightsPage(diary, mainNavigation, day),
+                GuideTopic.Premium => new PremiumPage(),
+                GuideTopic.Windows => new BackupImportPage(diary, mainNavigation.SelectDay),
+                GuideTopic.Restore => new BackupRestorePage(diary, mainNavigation.SelectDay),
+                GuideTopic.Reminders => new NotificationSettingsPage(),
+                GuideTopic.Transfer => new DiaryTransferPage(diary, day, mainNavigation.SelectDay),
+                GuideTopic.Storage => new DiaryMaintenancePage(diary),
+                GuideTopic.Privacy => new PrivacyPage(),
                 _ => null
             };
             if (page != null && onScreen && guideOverlay == active && Navigation.NavigationStack.LastOrDefault() == this)

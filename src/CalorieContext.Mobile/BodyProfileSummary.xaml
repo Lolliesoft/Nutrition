@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.BodyProfileSummary">
     <Border Stroke="{DynamicResource CardStroke}" StrokeShape="RoundRectangle 18"
             BackgroundColor="{DynamicResource CardSurface}" Padding="16,10,16,16">
@@ -25,10 +26,7 @@
                     <Label Text="Height" Style="{StaticResource Caption}" />
                     <Label x:Name="HeightValue" AutomationId="ProfileHeight" FontAttributes="Bold" />
                 </VerticalStackLayout>
-                <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="2">
-                    <Label Text="BMI" Style="{StaticResource Caption}" />
-                    <Label x:Name="Bmi" AutomationId="ProfileBmi" FontAttributes="Bold" />
-                </VerticalStackLayout>
+                <local:ProfileMetricView Grid.Row="1" Grid.Column="1" x:Name="Bmi" MetricId="ProfileBmi" />
                 <VerticalStackLayout Grid.Row="2" Spacing="2">
                     <Label Text="Sex" Style="{StaticResource Caption}" />
                     <Label x:Name="SexValue" AutomationId="ProfileSex" FontAttributes="Bold" />

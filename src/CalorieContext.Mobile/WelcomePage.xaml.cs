@@ -20,11 +20,46 @@ public partial class WelcomePage : ContentPage
     }
 
 
-    private async void PrivacyClicked(object? sender, EventArgs e)
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (Window is { } window) window.Resumed += UpdateAccess;
+        UpdateAccess(this, EventArgs.Empty);
+    }
+
+    protected override void OnDisappearing()
+    {
+        if (Window is { } window) window.Resumed -= UpdateAccess;
+        base.OnDisappearing();
+    }
+
+    private void UpdateAccess(object? sender, EventArgs e)
+    {
+        var status = PremiumAccess.Current;
+        AccessHeading.Text = status.Heading;
+        AccessDetail.Text = status.IsTrial
+            ? $"Try scanning, recipes, Health and Windows restore until {status.TrialEnds?.ToLocalTime():g}. No automatic charge. Android backups require Premium."
+            : status.Allows(PremiumFeature.ImportAndroid)
+                ? "Your access includes all features and both types of backup."
+                : "Keep logging food and activities for free. Restoring a backup requires Premium.";
+    }
+
+    private async void AccessClicked(object? sender, EventArgs e) => await OpenAsync(() => new PremiumPage());
+    private async void PrivacyClicked(object? sender, EventArgs e) => await OpenAsync(() => new PrivacyPage());
+    private async void RestoreClicked(object? sender, EventArgs e) =>
+        await OpenAsync(() => new BackupImportPage(diary, selectDay) { ImportCompleted = restoreCompleted }, PremiumFeature.RestoreWindows);
+    private async void ImportClicked(object? sender, EventArgs e) =>
+        await OpenAsync(() => new BackupRestorePage(diary, selectDay) { RestoreCompleted = restoreCompleted }, PremiumFeature.ImportAndroid);
+
+    private async Task OpenAsync(Func<Page> create, PremiumFeature? feature = null)
     {
         if (opening) return;
         opening = true;
-        try { await Navigation.PushAsync(new PrivacyPage()); }
+        try
+        {
+            if (feature == null || await PremiumAccess.RequireAsync(this, feature.Value))
+                await Navigation.PushAsync(create());
+        }
         finally { opening = false; }
     }
 
@@ -43,22 +78,6 @@ public partial class WelcomePage : ContentPage
         }
         finally { opening = false; }
     }
-
-    private async void RestoreClicked(object? sender, EventArgs e)
-    {
-        if (opening) return;
-        opening = true;
-        try
-        {
-            var choice = await DisplayActionSheetAsync("Restore a backup", "Cancel", null, "Android backup", "Windows backup");
-            if (choice == "Android backup" && await PremiumAccess.RequireAsync(this, PremiumFeature.ImportAndroid))
-                await Navigation.PushAsync(new BackupRestorePage(diary, selectDay) { RestoreCompleted = restoreCompleted });
-            else if (choice == "Windows backup" && await PremiumAccess.RequireAsync(this, PremiumFeature.RestoreWindows))
-                await Navigation.PushAsync(new BackupImportPage(diary, selectDay) { ImportCompleted = restoreCompleted });
-        }
-        finally { opening = false; }
-    }
-
 
     private void SkipClicked(object? sender, EventArgs e)
     {

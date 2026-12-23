@@ -56,6 +56,7 @@ public partial class BackupExportPage : ContentPage
     {
         if (busy)
             return;
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.ExportAndroid)) return;
         if (Protect.IsToggled && !EncryptedDiaryFile.CanProtect(Password.Text))
         {
             ShowStatus(AndroidBackupFile.Hint);

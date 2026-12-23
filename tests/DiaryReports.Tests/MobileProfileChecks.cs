@@ -13,6 +13,7 @@ internal static class MobileProfileChecks
             CheckGuidedProfileSave(Path.Combine(folder.FullName, "setup.sqlite"));
             CheckMeasurements(folder.FullName);
             CheckEnergyEstimates();
+            CheckProfileMetrics();
             CheckPersonalGoals(folder.FullName);
             CheckTargetChoices(folder.FullName);
             CheckTargetParsing();
@@ -200,6 +201,31 @@ internal static class MobileProfileChecks
             && EnergyEstimate.CareNotice(new(null, 60, null, null), kidney) is null,
             "Specialized plans keep manual targets and a protein maximum produces a specific warning.");
         Console.WriteLine("Android energy estimates passed for both equations, units, activity, goals, macros and manual safeguards.");
+    }
+
+    private static void CheckProfileMetrics()
+    {
+        var goals = new PersonalGoals(null, 40, WeightGoal.Lose, ActivityLevel.Moderate, true);
+        var body = new BodyProfileStatus(new BodyProfile(180, Sex: BodySex.Male, TargetKg: 80),
+            new WeightCheckIn(new DateOnly(2026, 12, 15), 90, WeightUnit.Kilograms));
+        var estimate = EnergyEstimate.Calculate(goals, body, default, out _)!;
+        var bmr = ProfileMetric.Bmr(estimate);
+        var maintenance = ProfileMetric.Maintenance(estimate);
+        Require(bmr.Amount == $"{1830:N0} kcal/day" && bmr.Explanation.Contains(bmr.Amount)
+            && maintenance.Amount == $"{2837:N0} kcal/day" && maintenance.Explanation.Contains(maintenance.Amount)
+            && maintenance.Explanation.Contains(estimate.Factor.ToString("0.###"))
+            && estimate.GoalStep.Contains("300 kcal/day"),
+            "Profile help uses the resting and maintenance estimates before the separate goal adjustment.");
+        var changed = body with { Current = body.Current! with { Amount = 85 } };
+        var next = EnergyEstimate.Calculate(goals, changed, default, out _)!;
+        Require(ProfileMetric.Bmr(next).Amount != bmr.Amount && ProfileMetric.Maintenance(next).Amount != maintenance.Amount
+            && ProfileMetric.Bmi(changed).Amount != ProfileMetric.Bmi(body).Amount
+            && ProfileMetric.Bmi(changed).Explanation.Contains(changed.Bmi!.Value.ToString("0.0")),
+            "A new weight refreshes both estimates and the BMI explanation.");
+        var missing = ProfileMetric.Bmi(body with { Current = null });
+        Require(missing.Amount == "—" && missing.Explanation.Contains("current weight")
+            && ProfileMetric.Bmi(body with { Settings = new() }).Explanation.Contains("Add your height"),
+            "BMI help identifies missing measurements without assuming a value.");
     }
 
     private static void CheckPersonalGoals(string folder)

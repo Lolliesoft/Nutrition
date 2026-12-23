@@ -14,7 +14,7 @@ public partial class BodyProfileSummary : ContentView
         WeightDate.Text = body.Current?.Day.ToString("d");
         TargetWeight.Text = body.TargetText ?? "—";
         HeightValue.Text = body.Settings.HeightText ?? "—";
-        Bmi.Text = body.Bmi?.ToString("0.0") ?? "—";
+        Bmi.Show(ProfileMetric.Bmi(body));
         SexValue.Text = body.Settings.Sex?.ToString() ?? "—";
     }
 }

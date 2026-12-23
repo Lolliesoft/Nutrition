@@ -148,6 +148,8 @@ public partial class SwapReviewPage : ContentPage
     private async void ApplyClicked(object? sender, EventArgs e)
     {
         if (saving || reviewed is not { } portion) return;
+        if (context.Target.Planning && !await PremiumAccess.RequireAsync(this, PremiumFeature.Meals)) return;
+        if (context.Target.Batch != null && !await PremiumAccess.RequireAsync(this, PremiumFeature.Recipes)) return;
         saving = true;
         Apply.IsEnabled = Back.IsEnabled = Scroll.IsEnabled = false;
         try

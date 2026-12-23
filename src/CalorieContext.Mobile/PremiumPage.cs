@@ -1,17 +1,11 @@
-using System.Globalization;
 using Microsoft.Maui.Controls.Shapes;
 
 namespace CalorieContext.Mobile;
 
 internal sealed class PremiumPage : ContentPage
 {
-    private enum Panel { Access, Plans, Checkout, CancelRenewal }
+    private enum Panel { Access, Plans }
 
-    // Example prices only. This page never opens a store or accepts payment details.
-    private const decimal AnnualPrice = 49.99m, MonthlyPrice = 8.99m;
-    private static string Money(decimal price) => "$" + price.ToString("0.00", CultureInfo.InvariantCulture);
-    private static string Price(PremiumPlan plan) => Money(plan == PremiumPlan.Annual ? AnnualPrice : MonthlyPrice);
-    private static string Period(PremiumPlan plan) => plan == PremiumPlan.Annual ? "year" : "month";
     private static string LocalDate(DateTimeOffset? time) => time?.ToLocalTime() is { } local
         ? $"{local:MMM d, yyyy} · {local:t}" : "Unavailable";
 
@@ -20,7 +14,7 @@ internal sealed class PremiumPage : ContentPage
     private readonly VerticalStackLayout body = new() { Spacing = 10 };
     private readonly Button access, plans;
     private PremiumFeature? feature;
-    private PremiumPlan cycle = PremiumPlan.Annual;
+    private IDispatcherTimer? refresh;
     private Panel panel;
     private PremiumStatus displayed;
 
@@ -29,22 +23,6 @@ internal sealed class PremiumPage : ContentPage
         Title = "Premium";
         this.feature = feature;
         var current = PremiumAccess.Current;
-        if (current.IsPaid) cycle = current.Plan;
-
-        var simulator = new Grid
-        {
-            ColumnSpacing = 8,
-            ColumnDefinitions = [new(new GridLength(3, GridUnitType.Star)), new(new GridLength(2, GridUnitType.Star))]
-        };
-        var warning = Text("Test mode · No payments", 13, true);
-        warning.SetDynamicResource(Label.TextColorProperty, "WaterAccent");
-        simulator.Add(warning);
-        var preview = Link("Preview as  ▾", "PremiumSimulator", secondary: true);
-        SemanticProperties.SetDescription(preview, "Choose a test membership or reset test purchases");
-        preview.SetDynamicResource(BackgroundColorProperty, "WaterSurface");
-        preview.Clicked += async (_, _) => await ChooseScenario(preview);
-        simulator.Add(preview, 1);
-
         access = Link("My access", "PremiumAccessTab", () => { this.feature = null; Show(Panel.Access); });
         plans = Link("Plans", "PremiumPlansTab", () => { this.feature = null; Show(Panel.Plans); });
         var tabs = Pair(access, plans);
@@ -55,7 +33,7 @@ internal sealed class PremiumPage : ContentPage
         strip.SetDynamicResource(BackgroundColorProperty, "AccentSurface");
         var content = new VerticalStackLayout
         {
-            Spacing = 12, Padding = new Thickness(15, 8, 15, 24), Children = { simulator, strip, body }
+            Spacing = 12, Padding = new Thickness(15, 8, 15, 24), Children = { strip, body }
         };
         scroll.Content = new VerticalStackLayout { MaximumWidthRequest = 580, Children = { Banner(), content } };
         Content = scroll;
@@ -80,127 +58,78 @@ internal sealed class PremiumPage : ContentPage
         return header;
     }
 
-    private void Show(Panel next, string? message = null)
+    private void Show(Panel next)
     {
         var current = PremiumAccess.Current;
         displayed = current;
-        if (current.IsPaid) cycle = current.Plan;
-        if ((next == Panel.Checkout && current.IsPaid) || (next == Panel.CancelRenewal && current.Mode != PremiumMode.Active))
-            next = Panel.Plans;
         panel = next;
-        status.Text = current.Mode switch
-        {
-            PremiumMode.Unlocked => "All features unlocked",
-            PremiumMode.Trial => $"Trial · Day {current.TrialDay} of 10",
-            PremiumMode.LastDay => "Trial · Last day",
-            PremiumMode.Free => "Free · Trial ended",
-            PremiumMode.Active => "Premium active",
-            PremiumMode.Canceled => "Renewal canceled",
-            _ => "Free · Plan ended"
-        };
+        status.Text = current.Heading;
         plans.Text = current.IsPaid ? "Membership" : "Plans";
         Highlight(access, next == Panel.Access);
-        Highlight(plans, next != Panel.Access);
+        Highlight(plans, next == Panel.Plans);
         body.Clear();
-        if (message != null)
-        {
-            var notice = Text(message, 14, true);
-            notice.AutomationId = "PremiumNotice";
-            notice.SetDynamicResource(Label.TextColorProperty, "WaterAccent");
-            var box = new Border { Content = notice, StrokeThickness = 0, Padding = 12, StrokeShape = new RoundRectangle { CornerRadius = 12 } };
-            box.SetDynamicResource(BackgroundColorProperty, "WaterSurface");
-            body.Add(box);
-            SemanticScreenReader.Default.Announce(message);
-        }
-        switch (next)
-        {
-            case Panel.Access: MyAccess(current); break;
-            case Panel.Checkout: Checkout(); break;
-            case Panel.CancelRenewal: CancelRenewal(current); break;
-            default:
-                if (current.IsPaid) Membership(current);
-                else Plans(current);
-                break;
-        }
+        if (next == Panel.Access) MyAccess(current);
+        else if (current.IsPaid) Membership(current);
+        else Plans(current);
         if (scroll.Handler != null) _ = scroll.ScrollToAsync(0, 0, false);
     }
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        if (Window is { } window) window.Resumed += OnResume;
-        OnResume(this, EventArgs.Empty);
+        if (Window is { } window) window.Resumed += RefreshAccess;
+        refresh = Dispatcher.CreateTimer();
+        refresh.Interval = TimeSpan.FromSeconds(30);
+        refresh.Tick += RefreshAccess;
+        refresh.Start();
+        RefreshAccess(this, EventArgs.Empty);
     }
 
     protected override void OnDisappearing()
     {
-        if (Window is { } window) window.Resumed -= OnResume;
+        if (Window is { } window) window.Resumed -= RefreshAccess;
+        if (refresh != null)
+        {
+            refresh.Stop();
+            refresh.Tick -= RefreshAccess;
+            refresh = null;
+        }
         base.OnDisappearing();
     }
 
-    private void OnResume(object? sender, EventArgs e)
+    private void RefreshAccess(object? sender, EventArgs e)
     {
-        if (displayed != PremiumAccess.Current || panel == Panel.Checkout) Show(panel);
-    }
-
-    protected override bool OnBackButtonPressed()
-    {
-        if (panel is not (Panel.Checkout or Panel.CancelRenewal)) return base.OnBackButtonPressed();
-        Show(Panel.Plans);
-        return true;
-    }
-
-    private async Task ChooseScenario(Button button)
-    {
-        (string Title, PremiumMode Mode, PremiumPlan Plan)[] choices =
-        [
-            ("Unlocked · All features", PremiumMode.Unlocked, cycle),
-            ("Start 10-day trial", PremiumMode.Trial, cycle),
-            ("Trial · Last day", PremiumMode.LastDay, cycle),
-            ("Free · Trial ended", PremiumMode.Free, cycle),
-            ("Premium · Annual", PremiumMode.Active, PremiumPlan.Annual),
-            ("Premium · Monthly", PremiumMode.Active, PremiumPlan.Monthly),
-            ("Renewal canceled", PremiumMode.Canceled, cycle),
-            ("Free · Plan expired", PremiumMode.Expired, cycle)
-        ];
-        const string reset = "Reset test purchases";
-        button.IsEnabled = false;
-        try
-        {
-            var picked = await DisplayActionSheetAsync("Test access on this device", "Cancel", null,
-                [.. choices.Select(item => item.Title), reset]);
-            if (picked == reset)
-            {
-                if (!await DisplayAlertAsync(reset, "Clear simulated purchases and unlock all features? Your diary stays as it is.", "Reset", "Cancel")) return;
-                PremiumAccess.Reset();
-                cycle = PremiumPlan.Annual;
-            }
-            else
-            {
-                int index = Array.FindIndex(choices, choice => choice.Title == picked);
-                if (index < 0) return;
-                var choice = choices[index];
-                cycle = choice.Plan;
-                PremiumAccess.Select(choice.Mode, cycle);
-            }
-            feature = null;
-            Show(PremiumAccess.Current.IsPaid ? Panel.Plans : Panel.Access);
-        }
-        finally { button.IsEnabled = true; }
+        if (displayed != PremiumAccess.Current) Show(panel);
     }
 
     private void MyAccess(PremiumStatus current)
     {
         var (title, detail) = current.Mode switch
         {
-            PremiumMode.Unlocked => ("Everything is unlocked", "Tap Preview as to test a trial, free access or a membership on this device."),
-            PremiumMode.Active => ("Everything is unlocked", $"Simulated renewal on {LocalDate(current.PaidUntil)} for {Price(current.Plan)}."),
+            PremiumMode.Unlocked => ("Full access", "All features are included in this edition. No subscription is needed."),
+            PremiumMode.Active => ($"{current.Plan} membership", $"Your next renewal is {LocalDate(current.PaidUntil)}."),
             PremiumMode.Canceled => ("Renewal is off", $"You keep all features until {LocalDate(current.PaidUntil)}."),
-            PremiumMode.Trial or PremiumMode.LastDay => ("Your 10-day trial", TrialEnd(current)),
-            _ => (current.Mode == PremiumMode.Expired ? "Your plan has ended" : "Your trial has ended",
-                "Keep logging food and activities. Your previous entries are still here.")
+            PremiumMode.Trial => ("Your 10-day trial", TrialEnd(current)),
+            PremiumMode.LastDay => ("Last day of your trial", TrialEnd(current)),
+            PremiumMode.Expired => ("Your membership has ended", $"Premium ended {LocalDate(current.PaidUntil)}. " + FreeAccess),
+            _ => current.TrialEnds.HasValue
+                ? ("Your trial has ended", $"Your trial ended {LocalDate(current.TrialEnds)}. " + FreeAccess)
+                : ("Free access", FreeAccess)
         };
         Intro(title, detail);
+        if (current.IsTrial)
+        {
+            var days = new Grid { ColumnSpacing = 4, Margin = new Thickness(0, 0, 0, 4) };
+            for (int i = 0; i < LocalTrial.Days; i++)
+            {
+                days.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+                var mark = new BoxView { HeightRequest = 5, CornerRadius = 3 };
+                mark.SetDynamicResource(BoxView.ColorProperty, i < current.TrialDay ? "Accent" : "Divider");
+                days.Add(mark, i);
+            }
+            AutomationProperties.SetExcludedWithChildren(days, true);
+            body.Add(days);
+        }
         var list = new VerticalStackLayout();
         Row(Icon(AppGlyph.Diary), "Basic diary & food search");
         Row(Icon(AppGlyph.Steps), "Activity check-ins");
@@ -223,7 +152,8 @@ internal sealed class PremiumPage : ContentPage
             Row(icon, item.Name(), item);
         }
         body.Add(Card(list));
-        body.Add(Link(current.IsPaid ? "Manage membership" : "See Premium plans", "PremiumSeePlans", () => Show(Panel.Plans)));
+        if (current.Mode != PremiumMode.Unlocked)
+            body.Add(Link(current.IsPaid ? "Membership details" : "See Premium plans", "PremiumSeePlans", () => Show(Panel.Plans)));
 
         void Row(View glyph, string text, PremiumFeature? item = null)
         {
@@ -251,8 +181,10 @@ internal sealed class PremiumPage : ContentPage
         }
     }
 
+    private const string FreeAccess = "Your entries stay saved. Food search, diary logging and activity check-ins stay free.";
+
     private static string TrialEnd(PremiumStatus current) =>
-        $"Trial ends {LocalDate(current.TrialEnds)}. No automatic charge. Windows restore is included. Importing or exporting Android backups requires Premium.";
+        $"Ends {LocalDate(current.TrialEnds)} with no automatic charge. Windows restore is included. Android backup import and export require Premium.";
 
     private static string FeatureDescription(PremiumFeature item) => item switch
     {
@@ -273,98 +205,62 @@ internal sealed class PremiumPage : ContentPage
     {
         if (feature is { } item && !current.Allows(item))
         {
-            string requirement = current.IsTrial ? "Android backup import and export require Premium. Your trial includes Windows restore." : "This feature requires Premium.";
-            Intro(item.Name(), $"{requirement} {FeatureDescription(item)}");
+            Intro(item.Name(), FeatureDescription(item) + (current.IsTrial
+                ? " This requires Premium even during the trial. You can still restore a Windows backup."
+                : " This requires Premium."));
         }
         else
         {
-            string intro = current.IsTrial ? TrialEnd(current) : current.Mode == PremiumMode.Unlocked
-                ? "All features are already unlocked. Preview the example plans below."
-                : "Keep using the free diary or unlock all features.";
-            Intro("Choose your plan", intro);
+            Intro("Premium plans", current.IsTrial ? TrialEnd(current) : current.Mode == PremiumMode.Unlocked
+                ? "This edition already includes every Premium feature." : FreeAccess);
         }
-        Benefit(AppGlyph.Copy, "Android backups & Windows restore");
-        Benefit(AppGlyph.Barcode, "Barcode scanner, health tools & fasting");
-        Benefit(AppGlyph.Recipes, "Meal planning, recipes, pantry & shopping");
 
-        var terms = Caption("");
-        var annual = PlanOption(PremiumPlan.Annual);
-        var monthly = PlanOption(PremiumPlan.Monthly);
-        annual.Button.Clicked += (_, _) => SelectPlan(PremiumPlan.Annual);
-        monthly.Button.Clicked += (_, _) => SelectPlan(PremiumPlan.Monthly);
-        body.Add(annual.Card);
-        body.Add(monthly.Card);
-        body.Add(terms);
-        SelectPlan(cycle);
-        body.Add(Link("Preview checkout", "PremiumCheckout", () => Show(Panel.Checkout)));
-        string leave = current.IsTrial ? "Keep trying it free" : current.Mode == PremiumMode.Unlocked ? "My access" : "Continue free";
-        body.Add(Pair(Link(leave, "PremiumKeepAccess", () => { feature = null; Show(Panel.Access); }, true),
-            Link("Restore purchase", "PremiumRestore", Restore, true)));
-        body.Add(Caption("Savings compare one annual plan with 12 monthly payments. Restoring checks test purchases on this device only."));
+        Benefit(AppGlyph.Copy, "Android backups and Windows restore");
+        Benefit(AppGlyph.Barcode, "Barcode scanner, health tools and fasting");
+        Benefit(AppGlyph.Recipes, "Meal planning, recipes, pantry and shopping");
 
-        void SelectPlan(PremiumPlan plan)
+        // Until the store provides localized offers, never present a purchase or restore action.
+        body.Add(Details(("Annual", "$49.99 / year"), ("Monthly", "$8.99 / month")));
+        body.Add(Caption("Planned prices. Subscriptions are not available yet. Google Play will show the price in your currency before purchase."));
+        var leave = Link(feature.HasValue ? "Go back" : "View my access", "PremiumKeepAccess");
+        leave.Clicked += async (_, _) =>
         {
-            cycle = plan;
-            annual.Select(plan == PremiumPlan.Annual);
-            monthly.Select(plan == PremiumPlan.Monthly);
-            terms.Text = $"Example price · {Price(plan)} per {Period(plan)}. Renewal is automatic until canceled in the simulation. No money will be taken.";
-        }
-    }
-
-    private void Checkout()
-    {
-        var now = DateTimeOffset.UtcNow;
-        var renewal = cycle == PremiumPlan.Annual ? now.AddYears(1) : now.AddMonths(1);
-        Intro("Simulated checkout", "This preview does not contact Google Play. No payment will be taken.");
-        body.Add(Details(("CalorieContext Premium", cycle.ToString()), ("Example price", Price(cycle)),
-            ("Next renewal", LocalDate(renewal)), ("Then", $"{Price(cycle)} per {Period(cycle)}")));
-        body.Add(Caption("Confirm to test Premium access on this device. You can cancel the simulated renewal under Membership."));
-        body.Add(Link("Simulate purchase", "PremiumConfirm", () =>
-        {
-            PremiumAccess.Purchase(cycle);
-            string message = feature.HasValue ? $"You unlocked {feature.Value.Name()}. Go back to try it." : "Test purchase complete. No payment was taken.";
-            feature = null;
-            Show(Panel.Plans, message);
-        }));
-        body.Add(Link("Return to plans", "PremiumReturn", () => Show(Panel.Plans), true));
+            if (!feature.HasValue) { Show(Panel.Access); return; }
+            if (Navigation.NavigationStack.LastOrDefault() != this) return;
+            leave.IsEnabled = false;
+            try { await Navigation.PopAsync(); }
+            finally { leave.IsEnabled = true; }
+        };
+        body.Add(leave);
+        PolicyLinks();
     }
 
     private void Membership(PremiumStatus current)
     {
         bool canceled = current.Mode == PremiumMode.Canceled;
-        Intro(canceled ? "Renewal is off" : "You have Premium", canceled
-            ? "You keep every feature until the end of this test period."
+        Intro(canceled ? "Renewal is off" : "Premium is active", canceled
+            ? "You keep all features through the paid period. Your diary stays saved after your membership ends."
             : "All features are available, including backups and restores.");
-        body.Add(Details(("Plan", current.Plan.ToString()), ("Example price", $"{Price(current.Plan)} / {Period(current.Plan)}"),
+        body.Add(Details(("Plan", current.Plan.ToString()),
             (canceled ? "Access ends" : "Next renewal", LocalDate(current.PaidUntil)), ("Automatic renewal", canceled ? "Off" : "On")));
-        if (canceled)
-            body.Add(Link("Preview after expiry", "PremiumExpire", () =>
-            {
-                PremiumAccess.Select(PremiumMode.Expired, cycle);
-                Show(Panel.Access);
-            }));
-        else body.Add(Link("Manage renewal", "PremiumManage", () => Show(Panel.CancelRenewal)));
         body.Add(Link("View my access", "PremiumViewAccess", () => Show(Panel.Access), true));
+        PolicyLinks();
     }
 
-    private void CancelRenewal(PremiumStatus current)
+    private void PolicyLinks()
     {
-        Intro("Cancel renewal?", "This only changes your test membership. No Google Play subscription is affected.");
-        body.Add(Details(("Plan", current.Plan.ToString()), ("Access through", LocalDate(current.PaidUntil))));
-        body.Add(Caption("You keep all Premium features until this period ends. Your existing entries stay saved."));
-        body.Add(Link("Simulate canceling renewal", "PremiumCancelRenewal", () =>
+        Button Policy(string text, AboutTopic topic)
         {
-            PremiumAccess.Cancel();
-            Show(Panel.Plans, "Simulated renewal canceled.");
-        }));
-        body.Add(Link("Keep membership", "PremiumKeepRenewal", () => Show(Panel.Plans), true));
-    }
+            var button = Link(text, $"Premium{topic}", secondary: true);
+            button.Clicked += async (_, _) =>
+            {
+                if (Navigation.NavigationStack.LastOrDefault() == this)
+                    await Navigation.PushAsync(new AboutPolicyPage(topic));
+            };
+            return button;
+        }
 
-    private void Restore()
-    {
-        bool restored = PremiumAccess.Restore();
-        if (restored) feature = null;
-        Show(Panel.Plans, restored ? "Test purchase restored on this device." : "No active test purchase found on this device.");
+        body.Add(Pair(Policy("Terms of use", AboutTopic.Terms), Policy("Privacy policy", AboutTopic.Privacy)));
     }
 
     private void Intro(string title, string subtitle)
@@ -381,52 +277,6 @@ internal sealed class PremiumPage : ContentPage
         row.Add(Icon(glyph));
         row.Add(Text(name, 14), 1);
         body.Add(row);
-    }
-
-    private static (Border Card, Button Button, Action<bool> Select) PlanOption(PremiumPlan plan)
-    {
-        bool annual = plan == PremiumPlan.Annual;
-        string rate = $"{Price(plan)} / {Period(plan)}";
-        string saving = $"Save {Math.Round((1 - AnnualPrice / (12 * MonthlyPrice)) * 100)}%";
-        string description = annual ? $"About {Money(AnnualPrice / 12)} per month" : "Billed every month";
-        var row = new Grid { ColumnSpacing = 10, ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star)] };
-        var dot = new BoxView { WidthRequest = 10, HeightRequest = 10, CornerRadius = 5 };
-        dot.SetDynamicResource(BoxView.ColorProperty, "Accent");
-        var radio = new Border
-        {
-            WidthRequest = 20, HeightRequest = 20, StrokeThickness = 2, Padding = 5,
-            StrokeShape = new RoundRectangle { CornerRadius = 10 }, Content = dot, VerticalOptions = LayoutOptions.Center
-        };
-        row.Add(radio);
-        var amount = Text(rate, 16, true);
-        amount.HorizontalTextAlignment = TextAlignment.End;
-        var lines = new VerticalStackLayout { Spacing = 4, Padding = new Thickness(0, 11) };
-        lines.Add(Pair(Text(plan.ToString(), 16, true), amount));
-        var notes = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto)], ColumnSpacing = 5 };
-        notes.Add(Caption(description));
-        if (annual)
-        {
-            var offer = Text(saving, 12, true);
-            offer.SetDynamicResource(Label.TextColorProperty, "MealProteinText");
-            var tag = new Border { Content = offer, StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 7 },
-                Padding = new Thickness(6, 3), VerticalOptions = LayoutOptions.Center };
-            tag.SetDynamicResource(BackgroundColorProperty, "WaterSurface");
-            notes.Add(tag, 1);
-        }
-        lines.Add(notes);
-        row.Add(lines, 1);
-        var button = Overlay(row, $"Premium{plan}");
-        var card = Card(row);
-        return (card, button, selected =>
-        {
-            dot.IsVisible = selected;
-            radio.SetDynamicResource(Border.StrokeProperty, selected ? "AccentStroke" : "CardStroke");
-            card.SetDynamicResource(Border.StrokeProperty, selected ? "AccentStroke" : "CardStroke");
-            card.StrokeThickness = selected ? 2 : 1;
-            card.SetDynamicResource(BackgroundColorProperty, selected ? "AccentSurface" : "CardSurface");
-            SemanticProperties.SetDescription(button, $"{plan}, {rate}. {description}. " + (annual ? $"{saving}. " : "") +
-                (selected ? "Selected." : "Select this plan."));
-        });
     }
 
     private static Border Details(params (string Label, string Value)[] items)

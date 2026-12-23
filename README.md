@@ -6,6 +6,12 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.357 · Getting started, privacy and Premium access
+
+Welcome offers profile setup, a Dashboard shortcut and direct Windows restore. Profile explains BMI, estimated BMR and maintenance. The Help Centre includes 39 lessons with three optional short tours. Privacy and permissions shows device access and choices. See the [v0.7.355–357 guide](docs/ANDROID_0.7.357.md).
+
+Normal builds start a local ten-day trial on first open. There is no Premium simulator, local purchase or Google Play billing in this version. For a private development APK with all features included, explicitly use `-p:PrivateDevelopmentApk=true -p:AndroidPackageFormats=apk` when publishing. Keep that artifact separate from distribution builds.
+
 ## Android v0.7.354 · Backup and diary reliability
 
 Foods opens in **All**. **Restore Windows backup** is included throughout the ten-day trial. The development APK stays unlocked by default. See the [v0.7.349–354 guide](docs/ANDROID_0.7.354.md) for protected Android backups, reminders, recovery, Windows transfer checks, diary storage and offline lookups.

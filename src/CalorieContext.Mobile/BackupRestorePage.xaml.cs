@@ -38,6 +38,7 @@ public partial class BackupRestorePage : ContentPage
     {
         if (busy)
             return;
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.ImportAndroid)) return;
         SetBusy(true);
         try
         {
@@ -248,6 +249,7 @@ public partial class BackupRestorePage : ContentPage
         if (backup is not { } selected)
             return;
 
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.ImportAndroid)) return;
         SetBusy(true);
         bool recoverySaved = false;
         bool needsRecovery = false;

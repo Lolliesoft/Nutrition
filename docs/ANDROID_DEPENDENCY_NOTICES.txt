@@ -2,6 +2,16 @@ ZXing.Net.Maui and ZXing.Net.Maui.Controls
 Copyright © Redth
 https://github.com/Redth/ZXing.Net.Maui
 
+.NET MAUI, Microsoft.Data.Sqlite, Microsoft.Extensions and .NET bindings for Android
+Copyright (c) .NET Foundation and Contributors
+Copyright (c) Microsoft Corporation. All rights reserved.
+https://github.com/dotnet/maui
+https://github.com/dotnet/efcore
+https://github.com/dotnet/runtime
+https://github.com/dotnet/android-libraries
+
+The following MIT License applies to the components listed above.
+
 MIT License
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -25,20 +35,25 @@ SOFTWARE.
 ZXing.Net
 https://github.com/micjahn/ZXing.Net
 
+SQLitePCLRaw and the e_sqlite3 provider
+Copyright 2014-2024 SourceGear, LLC
+https://github.com/ericsink/SQLitePCL.raw
+
 AndroidX CameraX and ExifInterface, with .NET bindings maintained by Microsoft
 https://developer.android.com/jetpack/androidx/releases/camera
 https://developer.android.com/jetpack/androidx/releases/exifinterface
 https://github.com/dotnet/android-libraries
 
-ZXing.Net and the AndroidX libraries above use the Apache License, Version 2.0.
+ZXing.Net, SQLitePCLRaw and the AndroidX libraries above use the Apache License, Version 2.0.
 See apache-2.0.txt for the license text.
 
 Google ML Kit Text Recognition
 https://developers.google.com/ml-kit/vision/text-recognition/v2/android
 https://developers.google.com/ml-kit/terms
 Nutrition label recognition uses the bundled Latin-script model. ML Kit processes
-photos and recognition results on the device. Google may collect SDK performance
-and usage metrics when a connection is available. See ML Kit Terms & Privacy above.
+photos and recognition results on the device. Google receives SDK performance
+and usage metrics, including an installation identifier. See ML Kit Terms & Privacy.
+https://developers.google.com/ml-kit/android-data-disclosure
 The .NET bindings are copyright (c) .NET Foundation Contributors and use the
 MIT License printed above.
 
@@ -53,10 +68,23 @@ The model only suggests dish names for an offline search.
 USDA FoodData Central
 USDA Agricultural Research Service, FoodData Central. SR Legacy, the Food and Nutrient Database for Dietary Studies 2021–2023, and Foundation Foods (October 2026).
 https://fdc.nal.usda.gov/download-datasets/
-Online USDA Branded results are provided by the USDA Global Branded Food Products Database through FoodData Central.
+Offline and online USDA Branded results are provided by the USDA Global Branded Food Products Database through FoodData Central.
+FoodData Central data are published under CC0 1.0 Universal.
 https://fdc.nal.usda.gov/api-guide/
 
 Canadian Nutrient File, Health Canada, 2026.
 https://open.canada.ca/data/en/dataset/1b6139bd-ed7e-4043-bc28-ff00e10f3109
 Contains information licensed under the Open Government Licence – Canada.
 https://open.canada.ca/en/open-government-licence-canada/
+
+Open Food Facts
+Online product lookups use data from Open Food Facts contributors.
+https://world.openfoodfacts.org/
+Open Database License 1.0 (database)
+https://opendatacommons.org/licenses/odbl/1-0/
+Database Contents License 1.0 (individual contents)
+https://opendatacommons.org/licenses/dbcl/1-0/
+
+2024 Adult Compendium of Physical Activities
+Source of the activity codes and MET values used for workout estimates.
+https://pacompendium.com/

@@ -5,30 +5,46 @@
              Title="Welcome" NavigationPage.HasNavigationBar="False" SafeAreaEdges="All"
              BackgroundColor="{DynamicResource ToolbarBackground}">
     <ScrollView BackgroundColor="{DynamicResource PageSurface}">
-        <VerticalStackLayout Padding="22,26,22,20" Spacing="14" MaximumWidthRequest="520" VerticalOptions="Center">
+        <VerticalStackLayout Padding="18,18,18,22" Spacing="12" MaximumWidthRequest="520" VerticalOptions="Center">
             <Border BackgroundColor="{DynamicResource ToolbarBackground}" StrokeThickness="0"
-                    StrokeShape="RoundRectangle 28" Padding="12,24">
-                <VerticalStackLayout Spacing="6">
-                    <Image Source="{DynamicResource ToolbarLogo}" WidthRequest="94" HeightRequest="94"
+                    StrokeShape="RoundRectangle 24" Padding="12,18">
+                <VerticalStackLayout Spacing="3">
+                    <Image Source="{DynamicResource ToolbarLogo}" WidthRequest="72" HeightRequest="72"
                            Aspect="AspectFit" AutomationProperties.IsInAccessibleTree="False" />
                     <Label Text="Welcome to" TextColor="{DynamicResource ToolbarText}" HorizontalTextAlignment="Center" />
-                    <Label Text="CalorieContext" TextColor="{DynamicResource ToolbarText}" FontSize="28"
+                    <Label Text="CalorieContext" TextColor="{DynamicResource ToolbarText}" FontSize="27"
                            FontAttributes="Bold" HorizontalTextAlignment="Center" SemanticProperties.HeadingLevel="Level1"/>
                 </VerticalStackLayout>
             </Border>
-            <Label Text="Your nutrition. Your health. Your goals." FontSize="21"
-                   HorizontalTextAlignment="Center" FontAttributes="Bold" Margin="0,6" />
-            <Label Text="Set up your diary, estimate daily targets or enter your own. Review everything before you save."
+            <Label Text="Start your food diary" FontSize="21" HorizontalTextAlignment="Center"
+                   SemanticProperties.HeadingLevel="Level2" FontAttributes="Bold" />
+            <Label Text="Choose estimated targets or enter your own. You can review them before saving and change them later in Profile."
                    HorizontalTextAlignment="Center" />
-            <Label Text="Your profile stays on this device unless you export it. No account needed."
-                   HorizontalTextAlignment="Center" Style="{StaticResource Caption}" Margin="0,0,0,8" />
-            <Button Text="Get started" AutomationId="WelcomeStart" Clicked="StartClicked" />
-            <Button Text="Restore a backup" AutomationId="WelcomeRestore" Clicked="RestoreClicked"
+            <Button Text="Set up my profile" AutomationId="WelcomeStart" Clicked="StartClicked" />
+            <Button Text="Skip to Dashboard" AutomationId="WelcomeSkip" Clicked="SkipClicked"
                     Style="{StaticResource SecondaryButton}" />
+            <Label Text="An optional guided tour is waiting on the Dashboard. Replay it anytime in Settings → Help Centre."
+                   Style="{StaticResource Caption}" HorizontalTextAlignment="Center"/>
+            <Border BackgroundColor="{DynamicResource WaterSurface}" Padding="14,12" StrokeThickness="0"
+                    StrokeShape="RoundRectangle 16">
+                <VerticalStackLayout Spacing="5">
+                    <Label x:Name="AccessHeading" AutomationId="WelcomeAccess" FontAttributes="Bold"
+                           TextColor="{DynamicResource WaterAccent}" SemanticProperties.HeadingLevel="Level2" />
+                    <Label x:Name="AccessDetail" FontSize="14" />
+                    <Button Text="View my access" Clicked="AccessClicked" AutomationId="WelcomePremium"
+                            Style="{StaticResource SecondaryButton}" Margin="0,4,0,0" />
+                </VerticalStackLayout>
+            </Border>
+            <Label Text="Already have a diary?" FontAttributes="Bold" Margin="0,4,0,0"
+                   SemanticProperties.HeadingLevel="Level2"/>
+            <Button Text="Restore Windows backup" AutomationId="WelcomeRestore" Clicked="RestoreClicked"
+                    Style="{StaticResource SecondaryButton}" LineBreakMode="WordWrap" />
+            <Button Text="Import Android backup" AutomationId="WelcomeAndroid" Clicked="ImportClicked"
+                    Style="{StaticResource SecondaryButton}" LineBreakMode="WordWrap" />
+            <Label Text="No account needed. Your diary is stored on this device." HorizontalTextAlignment="Center"
+                   Style="{StaticResource Caption}" Margin="0,4,0,0" />
             <Button Text="Privacy and permissions" AutomationId="WelcomePrivacy" Clicked="PrivacyClicked"
                     Style="{StaticResource SecondaryButton}" LineBreakMode="WordWrap" />
-            <Button Text="Skip for now" AutomationId="WelcomeSkip" Clicked="SkipClicked"
-                    Style="{StaticResource SecondaryButton}" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

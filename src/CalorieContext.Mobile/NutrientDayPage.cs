@@ -98,7 +98,8 @@ internal sealed class NutrientDayPage : ContentPage
                 section.Add(Note($"{(row.Planned ? "Planned" : "Logged")} · {food.PortionDescription ?? "Recorded portion"}"));
                 if (food.CanSwap && total.Target != null && row.Amount.HasValue)
                     section.Add(Link("Find alternatives", () => new FoodSwapPage(diary, catalog,
-                        new(food, row.Planned ? EntryDestination.Draft : EntryDestination.Diary), focus: total.Field.Index)));
+                        new(food, row.Planned ? EntryDestination.Draft : EntryDestination.Diary), focus: total.Field.Index),
+                        row.Planned ? PremiumFeature.Meals : null));
             }
         }
     }
@@ -122,7 +123,7 @@ internal sealed class NutrientDayPage : ContentPage
         return label;
     }
 
-    private Button Link(string caption, Func<Page> page)
+    private Button Link(string caption, Func<Page> page, PremiumFeature? feature = null)
     {
         var link = new Button { Text = caption, LineBreakMode = LineBreakMode.WordWrap, Padding = new Thickness(8, 6) };
         link.SetDynamicResource(StyleProperty, "SecondaryButton");
@@ -131,7 +132,11 @@ internal sealed class NutrientDayPage : ContentPage
         {
             if (opening) return;
             opening = true;
-            try { await Navigation.PushAsync(page()); }
+            try
+            {
+                if (feature == null || await PremiumAccess.RequireAsync(this, feature.Value))
+                    await Navigation.PushAsync(page());
+            }
             finally { opening = false; }
         };
         return link;

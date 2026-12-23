@@ -8,6 +8,11 @@ internal static class GuidePreferences
     private const string Key = "guided_tour_v1";
     internal static TourProgress Read() => TourProgress.Decode(Preferences.Default.Get(Key, ""));
     internal static void Save(TourProgress progress) => Preferences.Default.Set(Key, progress.Encode());
+    internal static int ReadStep(ExtraTour tour) =>
+        tour.Resume(Preferences.Default.Get($"{Key}_{tour.First}", tour.Start));
+    internal static void SaveStep(ExtraTour tour, int index) =>
+        Preferences.Default.Set($"{Key}_{tour.First}", tour.Resume(index));
+
     internal static TourProgress Visit()
     {
         var before = Read();
@@ -36,10 +41,10 @@ internal sealed class HelpCentrePage : ContentPage
         var resume = progress.Step > 0 && !progress.Finished;
         var buttons = new VerticalStackLayout { Spacing = 4 };
         buttons.Add(Heading("Explore CalorieContext", 21));
-        buttons.Add(Caption("Two guided parts, 10 steps each. Try the real controls at your own pace. Read any lesson here offline."));
+        buttons.Add(Caption("Start with two parts of 10 steps each, or choose a short tour below. Read any lesson offline. Practising uses your own diary."));
         if (resume)
         {
-            buttons.Add(Link($"Resume · {progress.Step + 1} of {DiaryGuide.Lessons.Length} · {DiaryGuide.Lessons[progress.Step].Title}",
+            buttons.Add(Link($"Resume · {progress.Step + 1} of {DiaryGuide.CoreCount} · {DiaryGuide.Lessons[progress.Step].Title}",
                 "ResumeGuide", () => Start(progress.Step, false)));
         }
         buttons.Add(Link(progress.Step == 0 ? "Start guided tour" : "Replay from the start", "ReplayGuide", () => Start(0, false), resume));
@@ -57,6 +62,17 @@ internal sealed class HelpCentrePage : ContentPage
             buttons.Add(row);
         }
         intro.Add(Card(buttons));
+        var paths = new VerticalStackLayout { Spacing = 6 };
+        paths.Add(Heading("Short tours", 18));
+        paths.Add(Caption("Each saves your place separately. Try a step, then use Back to return."));
+        foreach (var tour in DiaryGuide.ExtraTours)
+        {
+            int step = GuidePreferences.ReadStep(tour);
+            string position = step == tour.Start ? $"{tour.Count} steps" : $"Resume {step - tour.Start + 1} of {tour.Count}";
+            paths.Add(Link($"{tour.Name} · {position}", $"Tour{tour.First}", () => Start(step, false), true));
+        }
+        intro.Add(Card(paths));
+        intro.Add(Heading($"Browse all {DiaryGuide.Lessons.Length} lessons", 20));
         BuildTopics();
         search.TextChanged += (_, _) => FilterTopics();
         var layout = new Grid { RowDefinitions = [new(GridLength.Auto), new(GridLength.Star)], Padding = new Thickness(14, 4, 14, 0) };
@@ -133,7 +149,9 @@ internal sealed class HelpCentrePage : ContentPage
     private ContentPage Article(GuideLesson lesson, int index)
     {
         var steps = new VerticalStackLayout { Spacing = 12, Padding = new Thickness(18, 22) };
-        steps.Add(Caption($"{lesson.Category}   ·   Lesson {index + 1} of {DiaryGuide.Lessons.Length}"));
+        var tour = DiaryGuide.ExtraFor(index);
+        string course = tour?.Name ?? "Guided tour";
+        steps.Add(Caption($"{course}   ·   Lesson {index - (tour?.Start ?? 0) + 1} of {tour?.Count ?? DiaryGuide.CoreCount}"));
         steps.Add(Heading(lesson.Title, 24));
         steps.Add(new Label { Text = lesson.Summary });
         var example = new VerticalStackLayout { Spacing = 10 };
@@ -145,7 +163,7 @@ internal sealed class HelpCentrePage : ContentPage
         steps.Add(Heading("Good to know", 17));
         steps.Add(new Label { Text = lesson.Tip });
         steps.Add(Link("Show me on the dashboard", "ShowGuideStep", () => Start(index, true)));
-        steps.Add(Caption("Opens this step on your diary. Your place in the full tour stays saved."));
+        steps.Add(Caption("Try this step in your own diary. Your place in each tour stays saved."));
         return new ContentPage { Title = "Help Centre", Content = new ScrollView { Content = steps } };
     }
 

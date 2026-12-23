@@ -9,17 +9,17 @@ namespace CalorieContext.Mobile;
 public sealed class HealthPrivacyActivity : Activity
 {
     internal const string Policy = """
-        You choose which measurements CalorieContext can read on this phone. Steps, distance and active calories describe activity. Heart rate and sleep summarize the day. Weight and body fat show the latest measurements for that date. You can separately allow resting heart rate, blood pressure and blood glucose. These show the latest reading on the selected date. Sleep insights use session times and compare them with your food log on this device. Source names identify the reporting apps.
+        Chunky Corduroy Studios Inc. provides CalorieContext. You choose what the app can read from Health Connect on this phone. It cannot add, edit or delete the original records. It does not sell readings or use them for advertising.
 
-        To find sources, CalorieContext checks recent records for the types you allow, including other apps when you filter the results. Readings and the list of sources stay in memory. Your source and refresh preferences are remembered. You can choose to include an activity summary in a weekly PDF.
+        Steps, distance, active calories, heart rate and sleep help you review activity and trends. You can compare sleep times with your food log and optionally use active calories to adjust today’s Dashboard allowance. Weight and body fat show the latest measurements for the selected date. Resting heart rate, blood pressure and blood glucose are separate optional readings.
 
-        Readings only refresh while the app is open. Turn off automatic refresh in Health → Health Connect to hide these readings from Dashboard, Health and Progress and sync manually. Active calories only adjust today’s Dashboard allowance if you enable this in your profile. Readings are never used for advertising.
+        Readings refresh while the app is open. To find and compare sources, CalorieContext checks recent records for permitted types, including other reporting apps when you filter the results. The comparison itself stays in memory. The app saves your source choices and refresh settings on this device. Switch off automatic refresh in Health → Health Connect to sync manually.
 
-        Exercise access is optional. With automatic refresh and discovery on, the Dashboard checks seven days for new sessions. Review workouts and choose which sessions to save, individually or together. When you review a session, CalorieContext checks the same app and time interval for permitted distance, active calories and average heart rate. Saving or linking a session keeps its type, duration, source, available totals and a timed reference for duplicate detection in the Android diary and its backups. CalorieContext does not request routes.
+        Exercise access is optional. With automatic refresh and discovery on, the Dashboard checks seven days for new sessions. Reviewing a session checks the same source and time interval for permitted distance, active calories and average heart rate. Saving or linking a workout keeps its type, duration, source, available totals and a timed reference to avoid duplicates. CalorieContext does not request routes.
 
-        Confirmed weights and workouts are saved as check-ins and can appear in backups and Windows diary transfers. Workout measurements stay in the Android diary and its backups. Manage saved activities in Check-ins. Revoking access does not remove saved check-ins.
+        Only weights and workouts you confirm become check-ins in your private app storage. They can appear in Android backups and encrypted Windows diary transfers. Detailed workout measurements stay in the Android diary and its backups. You can also include an activity summary in a weekly PDF. Files you export may be synced or retained by the provider you choose.
 
-        CalorieContext cannot add, modify or delete Health Connect records. You can withdraw access in Health Connect under CalorieContext at any time. To manage the original records, use Health Connect or the app that supplied them.
+        Revoke access at any time under CalorieContext in Health Connect. Saved check-ins remain until you delete them. To remove one, tap + → Add check-in, select the date, open the entry and tap Remove. Delete exported copies separately. Manage original records in Health Connect or the app that supplied them.
         """;
 
     protected override void OnCreate(Bundle? savedInstanceState)

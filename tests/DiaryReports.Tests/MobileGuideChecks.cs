@@ -22,12 +22,37 @@ internal static class MobileGuideChecks
             !TourProgress.Decode(paused.TurnOff().Encode()).MoveTo(0).Visit(date.AddDays(1)).CanOffer &&
             !paused.MoveTo(20).Visit(date.AddDays(1)).CanOffer, "Respect skip, manual replay and finish.");
         var guide = DiaryGuide.Lessons;
-        Check(guide.Length == DiaryGuide.PerDay * 2 && guide.Select(l => l.Topic).SequenceEqual(Enum.GetValues<GuideTopic>()) &&
+        Check(guide.Select(l => l.Topic).SequenceEqual(Enum.GetValues<GuideTopic>()) &&
             guide.All(x => x.Where.Length > 5 && x.Action.Length > 4 && x.Try.Length > 30 && x.Tip.Length > 30),
             "All topics need instructions and action.");
+        Check(DiaryGuide.CoreCount == 20 && guide[19].Topic == GuideTopic.Backup &&
+            TourProgress.Decode("200|1|200|20|0").Finished &&
+            !TourProgress.Decode("200|1|200|20|0").Visit(DateOnly.FromDayNumber(201)).CanOffer &&
+            !TourProgress.Decode("200|1|200|21|0").CanOffer, "New lessons must not restart the original tour.");
+        Check(DiaryGuide.ExtraTours.SelectMany(t => Enumerable.Range(t.Start, t.Count))
+                .SequenceEqual(Enumerable.Range(DiaryGuide.CoreCount, guide.Length - DiaryGuide.CoreCount)) &&
+            DiaryGuide.ExtraTours.All(t => t.Count > 1 && t.Resume(-1) == t.Start && t.Resume(t.End) == t.End &&
+                t.Resume(t.End + 1) == t.Start && DiaryGuide.ExtraFor(t.Start) == t && DiaryGuide.ExtraFor(t.End) == t),
+            "Each optional tour has an independent range and rejects positions outside it.");
         Check(guide.Any(l => l.Topic == GuideTopic.Connect && l.Matches("FITBIT  sync")) &&
             guide.Any(l => l.Topic == GuideTopic.Backup && l.Matches("windows ZIP")) &&
             !guide.Any(l => l.Matches("zzzzx")), "Match all words across offline instructions.");
+        Check(guide[(int)GuideTopic.Profile].Matches("BMI bmr maintenance") &&
+            guide[(int)GuideTopic.Activities].Matches("check in favorite") &&
+            guide[(int)GuideTopic.Sources].Matches("compare activity sources") &&
+            guide[(int)GuideTopic.Restore].Matches("ccbackup recovery") &&
+            guide[(int)GuideTopic.Windows].Matches("windows 10-day trial") &&
+            guide[(int)GuideTopic.Budget].Matches("HEALTH CONNECT calorie budget") &&
+            guide[(int)GuideTopic.Premium].Matches("Android backup premium"),
+            "Users can discover new measurements, activity, trial and recovery instructions by keyword.");
+        Check(guide[(int)GuideTopic.Windows].RequiredFeature == PremiumFeature.RestoreWindows &&
+            guide[(int)GuideTopic.Restore].RequiredFeature == PremiumFeature.ImportAndroid &&
+            guide[(int)GuideTopic.Backup].RequiredFeature == PremiumFeature.ExportAndroid &&
+            guide[(int)GuideTopic.Sources].RequiredFeature == PremiumFeature.Health &&
+            guide[(int)GuideTopic.Insights].RequiredFeature == PremiumFeature.Health &&
+            guide[(int)GuideTopic.Activities].RequiredFeature == null &&
+            guide[(int)GuideTopic.Storage].RequiredFeature == null,
+            "Help shortcuts must follow the same access rules as Settings and the Dashboard.");
         Check(guide.Single(l => l.Topic == GuideTopic.Barcode).Matches("privacy permissions") &&
             BarcodeLookup.AutomaticKey == "automatic_barcode_online" &&
             BarcodeLookup.UseNetwork(false, BarcodeLookup.AutomaticDefault, false) &&
@@ -36,6 +61,6 @@ internal static class MobileGuideChecks
             !BarcodeLookup.UseNetwork(false, false, false) && BarcodeLookup.UseNetwork(false, true, false) &&
             !BarcodeLookup.UseNetwork(false, true, true) && BarcodeLookup.UseNetwork(true, false, true),
             "Default to automatic lookup only on confirmed misses, preserving opt-outs and manual search.");
-        Console.WriteLine("Android guide, first two active days, help search and barcode choices passed.");
+        Console.WriteLine($"Android guide passed for {guide.Length} lessons, tour upgrades, short tours, search, access and barcode choices.");
     }
 }

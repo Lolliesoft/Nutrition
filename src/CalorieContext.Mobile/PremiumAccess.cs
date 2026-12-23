@@ -1,38 +1,52 @@
 namespace CalorieContext.Mobile;
 
-// Development builds only. This provider has no Play client, purchase tokens, account or network.
-// Replace it with a verified entitlement provider and remove the simulator before Play distribution.
 internal static class PremiumAccess
 {
-    private const string Key = "development.premium.simulation.v1";
+    private const string TrialKey = "premium.local-trial.v1";
+    private const string RetiredKey = "development.premium.simulation.v1";
     private static readonly object Sync = new();
-    private static PremiumSimulation? cached;
+    private static LocalTrial? trial;
     private static bool opening;
 
-    private static PremiumSimulation Read() =>
-        cached ??= PremiumSimulation.Decode(Preferences.Default.Get(Key, ""));
-
-    private static void Save(PremiumSimulation value)
+    internal static void StartSession()
     {
-        if (value == default) Preferences.Default.Remove(Key);
-        else Preferences.Default.Set(Key, value.Encode());
-        cached = value;
+        lock (Sync)
+        {
+            // Test receipts from pre-357 builds never represent purchases or consume trial time.
+            Preferences.Default.Remove(RetiredKey);
+#if !PRIVATE_DEVELOPMENT_APK
+            if (trial is null && !Preferences.Default.ContainsKey(TrialKey))
+                Save(LocalTrial.Start(DateTimeOffset.UtcNow));
+#endif
+        }
+    }
+
+    private static void Save(LocalTrial value)
+    {
+        Preferences.Default.Set(TrialKey, value.Encode());
+        trial = value;
     }
 
     internal static PremiumStatus Current
     {
         get
         {
+#if PRIVATE_DEVELOPMENT_APK
+            return new(PremiumMode.Unlocked, PremiumPlan.Annual);
+#else
             lock (Sync)
             {
-                var scenario = Read();
-                var status = scenario.At(DateTimeOffset.UtcNow);
-                // Once observed, an expiry survives a clock correction and an app restart.
-                if (status.Mode != scenario.Mode && status.Mode is PremiumMode.Free or PremiumMode.Expired)
-                    Save(scenario with { Mode = status.Mode, Receipt = status.Mode == PremiumMode.Expired
-                        ? PremiumMode.Expired : scenario.Receipt });
-                return status;
+                // Background reads before first launch get free access and cannot start a trial.
+                trial ??= LocalTrial.Decode(Preferences.Default.Get(TrialKey, ""));
+                var now = DateTimeOffset.UtcNow;
+                if (trial is { } saved)
+                {
+                    var updated = saved.Advance(now);
+                    if (updated != saved) Save(updated);
+                }
+                return PremiumStatus.Resolve(trial, now, verified: null);
             }
+#endif
         }
     }
 
@@ -48,24 +62,5 @@ internal static class PremiumAccess
         finally { opening = false; }
         // Never replay a blocked scan, restore, or other action after returning from the offer.
         return false;
-    }
-
-    internal static void Select(PremiumMode mode, PremiumPlan plan) =>
-        Change(state => state.Select(mode, plan, DateTimeOffset.UtcNow));
-    internal static void Purchase(PremiumPlan plan) => Select(PremiumMode.Active, plan);
-    internal static void Cancel() => Change(state => state.Cancel(DateTimeOffset.UtcNow));
-    internal static bool Restore() => Change(state => state.Restore(DateTimeOffset.UtcNow));
-    internal static void Reset() => Change(_ => default(PremiumSimulation));
-
-    private static bool Change(Func<PremiumSimulation, PremiumSimulation?> transition)
-    {
-        lock (Sync)
-        {
-            if (transition(Read()) is not { } next) return false;
-            Save(next);
-        }
-        _ = ReminderPreferences.RefreshAllAsync();
-        _ = HomeWidgets.RefreshAsync();
-        return true;
     }
 }

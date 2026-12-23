@@ -20,11 +20,14 @@ internal sealed class GuideOverlay : AbsoluteLayout
     {
         this.target = target;
         var lesson = DiaryGuide.Lessons[index];
+        var tour = DiaryGuide.ExtraFor(index);
+        var actionText = !invitation && lesson.RequiredFeature is { } feature && !PremiumAccess.Allows(feature)
+            ? "View Premium" : lesson.Action;
         bool first = index < DiaryGuide.PerDay;
         var title = invitation ? (index == 0 ? "Take a guided tour?" : "Continue your guided tour?") : lesson.Title;
         var message = invitation
             ? (index == 0
-                ? "Learn to log food, read your calorie gauge and track water. Discover recipes, Health and more in part two. Try real features or just follow along."
+                ? "Learn to log food, read your calorie gauge and track water. Explore recipes, Health and more in part two. In Help Centre you’ll also find short tours of daily shortcuts, activity and backups."
                 : $"Pick up at “{lesson.Title}”. Your progress is saved in Settings → Help Centre.")
             : lesson.Summary;
 
@@ -41,13 +44,16 @@ internal sealed class GuideOverlay : AbsoluteLayout
         {
             GuideTopic.Nutrients => "Try the other nutrition tab",
             GuideTopic.Plans => "Try another mode or open meal plan",
-            _ => lesson.Action
+            _ => actionText
         });
         focus.Clicked += async (_, _) => await tryHighlight();
         Add(focus);
 
+        string section = tour?.Name ?? (first ? "Getting started" : "Discover more");
+        int count = tour?.Count ?? DiaryGuide.PerDay;
+        int current = (tour == null ? index % DiaryGuide.PerDay : index - tour.Start) + 1;
         string step = invitation ? "HELP CENTRE   /   TWO PARTS" :
-            $"{(first ? "Getting started" : "Discover more")}   ·   {index % DiaryGuide.PerDay + 1} of {DiaryGuide.PerDay}";
+            single ? lesson.Category : $"{section}   ·   {current} of {count}";
         var caption = new Label { Text = step, FontAttributes = FontAttributes.Bold, FontSize = 13, AutomationId = "GuidePosition" };
         caption.SetDynamicResource(Label.TextColorProperty, "Accent");
         var heading = new Label { Text = title, FontAttributes = FontAttributes.Bold, FontSize = 21, AutomationId = "GuideTitle" };
@@ -55,7 +61,7 @@ internal sealed class GuideOverlay : AbsoluteLayout
         body = new VerticalStackLayout { Spacing = 7, Padding = new Thickness(16, 14, 16, 10), Children = { caption } };
         if (!invitation && !single)
         {
-            var meter = new ProgressBar { Progress = (index % DiaryGuide.PerDay + 1d) / DiaryGuide.PerDay };
+            var meter = new ProgressBar { Progress = (double)current / count };
             meter.SetDynamicResource(ProgressBar.ProgressColorProperty, "Accent");
             body.Add(meter);
         }
@@ -92,7 +98,7 @@ internal sealed class GuideOverlay : AbsoluteLayout
             row.Add(details, 1);
             body.Insert(0, row);
             body.Add(extra);
-            var action = Command(lesson.Action + "   ›", "GuideExplore", secondary: true);
+            var action = Command(actionText + "   ›", "GuideExplore", secondary: true);
             action.SetDynamicResource(BackgroundColorProperty, "AccentSurface");
             action.Clicked += async (_, _) => await explore();
             body.Add(action);
@@ -100,11 +106,11 @@ internal sealed class GuideOverlay : AbsoluteLayout
 
         var controls = new Grid { ColumnSpacing = 8 };
         string label = single ? "Done" : invitation ? (index > 0 ? "Resume" : "Start tour")
-            : index == DiaryGuide.Lessons.Length - 1 ? "Finish"
+            : index == (tour?.End ?? DiaryGuide.CoreCount - 1) ? "Finish"
             : index == DiaryGuide.PerDay - 1 ? "Start part 2" : "Next";
         var next = Command(label, "GuideNext");
         next.Clicked += (_, _) => advance();
-        if (!single && !invitation && index != 0)
+        if (!single && !invitation && index != (tour?.Start ?? 0))
         {
             var back = Command("Back", "GuideBack", true);
             back.Clicked += (_, _) => previous();
@@ -118,12 +124,17 @@ internal sealed class GuideOverlay : AbsoluteLayout
         {
             var later = Command("Finish later", "GuideLater", true);
             later.Clicked += (_, _) => pause();
-            var off = Command("Skip tour", "GuideSkip", true);
-            off.Clicked += (_, _) => disable();
-            var dismiss = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Star)], ColumnSpacing = 4 };
-            dismiss.Add(later);
-            dismiss.Add(off, 1);
-            body.Add(dismiss);
+            if (tour != null)
+                body.Add(later);
+            else
+            {
+                var off = Command("Skip tour", "GuideSkip", true);
+                off.Clicked += (_, _) => disable();
+                var dismiss = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Star)], ColumnSpacing = 4 };
+                dismiss.Add(later);
+                dismiss.Add(off, 1);
+                body.Add(dismiss);
+            }
         }
         bubble = new Border { StrokeThickness = 0, Padding = 0, StrokeShape = new RoundRectangle { CornerRadius = 20 },
             Content = new ScrollView { Content = body } };

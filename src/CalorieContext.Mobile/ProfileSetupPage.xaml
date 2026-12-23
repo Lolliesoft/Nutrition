@@ -63,6 +63,7 @@
                         </VerticalStackLayout>
                     </Border>
                     <Label Text="How would you like to set your daily calories and macros?" />
+                    <Label Text="You can review your choices before saving your profile." Style="{StaticResource Caption}" />
                     <Label x:Name="MethodReason" AutomationId="TargetMethodReason" IsVisible="False"
                            TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
                     <local:TargetMethodCard x:Name="RecommendedCard" />
@@ -80,7 +81,9 @@
                             <Label Text="Suggested daily target" Style="{StaticResource Caption}" />
                             <Label x:Name="SuggestedCalories" AutomationId="SuggestedCalories" FontSize="30"
                                    TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
-                            <Label x:Name="EstimateDetail" AutomationId="SetupEnergyDetails" />
+                            <local:ProfileMetricView x:Name="SuggestedBmr" MetricId="SetupBmr" />
+                            <local:ProfileMetricView x:Name="SuggestedMaintenance" MetricId="SetupMaintenance" />
+                            <Label x:Name="EstimateDetail" AutomationId="SetupEnergyDetails" Style="{StaticResource Caption}" />
                             <BoxView HeightRequest="1" Color="{DynamicResource Divider}" Margin="0,3" />
                             <Grid AutomationId="SuggestedMacros" ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto"
                                   ColumnSpacing="6" RowSpacing="2" Margin="0,0,0,5">
@@ -97,7 +100,7 @@
                             <Button Text="Customize these targets" AutomationId="CustomizeSuggestedTargets"
                                     Clicked="CustomizeClicked" LineBreakMode="WordWrap" />
                             <Button Text="How is this calculated?" AutomationId="ExplainProfileEstimate" Clicked="ExplainClicked"
-                                    Style="{StaticResource SecondaryButton}" />
+                                    Style="{StaticResource SecondaryButton}" LineBreakMode="WordWrap" />
                         </VerticalStackLayout>
                     </Border>
                     <Border x:Name="CustomEstimate" IsVisible="False" StrokeThickness="0" StrokeShape="RoundRectangle 16"
