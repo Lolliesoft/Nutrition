@@ -139,7 +139,7 @@ internal static class HealthReminders
             using var channel = new NotificationChannel(Channel, "Health Schedule", NotificationImportance.Default);
             manager.CreateNotificationChannel(channel);
         }
-        using var intent = new Intent(context, typeof(MainActivity)).AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
+        using var intent = new Intent(context, typeof(LauncherActivity)).AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
         intent.PutExtra(OpenSchedule, true);
         using var open = PendingIntent.GetActivity(context, 308, intent, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
         using var builder = new NotificationCompat.Builder(context, Channel);

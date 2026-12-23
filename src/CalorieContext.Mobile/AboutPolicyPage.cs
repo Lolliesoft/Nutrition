@@ -49,7 +49,7 @@ internal sealed class AboutPolicyPage : ContentPage
             "You can scan packages, choose pictures or type a barcode. Barcode decoding, label recognition and food photo suggestions run on your device. Pictures you save with recipes can be included in backups.",
             "Google ML Kit processes label images and recognized text locally. It sends device and app information, usage and performance metrics to Google over HTTPS for diagnostics and improvement. These metrics exclude the label image and recognized text.");
         Section("Online food searches",
-            "The app checks your saved foods and offline catalogs first. When a barcode has no match, you can opt into automatic online lookup. Change this on the barcode screen at any time. With it off, Search online requests a lookup for that code only.",
+            "The app checks your saved foods and offline catalog first. Online lookup for unmatched barcodes is on by default. You can turn it off in Settings → Privacy and permissions. With it off, Search online requests a lookup for that code only.",
             "An online lookup sends the barcode to Open Food Facts and, if you have added a key, USDA FoodData Central. Camera images, diary entries and your health profile are excluded from these requests.",
             "Online USDA searches send your search terms or the selected food ID and your API key to USDA. Android secure storage holds your saved key. Remove it under Settings → USDA search.");
         Section("Recipe links and websites",

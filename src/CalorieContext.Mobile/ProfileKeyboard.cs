@@ -15,7 +15,8 @@ internal static class ProfileKeyboard
         }
     }
 
-    internal static void Attach(ContentPage page, ScrollView scroll)
+    // Return the same focus handler for fields created after the form opens.
+    internal static Action<Entry> Attach(ContentPage page, ScrollView scroll)
     {
         SoftInput? previous = null;
         Entry? active = null;
@@ -34,11 +35,15 @@ internal static class ProfileKeyboard
         };
 
         foreach (var field in scroll.GetVisualTreeDescendants().OfType<Entry>())
+            Register(field);
+        scroll.SizeChanged += (_, _) => Reveal();
+        return Register;
+
+        void Register(Entry field)
         {
             field.Focused += (_, _) => { active = field; Reveal(); };
             field.Unfocused += (_, _) => { if (active == field) active = null; };
         }
-        scroll.SizeChanged += (_, _) => Reveal();
 
         // Android reports the smaller viewport after the IME starts opening.
         void Reveal()

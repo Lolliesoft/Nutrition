@@ -47,6 +47,37 @@ def read_hash(path):
         return digest(stream)
 
 
+def check_task_icons(xml):
+    """Compare resource IDs in the packaged manifest, including generated .NET activities."""
+    components = {}
+    for element, block in re.findall(
+            r"^ +E: (application|activity|activity-alias) .*\n((?: +A: .*\n)+)", xml, re.MULTILINE):
+        attrs = {key: value.split(' (Raw:')[0].strip('"') for key, value in
+                 re.findall(r"android:(\w+)\([^)]+\)=(.+)", block)}
+        components["application" if element == "application" else attrs.get("name")] = attrs
+
+    prefix = APP + ".launcher."
+    aliases = {name: attrs for name, attrs in components.items()
+               if attrs.get("targetActivity") == APP + ".LauncherActivity"}
+    enabled = [a for a in aliases.values() if a.get("enabled") != "(type 0x12)0x0"]
+    require(len(enabled) == 1, "Expected a single default launcher")
+    palettes = {name.removeprefix(prefix): a.get("icon") for name, a in aliases.items()
+                if name and name.startswith(prefix)}
+    require(len(palettes) >= 12 and len(set(palettes.values())) == len(palettes),
+            "Missing or duplicated launcher icons")
+    require(enabled[0].get("icon") == palettes.get("ocean_blue"), "Unexpected default launcher icon")
+    for palette, icon in palettes.items():
+        if palette == "ocean_blue":
+            # MainActivity inherits both icons from the application.
+            root = {**components["application"], **components[APP + ".MainActivity"]}
+        else:
+            name = APP + ".task." + palette.title().replace("_", "")
+            root = components.get(name, {})
+            require(root.get("exported") == "(type 0x12)0x0", f"Missing or exported task for {palette}")
+        require(icon and icon == root.get("icon") == root.get("roundIcon"),
+                f"Launcher and Recent apps icons differ for {palette}")
+
+
 def check_archives(apk, abis, assets):
     with zipfile.ZipFile(apk) as archive:
         names = archive.namelist()
@@ -116,6 +147,8 @@ def main():
         require(signer == certificate, f"Signing certificate changed in {name}")
         require(grants == permissions, f"Review permission changes in {name} {grants ^ permissions}")
         xml = run(executable("aapt"), "dump", "xmltree", apk, "AndroidManifest.xml")
+        if code >= 343:
+            check_task_icons(xml)
         require(re.search(r"android:allowBackup\([^)]+\)=\(type 0x12\)0x0\b", xml),
                 "Android system backup must be disabled")
         require(not re.search(r"android:(?:testOnly|debuggable|usesCleartextTraffic)\([^)]+\)="

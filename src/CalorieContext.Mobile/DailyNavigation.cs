@@ -20,8 +20,9 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
     {
         var window = new Window();
         // Check before the first read creates an empty SQLite file. An upgrade already has a diary.
-        bool welcome = Preferences.Default.Get(WelcomeKey, !diary.DatabaseExists);
-        Preferences.Default.Set(WelcomeKey, welcome);
+        bool firstVisit = !Preferences.Default.ContainsKey(WelcomeKey);
+        bool welcome = firstVisit ? !diary.DatabaseExists : Preferences.Default.Get(WelcomeKey, false);
+        if (firstVisit) Preferences.Default.Set(WelcomeKey, welcome);
         if (!welcome) GuidePreferences.Visit();
         if (location.Tab == DailyTab.Health && !PremiumAccess.Allows(PremiumFeature.Health))
             location = location with { Tab = DailyTab.Diary };

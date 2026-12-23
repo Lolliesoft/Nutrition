@@ -28,13 +28,14 @@ internal static class MobileGuideChecks
         Check(guide.Any(l => l.Topic == GuideTopic.Connect && l.Matches("FITBIT  sync")) &&
             guide.Any(l => l.Topic == GuideTopic.Backup && l.Matches("windows ZIP")) &&
             !guide.Any(l => l.Matches("zzzzx")), "Match all words across offline instructions.");
-        Check(BarcodeLookup.OfferAutomaticLookup(false, false, true) &&
-            !BarcodeLookup.OfferAutomaticLookup(true, false, true) &&
-            !BarcodeLookup.OfferAutomaticLookup(false, true, true) &&
-            !BarcodeLookup.OfferAutomaticLookup(false, false, false) &&
+        Check(guide.Single(l => l.Topic == GuideTopic.Barcode).Matches("privacy permissions") &&
+            BarcodeLookup.AutomaticKey == "automatic_barcode_online" &&
+            BarcodeLookup.UseNetwork(false, BarcodeLookup.AutomaticDefault, false) &&
+            !BarcodeLookup.UseNetwork(false, true, false, false) &&
+            BarcodeLookup.UseNetwork(true, false, false, false) &&
             !BarcodeLookup.UseNetwork(false, false, false) && BarcodeLookup.UseNetwork(false, true, false) &&
             !BarcodeLookup.UseNetwork(false, true, true) && BarcodeLookup.UseNetwork(true, false, true),
-            "Only offer on a genuine first local miss. Keep separate permission for a manual search.");
+            "Default to automatic lookup only on confirmed misses, preserving opt-outs and manual search.");
         Console.WriteLine("Android guide, first two active days, help search and barcode choices passed.");
     }
 }

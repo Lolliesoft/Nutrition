@@ -120,12 +120,44 @@ internal sealed partial class DiaryStore
     {
         using var db = Open();
         using var command = db.CreateCommand();
+        return ReadCustomFoods(command);
+    }
+
+    private static IReadOnlyList<CustomFood> ReadCustomFoods(SqliteCommand command)
+    {
         command.CommandText = $"SELECT {CustomFoodValueColumns} FROM {CustomFoodTable} ORDER BY name COLLATE NOCASE, id;";
         using var rows = command.ExecuteReader();
         var items = new List<CustomFood>();
         while (rows.Read())
             items.Add(new(rows.GetString(0), rows.GetString(1), rows.GetString(2), ReadNutrition(rows, 3, 7)));
         return items;
+    }
+
+    // Recent rows already contain their nutrition. Only check whether their original
+    // library keys still exist before enabling the favorite buttons.
+    internal IReadOnlySet<FoodFavorite> ReadLibraryKeys()
+    {
+        using var db = Open();
+        using var command = db.CreateCommand();
+        command.CommandText = $"""
+            SELECT {(int)FavoriteSource.Custom}, id FROM {CustomFoodTable}
+            UNION ALL SELECT {(int)FavoriteSource.MyLabels}, barcode FROM {MyProductTable}
+            UNION ALL SELECT {(int)FavoriteSource.OpenFoodFacts}, barcode FROM {OffProductTable}
+            UNION ALL SELECT {(int)FavoriteSource.UsdaBranded}, CAST(fdc_id AS TEXT) FROM {BrandedProductTable};
+            """;
+        using var rows = command.ExecuteReader();
+        var keys = new HashSet<FoodFavorite>();
+        while (rows.Read()) keys.Add(new((FavoriteSource)rows.GetInt32(0), rows.GetString(1)));
+        return keys;
+    }
+
+    internal (IReadOnlyList<SavedProduct> Products, IReadOnlyList<CustomFood> Custom) ReadSearchLibrary()
+    {
+        using var db = Open();
+        using var transaction = db.BeginTransaction(deferred: true);
+        using var command = db.CreateCommand();
+        command.Transaction = transaction;
+        return (ReadProducts(command, null), ReadCustomFoods(command));
     }
 
     private static LocalCustomFood[] ReadCustomFoodTransfers(SqliteTransaction transaction)

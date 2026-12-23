@@ -59,7 +59,7 @@ internal static class MobileLabelScanChecks
         Check(custom.CommonUnit(plain) == null && oilChoice.Key != oldChoice.Key, "Distinct versions and unmeasured portions");
         Check(!BarcodeLookup.UseNetwork(false, false, false) && !BarcodeLookup.UseNetwork(false, true, true)
             && BarcodeLookup.UseNetwork(true, false, true) && BarcodeLookup.UseNetwork(false, true, false),
-            "Only explicitly allowed barcode requests can go online");
+            "Automatic barcode lookup respects local matches and saved opt-outs");
         Check(BarcodeLookup.OtherLabels(versions, [old], [new(2744380, oil.Name, null, null, oil.Barcode)])
             .Length == versions.Length - 2, "Deduplicate online and saved label results");
         Console.WriteLine("Android label search, version filters, unit-aware comparison and barcode privacy passed.");
@@ -130,6 +130,11 @@ internal static class MobileLabelScanChecks
             store.SaveProduct(oil, false);
             store.SaveProduct(old, false);
             store.SaveProduct(chips, false);
+            var searchLibrary = store.ReadSearchLibrary();
+            Check(searchLibrary.Products.SequenceEqual(store.ReadProducts())
+                && store.ReadLibraryKeys().SetEquals(searchLibrary.Products.Select(item => item.Favorite)
+                    .Concat(searchLibrary.Custom.Select(item => FoodFavorite.ForCustom(item.Id)))),
+                "Recent food keys match the full library, including distinct editions of the same code.");
             using var backup = new MemoryStream();
             store.ExportBackup(backup, directory.FullName, DateTimeOffset.UtcNow);
             backup.Position = 0;
@@ -167,11 +172,17 @@ internal static class MobileLabelScanChecks
                 "Only the matching label and serving reuse an amount");
             reopened.SaveBarcode(old.ForDiary(tomorrow, "Snacks", 0.5), EntryDestination.Diary);
             var history = store.ReadScanDefaults(upc);
+            var selection = store.ReadBarcodeSelection("0-27000-61232-3", true);
+            Check(selection.Labels.SequenceEqual(store.ReadBarcodeProducts(upc)) && selection.Defaults.SequenceEqual(history)
+                && store.ReadBarcodeSelection(upc, false).Defaults.Length == 0
+                && store.ReadBarcodeSelection("invalid", true) is { Labels.Count: 0, Defaults.Length: 0 },
+                "The scanner reads editions and portions together, excluding portions in pantry and ingredient mode.");
             Check(history.Length == 2 && history[0].Matches(old) && history[1].Matches(oil), "Last selected edition leads");
             Check(store.TryUndoScans(receipt!) && !store.TryUndoScans(receipt!)
                 && store.ReadDay(tomorrow).Single().Quantity == 0.5, "Undo affects only unchanged batch IDs");
             store.ForgetScans(upc);
-            Check(store.ReadScanDefaults(upc).Length == 0 && store.ReadScanDefaults(manual.Key).Length == 1,
+            Check(store.ReadScanDefaults(upc).Length == 0 && store.ReadScanDefaults(manual.Key).Length == 1
+                && store.ReadBarcodeSelection(upc, true).Defaults.Length == 0,
                 "Forget only this barcode");
             reopened.UpdateScans(draft, []);
             Check(store.ReadScanner(draft.Destination).Pending == null, "Discard removes persisted list");

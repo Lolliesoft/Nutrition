@@ -12,9 +12,24 @@ public sealed class LauncherActivity : Activity
         base.OnCreate(savedInstanceState);
 
         // Keep the diary in its own task when Android retires the previous launcher alias.
-        using var diary = new Intent(this, typeof(MainActivity));
-        diary.AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
-        StartActivity(diary);
-        Finish();
+        try
+        {
+            using var diary = MainActivity.OpenDiary(this);
+            // Resolve the current theme at tap time, including for notifications
+            // created before a theme change. Forward only known navigation actions.
+            if (Intent is { } source && source.Action != Intent.ActionMain)
+            {
+                if (source.GetStringExtra(HomeWidgets.Open) is { } destination)
+                    diary.PutExtra(HomeWidgets.Open, destination);
+                else if (source.GetBooleanExtra(HealthReminders.OpenSchedule, false))
+                    diary.PutExtra(HealthReminders.OpenSchedule, true);
+                else if (source.GetBooleanExtra(PantryReminders.OpenDates, false))
+                    diary.PutExtra(PantryReminders.OpenDates, true);
+                else if (source.HasExtra(RecapReminders.OpenWeek))
+                    diary.PutExtra(RecapReminders.OpenWeek, source.GetIntExtra(RecapReminders.OpenWeek, -1));
+            }
+            StartActivity(diary);
+        }
+        finally { Finish(); }
     }
 }

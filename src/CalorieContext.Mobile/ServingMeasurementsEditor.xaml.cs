@@ -8,6 +8,9 @@ public partial class ServingMeasurementsEditor : ContentView
 
     public ServingMeasurementsEditor() => InitializeComponent();
 
+    internal Entry[] VisibleFields => IsVisible ? [ServingWeight, PackageCount] : [];
+    internal Entry? InvalidField { get; private set; }
+
     internal bool HasInput => !string.IsNullOrWhiteSpace(ServingWeight.Text) || !string.IsNullOrWhiteSpace(PackageCount.Text);
 
     internal void Load(ServingMeasurements? measurements, string prefix)
@@ -34,13 +37,16 @@ public partial class ServingMeasurementsEditor : ContentView
     internal bool TryRead(out ServingMeasurements? measurements, out string? error)
     {
         measurements = null;
+        InvalidField = null;
         if (!ServingMeasurements.TryReadAmount(ServingWeight.Text, original.Weight, out var grams))
         {
+            InvalidField = ServingWeight;
             error = "Enter grams per serving greater than zero, or leave the field blank.";
             return false;
         }
         if (!ServingMeasurements.TryReadAmount(PackageCount.Text, original.PackageCount, out var count))
         {
+            InvalidField = PackageCount;
             error = "Enter servings per package greater than zero, or leave the field blank.";
             return false;
         }

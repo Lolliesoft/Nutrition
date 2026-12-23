@@ -17,6 +17,10 @@ public partial class FoodSearchPage : ContentPage
     private readonly bool scanPicker;
     private readonly ImportedLine? importedLine;
     private IReadOnlyList<DiaryEntry> recentFoods = [];
+    private readonly Dictionary<FoodFavorite, DiaryEntry> recentByKey = [];
+    private IReadOnlySet<FoodFavorite> libraryKeys = new HashSet<FoodFavorite>();
+    private Task<(IReadOnlyList<SavedProduct> Products, IReadOnlyList<CustomFood> Custom)>? libraryTask;
+    private bool libraryUnavailable;
     private IReadOnlyList<SavedProduct> savedProducts = [];
     private IReadOnlyList<CustomFood> customFoods = [];
     private IReadOnlySet<FoodFavorite> favorites = new HashSet<FoodFavorite>();
@@ -117,12 +121,25 @@ public partial class FoodSearchPage : ContentPage
 
     private string Query => SearchBox.Text?.Trim() ?? string.Empty;
 
+    private void SetRecentFoods(IReadOnlyList<DiaryEntry> entries)
+    {
+        recentFoods = entries;
+        recentByKey.Clear();
+        foreach (var entry in entries)
+            if (FoodFavorite.ForEntry(entry) is { } key)
+                recentByKey.TryAdd(key, entry); // newest first
+    }
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
         ShowLoggingContext();
         int request = ++appearanceVersion;
         discoveryTask = null;
+        libraryTask = null;
+        libraryUnavailable = false;
+        savedProducts = [];
+        customFoods = [];
         recentSearches = FoodSearchHistory.Read(Preferences.Default.Get(HistoryPreference, ""));
         RefreshBuilder();
         int favoriteRequest = favoriteVersion;
@@ -131,17 +148,19 @@ public partial class FoodSearchPage : ContentPage
         var pendingReceipt = receipt;
         try
         {
-            var (recent, products, custom, starred, ranked, preferences, logged) = await Task.Run(() =>
+            var (recent, keys, starred, ranked, preferences, logged) = await Task.Run(() =>
             {
                 var stars = diary.ReadFoodFavorites();
                 var history = ingredientSelected is null || builder != null ? diary.ReadRecentFoods() : Array.Empty<DiaryEntry>();
                 var rankedFoods = history.Count == 0 || !personalized ? [] : diary.ReadSuggestions(through, selectedMeal, stars);
                 var logged = pendingReceipt == null ? null : diary.ReadDay(pendingReceipt.Day);
-                return (history, diary.ReadProducts(), diary.ReadCustomFoods(), stars, rankedFoods, diary.ReadFoodPreferences(), logged);
+                var available = ingredientSelected is null || builder != null ? diary.ReadLibraryKeys() : new HashSet<FoodFavorite>();
+                return (history, available, stars, rankedFoods, diary.ReadFoodPreferences(), logged);
             });
             if (request != appearanceVersion)
                 return;
-            recentFoods = recent;
+            SetRecentFoods(recent);
+            libraryKeys = keys;
             if (pendingReceipt != null && receipt == pendingReceipt && logged != null)
             {
                 if (!pendingReceipt.CanUndo(logged)) receipt = null;
@@ -149,8 +168,6 @@ public partial class FoodSearchPage : ContentPage
             }
             foodPreferences = preferences;
             suggestions = ranked;
-            savedProducts = products;
-            customFoods = custom;
             if (favoriteRequest == favoriteVersion)
                 favorites = starred;
             recentUnavailable = false;
@@ -159,10 +176,9 @@ public partial class FoodSearchPage : ContentPage
         {
             if (request != appearanceVersion)
                 return;
-            recentFoods = [];
+            SetRecentFoods([]);
+            libraryKeys = new HashSet<FoodFavorite>();
             suggestions = [];
-            savedProducts = [];
-            customFoods = [];
             favorites = new HashSet<FoodFavorite>();
             recentUnavailable = true;
         }
@@ -204,6 +220,7 @@ public partial class FoodSearchPage : ContentPage
             }
             catch (Exception ex) when (ex is SqliteException or InvalidDataException)
             {
+                if (request != appearanceVersion) return;
                 personalized = false;
                 await DisplayAlertAsync("For you", "Couldn’t read your diary. Try again.", "OK");
             }
@@ -286,6 +303,33 @@ public partial class FoodSearchPage : ContentPage
         RefreshFoodTools();
         if (scope != FoodScope.All || string.IsNullOrEmpty(query) || comparing) UpdateShortcuts([]);
         RecentOrder.IsVisible = scope == FoodScope.Recent;
+        // Share the first library read across keystrokes, but never carry it across
+        // appearances. A saved label may have been edited on the previous page.
+        int sourceIndex = FoodSourcePicker.SelectedIndex;
+        bool catalogOnly = scope == FoodScope.All && sourceIndex > 0 && sourceIndex <= Sources.Length;
+        if (scope != FoodScope.Recent && !UsesUsdaOnline && !catalogOnly)
+        {
+            var library = libraryTask ??= Task.Run(diary.ReadSearchLibrary);
+            if (!library.IsCompleted)
+            {
+                Results.ItemsSource = null;
+                SearchStatus.Text = "Loading saved foods…";
+                SearchStatus.IsVisible = true;
+            }
+            try
+            {
+                var loaded = await library;
+                if (request != searchVersion || library != libraryTask) return;
+                (savedProducts, customFoods) = loaded;
+                libraryUnavailable = false;
+            }
+            catch (Exception error) when (error is SqliteException or InvalidDataException)
+            {
+                if (request != searchVersion || library != libraryTask) return;
+                libraryTask = null;
+                libraryUnavailable = true;
+            }
+        }
         if (UsesOffline)
         {
             await SearchPackAsync(query, request);
@@ -331,15 +375,13 @@ public partial class FoodSearchPage : ContentPage
         }
         var searchWords = FoodCatalog.SearchWords(query);
         bool starred = scope == FoodScope.Favorites;
-        int sourceIndex = FoodSourcePicker.SelectedIndex;
-        CatalogSource? selectedSource = scope == FoodScope.All && sourceIndex is > 0 && sourceIndex <= Sources.Length
-            ? Sources[sourceIndex - 1] : null;
+        CatalogSource? selectedSource = catalogOnly ? Sources[sourceIndex - 1] : null;
         var custom = customFoods.Where(food => FoodCatalog.MatchesWords(food.Name, searchWords)
             && (!starred || favorites.Contains(FoodFavorite.ForCustom(food.Id)))).Select(food => new FoodSearchResult(food));
         if (scope == FoodScope.Custom)
         {
             var results = custom.ToArray();
-            string empty = recentUnavailable ? "Custom Foods could not load."
+            string empty = libraryUnavailable ? "Custom Foods could not load."
                 : customFoods.Count == 0 ? "Create a custom food to use it again." : "No custom foods match your search.";
             ShowResults(results, results.Length == 0 ? empty : null);
             return;
@@ -372,7 +414,7 @@ public partial class FoodSearchPage : ContentPage
         {
             var labels = Ranked(packages.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)).ToArray();
             ShowResults(labels, labels.Length > 0 ? "Open a label to review other editions for its barcode."
-                : recentUnavailable ? "Saved labels could not load." : savedProducts.Count == 0
+                : libraryUnavailable ? "Saved labels could not load." : savedProducts.Count == 0
                 ? "Choose Save to Foods on a package label to keep a copy here." : "No saved labels match.");
             return;
         }
@@ -412,7 +454,7 @@ public partial class FoodSearchPage : ContentPage
             await SearchPackAsync(query, request, ordered, settling);
         else
             ShowResults(ordered, ordered.Length != 0 ? null : !starred ? "No foods match your search."
-                : recentUnavailable ? "Favorites could not load." : FavoritesEmptyMessage());
+                : recentUnavailable || libraryUnavailable ? "Favorites could not load." : FavoritesEmptyMessage());
     }
 
     private HashSet<int> FavoriteCatalogIds()
@@ -430,16 +472,8 @@ public partial class FoodSearchPage : ContentPage
         foreach (var result in results)
         {
             var key = result.LibraryKey;
-            if (result.Recent is not null)
-            {
-                key = key?.Source switch
-                {
-                    FavoriteSource.Custom when !customFoods.Any(item => item.Id == key.Value.Key) => null,
-                    FavoriteSource.MyLabels or FavoriteSource.OpenFoodFacts or FavoriteSource.UsdaBranded
-                        when !savedProducts.Any(item => item.Favorite == key.Value) => null,
-                    _ => key
-                };
-            }
+            if (result.Recent != null && key is { Source: not FavoriteSource.Usda } id && !libraryKeys.Contains(id))
+                key = null;
             result.FavoriteKey = key;
             SetQuickPortion(result);
             result.BuilderChoice = builder != null && result.AsIngredient() != null;

@@ -3,7 +3,39 @@
     <style name="CalorieContextTheme" parent="Maui.MainTheme.NoActionBar">
         <item name="android:windowBackground">@color/brand_splash</item>
         <item name="android:windowSplashScreenBackground">@color/brand_splash</item>
-        <!-- The diary activity displays the selected logo after its window is attached. -->
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/startup_blank</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_ocean_blue</item>
+    </style>
+    <style name="TaskDarkPlum" parent="CalorieContextTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_dark_plum</item>
+    </style>
+    <style name="TaskSoftBlush" parent="CalorieContextTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_soft_blush</item>
+    </style>
+    <style name="TaskDeepTeal" parent="CalorieContextTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_deep_teal</item>
+    </style>
+    <style name="TaskMidnightBlue" parent="CalorieContextTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_midnight_blue</item>
+    </style>
+    <style name="TaskRoyalPurple" parent="CalorieContextTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_royal_purple</item>
+    </style>
+    <style name="TaskForestGreen" parent="CalorieContextTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_forest_green</item>
+    </style>
+    <style name="TaskSageCream" parent="CalorieContextTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_sage_cream</item>
+    </style>
+    <style name="TaskCharcoalGold" parent="CalorieContextTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_charcoal_gold</item>
+    </style>
+    <style name="TaskTerracotta" parent="CalorieContextTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_terracotta</item>
+    </style>
+    <style name="TaskCyberYellow" parent="CalorieContextTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_cyber_yellow</item>
+    </style>
+    <style name="TaskNeonSynth" parent="CalorieContextTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launcher_neon_synth</item>
     </style>
 </resources>

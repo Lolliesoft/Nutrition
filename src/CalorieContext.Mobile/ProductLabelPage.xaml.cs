@@ -25,6 +25,8 @@ public partial class ProductLabelPage : ContentPage
         ExtraNutrition.Load(original?.Nutrition ?? default, "Product",
             nameof(NutritionDetails.Sodium), nameof(NutritionDetails.SaturatedFat));
         ServingMeasurementsFields.Load(original?.Nutrition.Details.ServingMeasurements, "Product");
+        ExtraNutrition.AttachKeyboard(this, LabelScroll, NameInput, ServingInput, ServingMeasurementsFields,
+            Calories, Protein, Carbs, Fat, Sodium, SaturatedFat);
         LabelScan.Connect(this, ServingInput, ServingMeasurementsFields, ExtraNutrition, () => busy,
             (nameof(Nutrition.Calories), Calories), (nameof(Nutrition.Protein), Protein),
             (nameof(Nutrition.Carbs), Carbs), (nameof(Nutrition.Fat), Fat),
@@ -56,38 +58,43 @@ public partial class ProductLabelPage : ContentPage
         var serving = ServingInput.Text?.Trim();
         if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(serving))
         {
-            ShowStatus("Enter the product name and serving size from the package.");
+            if (string.IsNullOrEmpty(name)) ShowStatus("Enter the product name.", NameInput);
+            else ShowStatus("Enter the serving size from the package.", ServingInput);
             return;
         }
         if (IngredientsInput.Text?.Trim().Length > NutritionDetails.IngredientTextLimit)
         {
-            ShowStatus("Package ingredients and statements must fit in 4,000 characters.");
+            ShowStatus("Package ingredients and statements must fit in 4,000 characters.", IngredientsInput);
             return;
         }
         if (!ServingMeasurementsFields.TryRead(out var measurements, out var servingError))
         {
-            ShowStatus(servingError!);
+            ShowStatus(servingError!, ServingMeasurementsFields.InvalidField);
             return;
         }
 
         var current = original?.Nutrition ?? default;
         if (!TryAmount(Calories, current.Calories, out var calories) || calories is null)
         {
-            ShowStatus("Enter calories of zero or more for one serving.");
+            ShowStatus("Enter calories of zero or more for one serving.", Calories);
             return;
         }
-        if (!TryAmount(Protein, current.Protein, out var protein) || !TryAmount(Carbs, current.Carbs, out var carbs)
-            || !TryAmount(Fat, current.Fat, out var fat) || !TryAmount(Sodium, current.Details.Sodium, out var sodium)
-            || !TryAmount(SaturatedFat, current.Details.SaturatedFat, out var saturatedFat))
+        bool ReadOptional(Entry field, string label, double? previous, out double? amount)
         {
-            ShowStatus("Enter zero or more for each nutrient, or leave optional amounts blank.");
-            return;
+            if (TryAmount(field, previous, out amount)) return true;
+            ShowStatus($"Enter zero or more for {label}, or leave it blank.", field);
+            return false;
         }
+        if (!ReadOptional(Protein, "protein", current.Protein, out var protein)
+            || !ReadOptional(Carbs, "carbs", current.Carbs, out var carbs)
+            || !ReadOptional(Fat, "fat", current.Fat, out var fat)
+            || !ReadOptional(Sodium, "sodium", current.Details.Sodium, out var sodium)
+            || !ReadOptional(SaturatedFat, "saturated fat", current.Details.SaturatedFat, out var saturatedFat)) return;
         var details = ExtraNutrition.ReadDetails(out var nutrientError);
         if (nutrientError is not null)
         {
             ExtraNutrition.Expand();
-            ShowStatus(nutrientError);
+            ShowStatus(nutrientError, ExtraNutrition.InvalidField);
             return;
         }
 
@@ -161,10 +168,11 @@ public partial class ProductLabelPage : ContentPage
 
     private static void SetAmount(Entry input, double? value) => input.Text = value?.ToString(CultureInfo.CurrentCulture);
 
-    private void ShowStatus(string text)
+    private void ShowStatus(string text, InputView? field = null)
     {
         Status.Text = text;
         Status.IsVisible = true;
+        if (field != null) Dispatcher.Dispatch(() => field.Focus());
         SemanticScreenReader.Default.Announce(text);
     }
 }

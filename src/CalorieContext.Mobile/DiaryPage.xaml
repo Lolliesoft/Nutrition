@@ -158,10 +158,14 @@
             </Grid>
             <Border x:Name="FoodUndoPanel" IsVisible="False" StrokeThickness="0" StrokeShape="RoundRectangle 12"
                     Padding="12,0,4,0" BackgroundColor="{DynamicResource AccentSurface}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                    <Label x:Name="FoodUndoMessage" FontSize="14" FontAttributes="Bold" VerticalOptions="Center" />
+                <Grid ColumnDefinitions="*,Auto,44" ColumnSpacing="4">
+                    <Label x:Name="FoodUndoMessage" FontSize="14" FontAttributes="Bold" VerticalOptions="Center"
+                           MaxLines="2" LineBreakMode="TailTruncation" />
                     <Button Grid.Column="1" Text="Undo" Style="{StaticResource DiarySectionButton}" Padding="10,0"
                             AutomationId="UndoFoodBatch" Clicked="UndoFoodChangeClicked" />
+                    <Button Grid.Column="2" Text="×" FontSize="20" Style="{StaticResource DiarySectionButton}"
+                            AutomationId="DismissFoodUndo" SemanticProperties.Description="Keep change and dismiss"
+                            Clicked="DismissFoodUndoClicked" />
                 </Grid>
             </Border>
             <Button x:Name="SharedDiaryNoticeButton" AutomationId="OpenSharedDiaryNotice" IsVisible="False"
@@ -173,6 +177,12 @@
                     Padding="8,0" Clicked="ResumeScansClicked" />
         </VerticalStackLayout>
 
+        <VerticalStackLayout x:Name="DayNotice" Grid.Row="1" Padding="12,18" Spacing="8" IsVisible="False">
+            <Label x:Name="DayMessage" AutomationId="DiaryLoadMessage" HorizontalTextAlignment="Center"
+                   Style="{StaticResource Caption}" />
+            <Button x:Name="RetryDay" Text="Try again" AutomationId="RetryDiaryDay" Style="{StaticResource SecondaryButton}"
+                    BackgroundColor="{DynamicResource AccentSurface}" Clicked="RetryDayClicked" IsVisible="False" />
+        </VerticalStackLayout>
         <CollectionView x:Name="Meals" Grid.Row="1" IsGrouped="True" SelectionMode="None">
             <CollectionView.Header>
                 <VerticalStackLayout Spacing="6">

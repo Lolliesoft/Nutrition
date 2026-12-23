@@ -58,11 +58,14 @@ internal sealed partial class DiaryStore(string databasePath)
     private const string FoodColumns = "name, grams, food_id, calories, protein, carbs, fat, serving, quantity, nutrition_details";
     private const string EntryColumns = "id, day, meal, " + FoodColumns;
     private const string DraftColumns = EntryColumns + ", leftover_id";
-    private readonly string connectionString = new SqliteConnectionStringBuilder
+    // The launch path only needs to know whether a diary exists. Defer SQLite
+    // initialization to the first actual reader (normally the background day load).
+    internal bool DatabaseExists => File.Exists(databasePath);
+    private readonly Lazy<string> settingsCache = new(() => new SqliteConnectionStringBuilder
     {
         DataSource = databasePath,
         ForeignKeys = true
-    }.ToString();
+    }.ToString());
 
     internal IReadOnlyList<DiaryEntry> ReadDay(DateOnly day)
     {
@@ -976,7 +979,7 @@ internal sealed partial class DiaryStore(string databasePath)
 
     private SqliteConnection Open(bool pooling = true)
     {
-        string settings = pooling ? connectionString : new SqliteConnectionStringBuilder(connectionString) { Pooling = false }.ToString();
+        string settings = pooling ? settingsCache.Value : new SqliteConnectionStringBuilder(settingsCache.Value) { Pooling = false }.ToString();
         var db = new SqliteConnection(settings);
         try
         {

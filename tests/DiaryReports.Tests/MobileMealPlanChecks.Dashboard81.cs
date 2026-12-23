@@ -47,10 +47,10 @@ internal static partial class MobileMealPlanChecks
             && !dashboard.Dashboard.ShowWaterByCalories && dashboard.Dashboard.Visible(600).Contains(DashboardShortcut.Water)
             && !dashboard.Dashboard.Visible(600).Contains(DashboardShortcut.Notes), "Use only logged meals and honor order and hidden shortcuts.");
         var yesterday = diary.ReadDay(day.AddDays(-1)).Where(f => f.Meal == "Lunch").ToArray();
-        Require(!diary.CopyYesterdayMeal(day, "Dinner", yesterday)
-            && !diary.CopyYesterdayMeal(day, "Lunch", [yesterday[0] with { Name = "Stale" }])
-            && !diary.CopyYesterdayMeal(DateOnly.MinValue, "Lunch", yesterday)
-            && diary.CopyYesterdayMeal(day, "Lunch", yesterday), "Copy only the reviewed meal from the previous date.");
+        Require(diary.CopyYesterdayMeal(day, "Dinner", yesterday) == null
+            && diary.CopyYesterdayMeal(day, "Lunch", [yesterday[0] with { Name = "Stale" }]) == null
+            && diary.CopyYesterdayMeal(DateOnly.MinValue, "Lunch", yesterday) == null
+            && diary.CopyYesterdayMeal(day, "Lunch", yesterday) != null, "Copy only the reviewed meal from the previous date.");
         var copied = diary.ReadDay(day).Single(f => f.Meal == "Lunch");
         dashboard = diary.ReadDailyOverview(day, day);
         Require(copied.Id != yesterday[0].Id && copied.Nutrition == soup.Nutrition && diary.ReadDay(day).Count == 2
@@ -58,11 +58,12 @@ internal static partial class MobileMealPlanChecks
             && dashboard.Projection!.ExtraNutrients[0].Logged.Subtotal == 645
             && dashboard.ConsumedReview!.Alerts.Count == 1 && dashboard.ProjectedReview!.Alerts.Count == 2,
             "Separate projected and logged alerts, retain nutrition and append to the day.");
-        Require(diary.ChangeLoggedFood(copied with { IsProblemFood = true }, LoggedFoodAction.Duplicate)
-            && diary.ChangeLoggedFood(copied, LoggedFoodAction.Move, "Dinner")
-            && !diary.ChangeLoggedFood(copied, LoggedFoodAction.Delete), "Reject changes to a stale meal entry.");
+        CheckDashboardRefreshAndUndo(diary, day, dashboard, yesterday, copied);
+        Require(diary.ChangeLoggedFood(copied with { IsProblemFood = true }, LoggedFoodAction.Duplicate) != null
+            && diary.ChangeLoggedFood(copied, LoggedFoodAction.Move, "Dinner") != null
+            && diary.ChangeLoggedFood(copied, LoggedFoodAction.Delete) == null, "Reject changes to a stale meal entry.");
         var duplicate = diary.ReadDay(day).Single(f => f.Meal == "Lunch");
-        Require(duplicate.Id != copied.Id && diary.ChangeLoggedFood(duplicate, LoggedFoodAction.Delete)
+        Require(duplicate.Id != copied.Id && diary.ChangeLoggedFood(duplicate, LoggedFoodAction.Delete) != null
             && diary.ReadDay(day).Single(f => f.Id == copied.Id).Meal == "Dinner" && diary.ReadMealPlan(day).Draft.Count == 1,
             "Move preserves identity, duplicate gets a new identity, delete leaves plans alone.");
         diary.FavoritePortion(copied);
@@ -87,6 +88,34 @@ internal static partial class MobileMealPlanChecks
         RunSql(path, "UPDATE settings SET value = 'broken' WHERE key = 'dashboard_display';");
         Require(diary.ReadDailyOverview(day, day).Dashboard.ExpandedMeals == null, "An invalid setting does not hide the diary.");
         Console.WriteLine("Android Dashboard preferences, copying, entry actions, Advisor modes and backup passed.");
+    }
+
+    private static void CheckDashboardRefreshAndUndo(DiaryStore diary, DateOnly day, DailyOverview overview,
+        DiaryEntry[] yesterday, DiaryEntry copied)
+    {
+        var lunch = overview.Food.Meals.Single(m => m.Name == "Lunch");
+        var same = diary.ReadDailyOverview(day, day).Food.Meals.Single(m => m.Name == "Lunch");
+        Require(lunch.HasSameRows(same) && lunch[0].IsProblemFood &&
+            !lunch.HasSameRows(new DiaryMeal("Lunch", [copied], []) { Draft = lunch.Draft }),
+            "An unchanged meal is reusable after a refresh. A changed flag or nutrient selection is not.");
+        diary.SaveDiaryNutrients([DiaryNutrient.Optional[3]]);
+        Require(!lunch.HasSameRows(diary.ReadDailyOverview(day, day).Food.Meals.Single(m => m.Name == "Lunch")),
+            "Refresh daily nutrient contributions even when the logged rows stay the same.");
+        diary.SaveDiaryNutrients([DiaryNutrient.Optional[0], DiaryNutrient.Optional[3]]);
+        var before = diary.ReadDay(day);
+        Require(diary.CopyYesterdayMeal(day, "Lunch", yesterday) is { } copy && diary.UndoBatch(copy) &&
+            diary.ReadDay(day).SequenceEqual(before), "Undo yesterday's copy without removing a matching existing food.");
+        Require(diary.ChangeLoggedFood(lunch[0], LoggedFoodAction.Move, "Breakfast") is { } move && diary.UndoBatch(move) &&
+            diary.ReadDay(day).SequenceEqual(before), "An undo after moving a flagged food preserves identity.");
+        Require(diary.ChangeLoggedFood(lunch[0], LoggedFoodAction.Delete) is { } deleted && diary.UndoBatch(deleted) &&
+            !diary.UndoBatch(deleted) && diary.ReadDay(day).SequenceEqual(before), "Undo a single deletion only once.");
+        var duplicate = diary.ChangeLoggedFood(lunch[0], LoggedFoodAction.Duplicate)!;
+        var changed = duplicate.After.Single().Food with { Name = "Already edited" };
+        diary.Save(changed);
+        Require(!diary.UndoBatch(duplicate) && diary.ReadDay(day).Contains(changed),
+            "Undo must preserve a subsequently edited duplicate.");
+        Require(diary.ChangeLoggedFood(changed, LoggedFoodAction.Delete) != null && diary.ReadDay(day).SequenceEqual(before),
+            "The remaining foods and draft are still available.");
     }
 
     private static void CheckWeightComparison()

@@ -39,27 +39,16 @@ internal sealed partial class DiaryStore
         command.ExecuteNonQuery();
     }
 
-    internal bool CopyYesterdayMeal(DateOnly destination, string meal, IReadOnlyList<DiaryEntry> preview)
+    internal BatchReceipt? CopyYesterdayMeal(DateOnly destination, string meal, IReadOnlyList<DiaryEntry> preview)
     {
-        if (destination == DateOnly.MinValue || preview.Count == 0) return false;
+        if (destination == DateOnly.MinValue || preview.Count == 0) return null;
         var source = destination.AddDays(-1);
         using var db = Open();
         using var tx = db.BeginTransaction();
-        if (!ReadDay(db, source, tx).Where(item => item.Meal == meal).SequenceEqual(preview))
-            return false;
-        // Copy the original nutrition snapshot without inheriting a sync identity or reservation.
-        using var command = db.CreateCommand();
-        command.Transaction = tx;
-        command.CommandText = $"""
-            INSERT INTO entries (day, meal, {FoodColumns})
-            SELECT $day, meal, {FoodColumns} FROM entries WHERE day = $source AND meal = $meal ORDER BY id;
-            """;
-        command.Parameters.AddWithValue("$day", DayKey(destination));
-        command.Parameters.AddWithValue("$source", DayKey(source));
-        command.Parameters.AddWithValue("$meal", meal);
-        if (command.ExecuteNonQuery() != preview.Count) return false;
-        CommitFoodLog(tx, destination, preview.Count);
-        return true;
+        var rows = BatchRows(tx, source).Where(row => row.Food.Meal == meal).ToArray();
+        if (!rows.Select(row => row.Food).SequenceEqual(preview)) return null;
+        return CommitBatch(tx, new(BatchAction.Copy, rows, destination, meal,
+            [], false, new([], []), Volatile.Read(ref swapGeneration)));
     }
 
     internal void FavoritePortion(DiaryEntry entry)
@@ -87,31 +76,22 @@ internal sealed partial class DiaryStore
         transaction.Commit();
     }
 
-    internal bool ChangeLoggedFood(DiaryEntry original, LoggedFoodAction action, string? meal = null)
+    internal BatchReceipt? ChangeLoggedFood(DiaryEntry original, LoggedFoodAction action, string? meal = null)
     {
         using var db = Open();
         using var tx = db.BeginTransaction();
-        if (!ReadDay(db, original.Day, tx).Contains(original with { IsProblemFood = false }))
-            return false;
-        using var command = db.CreateCommand();
-        command.Transaction = tx;
-        command.CommandText = action switch
+        var snapshot = original with { IsProblemFood = false };
+        var row = BatchRows(tx, original.Day).FirstOrDefault(item => item.Food == snapshot);
+        if (row == null) return null;
+        var operation = action switch
         {
-            LoggedFoodAction.Move when !string.IsNullOrWhiteSpace(meal) && meal != original.Meal =>
-                "UPDATE entries SET meal = $meal WHERE id = $id AND day = $day;",
-            LoggedFoodAction.Duplicate => $"""
-                INSERT INTO entries (day, meal, {FoodColumns})
-                SELECT day, meal, {FoodColumns} FROM entries WHERE id = $id AND day = $day;
-                """,
-            LoggedFoodAction.Delete => "DELETE FROM entries WHERE id = $id AND day = $day;",
+            LoggedFoodAction.Move when !string.IsNullOrWhiteSpace(meal) && meal != original.Meal => BatchAction.Move,
+            LoggedFoodAction.Duplicate => BatchAction.Copy,
+            LoggedFoodAction.Delete => BatchAction.Delete,
             _ => throw new ArgumentException("Choose another meal.")
         };
-        if (action == LoggedFoodAction.Move) command.Parameters.AddWithValue("$meal", meal!);
-        command.Parameters.AddWithValue("$id", original.Id);
-        command.Parameters.AddWithValue("$day", DayKey(original.Day));
-        if (command.ExecuteNonQuery() != 1) return false;
-        tx.Commit();
-        return true;
+        return CommitBatch(tx, new(operation, [row], original.Day, operation == BatchAction.Copy ? original.Meal : meal,
+            [], false, new([], []), Volatile.Read(ref swapGeneration)));
     }
 }
 

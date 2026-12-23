@@ -37,6 +37,15 @@ internal static partial class MobileMealPlanChecks
         var ounces = db.StepWater(day, true, noon, db.ReadWaterDay(day))!;
         Require(ounces.Delta == 237 && db.UndoWaterStep(ounces) && db.ReadWaterDay(day).Millilitres == 350,
             "Use the same 8 fl oz step as the water log.");
+        var waterLog = db.ReadWaterDay(day);
+        var custom = db.StepWater(day, true, noon, waterLog, 321)!;
+        Require(custom.Delta == 321 && custom.After.Entries[^1].Millilitres == 321 &&
+            db.UndoWaterStep(custom) && !db.UndoWaterStep(custom) &&
+            db.ReadWaterDay(day).Entries.SequenceEqual(waterLog.Entries),
+            "Undo a custom water log once, preserving the exact amount and earlier entries in ounce mode.");
+        var large = db.StepWater(day, true, noon, waterLog, 473)!;
+        Require(large.Delta == 473 && db.StepWater(day, true, noon, waterLog, 321) is null &&
+            db.UndoWaterStep(large), "A stale custom amount cannot overwrite a newer preset.");
         Require(new WaterDay([], null).GoalRatio is null &&
             new WaterDay([new(1, day, 680, 720)], 2000) is { Percentage: "34%", GoalRatio: .34 } &&
             new WaterDay([new(1, day, 1200, 720)], 2000) is { Percentage: "60%", GoalRatio: .60 } &&

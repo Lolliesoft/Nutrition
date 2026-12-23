@@ -5,8 +5,6 @@ namespace CalorieContext.Mobile;
 
 internal sealed partial class DiaryStore
 {
-    internal bool DatabaseExists => File.Exists(new SqliteConnectionStringBuilder(connectionString).DataSource);
-
     private static PersonalGoals ReadPersonalGoals(SqliteConnection db, SqliteTransaction? transaction = null)
     {
         using var command = db.CreateCommand();

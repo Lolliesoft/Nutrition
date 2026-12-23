@@ -14,6 +14,7 @@ public partial class PortionOptionsView : ContentView
         IsVisible = canSwitchUnits || hasPackageCount;
         if (canSwitchUnits)
         {
+            Grid.SetColumnSpan(UnitButtons, hasPackageCount ? 1 : 2);
             ServingsButton.AutomationId = unitIdPrefix + "Servings";
             GramsButton.AutomationId = unitIdPrefix + "Grams";
         }

@@ -42,6 +42,9 @@ internal sealed class DiaryMealGroup : ObservableCollection<DiaryEntry>
     public AppGlyph Chevron => IsExpanded ? AppGlyph.ChevronUp : AppGlyph.ChevronDown;
     public IReadOnlyList<DiaryNutrientTotal> Totals => CanSave ? showNutrients ? meal.ExtraNutrients : meal.Macros : [];
 
+    internal bool Matches(DiaryMeal current, bool expanded, bool hasYesterday) =>
+        IsExpanded == expanded && HasYesterday == hasYesterday && meal.HasSameRows(current);
+
     internal void SetExpanded(bool expanded)
     {
         if (IsExpanded == expanded)
@@ -65,7 +68,8 @@ internal sealed class DiaryMealGroup : ObservableCollection<DiaryEntry>
 
     internal void SetNutritionMode(bool nutrients)
     {
+        if (showNutrients == nutrients) return;
         showNutrients = nutrients;
-        OnPropertyChanged(new PropertyChangedEventArgs(nameof(Totals)));
+        if (CanSave) OnPropertyChanged(new PropertyChangedEventArgs(nameof(Totals)));
     }
 }

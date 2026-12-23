@@ -12,11 +12,13 @@ using AndroidUri = Android.Net.Uri;
 namespace CalorieContext.Mobile;
 
 [Activity(Name = ActivityName)]
-public sealed class MainActivity : MauiAppCompatActivity
+public class MainActivity : MauiAppCompatActivity
 {
     private const string ActivityName = "com.lolliesoft.caloriecontext.MainActivity";
     private const string RefreshingTask = "com.lolliesoft.caloriecontext.refreshing_task_icon";
     private static WeakReference<MainActivity>? previousRecentTask;
+    private static WeakReference<MainActivity>? activeRoot;
+    private bool refreshPending;
     private ActivityResultLauncher documentPicker = null!;
     private TaskCompletionSource<(AndroidUri Uri, ActivityFlags Flags)?>? pendingDocument;
     private ActivityResultLauncher labelCamera = null!;
@@ -25,6 +27,7 @@ public sealed class MainActivity : MauiAppCompatActivity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        activeRoot = new(this);
         documentPicker = RegisterForActivityResult(new ActivityResultContracts.StartActivityForResult(),
             new DocumentPickerCallback(uri => pendingDocument?.TrySetResult(uri)));
         labelCamera = RegisterForActivityResult(new ActivityResultContracts.StartActivityForResult(),
@@ -33,13 +36,43 @@ public sealed class MainActivity : MauiAppCompatActivity
         if (Microsoft.Maui.Controls.Application.Current is App app)
         {
             SetTaskPalette(app.Palette);
-            if (savedInstanceState is null && Intent?.GetBooleanExtra(RefreshingTask, false) != true)
+            // Android 12+ already displays the adaptive icon from the activity theme.
+            if (!OperatingSystem.IsAndroidVersionAtLeast(31) && savedInstanceState is null &&
+                Intent?.GetBooleanExtra(RefreshingTask, false) != true)
                 ShowStartupLogo(app.Palette);
         }
     }
 
+    internal static Intent OpenDiary(Context context)
+    {
+        // A launcher tap while the theme picker or an editor is open must resume it.
+        var root = activeRoot?.TryGetTarget(out var active) == true && !active.IsFinishing && !active.IsDestroyed
+            ? active.GetType()
+            : DiaryTasks.For((Microsoft.Maui.Controls.Application.Current as App)?.Palette ?? LauncherIcons.GetPalette()).Root;
+        return new Intent(context, root).AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
+    }
+
     internal void SetTaskPalette(BrandPalette palette)
     {
+        var color = new Android.Graphics.Color(GetColor(palette.BackgroundId));
+        var icon = DiaryTasks.For(palette).Icon;
+        if (OperatingSystem.IsAndroidVersionAtLeast(33))
+        {
+            using var builder = new ActivityManager.TaskDescription.Builder();
+            builder.SetLabel("CalorieContext");
+            builder.SetIcon(icon);
+            builder.SetPrimaryColor(color);
+            using var task = builder.Build();
+            SetTaskDescription(task);
+            return;
+        }
+#pragma warning disable CS0618, CA1422
+        if (OperatingSystem.IsAndroidVersionAtLeast(28))
+        {
+            using var task = new ActivityManager.TaskDescription("CalorieContext", icon, color);
+            SetTaskDescription(task);
+            return;
+        }
         using var drawable = GetDrawable(palette.LogoId);
         if (drawable is null)
             return;
@@ -49,25 +82,29 @@ public sealed class MainActivity : MauiAppCompatActivity
         using var canvas = new Canvas(bitmap);
         drawable.SetBounds(0, 0, size, size);
         drawable.Draw(canvas);
-        // Android Recents consumes a persisted bitmap on launchers that only support task icon files.
-#pragma warning disable CS0618, CA1422
-        using var description = new ActivityManager.TaskDescription("CalorieContext", bitmap,
-            new Android.Graphics.Color(GetColor(palette.BackgroundId)));
+        using var description = new ActivityManager.TaskDescription("CalorieContext", bitmap, color);
 #pragma warning restore CS0618, CA1422
         SetTaskDescription(description);
     }
 
     internal void RefreshRecentTask()
     {
-        if (IsFinishing || IsDestroyed || !IsTaskRoot || IsInMultiWindowMode)
+        if (IsFinishing || IsDestroyed || !IsTaskRoot || IsInMultiWindowMode ||
+            Microsoft.Maui.Controls.Application.Current is not App app)
             return;
 
-        // Some launchers keep the icon cached for the lifetime of a task. Skip the current singleTop activity.
+        var root = DiaryTasks.For(app.Palette).Root;
+        if (GetType() == root) return;
         previousRecentTask = new(this);
-        using var next = new Intent(this, typeof(MainActivity));
+        using var next = new Intent(this, root);
         next.AddFlags(ActivityFlags.NewTask | ActivityFlags.MultipleTask | ActivityFlags.PreviousIsTop | ActivityFlags.NoAnimation);
         next.PutExtra(RefreshingTask, true);
-        StartActivity(next);
+        try { StartActivity(next); }
+        catch (Exception error) when (error is ActivityNotFoundException or Java.Lang.SecurityException)
+        {
+            previousRecentTask = null;
+            Android.Util.Log.Warn(nameof(MainActivity), "The task icon will update on the next launch.");
+        }
     }
 
     protected override void OnNewIntent(Intent? intent)
@@ -110,10 +147,7 @@ public sealed class MainActivity : MauiAppCompatActivity
             if (end >= 6 && end < DailyNavigation.Today.DayNumber)
                 await owner.OpenWeeklyRecapAsync(DateOnly.FromDayNumber(end));
         }
-        _ = RecapReminders.RefreshAsync();
-        _ = PantryReminders.RefreshAsync();
-        _ = HealthReminders.RefreshAsync();
-        _ = FastingReminders.RefreshAsync();
+        ScheduleRefresh();
         if (Intent is not { } launch || !launch.GetBooleanExtra(RefreshingTask, false)
             || previousRecentTask is not { } replacement || !replacement.TryGetTarget(out var previous)
             || previous.TaskId == TaskId)
@@ -123,6 +157,35 @@ public sealed class MainActivity : MauiAppCompatActivity
         launch.RemoveExtra(RefreshingTask);
         if (!previous.IsFinishing && !previous.IsDestroyed)
             previous.FinishAndRemoveTask();
+    }
+
+    // Do not make the first diary query compete with four alarm refreshes. Wait
+    // until a frame has been drawn, coalescing rapid resumes and theme changes.
+    private void ScheduleRefresh()
+    {
+        if (refreshPending) return;
+        refreshPending = true;
+        var decor = Window?.DecorView;
+        if (decor == null) { Refresh(); return; }
+        decor.PostOnAnimation(new Java.Lang.Runnable(() => decor.Post(Refresh)));
+
+        void Refresh()
+        {
+            refreshPending = false;
+            if (!IsDestroyed && !IsFinishing)
+                _ = ReminderPreferences.RefreshAllAsync();
+        }
+    }
+
+    internal void ReportDashboardDrawn()
+    {
+        // Let Android measure time to the populated dashboard separately from
+        // time to the initial window. The report contains no diary values.
+        if (Window?.DecorView is not { } decor) return;
+        decor.PostOnAnimation(new Java.Lang.Runnable(() => decor.Post(() =>
+        {
+            if (!IsDestroyed && !IsFinishing) ReportFullyDrawn();
+        })));
     }
 
     private void ShowStartupLogo(BrandPalette palette)
@@ -142,7 +205,7 @@ public sealed class MainActivity : MauiAppCompatActivity
         var size = (int)Math.Round(88 * (Resources?.DisplayMetrics?.Density ?? 1));
         splash.AddView(icon, new FrameLayout.LayoutParams(size, size, GravityFlags.Center));
         content.AddView(splash, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
-        splash.PostDelayed(() => content.RemoveView(splash), 420);
+        splash.PostOnAnimation(new Java.Lang.Runnable(() => splash.Post(() => content.RemoveView(splash))));
     }
 
     internal Task<AndroidUri?> PickBackupAsync() => PickDocumentAsync(

@@ -126,6 +126,11 @@ internal sealed partial class DiaryStore
     {
         using var db = Open();
         using var command = db.CreateCommand();
+        return ReadProducts(command, barcode);
+    }
+
+    private static IReadOnlyList<SavedProduct> ReadProducts(SqliteCommand command, string? barcode)
+    {
         string filter = barcode is null ? "" : "WHERE barcode = $barcode";
         const string brandedBarcode = "WHERE (CASE WHEN json_valid(nutrition_details) THEN json_extract(nutrition_details, '$.ProductSource.Barcode') END) = $barcode";
         command.CommandText = $"""

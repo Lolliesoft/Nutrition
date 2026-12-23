@@ -320,8 +320,9 @@ public partial class DiaryPage
             var portions = string.Join("\n", foods.Select(f => f.Name + (f.HasPortion ? $" · {f.PortionDescription}" : "")));
             if (!await DisplayAlertAsync($"Copy {meal}?", $"{target.AddDays(-1):D} → {target:D}\n\n{portions}\n\nAdd to logged foods and keep existing entries.",
                 "Copy meal", "Cancel") || day != target || Navigation.NavigationStack.LastOrDefault() != this) return;
-            if (await Task.Run(() => diary.CopyYesterdayMeal(target, meal, foods)))
+            if (await Task.Run(() => diary.CopyYesterdayMeal(target, meal, foods)) is { } receipt)
             {
+                OfferFoodUndo(target, $"Copied {meal} from yesterday", () => diary.UndoBatch(receipt));
                 expandedMeals.Add(meal);
                 RememberExpansion();
             }
@@ -391,12 +392,22 @@ public partial class DiaryPage
                 default: return;
             }
             if (day != entry.Day || Navigation.NavigationStack.LastOrDefault() != this) return;
-            if (!await Task.Run(() => diary.ChangeLoggedFood(entry, action, meal)))
+            if (await Task.Run(() => diary.ChangeLoggedFood(entry, action, meal)) is not { } receipt)
                 await DisplayAlertAsync("Entry changed", "Review the updated diary before trying again.", "OK");
-            else if (meal is not null)
+            else
             {
-                expandedMeals.Add(meal);
-                RememberExpansion();
+                var message = action switch
+                {
+                    LoggedFoodAction.Duplicate => $"Duplicated food in {entry.Meal}",
+                    LoggedFoodAction.Move => $"Moved food to {meal}",
+                    _ => $"Deleted food from {entry.Meal}"
+                };
+                OfferFoodUndo(entry.Day, message, () => diary.UndoBatch(receipt));
+                if (meal is not null)
+                {
+                    expandedMeals.Add(meal);
+                    RememberExpansion();
+                }
             }
             await RefreshSelectedDayAsync();
         }

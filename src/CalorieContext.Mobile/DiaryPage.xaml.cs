@@ -16,6 +16,7 @@ public partial class DiaryPage : ContentPage
     private SharedDiaryNotice sharedDiaryNotice;
     private bool opening;
     private int refreshVersion;
+    private readonly SemaphoreSlim overviewReads = new(1, 1);
     private DateOnly day;
     private DateOnly? displayedDay;
     private (DateOnly Day, DateOnly Today, Task<DailyOverview> Read)? startup;
@@ -246,6 +247,29 @@ public partial class DiaryPage : ContentPage
     private async void ActivityDetailsClicked(object? sender, EventArgs e) =>
         await OpenDiaryPageAsync(() => new HealthConnectPage(diary, day, mainNavigation.Connection), PremiumFeature.Health);
 
+    private async void RetryDayClicked(object? sender, EventArgs e)
+    {
+        if (RetryDay.IsVisible && !opening) await RefreshSelectedDayAsync();
+    }
+
+    private void ShowDayNotice(string message, bool retry)
+    {
+        // Hide the previous day as one unit. Clearing its grouped list and then
+        // immediately replacing it causes two full adapter rebuilds on Android.
+        displayedDay = null;
+        Meals.IsVisible = false;
+        DismissStreakCelebration();
+        ClearWaterUndo();
+        NotesButton.IsEnabled = NoteDot.IsVisible = StreakChip.IsVisible = false;
+        SwapMessage.IsVisible = FoodUndoPanel.IsVisible = ResumeScans.IsVisible = false;
+        FastingTimer.Pause();
+        WaterTool.Show(null);
+        DayMessage.Text = message;
+        RetryDay.IsVisible = retry;
+        DayNotice.IsVisible = true;
+        if (retry) SemanticScreenReader.Default.Announce(message + " Try again.");
+    }
+
     internal async Task RefreshSelectedDayAsync()
     {
         var selected = mainNavigation.Day;
@@ -256,27 +280,23 @@ public partial class DiaryPage : ContentPage
         var initial = startup;
         startup = null;
         var read = initial is { } first && first.Day == selected && first.Today == today ? first.Read : null;
-        if (read is { IsCompletedSuccessfully: false })
-        {
-            // There is no previous day to clear on cold start. Avoid laying out blank
-            // meters, meal groups and water controls just before the first real data.
-            NotesButton.IsEnabled = false;
-            Progress.IsVisible = false;
-            DiaryStatus.Text = "Loading diary…";
-            DiaryStatus.IsVisible = true;
-        }
-        else if (displayedDay != selected && read == null)
-        {
-            displayedDay = null;
-            ShowDiary(null, "Loading diary…");
-        }
+        if (displayedDay != selected && read?.IsCompletedSuccessfully != true)
+            ShowDayNotice($"Loading {selected:MMM d}…", retry: false);
 
         DailyOverview? summary = null;
         string? status = null;
         try
         {
             await displayWrite;
-            summary = await (read ?? Task.Run(() => diary.ReadDailyOverview(selected, today)));
+            // A resume, date change and navigation return can arrive together.
+            // Let a running SQLite read finish, then skip any superseded requests.
+            await overviewReads.WaitAsync();
+            try
+            {
+                if (request != refreshVersion && read == null) return;
+                summary = await (read ?? Task.Run(() => diary.ReadDailyOverview(selected, today)));
+            }
+            finally { overviewReads.Release(); }
             if (summary.Food.Calories.Logged.EntryCount == 0 && summary.Projection is null)
                 status = "No foods logged for this day.";
         }
@@ -284,20 +304,28 @@ public partial class DiaryPage : ContentPage
         {
             status = error.Message;
         }
-        catch (SqliteException)
+        catch (Exception ex) when (ex is SqliteException or IOException)
         {
-            status = "The diary could not load. Reopen CalorieContext and try again.";
+            status = $"Couldn’t load your diary for {selected:D}.";
         }
 
         if (request != refreshVersion)
             return;
 
+        if (summary == null)
+        {
+            ShowDayNotice(status ?? "Couldn’t open this day.", retry: true);
+            return;
+        }
+        DayNotice.IsVisible = false;
         displayedDay = selected;
         FoodUndoPanel.IsVisible = selected == undoSource && foodUndo != null;
         ShowDiary(summary, status);
-        if (summary != null && !IsWalkthroughActive) TryShowStreakCelebration();
-        if (summary != null) CheckWalkthrough();
-        if (summary != null && !connectedReady)
+        Meals.IsVisible = true;
+        if (initial.HasValue && Platform.CurrentActivity is MainActivity host) host.ReportDashboardDrawn();
+        if (!IsWalkthroughActive) TryShowStreakCelebration();
+        CheckWalkthrough();
+        if (!connectedReady)
         {
             Dispatcher.Dispatch(() =>
             {
@@ -307,7 +335,7 @@ public partial class DiaryPage : ContentPage
                 workouts.Activate(mainNavigation.Connection);
             });
         }
-        if (summary?.Dashboard.KitchenCard == true) await ShowKitchenAsync(selected, today, request);
+        if (summary.Dashboard.KitchenCard) await ShowKitchenAsync(selected, today, request);
     }
 
     private ScanReminder[] scanReminders = [];
@@ -338,10 +366,10 @@ public partial class DiaryPage : ContentPage
             await OpenDiaryPageAsync(() => new TargetBudgetPage(diary, current.Period, mainNavigation));
     }
 
-    private void ShowDiary(DailyOverview? summary, string? status)
+    private void ShowDiary(DailyOverview summary, string? status)
     {
-        scanReminders = summary?.ScanReminders ?? [];
-        SwapMessage.Show(diary, undo => summary != null && undo.After.Day == day
+        scanReminders = summary.ScanReminders;
+        SwapMessage.Show(diary, undo => undo.After.Day == day
             && summary.Food.Meals.Any(m => undo.Matches(EntryDestination.Diary, m) ||
                 undo.Matches(EntryDestination.Draft, m.Draft)), RefreshSelectedDayAsync);
         ResumeScans.IsVisible = scanReminders.Length != 0;
@@ -349,35 +377,32 @@ public partial class DiaryPage : ContentPage
             : $"Resume meal · {scanReminders.Length} unfinished lists";
         DiaryStatus.Text = status;
         DiaryStatus.IsVisible = status is not null;
-        if (summary is not null)
-        {
-            bool refreshActivity = display.HideActivity != summary.Dashboard.HideActivity ||
-                display.WatchStyle != summary.Dashboard.WatchStyle || !display.Watch.SequenceEqual(summary.Dashboard.Watch);
-            display = summary.Dashboard;
-            ArrangeSections();
-            if (refreshActivity) activity.Refresh();
-            showNutrients = display.RememberNutrition && display.ShowNutrients;
-            ArrangeTools();
-        }
-        Greeting.Text = summary?.GreetingAt(TimeOnly.FromDateTime(DateTime.Now));
+        bool refreshActivity = display.HideActivity != summary.Dashboard.HideActivity ||
+            display.WatchStyle != summary.Dashboard.WatchStyle || !display.Watch.SequenceEqual(summary.Dashboard.Watch);
+        display = summary.Dashboard;
+        ArrangeSections();
+        if (refreshActivity) activity.Refresh();
+        showNutrients = display.RememberNutrition && display.ShowNutrients;
+        ArrangeTools();
+        Greeting.Text = summary.GreetingAt(TimeOnly.FromDateTime(DateTime.Now));
         Greeting.IsVisible = !display.HideGreeting && !string.IsNullOrWhiteSpace(Greeting.Text);
-        DailyLink.IsVisible = summary?.Dashboard.DailyNutritionButton == true;
+        DailyLink.IsVisible = display.DailyNutritionButton;
         Progress.ShowDashboard(summary, showNutrients);
-        Progress.IsVisible = summary != null;
         KitchenPanel.IsVisible = false;
-        NextMealPanel.IsVisible = summary?.NextMeal != null;
-        if (summary?.NextMeal is { } next)
+        var nextMeal = summary.NextMeal;
+        NextMealPanel.IsVisible = nextMeal != null;
+        if (nextMeal is { } next)
         {
             NextMealPanel.BindingContext = next;
             NextMealTitle.Text = $"Next planned · {next.Name}";
             NextMealItems.Text = string.Join(", ", next.Draft.Select(entry => entry.Name));
             NextMealEnergy.Text = DiaryMeal.PlanEnergy(next.Draft) + " · Planned";
         }
-        var budget = summary?.WeeklyBudget;
+        var budget = summary.WeeklyBudget;
         BudgetShortcut.BindingContext = budget;
-        WeekNotice.IsVisible = summary?.CustomDay == true || summary?.CustomWeek != null;
-        WeekNotice.Text = summary?.CustomDay == true ? "Custom day targets ›" :
-            budget == null && summary?.CustomWeek is { } custom ? $"Week targets · {custom.Label} ›" : "Custom week targets ›";
+        WeekNotice.IsVisible = summary.CustomDay || summary.CustomWeek != null;
+        WeekNotice.Text = summary.CustomDay ? "Custom day targets ›" :
+            budget == null && summary.CustomWeek is { } custom ? $"Week targets · {custom.Label} ›" : "Custom week targets ›";
         PlanShortcuts.IsVisible = WeekNotice.IsVisible || budget != null;
         Grid.SetColumnSpan(WeekNotice, budget == null ? 2 : 1);
         BudgetShortcut.IsVisible = budget != null;
@@ -388,12 +413,12 @@ public partial class DiaryPage : ContentPage
             BudgetShortcut.Text = $"Week · {budget.Label(DailyNavigation.Today)} ›";
             SemanticProperties.SetDescription(BudgetShortcut, $"Weekly calorie budget, {budget.Period.Label}, {budget.Label(DailyNavigation.Today)}");
         }
-        ShowTargetNotice(summary?.TargetUpdate);
-        displayedUndo = summary?.Undo;
+        ShowTargetNotice(summary.TargetUpdate);
+        displayedUndo = summary.Undo;
         UndoPanel.IsVisible = displayedUndo is not null;
         if (displayedUndo is { } undo)
             LoggedSummary.Text = $"{undo.Meal ?? "Day plan"} logged · {undo.Count} {(undo.Count == 1 ? "food" : "foods")}";
-        if (summary is not null && (expandedDay != day || displayReset))
+        if (expandedDay != day || displayReset)
         {
             displayReset = false;
             expandedDay = day;
@@ -412,7 +437,7 @@ public partial class DiaryPage : ContentPage
                 medicationsExpanded = firstMeal is null && summary.Medications.Count > 0;
             }
         }
-        else if (summary is not null && Meals.ItemsSource is DiaryMealGroup[] previous)
+        else if (Meals.ItemsSource is DiaryMealGroup[] previous)
         {
             // Reveal a newly planned meal on return, without reopening a meal the user collapsed.
             var added = summary.Food.Meals.FirstOrDefault(meal => meal.Draft.Count > 0 &&
@@ -420,21 +445,22 @@ public partial class DiaryPage : ContentPage
             if (added is not null)
                 expandedMeals.Add(added.Name);
         }
-        Meals.ItemsSource = summary?.Food.Meals.Select(meal =>
-            new DiaryMealGroup(meal, expandedMeals.Contains(meal.Name), showNutrients, summary.YesterdayMeals.Contains(meal.Name))).ToArray();
-        displayedNote = summary?.Note;
-        NotesButton.IsEnabled = summary is not null;
+        ShowMealRows(summary);
+        displayedNote = summary.Note;
+        NotesButton.IsEnabled = true;
         NoteDot.IsVisible = displayedNote is not null;
         SemanticProperties.SetDescription(NotesButton, $"{(displayedNote is null ? "Write" : "Edit")} diary notes for {day:D}");
-        MedicationSection.IsVisible = summary is not null;
-        EmptyMedicationLog.IsVisible = summary?.Medications.Count == 0;
-        MedicationCount.Text = summary?.Medications.Count.ToString("N0", CultureInfo.CurrentCulture);
+        MedicationSection.IsVisible = true;
+        EmptyMedicationLog.IsVisible = summary.Medications.Count == 0;
+        MedicationCount.Text = summary.Medications.Count.ToString("N0", CultureInfo.CurrentCulture);
         ShowMedications();
-        BindableLayout.SetItemsSource(MedicationRows, summary?.Medications);
-        FastingTimer.Show(summary?.Fasting);
-        WaterTool.Show(summary?.Water);
-        displayedStreak = summary?.Streak;
-        loggedToday = summary?.Food.Calories.Logged.EntryCount > 0 && day == DailyNavigation.Today;
+        if (BindableLayout.GetItemsSource(MedicationRows) is not IReadOnlyList<MedicationLog> previousLogs ||
+            !previousLogs.SequenceEqual(summary.Medications))
+            BindableLayout.SetItemsSource(MedicationRows, summary.Medications);
+        FastingTimer.Show(summary.Fasting);
+        WaterTool.Show(summary.Water);
+        displayedStreak = summary.Streak;
+        loggedToday = summary.Food.Calories.Logged.EntryCount > 0 && day == DailyNavigation.Today;
         if (!loggedToday || !displayedStreak.HasValue) DismissStreakCelebration();
         StreakChip.IsVisible = displayedStreak.HasValue && !TodayButton.IsVisible;
         if (displayedStreak is { } streak)
@@ -443,6 +469,22 @@ public partial class DiaryPage : ContentPage
             SemanticProperties.SetDescription(StreakSummary,
                 $"Diary streak, current {DiaryStreak.Format(streak.Current)}, longest {DiaryStreak.Format(streak.Longest)}");
         }
+    }
+
+    private void ShowMealRows(DailyOverview summary)
+    {
+        var meals = summary.Food.Meals;
+        // Notes, water, profile edits and returning to the app often leave every
+        // meal intact. Keep the existing adapter, scroll position and native views.
+        if (Meals.ItemsSource is DiaryMealGroup[] current && current.Length == meals.Count &&
+            current.Select((group, i) => group.Matches(meals[i], expandedMeals.Contains(group.Name),
+                summary.YesterdayMeals.Contains(group.Name))).All(same => same))
+        {
+            foreach (var group in current) group.SetNutritionMode(showNutrients);
+            return;
+        }
+        Meals.ItemsSource = meals.Select(meal =>
+            new DiaryMealGroup(meal, expandedMeals.Contains(meal.Name), showNutrients, summary.YesterdayMeals.Contains(meal.Name))).ToArray();
     }
 
     private void ShowDate(DateOnly selected, DateOnly today)
@@ -959,11 +1001,19 @@ public partial class DiaryPage : ContentPage
         foodUndo = undo;
         FoodUndoMessage.Text = text;
         FoodUndoPanel.IsVisible = day == source;
+        if (onScreen && day == source) SemanticScreenReader.Default.Announce(text + ". Undo available.");
+    }
+
+    private void DismissFoodUndoClicked(object? sender, EventArgs e)
+    {
+        if (opening) return;
+        foodUndo = null;
+        FoodUndoPanel.IsVisible = false;
     }
 
     private async void UndoFoodChangeClicked(object? sender, EventArgs e)
     {
-        if (opening || foodUndo is not { } undo || day != undoSource) return;
+        if (opening || foodUndo is not { } undo || day != undoSource || day != displayedDay) return;
         opening = true;
         try
         {
@@ -971,6 +1021,7 @@ public partial class DiaryPage : ContentPage
             foodUndo = null;
             FoodUndoPanel.IsVisible = false;
             if (!ok) await DisplayAlertAsync("Diary changed", "The affected foods have changed. Nothing was undone.", "OK");
+            else if (onScreen) SemanticScreenReader.Default.Announce("Food change undone.");
             await RefreshSelectedDayAsync();
         }
         catch (Exception ex) when (ex is SqliteException or InvalidDataException)

@@ -22,13 +22,13 @@ internal static class BarcodeLookup
             : (match, null);
     }
 
-    // A manual online lookup applies to this barcode only.
-    internal static bool UseNetwork(bool explicitSearch, bool automatic, bool localMatch) =>
-        explicitSearch || automatic && !localMatch;
+    // Keep the original key so an existing choice to stay offline survives an upgrade.
+    internal const string AutomaticKey = "automatic_barcode_online";
+    internal const bool AutomaticDefault = true;
 
-    // A saved false is an explicit choice, including choices made before the tour existed.
-    internal static bool OfferAutomaticLookup(bool hasChoice, bool localMatch, bool catalogLoaded) =>
-        !hasChoice && !localMatch && catalogLoaded;
+    // A failed catalog read isn't a confirmed miss. Manual search applies only to this code.
+    internal static bool UseNetwork(bool explicitSearch, bool automatic, bool localMatch, bool catalogLoaded = true) =>
+        explicitSearch || automatic && catalogLoaded && !localMatch;
 
     internal static BrandedVersion[] OtherLabels(BrandedVersion[] offline, IReadOnlyList<SavedProduct> saved,
         IEnumerable<UsdaBrandedResult> online) =>

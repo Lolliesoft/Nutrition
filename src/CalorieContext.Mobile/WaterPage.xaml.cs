@@ -8,6 +8,7 @@ public partial class WaterPage : ContentPage
     private readonly DiaryStore diary;
     private readonly DateOnly day;
     private WaterDay? snapshot;
+    private DashboardWaterChange? undo;
     private int loadVersion;
     private bool editing;
     private WaterUnit Unit => snapshot?.Unit ?? WaterUnit.Millilitres;
@@ -17,6 +18,7 @@ public partial class WaterPage : ContentPage
         this.diary = diary;
         this.day = day;
         InitializeComponent();
+        ProfileKeyboard.Attach(this, WaterScroll);
         WaterDate.Text = day.ToString("D");
         Units.ItemsSource = WaterMeasure.Names;
     }
@@ -30,6 +32,7 @@ public partial class WaterPage : ContentPage
     protected override void OnDisappearing()
     {
         loadVersion++;
+        undo = null;
         base.OnDisappearing();
     }
 
@@ -41,34 +44,42 @@ public partial class WaterPage : ContentPage
             var water = await Task.Run(() => diary.ReadWaterDay(day));
             if (request != loadVersion)
                 return;
-            snapshot = water;
-            Units.SelectedIndex = (int)Unit;
-            Units.IsEnabled = !editing;
-            CustomAmount.Placeholder = $"Amount ({Unit.Symbol()})";
-            SemanticProperties.SetDescription(CustomAmount, CustomAmount.Placeholder);
-            int first = Unit.QuickAmount();
-            int second = first == 237 ? 473 : 500;
-            Small.Text = $"+ {Unit.Format(first)}";
-            Small.CommandParameter = first;
-            Large.Text = $"+ {Unit.Format(second)}";
-            Large.CommandParameter = second;
-            Total.Text = Unit.Format(water.Millilitres);
-            Goal.Text = water.Goal is int goal ? $"Daily goal {Unit.Format(goal)}" : "No daily goal set";
-            GoalButton.IsVisible = day == DateOnly.FromDateTime(DateTime.Today);
-            GoalButton.Text = water.Goal.HasValue ? "Edit goal" : "Set goal";
-            GoalProgress.IsVisible = water.Goal.HasValue;
-            GoalProgress.Progress = water.Goal is int target ? Math.Min(1, (double)water.Millilitres / target) : 0;
-            if (water.Goal is int amount)
-                SemanticProperties.SetDescription(GoalProgress, $"{Total.Text} of {Unit.Format(amount)}");
-            BindableLayout.SetItemsSource(Entries, water.Entries);
-            EmptyEntries.IsVisible = water.Entries.Count == 0;
-            ShowStatus(status);
+            ShowWater(water, status);
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
             if (request == loadVersion)
+            {
+                snapshot = null;
                 ShowStatus("The water log could not load. Reopen Water to try again.");
+            }
         }
+    }
+
+    private void ShowWater(WaterDay water, string? status, DashboardWaterChange? added = null)
+    {
+        snapshot = water;
+        Units.SelectedIndex = (int)Unit;
+        Units.IsEnabled = !editing;
+        CustomAmount.Placeholder = $"Amount ({Unit.Symbol()})";
+        SemanticProperties.SetDescription(CustomAmount, CustomAmount.Placeholder);
+        int first = Unit.QuickAmount();
+        int second = first == 237 ? 473 : 500;
+        Small.Text = $"+ {Unit.Format(first)}";
+        Small.CommandParameter = first;
+        Large.Text = $"+ {Unit.Format(second)}";
+        Large.CommandParameter = second;
+        Total.Text = Unit.Format(water.Millilitres);
+        Goal.Text = water.Goal is int goal ? $"Daily goal {Unit.Format(goal)}" : "No daily goal set";
+        GoalButton.IsVisible = day == DateOnly.FromDateTime(DateTime.Today);
+        GoalButton.Text = water.Goal.HasValue ? "Edit goal" : "Set goal";
+        GoalProgress.IsVisible = water.Goal.HasValue;
+        GoalProgress.Progress = water.Goal is int target ? Math.Min(1, (double)water.Millilitres / target) : 0;
+        if (water.Goal is int amount)
+            SemanticProperties.SetDescription(GoalProgress, $"{Total.Text} of {Unit.Format(amount)}");
+        BindableLayout.SetItemsSource(Entries, water.Entries);
+        EmptyEntries.IsVisible = water.Entries.Count == 0;
+        ShowStatus(status, added);
     }
 
     private async void ChangeUnit(object? sender, EventArgs e)
@@ -103,7 +114,9 @@ public partial class WaterPage : ContentPage
             return;
         if (!TryReadAmount(CustomAmount.Text, out int amount))
         {
+            CustomAmount.Unfocus();
             ShowStatus(AmountHelp);
+            await WaterScroll.ScrollToAsync(Feedback, ScrollToPosition.MakeVisible, false);
             return;
         }
         CustomAmount.Unfocus();
@@ -112,13 +125,33 @@ public partial class WaterPage : ContentPage
 
     private Task AddAsync(int amount, bool clearCustom = false) => EditAsync(async () =>
     {
+        var before = snapshot!;
+        int request = loadVersion;
         var time = TimeOnly.FromDateTime(DateTime.Now);
-        var entry = new WaterEntry(0, day, amount, time.Hour * 60 + time.Minute);
-        await Task.Run(() => diary.SaveWater(entry));
+        var change = await Task.Run(() => diary.StepWater(day, true, time, before, amount));
+        if (request != loadVersion) return;
+        if (change is null)
+        {
+            await RefreshAsync("The water log changed. Check the amount and try again.");
+            return;
+        }
         if (clearCustom)
             CustomAmount.Text = string.Empty;
-        await RefreshAsync($"{Unit.Format(amount)} logged.");
+        ShowWater(change.After, change.Message + ".", change);
+        await WaterScroll.ScrollToAsync(Feedback, ScrollToPosition.MakeVisible, false);
     });
+
+    private async void UndoClicked(object? sender, EventArgs e)
+    {
+        if (undo is not { } change) return;
+        await EditAsync(async () =>
+        {
+            int request = loadVersion;
+            bool restored = await Task.Run(() => diary.UndoWaterStep(change));
+            if (request != loadVersion) return;
+            await RefreshAsync(restored ? "Water addition undone." : "The log changed. Nothing was undone.");
+        });
+    }
 
     private async void EditClicked(object? sender, EventArgs e)
     {
@@ -218,11 +251,15 @@ public partial class WaterPage : ContentPage
         return valid;
     }
 
-    private void ShowStatus(string? text)
+    private void ShowStatus(string? text, DashboardWaterChange? added = null)
     {
+        undo = added;
+        Feedback.IsVisible = text != null;
+        UndoButton.IsVisible = added != null;
+        if (added != null) SemanticProperties.SetDescription(UndoButton, $"Undo adding {Unit.Format(added.Delta)} of water");
         Status.Text = text;
         Status.IsVisible = text is not null;
         if (text is not null)
-            SemanticScreenReader.Default.Announce(text);
+            SemanticScreenReader.Default.Announce(added != null ? text + " Undo available." : text);
     }
 }

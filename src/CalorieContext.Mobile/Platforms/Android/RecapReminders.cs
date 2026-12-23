@@ -82,7 +82,7 @@ internal static class RecapReminders
         if (!Enabled || !Allowed) return false;
         int id = test ? TestId : NoticeId;
         var context = AndroidApp.Context;
-        using var launch = new Intent(context, typeof(MainActivity)).AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
+        using var launch = new Intent(context, typeof(LauncherActivity)).AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
         launch.PutExtra(OpenWeek, end.DayNumber);
         using var tap = PendingIntent.GetActivity(context, id, launch, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
         using var builder = new NotificationCompat.Builder(context, Channel);

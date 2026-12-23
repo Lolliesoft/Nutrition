@@ -13,6 +13,26 @@ public partial class NutritionDetailsEditor : ContentView
     public NutritionDetailsEditor() => InitializeComponent();
 
     internal event EventHandler? AmountsChanged;
+    private Action<Entry>? registerField;
+    private Action? refreshOrder;
+    internal Entry? InvalidField { get; private set; }
+
+    // Both manual foods and package labels can gain fields while the keyboard is open.
+    internal void AttachKeyboard(ContentPage page, ScrollView scroll, Entry name, Entry serving,
+        ServingMeasurementsEditor measurements, params Entry[] nutrients)
+    {
+        registerField = ProfileKeyboard.Attach(page, scroll);
+        refreshOrder = () =>
+        {
+            IEnumerable<Entry> extra = Fields.IsVisible ? inputs.Select(i => i.Field) : [];
+            ProfileKeyboard.SetOrder([name, serving, .. measurements.VisibleFields, .. nutrients, .. extra]);
+        };
+        measurements.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(IsVisible)) refreshOrder();
+        };
+        refreshOrder();
+    }
 
     internal bool HasAmounts => inputs.Count > 0
         ? inputs.Any(input => !string.IsNullOrWhiteSpace(input.Field.Text))
@@ -28,11 +48,15 @@ public partial class NutritionDetailsEditor : ContentView
     internal NutritionDetails ReadDetails(out string? error)
     {
         error = null;
+        InvalidField = null;
         var details = original.Details;
         foreach (var (fact, field) in inputs)
         {
             if (!fact.ApplyInput(field.Text, original, ref details))
+            {
+                InvalidField ??= field;
                 error ??= $"Enter zero or more for {fact.Name} ({fact.Unit}), or leave it blank.";
+            }
         }
         return details;
     }
@@ -80,6 +104,7 @@ public partial class NutritionDetailsEditor : ContentView
         if (expanded)
             BuildFields();
         Fields.IsVisible = expanded;
+        refreshOrder?.Invoke();
         Chevron.Symbol = expanded ? AppGlyph.ChevronUp : AppGlyph.ChevronDown;
         SemanticProperties.SetDescription(ToggleButton, expanded ? "Collapse more nutrients" : "Expand more nutrients");
     }
@@ -126,6 +151,7 @@ public partial class NutritionDetailsEditor : ContentView
                 grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
             grid.Add(new VerticalStackLayout { Spacing = 2, Children = { label, field } }, column, row);
             inputs.Add((fact, field));
+            registerField?.Invoke(field);
             index++;
         }
     }

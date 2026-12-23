@@ -96,16 +96,6 @@
                     AutomationId="ForgetScanDefaults" Clicked="ForgetClicked" Style="{StaticResource SecondaryButton}" />
             <Button x:Name="UndoButton" IsVisible="False" Style="{StaticResource SecondaryButton}" FontSize="14"
                     BackgroundColor="{DynamicResource AccentSurface}" Padding="8,6" AutomationId="UndoScans" Clicked="UndoClicked" />
-            <Border Padding="14,8,12,12" StrokeShape="RoundRectangle 14" StrokeThickness="0" BackgroundColor="{DynamicResource AccentSurface}">
-                <VerticalStackLayout Spacing="2">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <Label FontAttributes="Bold" Text="Automatic online lookup" VerticalOptions="Center" FontSize="15" />
-                        <Switch x:Name="Automatic" Grid.Column="1" AutomationId="AutomaticBarcodeLookup" OnColor="{DynamicResource Accent}"
-                                SemanticProperties.Description="Look up unmatched barcodes online automatically" />
-                    </Grid>
-                    <Label x:Name="PrivacyHint" Style="{StaticResource Caption}" FontSize="13" />
-                </VerticalStackLayout>
-            </Border>
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

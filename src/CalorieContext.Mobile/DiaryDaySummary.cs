@@ -105,6 +105,12 @@ internal sealed class DiaryMeal : List<DiaryEntry>
     public IReadOnlyList<DiaryNutrientTotal> Macros { get; } = [];
     public IReadOnlyList<DiaryNutrientTotal> ExtraNutrients { get; private set; } = [];
 
+    // Row reuse must also respect changes outside this meal (e.g. the selected
+    // nutrients or the daily totals used to calculate its contributions).
+    internal bool HasSameRows(DiaryMeal other) =>
+        Name == other.Name && Energy == other.Energy && this.SequenceEqual(other) &&
+        Draft.SequenceEqual(other.Draft) && ExtraNutrients.SequenceEqual(other.ExtraNutrients);
+
     internal void SetContributions(DiaryNutrientTotal[] day)
     {
         ExtraNutrients = ExtraNutrients.Select((t, index) => t with { Balance = day[index].Balance }).ToArray();

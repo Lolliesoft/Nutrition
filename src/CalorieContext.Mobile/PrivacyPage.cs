@@ -22,8 +22,22 @@ internal sealed class PrivacyPage : ContentPage
 
         Section("Camera and photos",
             "Recognition runs on your phone. Google ML Kit sends technical usage and performance data to Google for label recognition. You can also type a barcode or enter a food manually.");
+        var barcodes = Section("Barcode lookup",
+            "Saved foods and the offline catalog are checked first. By default, unmatched codes go to Open Food Facts and, with your API key, USDA. Turn this off to search online only when you tap Search online.");
+        var automatic = new Switch
+        {
+            AutomationId = "AutomaticBarcodeLookup", MinimumHeightRequest = 48,
+            IsToggled = Preferences.Default.Get(BarcodeLookup.AutomaticKey, BarcodeLookup.AutomaticDefault)
+        };
+        automatic.SetDynamicResource(Switch.OnColorProperty, "Accent");
+        SemanticProperties.SetDescription(automatic, "Look up unmatched barcodes online automatically");
+        automatic.Toggled += (_, args) => Preferences.Default.Set(BarcodeLookup.AutomaticKey, args.Value);
+        var row = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto)], ColumnSpacing = 8 };
+        row.Add(new Label { Text = "Look up unmatched barcodes online", FontAttributes = FontAttributes.Bold, VerticalOptions = LayoutOptions.Center });
+        row.Add(automatic, 1);
+        barcodes.Add(row);
         Section("Online tools",
-            "The first time a barcode has no local match, you can choose automatic online lookup. Change it on the barcode screen. Online lookup sends the code to Open Food Facts and, with your key, USDA. Online USDA searches send your search terms. Importing a recipe from a link contacts that website.");
+            "Online USDA searches send your search terms. Importing a recipe from a link contacts that website.");
         var health = Section("Health Connect",
             "Choose what to share under Health → Health Connect. Access is read-only. Removing access leaves check-ins you already saved in your diary.");
         var details = new Label { Text = HealthPrivacyActivity.Policy, IsVisible = false };

@@ -4,12 +4,12 @@
              xmlns:local="clr-namespace:CalorieContext.Mobile"
              x:Class="CalorieContext.Mobile.WaterPage"
              Title="Water">
-    <ScrollView>
+    <ScrollView x:Name="WaterScroll">
         <VerticalStackLayout Padding="20,14,20,18" Spacing="14">
             <Label x:Name="WaterDate" AutomationId="WaterDate" FontSize="18" FontAttributes="Bold"
                    SemanticProperties.HeadingLevel="Level1" />
             <Border Padding="14" StrokeThickness="0" StrokeShape="RoundRectangle 16"
-                    BackgroundColor="{DynamicResource WaterSurface}">
+                    BackgroundColor="{DynamicResource HydrationSurface}">
                 <VerticalStackLayout Spacing="7">
                     <Label Text="Water logged" Style="{StaticResource Caption}" />
                     <Label x:Name="Total" AutomationId="WaterDayTotal" FontSize="30" FontAttributes="Bold" />
@@ -18,29 +18,39 @@
                         <Label x:Name="Goal" AutomationId="WaterGoal" VerticalOptions="Center" Style="{StaticResource Caption}" />
                         <Button x:Name="GoalButton" Grid.Column="1" Text="Set goal" AutomationId="EditWaterGoal"
                                 Style="{StaticResource SecondaryButton}" Clicked="GoalClicked" Padding="8,0"
-                                TextColor="{DynamicResource WaterAccent}" />
+                                LineBreakMode="WordWrap" TextColor="{DynamicResource HydrationInk}" />
                     </Grid>
                 </VerticalStackLayout>
             </Border>
 
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
-                <Label Text="Water unit" VerticalOptions="Center" FontAttributes="Bold" />
-                <Picker Grid.Column="1" x:Name="Units" AutomationId="WaterUnit" Title="Water unit" IsEnabled="False"
+            <VerticalStackLayout Spacing="2">
+                <Label Text="Water unit" FontAttributes="Bold" />
+                <Picker x:Name="Units" AutomationId="WaterUnit" Title="Water unit" IsEnabled="False"
+                        MinimumHeightRequest="48" SemanticProperties.Description="Water unit"
                         SelectedIndexChanged="ChangeUnit" />
-            </Grid>
+            </VerticalStackLayout>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                 <Button x:Name="Small" Text="+ 250 mL" AutomationId="AddWater250" CommandParameter="250" Clicked="PresetClicked"
-                        Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" />
+                        Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"
+                        LineBreakMode="WordWrap" Padding="4,4" />
                 <Button x:Name="Large" Grid.Column="1" Text="+ 500 mL" AutomationId="AddWater500" CommandParameter="500" Clicked="PresetClicked"
-                        Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}" />
+                        Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"
+                        LineBreakMode="WordWrap" Padding="4,4" />
             </Grid>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Grid ColumnDefinitions="3*,2*" ColumnSpacing="8">
                 <Entry x:Name="CustomAmount" AutomationId="CustomWaterAmount" Placeholder="Custom amount (mL)"
-                       Keyboard="Numeric" MaxLength="10" Completed="CustomClicked" ReturnType="Done"
+                       Keyboard="Numeric" MaxLength="10" Completed="CustomClicked" ReturnType="Done" MinimumHeightRequest="48"
                        SemanticProperties.Description="Custom amount in millilitres" />
-                <Button Grid.Column="1" Text="Log water" AutomationId="SaveCustomWater" Clicked="CustomClicked" />
+                <Button Grid.Column="1" Text="Log water" AutomationId="SaveCustomWater" Clicked="CustomClicked"
+                        Padding="4,4" LineBreakMode="WordWrap" />
             </Grid>
-            <Label x:Name="Status" Text="Loading water…" AutomationId="WaterStatus" Style="{StaticResource Caption}" />
+            <Grid ColumnDefinitions="*,Auto" x:Name="Feedback" ColumnSpacing="6">
+                <Label x:Name="Status" Text="Loading water…" AutomationId="WaterStatus" Style="{StaticResource Caption}"
+                       VerticalOptions="Center" />
+                <Button Grid.Column="1" x:Name="UndoButton" Text="Undo" AutomationId="UndoWaterEntry" IsVisible="False"
+                        Style="{StaticResource SecondaryButton}" Padding="12,4" Clicked="UndoClicked"
+                        BackgroundColor="{DynamicResource AccentSurface}" />
+            </Grid>
 
             <VerticalStackLayout Spacing="5">
                 <Label Text="Water entries" FontSize="19" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
@@ -59,6 +69,7 @@
                                             Style="{StaticResource SecondaryButton}" Clicked="EditClicked"
                                             SemanticProperties.Description="{Binding EditDescription}" CommandParameter="{Binding .}" />
                                     <Button Grid.Column="2" Text="Remove" AutomationId="RemoveWaterEntry" Padding="7,0"
+                                            TextColor="{DynamicResource HealthAlert}"
                                             Style="{StaticResource SecondaryButton}" Clicked="RemoveClicked"
                                             SemanticProperties.Description="{Binding RemoveDescription}" CommandParameter="{Binding .}" />
                                 </Grid>

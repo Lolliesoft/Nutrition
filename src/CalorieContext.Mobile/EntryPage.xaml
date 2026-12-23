@@ -7,7 +7,9 @@
         <Style x:Key="PortionShortcut" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
             <Setter Property="FontSize" Value="14" />
-            <Setter Property="MinimumHeightRequest" Value="44" />
+            <Setter Property="MinimumHeightRequest" Value="48" />
+            <Setter Property="LineBreakMode" Value="WordWrap" />
+            <Setter Property="Padding" Value="5,4" />
         </Style>
     </ContentPage.Resources>
     <Grid x:Name="EntryLayout" SafeAreaEdges="None">
@@ -16,7 +18,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition x:Name="SystemBarGap" Height="0" />
         </Grid.RowDefinitions>
-        <ScrollView>
+        <ScrollView x:Name="FoodScroll">
             <VerticalStackLayout Padding="20,14,20,14" Spacing="12">
                 <VerticalStackLayout x:Name="CorrectionActions" Spacing="4" IsVisible="False">
                     <Label x:Name="CorrectionMarker" Style="{StaticResource Caption}"/>
@@ -121,7 +123,7 @@
                                 SemanticProperties.Description="Save to Custom Foods" />
                     </Grid>
                 </VerticalStackLayout>
-                <Border x:Name="CaloriePreview" BackgroundColor="{AppThemeBinding Light=#E9F1E9, Dark=#26382F}" StrokeThickness="0"
+                <Border x:Name="CaloriePreview" BackgroundColor="{DynamicResource WaterSurface}" StrokeThickness="0"
                         StrokeShape="RoundRectangle 14" Padding="14,9">
                     <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="5">
                         <Label x:Name="PreviewDate" Grid.ColumnSpan="2" Style="{StaticResource Caption}" />
@@ -148,18 +150,18 @@
         </ScrollView>
 
         <Border Grid.Row="1" StrokeThickness="0" StrokeShape="RoundRectangle 18,18,0,0"
-                BackgroundColor="{AppThemeBinding Light=White, Dark=#251D27}" Padding="20,12,20,12">
+                BackgroundColor="{DynamicResource CardSurface}" Padding="16,10">
             <VerticalStackLayout Spacing="8">
                 <local:PortionOptionsView x:Name="PortionOptions" />
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                     <VerticalStackLayout x:Name="CatalogFields" IsVisible="False" Spacing="2">
                         <Label x:Name="PortionLabel" Text="Portion (g)" Style="{StaticResource Caption}" />
-                        <Entry x:Name="Portion" Keyboard="Numeric" MaxLength="10" ReturnType="Done" Completed="PortionCompleted"
-                               MinimumHeightRequest="44" SemanticProperties.Description="Portion in grams" />
+                        <Entry x:Name="Portion" AutomationId="EntryPortion" Keyboard="Numeric" MaxLength="10" ReturnType="Done" Completed="PortionCompleted"
+                               MinimumHeightRequest="48" SemanticProperties.Description="Portion in grams" />
                     </VerticalStackLayout>
                     <VerticalStackLayout x:Name="MealFields" Grid.Column="1" Spacing="2">
                         <Label Text="Meal" Style="{StaticResource Caption}" />
-                        <Picker x:Name="MealPicker" AutomationId="Meal" MinimumHeightRequest="44"
+                        <Picker x:Name="MealPicker" AutomationId="Meal" MinimumHeightRequest="48"
                                 SemanticProperties.Description="Meal" />
                     </VerticalStackLayout>
                 </Grid>
@@ -170,11 +172,13 @@
                 </Grid>
                 <Button x:Name="CatalogPortionButton" AutomationId="CatalogPortions" Text="Choose a serving size"
                         IsVisible="False" Style="{StaticResource PortionShortcut}" Clicked="CatalogPortionClicked" />
-                <Label x:Name="FormError" AutomationId="EntryError" Style="{StaticResource Caption}" IsVisible="False" />
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                <Label x:Name="FormError" AutomationId="EntryError" Style="{StaticResource Caption}" TextColor="{DynamicResource HealthAlert}" IsVisible="False" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
                     <Button x:Name="DeleteButton" Text="Delete entry" AutomationId="DeleteEntry" Style="{StaticResource SecondaryButton}"
+                            TextColor="{DynamicResource HealthAlert}" LineBreakMode="WordWrap" Padding="4,4"
                             IsVisible="False" Clicked="DeleteClicked" />
-                    <Button x:Name="SaveButton" Grid.Column="1" Text="Save entry" AutomationId="SaveEntry" Clicked="SaveClicked" />
+                    <Button x:Name="SaveButton" Grid.Column="1" Text="Save entry" AutomationId="SaveEntry" Clicked="SaveClicked"
+                            LineBreakMode="WordWrap" Padding="6,4" />
                 </Grid>
             </VerticalStackLayout>
         </Border>

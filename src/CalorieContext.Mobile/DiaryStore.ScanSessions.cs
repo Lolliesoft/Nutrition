@@ -225,12 +225,31 @@ internal sealed partial class DiaryStore
         list.Items.AddRange(items);
     }
 
+    // Each scan sees the saved editions and previous portions from the same diary snapshot.
+    internal (IReadOnlyList<SavedProduct> Labels, ScanDefaults[] Defaults) ReadBarcodeSelection(string barcode, bool includeDefaults)
+    {
+        if (GlobalTradeItemNumber.Normalize(barcode) is not string code) return ([], []);
+        using var db = Open();
+        using var transaction = db.BeginTransaction(deferred: true);
+        using var cmd = db.CreateCommand();
+        cmd.Transaction = transaction;
+        var labels = ReadProducts(cmd, code);
+        if (!includeDefaults) return (labels, []);
+        cmd.Parameters.Clear();
+        return (labels, ReadScanDefaults(cmd, code));
+    }
+
     internal ScanDefaults[] ReadScanDefaults(string barcode)
     {
         using var db = Open();
         using var cmd = db.CreateCommand();
+        return ReadScanDefaults(cmd, GlobalTradeItemNumber.Normalize(barcode) ?? "");
+    }
+
+    private static ScanDefaults[] ReadScanDefaults(SqliteCommand cmd, string barcode)
+    {
         cmd.CommandText = "SELECT source,product,serving,amount,unit FROM scan_defaults WHERE barcode=$code ORDER BY sequence DESC;";
-        cmd.Parameters.AddWithValue("$code", GlobalTradeItemNumber.Normalize(barcode) ?? "");
+        cmd.Parameters.AddWithValue("$code", barcode);
         using var row = cmd.ExecuteReader();
         var result = new List<ScanDefaults>();
         while (row.Read())

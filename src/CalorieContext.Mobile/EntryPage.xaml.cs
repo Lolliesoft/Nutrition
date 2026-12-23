@@ -246,6 +246,8 @@ public partial class EntryPage : ContentPage
             SetAmount(ProteinInput, source?.Nutrition.Protein);
             SetAmount(CarbsInput, source?.Nutrition.Carbs);
             SetAmount(FatInput, source?.Nutrition.Fat);
+            ExtraNutrition.AttachKeyboard(this, FoodScroll, NameInput, ServingInput, ServingMeasurementsFields,
+                CaloriesInput, ProteinInput, CarbsInput, FatInput);
             CaloriesInput.TextChanged += (_, _) => UpdateManualCaloriePreview();
             UpdateManualCaloriePreview();
             if (dailyImpact != null || dailyChecks.Count > 0 || advisor.Care.Conditions != CareCondition.None || advisor.Care.Safety.Enabled || advisor.Labels.Enabled)
@@ -896,7 +898,7 @@ public partial class EntryPage : ContentPage
         {
             if (!TryReadPortion(out var amount))
             {
-                ShowError(PortionError);
+                ShowError(PortionError, Portion);
                 return;
             }
             if (scanPortion != null && product != null)
@@ -933,21 +935,23 @@ public partial class EntryPage : ContentPage
             var name = NameInput.Text?.Trim();
             if (string.IsNullOrWhiteSpace(name))
             {
-                ShowError("Enter a food name.");
+                ShowError("Enter a food name.", NameInput);
                 return;
             }
             if (!Nutrition.TryParseOptionalAmount(CaloriesInput.Text, source?.Nutrition.Calories, out var calories) || (RequiresCalories && calories is null))
             {
-                ShowError("Enter a calorie amount of zero or more.");
+                ShowError("Enter a calorie amount of zero or more.", CaloriesInput);
                 return;
             }
-            if (!Nutrition.TryParseOptionalAmount(ProteinInput.Text, source?.Nutrition.Protein, out var protein)
-                || !Nutrition.TryParseOptionalAmount(CarbsInput.Text, source?.Nutrition.Carbs, out var carbs)
-                || !Nutrition.TryParseOptionalAmount(FatInput.Text, source?.Nutrition.Fat, out var fat))
+            bool ReadMacro(Entry input, string label, double? previous, out double? value)
             {
-                ShowError("Enter zero or more grams for each macro, or leave its field blank.");
-                return;
+                if (Nutrition.TryParseOptionalAmount(input.Text, previous, out value)) return true;
+                ShowError($"Enter zero or more grams of {label}, or leave it blank.", input);
+                return false;
             }
+            if (!ReadMacro(ProteinInput, "protein", source?.Nutrition.Protein, out var protein)
+                || !ReadMacro(CarbsInput, "carbs", source?.Nutrition.Carbs, out var carbs)
+                || !ReadMacro(FatInput, "fat", source?.Nutrition.Fat, out var fat)) return;
             var details = source?.Nutrition.Details ?? default;
             if (ExtraNutrition.IsVisible)
             {
@@ -955,7 +959,7 @@ public partial class EntryPage : ContentPage
                 if (error is not null)
                 {
                     ExtraNutrition.Expand();
-                    ShowError(error);
+                    ShowError(error, ExtraNutrition.InvalidField);
                     return;
                 }
             }
@@ -976,7 +980,7 @@ public partial class EntryPage : ContentPage
             {
                 if (!ServingMeasurementsFields.TryRead(out var measurements, out var servingError))
                 {
-                    ShowError(servingError!);
+                    ShowError(servingError!, ServingMeasurementsFields.InvalidField);
                     return;
                 }
                 libraryItem = new(custom?.Id ?? Guid.NewGuid().ToString("N"), name, serving ?? "1 serving",
@@ -1071,10 +1075,11 @@ public partial class EntryPage : ContentPage
         return Navigation.PopAsync();
     }
 
-    private void ShowError(string message)
+    private void ShowError(string message, Entry? field = null)
     {
         FormError.Text = message;
         FormError.IsVisible = true;
+        if (field != null) Dispatcher.Dispatch(() => field.Focus());
         SemanticScreenReader.Default.Announce(message);
     }
 

@@ -116,7 +116,7 @@ internal static class PantryReminders
 
     private static bool Post(Context context, NotificationManager notifications, int id, string title, string message)
     {
-        using var launch = new Intent(context, typeof(MainActivity)).AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
+        using var launch = new Intent(context, typeof(LauncherActivity)).AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
         launch.PutExtra(OpenDates, true);
         using var open = PendingIntent.GetActivity(context, id, launch,
             PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);

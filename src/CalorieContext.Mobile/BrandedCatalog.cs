@@ -206,7 +206,9 @@ internal sealed class BrandedCatalog
 
         var labels = Find(null, long.Parse(code, CultureInfo.InvariantCulture), null, token);
         token.ThrowIfCancellationRequested();
-        if (labels.Length is > 0 and <= 32)
+        // An empty result is also definitive for this immutable edition. The caller
+        // still checks saved labels and the current network preference every time.
+        if (labels.Length <= 32)
         {
             lock (recentCodes)
             {

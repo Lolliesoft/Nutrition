@@ -20,8 +20,7 @@ public sealed class RecipeShareActivity : Activity
             if (text is null && Intent.ClipData is { ItemCount: > 0 } clip)
                 text = clip.GetItemAt(0)?.Text;
             host.PendingRecipe = RecipeShare.Read(text);
-            using var open = new Intent(this, typeof(MainActivity));
-            open.AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
+            using var open = MainActivity.OpenDiary(this);
             StartActivity(open);
         }
         finally { Finish(); }

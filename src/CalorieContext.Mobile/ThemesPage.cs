@@ -26,7 +26,8 @@ internal sealed class ThemesPage : ContentPage
                 AutomationId = $"ThemeMode_{label}",
                 Text = label,
                 Style = (Style)app.Resources["SecondaryButton"],
-                MinimumHeightRequest = 44,
+                MinimumHeightRequest = 48,
+                LineBreakMode = LineBreakMode.WordWrap,
                 Padding = 4
             };
             button.Clicked += (_, _) => { app.SelectThemeMode(mode); UpdateSelection(); };
@@ -52,6 +53,7 @@ internal sealed class ThemesPage : ContentPage
                 ImageSource = ImageSource.FromFile(palette.Logo),
                 ContentLayout = new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Top, 7),
                 FontSize = 14,
+                LineBreakMode = LineBreakMode.WordWrap,
                 MinimumHeightRequest = 94,
                 Padding = new Thickness(4, 9),
                 CommandParameter = palette
@@ -75,14 +77,21 @@ internal sealed class ThemesPage : ContentPage
                 Spacing = 12,
                 Children =
                 {
-                    new Label { Text = "Appearance", FontAttributes = FontAttributes.Bold },
+                    Heading("Appearance"),
                     displayModes,
-                    new Label { Text = "Colour theme", FontAttributes = FontAttributes.Bold },
+                    Heading("Colour theme"),
                     grid
                 }
             }
         };
         UpdateSelection();
+    }
+
+    private static Label Heading(string text)
+    {
+        var label = new Label { Text = text, FontAttributes = FontAttributes.Bold };
+        SemanticProperties.SetHeadingLevel(label, SemanticHeadingLevel.Level2);
+        return label;
     }
 
     protected override void OnNavigatedFrom(NavigatedFromEventArgs args)

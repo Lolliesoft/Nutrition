@@ -393,7 +393,7 @@ internal static class HomeWidgets
             }
             void Launch(int id, string destination)
             {
-                using var launch = new Intent(context, typeof(MainActivity)).AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
+                using var launch = new Intent(context, typeof(LauncherActivity)).AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
                 launch.SetAction(context.PackageName + ".widget.open." + destination);
                 launch.PutExtra(Open, destination);
                 using var pending = PendingIntent.GetActivity(context, id, launch, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);

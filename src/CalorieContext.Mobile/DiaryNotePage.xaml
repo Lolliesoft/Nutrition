@@ -8,16 +8,26 @@
             <Label x:Name="DateCaption" AutomationId="DiaryNoteDate" Style="{StaticResource Caption}" />
         </VerticalStackLayout>
         <VerticalStackLayout Grid.Row="1" Spacing="6">
-            <Label x:Name="Status" Style="{StaticResource Caption}" IsVisible="False" />
+            <Label x:Name="Status" AutomationId="DiaryNoteStatus" Style="{StaticResource Caption}"
+                   TextColor="{DynamicResource HealthAlert}" IsVisible="False" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                 <Button x:Name="CancelButton" Text="Cancel" AutomationId="CancelDiaryNote"
-                        Style="{StaticResource SecondaryButton}" Clicked="CancelClicked" />
-                <Button x:Name="SaveButton" Grid.Column="1" Text="Save note" AutomationId="SaveDiaryNote" Clicked="SaveClicked" />
+                        Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"
+                        Padding="4,4" LineBreakMode="WordWrap" Clicked="CancelClicked" />
+                <Button x:Name="SaveButton" Grid.Column="1" Text="Save note" AutomationId="SaveDiaryNote"
+                        Padding="4,4" LineBreakMode="WordWrap" Clicked="SaveClicked" />
             </Grid>
         </VerticalStackLayout>
-        <Editor x:Name="NoteInput" Grid.Row="2" AutomationId="DiaryNoteInput" Placeholder="Write a note about this day"
+        <Border Grid.Row="2" Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}"
+                StrokeShape="RoundRectangle 14" Padding="10,6">
+            <Grid RowDefinitions="*,Auto">
+                <Editor x:Name="NoteInput" AutomationId="DiaryNoteInput" Placeholder="Write a note about this day"
                 SemanticProperties.Description="Notes for the selected diary date"
                 TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}"
                 PlaceholderColor="{AppThemeBinding Light={StaticResource MutedInk}, Dark={StaticResource MutedLight}}" />
+                <Label Grid.Row="1" x:Name="Count" AutomationId="DiaryNoteCount" Style="{StaticResource Caption}"
+                       HorizontalTextAlignment="End" />
+            </Grid>
+        </Border>
     </Grid>
 </ContentPage>

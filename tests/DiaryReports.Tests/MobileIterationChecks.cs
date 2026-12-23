@@ -48,13 +48,15 @@ internal static class MobileIterationChecks
             using var prepared = DiaryStore.PrepareAndroidBackup(archive, folder.FullName);
             var reopened = new DiaryStore(Path.Combine(folder.FullName, "restored.sqlite"));
             reopened.RestoreAndroidBackup(prepared, folder.FullName, saveRecovery: null);
-            Require(reopened.ReadCustomFoods().Single().Name == "Edited oats" && reopened.ReadFoodFavorites().Contains(favorite),
+            Require(reopened.ReadCustomFoods().Single().Name == "Edited oats" && reopened.ReadFoodFavorites().Contains(favorite)
+                && reopened.ReadLibraryKeys().Contains(favorite)
+                && reopened.ReadSearchLibrary().Custom.SequenceEqual(reopened.ReadCustomFoods()),
                 "The library and favorites survive backup and restore.");
             Require(reopened.ReadFastingPlan() == fasting && reopened.ReadHealthAdvisorSettings().Care == care,
                 "Fasting override and care settings survive backup and restore.");
             reopened.DeleteCustomFood(reopened.ReadCustomFoods().Single());
             Require(!reopened.ReadFoodFavorites().Contains(favorite) && reopened.ReadFavoriteState(favorite) is null
-                && reopened.ReadDay(Day).Count == 2,
+                && !reopened.ReadLibraryKeys().Contains(favorite) && reopened.ReadDay(Day).Count == 2,
                 "Deleting a custom food clears its favorite while keeping existing diary entries.");
             Console.WriteLine("Android serving, Custom Foods, Favorites, fasting, care checks, and v8 migration and restore passed.");
         }

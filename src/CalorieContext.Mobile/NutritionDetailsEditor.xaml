@@ -8,7 +8,7 @@
             <Button x:Name="ToggleButton" Text="More nutrients" AutomationId="ToggleMoreNutrients"
                     SemanticProperties.Description="Expand more nutrients" Clicked="ToggleClicked"
                     Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"
-                    Padding="28,0" />
+                    Padding="28,4" LineBreakMode="WordWrap" />
             <local:GlyphView x:Name="Chevron" Symbol="ChevronDown" Tint="{DynamicResource Accent}"
                              WidthRequest="20" HeightRequest="20" Margin="0,0,12,0"
                              HorizontalOptions="End" VerticalOptions="Center" />

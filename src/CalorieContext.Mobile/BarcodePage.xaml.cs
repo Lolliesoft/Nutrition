@@ -52,7 +52,6 @@ public partial class BarcodePage : ContentPage
     private CancellationTokenSource? lookup;
     private int barcodeVersion;
     private bool opening;
-    private const string AutomaticKey = "automatic_barcode_online";
     private ScanMeal? scans;
     private ScanMeal? pending;
     private ScanUndo? lastUndo;
@@ -80,13 +79,6 @@ public partial class BarcodePage : ContentPage
         this.destination = destination;
         this.ingredientPage = ingredientPage;
         InitializeComponent();
-        Automatic.IsToggled = Preferences.Default.Get(AutomaticKey, false);
-        Automatic.Toggled += (_, args) =>
-        {
-            Preferences.Default.Set(AutomaticKey, args.Value);
-            RefreshPrivacy();
-        };
-        RefreshPrivacy();
         Multiple.IsVisible = ingredientPage is null && !pantry;
         if (pantry)
         {
@@ -106,13 +98,6 @@ public partial class BarcodePage : ContentPage
     }
 
     private bool IsTopPage => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);
-
-    private void RefreshPrivacy()
-    {
-        PrivacyHint.Text = Automatic.IsToggled
-            ? "When no local label matches, send the barcode to Open Food Facts and, if you have a key, USDA."
-            : "Search on this device. Search online once or enable automatic lookup to send unmatched codes to Open Food Facts and, with your key, USDA.";
-    }
 
     private bool IsCurrent(string barcode) =>
         IsTopPage && resolvedBarcode == barcode && GlobalTradeItemNumber.Normalize(BarcodeInput.Text) == barcode;
@@ -193,7 +178,6 @@ public partial class BarcodePage : ContentPage
         if (opening || !IsTopPage || lookup is not null)
             return;
         if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Barcode)) return;
-        BarcodeInput.Unfocus();
         var keepLocal = searchOnline && resolvedBarcode == GlobalTradeItemNumber.Normalize(BarcodeInput.Text) ? offline : [];
         ClearResults();
         if (GlobalTradeItemNumber.Normalize(BarcodeInput.Text) is not string barcode)
@@ -208,9 +192,16 @@ public partial class BarcodePage : ContentPage
         ShowStatus("Checking labels…");
         try
         {
+            // On Android, unfocusing alone can leave the keypad over Choose portion.
+            // Keep invalid numbers editable and dismiss only for a valid lookup.
+            if (!fromScan && BarcodeInput.Handler != null)
+            {
+                await BarcodeInput.HideSoftInputAsync(request.Token);
+                if (!IsCurrent(barcode) || request.IsCancellationRequested) return;
+                BarcodeInput.Unfocus();
+            }
             var local = searchOnline ? null : ReadOfflineAsync(barcode, request.Token);
-            var products = await Task.Run(() => (Labels: diary.ReadBarcodeProducts(barcode),
-                Defaults: !pantry && ingredientPage == null ? diary.ReadScanDefaults(barcode) : Array.Empty<ScanDefaults>()), request.Token);
+            var products = await Task.Run(() => diary.ReadBarcodeSelection(barcode, !pantry && ingredientPage == null), request.Token);
             if (!IsCurrent(barcode) || request.IsCancellationRequested)
                 return;
 
@@ -223,17 +214,8 @@ public partial class BarcodePage : ContentPage
                 var found = await local;
                 if (!IsCurrent(barcode) || request.IsCancellationRequested) return;
                 offline = found ?? [];
-                if (BarcodeLookup.OfferAutomaticLookup(Preferences.Default.ContainsKey(AutomaticKey), HasMatches, found != null))
-                {
-                    bool enable = await DisplayAlertAsync("Look up missing barcodes online?",
-                        "No local match. Turn on automatic lookup to send this barcode and future unmatched codes to Open Food Facts and, with your API key, USDA. Your diary and camera image stay out of the request. You can turn this off on the barcode screen.",
-                        "Turn on", "Stay offline");
-                    if (!IsCurrent(barcode) || request.IsCancellationRequested) return;
-                    // Turning off an already-off switch does not raise Toggled.
-                    Preferences.Default.Set(AutomaticKey, enable);
-                    Automatic.IsToggled = enable;
-                }
-                if (!BarcodeLookup.UseNetwork(searchOnline, Automatic.IsToggled, HasMatches))
+                bool automatic = Preferences.Default.Get(BarcodeLookup.AutomaticKey, BarcodeLookup.AutomaticDefault);
+                if (!BarcodeLookup.UseNetwork(searchOnline, automatic, HasMatches, found != null))
                 {
                     int choices = saved.Count + BarcodeLookup.OtherLabels(offline, saved, []).Length;
                     ShowStatus(choices > 1 ? $"{choices} matches · Check the date and serving against your package."
@@ -256,7 +238,6 @@ public partial class BarcodePage : ContentPage
             var usda = await usdaRequest;
             openFoodFactsMatch = off.Product;
             usdaMatches = usda?.Value ?? [];
-            ShowResults();
             ShowStatus(OnlineStatus(off.Status, usda?.Status) ??
                 (openFoodFactsMatch == null && usdaMatches.Length == 0 && HasMatches ? "No online match. Local results are still available." : null));
         }
@@ -338,7 +319,6 @@ public partial class BarcodePage : ContentPage
         if (opening || !IsTopPage || selecting || automatic && pending != null)
             return;
         if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Barcode)) return;
-        BarcodeInput.Unfocus();
         if (!ZXing.Net.Maui.BarcodeScanning.IsSupported)
         {
             ShowStatus("This device can use the printed barcode number. Camera scanning is unavailable.");
@@ -348,6 +328,12 @@ public partial class BarcodePage : ContentPage
         opening = true;
         try
         {
+            if (BarcodeInput.Handler != null && BarcodeInput.IsFocused)
+            {
+                await BarcodeInput.HideSoftInputAsync(CancellationToken.None);
+                if (!IsTopPage) return;
+                BarcodeInput.Unfocus();
+            }
             CameraSettings.IsVisible = false;
             var permission = await Permissions.RequestAsync<Permissions.Camera>();
             if (!IsTopPage)

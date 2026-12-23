@@ -34,7 +34,7 @@ public partial class FoodSearchPage
             return;
         }
         if (!CanLogHere || comparing || row.AsIngredient() is not { IsValid: true } basis) return;
-        var recent = row.FavoriteKey is { } key ? recentFoods.FirstOrDefault(e => FoodFavorite.ForEntry(e) == key) : null;
+        var recent = row.FavoriteKey is { } key ? recentByKey.GetValueOrDefault(key) : null;
         var chosen = FoodPreferences.Preferred(basis, pref.Portion, recent);
         row.QuickPortion = chosen;
         string label = pref.Portion?.Apply(basis) != null ? pref.Portion.Label + " · " : "";
@@ -132,12 +132,12 @@ public partial class FoodSearchPage
     {
         try
         {
-            recentFoods = await Task.Run(diary.ReadRecentFoods);
+            SetRecentFoods(await Task.Run(diary.ReadRecentFoods));
             recentUnavailable = false;
         }
         catch (Exception ex) when (ex is SqliteException or InvalidDataException)
         {
-            recentFoods = [];
+            SetRecentFoods([]);
             recentUnavailable = true;
         }
     }

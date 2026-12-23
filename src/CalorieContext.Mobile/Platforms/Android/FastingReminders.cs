@@ -140,7 +140,7 @@ internal static class FastingReminders
     private static void Notify(Context context, NotificationManager notifications, int id, string title, string message,
         DateTimeOffset? expires = null)
     {
-        using var intent = new Intent(context, typeof(MainActivity)).AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
+        using var intent = new Intent(context, typeof(LauncherActivity)).AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
         using var open = PendingIntent.GetActivity(context, OpenRequest, intent, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
         using var builder = new NotificationCompat.Builder(context, Channel);
         builder.SetSmallIcon(Resource.Drawable.ic_health_schedule_notification);

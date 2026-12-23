@@ -67,7 +67,14 @@ internal sealed partial class DiaryStore
         if (fresh == null || fresh.Generation != review.Generation || !review.Rows.SequenceEqual(fresh.Rows) ||
             !review.Existing.SequenceEqual(fresh.Existing) || !review.Checks.Alerts.SequenceEqual(fresh.Checks.Alerts) ||
             !review.Checks.Details.SequenceEqual(fresh.Checks.Details)) return null;
-        using var cmd = db.CreateCommand();
+        return CommitBatch(tx, review);
+    }
+
+    // Call only after checking the reviewed rows in this write transaction. The Dashboard
+    // and Manage foods both need the actual transfer IDs after an insert for safe undo.
+    private BatchReceipt? CommitBatch(SqliteTransaction tx, BatchReview review)
+    {
+        using var cmd = tx.Connection!.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = review.Action switch
         {

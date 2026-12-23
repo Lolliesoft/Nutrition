@@ -6,13 +6,14 @@
              Title="Package label">
     <ContentPage.Resources>
         <Style x:Key="AmountField" TargetType="Entry">
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}" />
             <Setter Property="Keyboard" Value="Numeric" />
             <Setter Property="MinimumHeightRequest" Value="48" />
             <Setter Property="MaxLength" Value="10" />
         </Style>
     </ContentPage.Resources>
     <Grid Padding="20,14,20,12" RowDefinitions="*,Auto,Auto" RowSpacing="10">
-        <ScrollView>
+        <ScrollView x:Name="LabelScroll">
             <VerticalStackLayout Spacing="12">
                 <Label x:Name="Barcode" AutomationId="ProductGtin" Style="{StaticResource Caption}" />
                 <VerticalStackLayout Spacing="4">
@@ -69,11 +70,14 @@
                     <Label Text="Copy the English ingredient list and any Contains or May contain statements from this package."
                            Style="{StaticResource Caption}" />
                     <Editor x:Name="IngredientsInput" AutomationId="ProductIngredientsInput" MinimumHeightRequest="100"
+                            TextColor="{AppThemeBinding Light={StaticResource Ink}, Dark={StaticResource Paper}}"
                             AutoSize="TextChanges" SemanticProperties.Description="Package ingredient list and allergen statements, optional" />
                 </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>
-        <Label x:Name="Status" Grid.Row="1" AutomationId="ProductLabelStatus" Style="{StaticResource Caption}" IsVisible="False" />
-        <Button x:Name="SaveButton" Grid.Row="2" Text="Save label" AutomationId="SaveProductLabel" Clicked="SaveClicked" />
+        <Label x:Name="Status" Grid.Row="1" AutomationId="ProductLabelStatus" Style="{StaticResource Caption}"
+               TextColor="{DynamicResource HealthAlert}" IsVisible="False" />
+        <Button x:Name="SaveButton" Grid.Row="2" Text="Save label" AutomationId="SaveProductLabel" Clicked="SaveClicked"
+                LineBreakMode="WordWrap" Padding="8,4" />
     </Grid>
 </ContentPage>
