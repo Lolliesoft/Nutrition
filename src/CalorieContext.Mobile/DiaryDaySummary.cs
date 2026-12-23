@@ -30,7 +30,8 @@ internal readonly record struct DiaryProgress(LoggedNutrient Logged, double? Tar
 {
     internal double? Fraction => ComparableTotal is double total ? Math.Min(total / Target!.Value, 1) : null;
 
-    internal double? Remaining => Target - ComparableTotal;
+    internal double? Remaining => ComparableTotal is double total
+        ? HealthAdvisor.TargetRemaining(Target!.Value, total) : null;
 
     internal bool HasTarget => Target is double target && double.IsFinite(target) && target > 0;
 
@@ -47,14 +48,16 @@ internal readonly record struct DiaryProgress(LoggedNutrient Logged, double? Tar
 internal sealed record DiaryDaySummary(IReadOnlyList<DiaryMeal> Meals, DiaryProgress Calories, DiaryProgress Protein,
     DiaryProgress Carbs, DiaryProgress Fat, IReadOnlyList<DiaryNutrientTotal> ExtraNutrients)
 {
-    internal DiaryDaySummary WithGoals(PersonalGoal[] goals)
+    internal DiaryDaySummary WithGoals(PersonalGoal[] goals) => WithTargets(DailyNutrientTarget.Combine(goals, []));
+
+    internal DiaryDaySummary WithTargets(DailyNutrientTarget[] goals)
     {
         var totals = ExtraNutrients.Select(t =>
         {
             var field = NutritionField.Additional.Single(f => f.Name == t.Nutrient.Name);
-            var goal = goals.FirstOrDefault(g => g.Field == field.Index);
+            var goal = goals.FirstOrDefault(g => g.Target.Field == field.Index);
             var n = t.Logged;
-            return t with { Balance = new NutrientBalance(field, goal, n.KnownTotal, n.KnownEntries, n.EntryCount) };
+            return t with { DailyTarget = goal, Balance = new NutrientBalance(field, goal?.Target, n.KnownTotal, n.KnownEntries, n.EntryCount) };
         }).ToArray();
         foreach (var meal in Meals) meal.SetContributions(totals);
         return this with { ExtraNutrients = totals };

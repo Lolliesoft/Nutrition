@@ -701,12 +701,13 @@ public partial class EntryPage : ContentPage
         if (entries == null) return;
         try
         {
-            var goals = diary.ReadDailyGoals();
+            var limits = GoalBaseline.AdvisorLimits(advisor);
+            var goals = DailyNutrientTarget.Combine(diary.ReadDailyGoals(), limits);
             if (goals.Length == 0) return;
-            dailyImpact = new GoalImpactPanel(DailyImpacts, GoalBaseline.For(goals, entries), Planning);
+            dailyImpact = new GoalImpactPanel(DailyImpacts, GoalBaseline.For(goals.Select(g => g.Target), entries), Planning);
             if (recipe != null)
                 dailyImpact.AddRecipeSizer(recipe.ForPortion(recipeBatch, 1, PortionUnit.Servings),
-                    count => SelectPortion(PortionUnit.Servings, count), GoalBaseline.For(GoalBaseline.AdvisorLimits(advisor), entries));
+                    count => SelectPortion(PortionUnit.Servings, count), GoalBaseline.For(limits.Where(l => l.Field < 4), entries));
         }
         catch (Exception ex) when (ex is SqliteException or InvalidDataException)
         {

@@ -100,6 +100,109 @@ internal static class MobilePlanComparisonChecks
         Console.WriteLine("v0.7.241–250 Advisor review, meal budgets, projection, coverage, correction, history and backup passed.");
     }
 
+    private static void CheckSharedNutrientLimits(string path)
+    {
+        var day = new DateOnly(2026, 12, 23);
+        var diary = new DiaryStore(path) { PlanDay = () => day };
+        var sodium = DiaryNutrient.Optional.Single(n => n.Name == "Sodium");
+        diary.SaveDiaryNutrients([sodium, DiaryNutrient.Optional.Single(n => n.Name == "Saturated fat"),
+            DiaryNutrient.Optional.Single(n => n.Name == "Potassium")]);
+        diary.SaveDashboardSettings(new() { AdvisorAlerts = false });
+        var advisor = new HealthAdvisorSettings(new(true, 250), new(true, 10), new(true, 30), new(true, 700, null, 40));
+        diary.SaveHealthAdvisorSettings(advisor);
+        var food = new DiaryEntry(0, day, "Lunch", "Soup", 100, null, new Nutrition(170, 10, 20, 5)
+        {
+            Details = new NutritionDetails { Sodium = 250, SaturatedFat = 3, Potassium = 400 }
+        });
+        diary.Save(food);
+        diary.Save(food with { Name = "Planned soup", Meal = "Dinner" }, EntryDestination.Draft);
+
+        var overview = diary.ReadDailyOverview(day, day);
+        var review = diary.ReadAdvisorReview(day).Review;
+        Check(NutritionField.Additional.Where(DailyNutrientTarget.DefaultMaximum).Select(f => f.Name)
+                .SequenceEqual(["Sodium", "Saturated fat", "Cholesterol"]) &&
+            diary.ReadDisplayGoals().Select(g => g.Nutrient.Name).SequenceEqual(["Sodium", "Saturated fat", "Potassium"]),
+            "Only the three requested personal targets default to limits. The picker includes active Advisor nutrients without macros.");
+        Check(overview.ConsumedReview == null && overview.Food.Protein.Target == null && overview.Food.Carbs.Target == null
+            && review.Rules.Any(r => r.PerMeal) && review.Rules.Any(r => r.Field.Name == "Protein"),
+            "Hiding Advisor alerts leaves the daily nutrient limits available. Meal carbs and kidney protein do not replace macro targets.");
+        foreach (bool projected in new[] { false, true })
+        {
+            var totals = projected ? overview.Projection! : overview.Food;
+            var results = review.Results(1, projected);
+            foreach (var extra in totals.ExtraNutrients)
+            {
+                var reading = results.Single(r => r.Rule.Field.Name == extra.Nutrient.Name).Readings.Single();
+                Check(extra.Balance == reading.Balance && reading.Balance.Target is { Maximum: true }
+                    && diary.ReadGoalDay(day, extra.Nutrient, projected).Balance == reading.Balance,
+                    $"Dashboard, nutrient detail and Nutrition review share {extra.Name} totals and limits (projected={projected}).");
+            }
+            var salt = totals.ExtraNutrients.Single(n => n.Nutrient == sodium).Balance!.Value;
+            Check(salt.Target == new PersonalGoal(4, 250, true) && salt.Total == (projected ? 500 : 250)
+                && DiaryProgress.From(salt).OverTarget == projected,
+                "Exactly meeting the Advisor limit keeps the normal bar. The remaining draft exceeds it only in Projected.");
+        }
+        Check(diary.ReadDailyGoals().Length == 0, "Reading Advisor controls must not create personal targets.");
+        var fractional = NutrientBalance.From(NutritionField.Food[4], new(4, 0.3, true), [0.1, 0.2]);
+        Check(fractional is { Status: "At limit", Met: true, Gap: 0, OverLimit: false }
+            && !DiaryProgress.From(fractional).OverTarget && !new ReviewReading(day, null, fractional, []).Over
+            && !fractional.Add(null).OverLimit && fractional.Add(0.01).OverLimit,
+            "Decimal servings at the limit keep the text, bar, review and partial totals in agreement.");
+        var swap = diary.ReadSwap(new(diary.ReadDay(day).Single(), EntryDestination.Diary))!;
+        var swapSodium = SwapGoal.PersonalChoices(swap).Single(g => g.Field?.Name == "Sodium");
+        Check(swapSodium.Personal?.Balance.Target == new PersonalGoal(4, 250, true) && !swapSodium.Higher,
+            "Meal breakdown alternatives use the same Advisor-only sodium limit as the Dashboard.");
+
+        var large = day.AddDays(-1);
+        diary.Save(food with { Day = large, Nutrition = food.Nutrition with
+            { Details = food.Nutrition.Details with { Sodium = 141534.03 } } });
+        var high = diary.ReadGoalDay(large, sodium, false).Balance;
+        Check(high.Total == 141534.03 && high.Fraction == 1 && DiaryProgress.From(high).OverTarget
+            && diary.ReadDailyOverview(large, day).Food.ExtraNutrients[0].Balance == high,
+            "A large serving caps the displayed bar without clipping its sodium total.");
+        diary.Save(food with { Day = large, Name = "Unknown sodium", Nutrition = new(50, 0, 10, 1) });
+        var partial = diary.ReadGoalDay(large, sodium, false).Balance;
+        Check(partial is { Known: 141534.03, Reported: 1, Count: 2, Total: null, Fraction: null }
+            && diary.ReadDailyOverview(large, day).Food.ExtraNutrients[0].Balance == partial,
+            "Missing sodium remains unknown even when the known subtotal already exceeds the limit.");
+
+        void Personal(string amount, bool maximum, int expectedLimit)
+        {
+            var prefs = ReportPreferences.Empty.WithGoal(4, amount, maximum);
+            diary.WithReports(s => s.Save(prefs, s.Read()));
+            var rows = diary.ReadAdvisorReview(day).Review.Rules.Where(r => r.Field.Name == "Sodium").ToArray();
+            var tile = diary.ReadDailyOverview(day, day).Food.ExtraNutrients[0];
+            var balance = tile.Balance;
+            var active = DailyNutrientTarget.ForReview(4, rows);
+            Check(active != null && active == tile.DailyTarget && active == diary.ReadGoalDay(day, sodium, true).DailyTarget
+                && active.Target.Amount == expectedLimit && active.Target.Maximum
+                && active.Source == (maximum && amount == "250" ? ReviewSource.Advisor | ReviewSource.Personal
+                    : maximum && amount == "200" ? ReviewSource.Personal : ReviewSource.Advisor)
+                && diary.ReadDisplayGoals().Single(g => g.Field == 4) == active.Target,
+                "Identical sources, differing limits and personal minimums resolve the same way across all displays.");
+            Check(balance?.Target == new PersonalGoal(4, expectedLimit, true)
+                && diary.ReadGoalDay(day, sodium, false).Balance == balance
+                && diary.ReadDailyGoals().SequenceEqual(prefs.Goals) && diary.ReadHealthAdvisorSettings().Sodium == advisor.Sodium,
+                $"Respect the active upper limit without changing the saved {prefs.Goals.Single().Label} or Advisor setting.");
+            Check(prefs.Goals.Single() == new PersonalGoal(4, 250, true)
+                ? rows.Single().Source == (ReviewSource.Personal | ReviewSource.Advisor)
+                : rows.Length == 2 && rows.Any(r => r.Target == prefs.Goals.Single()) && rows.Any(r => r.Source == ReviewSource.Advisor),
+                "Nutrition review merges matching limits and retains distinct goals and limits.");
+        }
+        Personal("250", true, 250);
+        Personal("200", true, 200);
+        Personal("375", true, 250);
+        Personal("150", false, 250);
+        diary.SaveHealthAdvisorSettings(advisor with { Sodium = new(false, 250) });
+        Check(diary.ReadGoalDay(day, sodium, false).Balance.Target == new PersonalGoal(4, 150, false),
+            "Disabling the Advisor limit exposes the original personal minimum.");
+        diary.WithReports(s => s.Save(ReportPreferences.Empty, s.Read()));
+        Check(diary.ReadDailyOverview(day, day).Food.ExtraNutrients[0].Balance is { Target: null, Fraction: null }
+            && diary.ReadAdvisorReview(day).Review.Rules.All(r => r.Field.Name != "Sodium"),
+            "No stale limit remains after removing both sources.");
+        Console.WriteLine("Android v0.7.361 shared daily limits passed for the dashboard, Nutrition review, detail and projection.");
+    }
+
     private static void CheckDailyGoals(string path)
     {
         var day = new DateOnly(2026, 12, 19);
@@ -438,6 +541,7 @@ internal static class MobilePlanComparisonChecks
             CheckReportUpgrade(folder.FullName);
             CheckMonthlyDiary(Path.Combine(folder.FullName, "nutrition.db"));
             CheckDailyGoals(Path.Combine(folder.FullName, "daily-goals.db"));
+            CheckSharedNutrientLimits(Path.Combine(folder.FullName, "shared-limits.db"));
             CheckAdvisorReview(Path.Combine(folder.FullName, "review.db"));
             string path = Path.Combine(folder.FullName, "diary.db");
             var diary = new DiaryStore(path) { PlanDay = () => new DateOnly(2026, 12, 31) };

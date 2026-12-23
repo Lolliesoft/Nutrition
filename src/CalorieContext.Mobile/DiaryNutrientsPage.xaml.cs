@@ -37,7 +37,7 @@ public partial class DiaryNutrientsPage : ContentPage
         saving = true;
         try
         {
-            var goals = await Task.Run(diary.ReadDailyGoals);
+            var goals = await Task.Run(diary.ReadDisplayGoals);
             if (goals.Length == 0) { ShowStatus("Set a daily goal or limit first."); return; }
             var fields = goals.Take(3).Select(GoalBaseline.FieldFor).ToArray();
             for (int i = 0; i < slots.Length; i++)

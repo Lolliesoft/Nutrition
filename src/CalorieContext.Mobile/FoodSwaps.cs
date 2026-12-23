@@ -10,13 +10,14 @@ internal sealed record SwapGoal(string Title, DiaryNutrient? Field = null, bool 
 
     internal static SwapGoal[] PersonalChoices(SwapContext context)
     {
-        var fields = GoalBaseline.For(context.Goals, context.Rest);
-        var limits = GoalBaseline.For(context.Goals.Where(g => g.Maximum)
-            .Union(GoalBaseline.AdvisorLimits(context.Advisor)), context.Rest);
-        return fields.Select(b =>
+        var advisor = GoalBaseline.AdvisorLimits(context.Advisor);
+        var targets = DailyNutrientTarget.Combine(context.Goals, advisor);
+        var fields = GoalBaseline.For(targets.Select(t => t.Target), context.Rest);
+        var limits = GoalBaseline.For(context.Goals.Where(g => g.Maximum).Union(advisor), context.Rest);
+        return fields.Select((b, i) =>
         {
             var target = b.Balance.Target!;
-            return new SwapGoal($"My {b.Nutrient.Name.ToLowerInvariant()} {(target.Maximum ? "limit" : "goal")} · {b.Balance.Amount(target.Amount)}",
+            return new SwapGoal($"{b.Nutrient.Name} · {target.Label} · {targets[i].Origin}",
                 b.Nutrient, !target.Maximum) { Personal = b, Limits = limits };
         }).ToArray();
     }

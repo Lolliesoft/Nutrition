@@ -62,7 +62,7 @@ public partial class FoodComparisonPage : ContentPage
         try
         {
             var snapshot = await Task.Run(() => (Selected: diary.ReadDiaryNutrients(),
-                Goals: GoalBaseline.For(diary.ReadDailyGoals(), diary.ReadEntryContext(day, destination))));
+                Goals: GoalBaseline.For(diary.ReadDisplayGoals(), diary.ReadEntryContext(day, destination))));
             tracked = snapshot.Selected;
             impact = new GoalImpactPanel(DailyImpacts, snapshot.Goals, destination == EntryDestination.Draft, true);
         }

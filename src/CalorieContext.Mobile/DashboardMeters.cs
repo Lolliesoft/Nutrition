@@ -9,6 +9,16 @@ internal static class DashboardBar
     internal static string NutrientTint(NutrientBalance balance) =>
         DiaryProgress.From(balance).OverTarget ? "OverTarget" :
         balance.Met == true || balance.Target?.Maximum == true ? "MealProteinText" : "MealCarbsText";
+
+    internal static ProgressBar? NutrientProgress(NutrientBalance balance)
+    {
+        if (balance.Fraction is not double fraction) return null;
+        var bar = new ProgressBar { Progress = fraction, HeightRequest = 6, Margin = new Thickness(0, 3) };
+        bar.SetDynamicResource(ProgressBar.ProgressColorProperty, NutrientTint(balance));
+        bar.SetDynamicResource(ProgressBar.BackgroundColorProperty, "ProgressTrack");
+        AutomationProperties.SetIsInAccessibleTree(bar, false);
+        return bar;
+    }
 }
 
 // Only the dashboard uses a half ring. The weight and goal charts still use ProgressRing.

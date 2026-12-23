@@ -39,6 +39,7 @@ internal sealed record DiaryNutrient(int Id, string Name, string Unit, Func<Nutr
 internal sealed record DiaryNutrientTotal(DiaryNutrient Nutrient, LoggedNutrient Logged)
 {
     internal NutrientBalance? Balance { get; init; }
+    internal DailyNutrientTarget? DailyTarget { get; init; }
     internal string? Contribution => Balance is { } day
         ? new NutrientBalance(day.Field, null, Logged.KnownTotal, Logged.KnownEntries, Logged.EntryCount).ShareOf(day)
         : null;

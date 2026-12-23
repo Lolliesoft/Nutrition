@@ -7,15 +7,19 @@ public readonly record struct NutrientBalance(NutritionField Field, PersonalGoal
     public bool Complete => Count > 0 && Count == Reported && double.IsFinite(Known);
     public double? Total => Complete ? Known : null;
     public double? Fraction => Complete && Target != null ? Math.Clamp(Known / Target.Amount, 0, 1) : null;
-    public bool? Met => Complete ? Target?.Met(Known) : null;
+    // Use the same tolerance as Health Advisor even when the known subtotal
+    // is only part of the day. Decimal portions can sum just above a limit.
+    private double Remaining => Target is { } goal ? HealthAdvisor.TargetRemaining(goal.Amount, Known) : double.NaN;
+    public bool OverLimit => Target is { Maximum: true } && Remaining < 0;
+    public bool? Met => Complete && Target != null ? (Target.Maximum ? !OverLimit : Remaining <= 0) : null;
     public string Amount(double? value) => value is double n && double.IsFinite(n)
         ? $"{n:0.###} {Field.Unit}" : "—";
     public string Reading => Reported == 0 ? "—" : Amount(Known) + (Complete ? "" : " known");
     public string Status => Count == 0 ? "No food" : !Complete ? $"{Reported}/{Count} with data" :
         Target == null ? "" : Target.Maximum
-            ? Known > Target.Amount ? $"{Amount(Known - Target.Amount)} over limit"
-                : Known == Target.Amount ? "At limit" : $"{Amount(Target.Amount - Known)} left"
-            : Known >= Target.Amount ? "Goal met" : $"{Amount(Target.Amount - Known)} to goal";
+            ? OverLimit ? $"{Amount(-Remaining)} over limit"
+                : Remaining == 0 ? "At limit" : $"{Amount(Remaining)} left"
+            : Remaining <= 0 ? "Goal met" : $"{Amount(Remaining)} to goal";
     public string ProgressText => $"{Reading}" + (Status.Length == 0 ? "" : $" · {Status}");
 
     public NutrientBalance Add(double? amount) => amount is double value && value >= 0 && double.IsFinite(value)
@@ -33,7 +37,7 @@ public readonly record struct NutrientBalance(NutritionField Field, PersonalGoal
         ? $"{Known / day.Known:0.#%} of day" : null;
 
     public double? Gap => Target != null && (Complete || Count == 0)
-        ? Math.Max(0, Target.Maximum ? Known - Target.Amount : Target.Amount - Known) : null;
+        ? Math.Max(0, Target.Maximum ? -Remaining : Remaining) : null;
 }
 
 public readonly record struct PortionImpact(NutrientBalance Before, double? Value)

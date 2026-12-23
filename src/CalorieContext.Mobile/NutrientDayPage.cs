@@ -50,23 +50,26 @@ internal sealed class NutrientDayPage : ContentPage
         var total = data.Balance;
         var summary = Card($"{(projected ? "Projected" : "Consumed")} · {day:ddd, MMM d}");
         var amount = new Label { Text = total.Reading, FontSize = 26, FontAttributes = FontAttributes.Bold };
+        bool over = total.OverLimit;
+        if (over) amount.SetDynamicResource(Label.TextColorProperty, "HealthAlert");
         summary.Add(amount);
-        if (total.Target != null) summary.Add(Note(total.Target.Label));
-        if (total.Fraction is double fraction)
+        if (data.DailyTarget is { } active) summary.Add(Note(active.Description));
+        if (DashboardBar.NutrientProgress(total) is { } bar) summary.Add(bar);
+        if (total.Status.Length > 0)
         {
-            var bar = new ProgressBar { Progress = fraction, HeightRequest = 7 };
-            bar.SetDynamicResource(ProgressBar.ProgressColorProperty, DashboardBar.NutrientTint(total));
-            bar.SetDynamicResource(ProgressBar.BackgroundColorProperty, "AccentSurface");
-            summary.Add(bar);
+            var status = new Label { Text = total.Status + (!total.Complete && over ? " · Already over limit" : "") };
+            if (over) status.SetDynamicResource(Label.TextColorProperty, "HealthAlert");
+            summary.Add(status);
         }
-        if (total.Status.Length > 0) summary.Add(new Label { Text = total.Status });
+        if (total.Complete && data.DailyTarget is { Other: { } secondary } targets)
+            summary.Add(Note($"{targets.OtherOrigin} · {(total with { Target = secondary }).Status}"));
         if (total.Count > 0 && !total.Complete)
             summary.Add(Note("Missing values are unknown. The total and meal percentages are incomplete."));
         if (projected) summary.Add(Note("Includes the remaining planned portions. Planned foods are labelled below."));
-        summary.Add(Link(total.Target == null ? "Set daily target" : "Edit daily target",
+        summary.Add(Link(total.Target == null ? "Set daily target" : "Manage daily targets",
             () => new ReportSettingsPage(diary, total.Field.Index)));
 
-        if (total.Target?.Maximum == false && total.Met == false)
+        if (data.DailyTarget?.BelowMinimum(total) == true)
         {
             var ideas = Card("Food ideas");
             if (data.Ideas.Length == 0)

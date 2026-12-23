@@ -51,20 +51,20 @@ internal sealed class DiaryTotalsRow : Grid
             {
                 var caption = new Label { Text = $"{(target.Maximum ? "Limit" : "Goal")} {progress.Amount(target.Amount)}", FontSize = 12 };
                 caption.SetDynamicResource(StyleProperty, "Caption");
-                if (progress.Fraction is double ratio)
-                {
-                    var bar = new ProgressBar { Progress = ratio, HeightRequest = 6, Margin = new Thickness(0, 3) };
-                    bar.SetDynamicResource(ProgressBar.ProgressColorProperty, DashboardBar.NutrientTint(progress));
-                    bar.SetDynamicResource(ProgressBar.BackgroundColorProperty, "ProgressTrack");
-                    AutomationProperties.SetIsInAccessibleTree(bar, false);
-                    cell.Add(bar);
-                }
+                if (DashboardBar.NutrientProgress(progress) is { } bar) cell.Add(bar);
                 cell.Add(caption);
-                if (progress.Complete)
+                if (total.DailyTarget is { } daily)
                 {
-                    var status = new Label { Text = progress.Status, FontSize = 12 };
-                    status.SetDynamicResource(Label.TextColorProperty,
-                        target.Maximum && progress.Met == false ? "HealthAlert" : "Accent");
+                    var origin = new Label { Text = daily.Origin, FontSize = 11 };
+                    origin.SetDynamicResource(StyleProperty, "Caption");
+                    cell.Add(origin);
+                }
+                bool over = progress.OverLimit;
+                if (over) amount.SetDynamicResource(Label.TextColorProperty, "HealthAlert");
+                if (progress.Complete || over)
+                {
+                    var status = new Label { Text = progress.Complete ? progress.Status : "Already over limit", FontSize = 12 };
+                    status.SetDynamicResource(Label.TextColorProperty, over ? "HealthAlert" : "Accent");
                     cell.Add(status);
                 }
             }
@@ -89,8 +89,10 @@ internal sealed class DiaryTotalsRow : Grid
                 Text = "", Padding = 0, BackgroundColor = Colors.Transparent, BorderWidth = 0,
                 AutomationId = $"DiaryGoal{total.Nutrient.Id}", MinimumHeightRequest = 48
             };
-            SemanticProperties.SetDescription(action, $"{total.Description} {total.Balance?.Target?.Label} " +
-                $"{total.Balance?.Status}. Show contributions and food ideas.");
+            var spoken = total.Balance is { Complete: false, OverLimit: true }
+                ? "Already over limit" : total.Balance?.Status;
+            SemanticProperties.SetDescription(action, $"{total.Description} {total.DailyTarget?.Description} " +
+                $"{spoken}. Show contributions and food ideas.");
             foreach (var child in cell.Children.OfType<View>()) AutomationProperties.SetIsInAccessibleTree(child, false);
             action.Clicked += (_, _) => OpenNutrient?.Invoke(this, total.Nutrient);
             tile.Add(cell);

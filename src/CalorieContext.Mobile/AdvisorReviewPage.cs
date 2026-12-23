@@ -143,11 +143,23 @@ internal sealed class AdvisorReviewPage : ContentPage
 
     private void Summary(VerticalStackLayout card, ReviewResult result)
     {
+        var rule = result.Rule;
+        var active = rule.PerMeal || review == null ? null : DailyNutrientTarget.ForReview(rule.Target.Field, review.Rules);
+        if (days == 1 && active?.Target == rule.Target && result.Readings is [var reading] &&
+            DashboardBar.NutrientProgress(reading.Balance) is { } bar)
+            card.Add(bar);
         var value = new Label { Text = result.Summary, FontAttributes = FontAttributes.Bold };
         // Highlight a day over its limit without colouring a whole period's average as an alert.
         value.SetDynamicResource(Label.TextColorProperty, days == 1 && result.Over > 0 ? "HealthAlert" : "Accent");
         card.Add(value);
-        if (result.Rule.Difference != null) card.Add(Note(result.Rule.Difference));
+        if (active?.Other != null)
+        {
+            if (rule.Target != active.Target) card.Add(Note($"Dashboard · {active.Origin} · {active.Target.Label}"));
+            else if (active.Other.Maximum) card.Add(Note("The Dashboard uses this lower limit."));
+            else if (rule.Difference != null) card.Add(Note(rule.Difference));
+            else card.Add(Note("The Dashboard shows this limit alongside your personal goal in the nutrient details."));
+        }
+        else if (rule.Difference != null) card.Add(Note(rule.Difference));
     }
 
     private void Distribution(ReviewResult result)
@@ -162,7 +174,7 @@ internal sealed class AdvisorReviewPage : ContentPage
         if (result.Missing != null) summary.Add(Note(result.Missing));
         if (days == 1 && !rule.PerMeal && result.Readings.Length > 0)
         {
-            if (rule.Target.Field >= 4 && rule.Source.HasFlag(ReviewSource.Personal))
+            if (rule.Target.Field >= 4)
                 summary.Add(Link("Meal breakdown & alternatives", () => new NutrientDayPage(diary, navigation.Catalog, day,
                     DiaryNutrient.Optional.Single(n => n.Name == rule.Field.Name), projected)));
             Portions(rule, result.Readings[0]);

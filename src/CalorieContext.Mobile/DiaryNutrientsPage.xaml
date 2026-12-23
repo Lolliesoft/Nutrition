@@ -5,7 +5,7 @@
     <Grid RowDefinitions="*,Auto" RowSpacing="14" Padding="20,12,20,12">
         <ScrollView>
             <VerticalStackLayout Spacing="14">
-                <Label Text="Choose up to three nutrients for the dashboard and each meal. Tap a nutrient on the dashboard to see individual foods."
+                <Label Text="Choose up to three nutrients for the Dashboard and each meal. Tap a nutrient on the Dashboard to see the foods, personal targets and Health Advisor limits."
                        Style="{StaticResource Caption}" />
                 <VerticalStackLayout Spacing="2">
                     <Label Text="First nutrient" Style="{StaticResource Caption}" />

@@ -6,6 +6,10 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.361 · Shared daily nutrient limits
+
+An enabled Health Advisor limit now appears on the Dashboard, in Nutrition review, in nutrient details and in Projected totals. Daily targets identifies where the limit comes from, so you can edit it without entering it twice. See the [v0.7.361 testing guide](docs/ANDROID_0.7.361.md).
+
 ## Android v0.7.360 · Diary portions and dashboard targets
 
 Tap a logged food to resize its portion and review the recalculated nutrition before saving. Each macro and nutrient bar turns red above its own target. **Settings → Help Centre → Diary edits & goals** is the fourth optional tour, bringing the Help Centre to 43 lessons. The temporary Premium preview has been removed. See the [v0.7.360 testing guide](docs/ANDROID_0.7.360.md).

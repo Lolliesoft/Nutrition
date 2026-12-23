@@ -16,13 +16,7 @@ internal sealed record PlanMetric(string Name, string Unit, Func<DiaryDaySummary
 
     internal string Format(double value) => DiaryTargets.Format(value, Unit);
 
-    internal static double? Balance(DiaryProgress progress)
-    {
-        if (progress.Remaining is not double amount)
-            return null;
-        // Avoid labelling fractional servings that sum to the target as over.
-        return Math.Abs(amount) <= progress.Target!.Value * 1e-12 ? 0 : amount;
-    }
+    internal static double? Balance(DiaryProgress progress) => progress.Remaining;
 
     internal string? BalanceText(DiaryProgress progress) => Balance(progress) switch
     {

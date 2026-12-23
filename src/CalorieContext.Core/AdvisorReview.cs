@@ -78,7 +78,7 @@ public sealed record ReviewReading(DateOnly Day, string? Meal, NutrientBalance B
     }
 
     public string Title => $"{Day:ddd, MMM d}" + (Meal == null ? "" : $" · {Meal}");
-    public bool Over => Balance.Target is { Maximum: true } t && Balance.Known > t.Amount;
+    public bool Over => Balance.OverLimit;
     public string Outcome => Balance.ProgressText + (!Balance.Complete && Over ? " · Already over limit" : "");
     public int Priority => Over ? 0 : !Balance.Complete ? 1 : Balance.Met == false ? 2 : 3;
 }

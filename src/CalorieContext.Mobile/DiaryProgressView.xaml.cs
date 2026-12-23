@@ -152,7 +152,8 @@ public partial class DiaryProgressView : ContentView
         if (Window?.Page is not { } page) return;
         const string body = "Consumed shows the calories, macros and nutrients in foods you’ve logged for the selected day.\n\n" +
             "Projected adds the remaining foods in that day’s meal plan without logging them.\n\n" +
-            "The calorie arc turns yellow at 80% of your target. The arc and each macro or nutrient bar turn red above their own target.";
+            "The calorie arc turns yellow at 80% of your target. The arc and each macro or nutrient bar turn red above their own target.\n\n" +
+            "Nutrient bars include enabled Health Advisor limits. If two limits differ, the lower one applies. Tap a nutrient to review both settings.";
         await page.DisplayAlertAsync("Consumed and Projected", body + (overview?.CanProject == true
             ? "\n\nWhen you log a planned meal, it moves to Consumed and counts only once."
             : "\n\nProjected is gray because there are no meals left to log from your plan. Add a meal in Meal plan to enable it."), "Got it");

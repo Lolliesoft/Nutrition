@@ -14,6 +14,8 @@ internal sealed class ReportSettingsPage : ContentPage
         ItemsSource = new[] { "Daily nutrient targets", "Saved corrections", "Edit history", "Windows transfer" }
     };
     private ReportPreferences data = ReportPreferences.Empty;
+    private PersonalGoal[] advisorLimits = [];
+    private (int Kind, string Amount)? personalDraft;
     private CorrectionNote[] notes = [];
     private bool busy, loaded;
     private int selected = 4, offset;
@@ -38,11 +40,12 @@ internal sealed class ReportSettingsPage : ContentPage
     {
         base.OnAppearing();
         if (loaded) return;
-        loaded = true;
         await Run(async () =>
         {
-            (data, notes) = await Task.Run(() => diary.WithReports(x => (x.Read(), x.History())));
+            ((data, notes), advisorLimits) = await Task.Run(() =>
+                (diary.WithReports(x => (x.Read(), x.History())), GoalBaseline.AdvisorLimits(diary.ReadHealthAdvisorSettings())));
             Render();
+            loaded = true;
         });
     }
 
@@ -102,40 +105,66 @@ internal sealed class ReportSettingsPage : ContentPage
 
     private void Targets()
     {
-        Note("Optional targets for your diary, comparisons and reports. Enter a daily minimum or upper limit in the displayed unit. These won’t change your calorie or Health Advisor settings.");
-        var fields = NutritionField.Food.Skip(4).ToArray();
+        Note("Choose a nutrient to see its daily target. You can change your personal target and Health Advisor limit separately.");
+        var fields = NutritionField.Additional;
+        var targets = DailyNutrientTarget.Combine(data.Goals, advisorLimits);
         var nutrient = new Picker { Title = "Nutrient", ItemsSource = fields.Select(f => $"{f.Name} ({f.Unit})").ToArray() };
+        var source = new Label { FontSize = 15, AutomationId = "DailyNutrientSource" };
         var kind = new Picker { Title = "Target type", ItemsSource = new[] { "Daily goal · at least", "Daily limit · at most" } };
         var amount = new Entry { Keyboard = Keyboard.Numeric, ReturnType = ReturnType.Done };
-        Button remove;
-        void Select()
+        form.Add(nutrient);
+        form.Add(source);
+        var editAdvisor = Add("Edit in Health Advisor", async () =>
+        {
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Health)) return;
+            var settings = await Task.Run(diary.ReadHealthAdvisorSettings);
+            if (Navigation.NavigationStack.LastOrDefault() != this) return;
+            // Reload both sources on return, retaining an in-progress personal edit.
+            personalDraft = amount.IsVisible ? (kind.SelectedIndex, amount.Text ?? "") : null;
+            await Navigation.PushAsync(new HealthAdvisorPage(diary, settings));
+            loaded = false;
+        });
+        var addPersonal = new Button { Text = "Add personal target", LineBreakMode = LineBreakMode.WordWrap };
+        addPersonal.SetDynamicResource(StyleProperty, "SecondaryButton");
+        form.Add(addPersonal);
+        var title = new Label { Text = "Personal target", FontAttributes = FontAttributes.Bold };
+        form.Add(title);
+        form.Add(kind);
+        form.Add(amount);
+        var save = Add("Save personal target", () => Save(data.WithGoal(selected, amount.Text, kind.SelectedIndex == 1)), true);
+        var remove = Add("Remove personal target", () => Save(data.WithoutGoal(selected)));
+
+        void Select(bool adding = false)
         {
             if (nutrient.SelectedIndex < 0) return;
             var field = fields[nutrient.SelectedIndex];
             selected = field.Index;
             var current = data.Goals.FirstOrDefault(g => g.Field == selected);
-            kind.SelectedIndex = current?.Maximum == true ? 1 : 0;
+            var target = targets.FirstOrDefault(t => t.Target.Field == selected);
+            source.Text = target?.Description;
+            source.IsVisible = target != null;
+            bool inherited = advisorLimits.Any(g => g.Field == selected);
+            bool edit = !inherited || current != null || adding || personalDraft != null;
+            editAdvisor.IsVisible = inherited;
+            addPersonal.IsVisible = !edit;
+            title.IsVisible = kind.IsVisible = amount.IsVisible = save.IsVisible = edit;
+            // The editable controls only ever contain personal data, even when an Advisor limit is active.
+            bool maximum = current?.Maximum ?? DailyNutrientTarget.DefaultMaximum(field);
+            kind.SelectedIndex = personalDraft?.Kind ?? (maximum ? 1 : 0);
             amount.Placeholder = $"Daily amount ({field.Unit})";
-            amount.Text = current?.Amount.ToString("G") ?? "";
+            amount.Text = personalDraft?.Amount ?? current?.Amount.ToString("G") ?? "";
+            personalDraft = null;
             remove.IsVisible = current != null;
         }
-        form.Add(nutrient);
-        form.Add(kind);
-        form.Add(amount);
-        Add("Save target", async () =>
-        {
-            var updated = data.WithGoal(selected, amount.Text, kind.SelectedIndex == 1);
-            await Save(updated);
-        }, true);
-        remove = Add("Remove this target", () => Save(data.WithoutGoal(selected)));
-        nutrient.SelectedIndexChanged += (_, _) => Select();
         nutrient.SelectedIndex = selected - 4;
-        if (data.Goals.Length > 0) Note("Your targets · tap to edit");
-        foreach (var goal in data.Goals)
-            Add($"{goal.Nutrient.Name} · {goal.Label}", () =>
+        Select();
+        nutrient.SelectedIndexChanged += (_, _) => Select();
+        addPersonal.Clicked += (_, _) => Select(adding: true);
+        if (targets.Length > 0) Note("Daily targets · tap to review");
+        foreach (var target in targets)
+            Add($"{target.Target.Nutrient.Name} · {target.Target.Label}\n{target.Origin}", () =>
             {
-                nutrient.SelectedIndex = goal.Field - 4;
-                Select();
+                nutrient.SelectedIndex = target.Target.Field - 4;
                 return scroll.ScrollToAsync(0, 0, false);
             });
     }

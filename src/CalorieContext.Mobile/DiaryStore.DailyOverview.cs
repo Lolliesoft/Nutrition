@@ -25,8 +25,9 @@ internal sealed partial class DiaryStore
         var plan = schedule.Effective;
         var targets = plan.Targets;
         var extras = ReadDiaryNutrients(db, transaction);
-        var goals = new ReportStorage(db).ReadGoals(transaction);
-        var food = DiaryDaySummary.Create(markedEntries, targets, extras, drafts).WithGoals(goals);
+        var advisor = ReadHealthAdvisorSettings(db, transaction);
+        var goals = DailyNutrientTarget.Combine(new ReportStorage(db).ReadGoals(transaction), GoalBaseline.AdvisorLimits(advisor));
+        var food = DiaryDaySummary.Create(markedEntries, targets, extras, drafts).WithTargets(goals);
         var streak = ReadStreakVisibility(db, transaction)
             ? ReadStreak(db, transaction, today) : (DiaryStreak?)null;
         var fasting = day == today ? ReadFastingPlan(db, transaction) : null;
@@ -43,7 +44,6 @@ internal sealed partial class DiaryStore
         PlanReview? consumed = null, projected = null;
         if (display.AdvisorAlerts && (entries.Count > 0 || drafts.Count > 0))
         {
-            var advisor = ReadHealthAdvisorSettings(db, transaction);
             // Review the entire selected set once, with no pre-logged portion counted twice.
             consumed = PlanReview.Create(new(entries, [], targets), advisor, marked);
             projected = drafts.Count == 0 ? consumed : PlanReview.Create(new([..entries, ..drafts], [], targets), advisor, marked);
@@ -65,7 +65,7 @@ internal sealed partial class DiaryStore
             ProjectedReview = projected,
             Undo = undo?.Day == day ? undo : null,
             PlannedEnergy = drafts.Count == 0 ? null : DiaryMeal.PlanEnergy(drafts),
-            Projection = drafts.Count == 0 ? null : DiaryDaySummary.Totals([..entries, ..drafts], targets, extras).WithGoals(goals)
+            Projection = drafts.Count == 0 ? null : DiaryDaySummary.Totals([..entries, ..drafts], targets, extras).WithTargets(goals)
         };
     }
 

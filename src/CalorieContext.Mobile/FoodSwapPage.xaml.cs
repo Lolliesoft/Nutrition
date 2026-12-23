@@ -54,10 +54,11 @@ public partial class FoodSwapPage : ContentPage
                 Status.Text = "This food changed. Reopen it to review alternatives.";
                 return;
             }
-            if (snapshot.Goals.Length > 0)
+            var choices = SwapGoal.PersonalChoices(snapshot);
+            if (choices.Length > 0)
             {
                 var previous = FocusGoal;
-                goals = [.. SwapGoal.PersonalChoices(snapshot), .. goals];
+                goals = [.. choices, .. goals.Where(g => g.Personal == null)];
                 Goal.ItemsSource = goals.Select(g => g.Title).ToArray();
                 int initial = focus.HasValue ? Array.FindIndex(goals, g => g.Personal?.Balance.Field.Index == focus.Value) : -1;
                 Goal.SelectedIndex = initial >= 0 ? initial : Array.IndexOf(goals, previous);
