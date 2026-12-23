@@ -58,7 +58,7 @@ internal sealed class AboutPolicyPage : ContentPage
         Section("Notifications and widgets",
             "You decide whether to enable reminders and home screen widgets. Other people may see reminders on a locked phone or values shown in a widget. Change notification settings or hide widget totals to limit what is visible.");
         Section("Backups and sharing",
-            "Android backup ZIPs are unencrypted. They can contain your diary, health records, documents and photos. Choose a private location. Encrypted diary transfer is a separate option for exchanging selected information with Windows.",
+            "Android backups can include your diary, health records, documents and photos. Choose a private location. Standard ZIPs are unencrypted. Protected backups (.ccbackup) need the original password. It cannot be reset. Recovery copies use the same protection as the backup you open. Encrypted diary transfer exchanges selected information with Windows.",
             "Check a file or report before you send it. Apps, shared folders and storage providers you choose may keep or sync copies. A connected diary folder can be checked for incoming updates. You choose what to import.");
         Section("Keeping and removing data",
             "Your local data stays on this device until you remove it. You can delete individual entries, clear app storage in Android settings or uninstall CalorieContext. Clearing storage or uninstalling removes the local diary. Save a private backup first if you want to keep it.",

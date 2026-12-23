@@ -48,6 +48,15 @@ internal sealed record ReviewDocument(string Title, string Dates, string Subtitl
         }
         if (weekly != null)
         {
+            if (Has(RecapSections.Nutrition | RecapSections.Workouts) && weekly.Insights is { } insights)
+            {
+                var rows = insights.Days.Select(d => new[] { d.Day.Date.ToString("ddd, MMM d"), d.FoodText,
+                    d.ActiveText, Nutrition.FormatCalories(d.Net), d.ProteinText }).ToArray();
+                tables.Add(new(WorkoutDayInsights.Title,
+                    $"{WorkoutDayInsights.Description}\nAverage net · {insights.Net.Value} · {insights.Net.Coverage}\n" +
+                    $"Average protein · {insights.Protein.Value} · {insights.Protein.Coverage}",
+                    ["Workout day", "Food", "Active", "Net", "Protein"], [110, 108, 108, 102, 100], rows));
+            }
             if (Has(RecapSections.Nutrition))
             {
                 tables.Add(new("Daily averages", WeeklyReport.CoverageDescription,

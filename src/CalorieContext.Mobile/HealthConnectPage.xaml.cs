@@ -113,6 +113,8 @@ public partial class HealthConnectPage : ContentPage
         WeightStatus.Text = null;
         Status.Text = null;
         discovered = null;
+        CompareActivity.IsVisible = false;
+        CloseComparison();
         SourcePicker.IsVisible = false;
         SourceOptions.Clear();
         SourceCount.Text = SourceNote.Text = null;
@@ -166,7 +168,8 @@ public partial class HealthConnectPage : ContentPage
         int count = connection.Plan.Overrides.Count;
         ByMeasure.Text = count > 0
             ? $"Sources by measurement · {count} custom" : "Sources by measurement";
-        var source = connection.Source;
+        var source = discovered != null && connection.SourceId is { } id
+            ? discovered.DisplayName(Provider.Resolve(id)) : connection.Source;
         SourceButton.Text = $"{source}  {(SourcePicker.IsVisible ? "▴" : "▾")}";
         SemanticProperties.SetDescription(SourceButton, $"Data source, {source}, {(SourcePicker.IsVisible ? "collapse" : "expand")}");
     }
@@ -174,6 +177,8 @@ public partial class HealthConnectPage : ContentPage
     private void ShowSources(HealthSources sources)
     {
         discovered = sources;
+        CompareActivity.IsVisible = sources.HasActivity(Provider.Allowed);
+        UpdateSourceButton();
         var options = sources.Options;
         int count = options.Length;
         SourceCount.Text = $"{count} {(count == 1 ? "source" : "sources")} found";
@@ -182,13 +187,10 @@ public partial class HealthConnectPage : ContentPage
         AddChoice(null, HealthSources.All, "Use Health Connect totals and the latest measurements.");
         foreach (var option in options)
         {
-            string name = option.Source.Name;
-            if (options.Count(o => o.Source.Name == name) > 1 || name == HealthSources.All)
-                name += $" ({Array.IndexOf(options, option) + 1})";
-            AddChoice(option.Source.Id, name, string.Join(" · ", option.Types.Select(i => i.Name)));
+            AddChoice(option.Source.Id, sources.DisplayName(option.Source), string.Join(" · ", option.Types.Select(i => i.Name)));
         }
         if (connection.SourceId is { } selected && options.All(o => o.Source.Id != selected))
-            AddChoice(selected, connection.Source, sources.Incomplete ? "Saved choice · Search incomplete" : "Saved choice · No recent readings found");
+            AddChoice(selected, sources.DisplayName(Provider.Resolve(selected)), sources.Incomplete ? "Saved choice · Search incomplete" : "Saved choice · No recent readings found");
         SourceNote.Text = sources.Incomplete
             ? "Some sources may be missing. Choose All sources, open a day with a reading from that app and sync again."
             : "Based on shared readings from the last 28 days. Sync your fitness app first if a source is missing.";
@@ -214,6 +216,99 @@ public partial class HealthConnectPage : ContentPage
             };
             SourceOptions.Add(button);
             SourceOptions.Add(new Label { Text = detail, FontSize = 13, Style = (Style)Application.Current!.Resources["Caption"] });
+        }
+    }
+
+    private void CloseComparison()
+    {
+        ActivityComparison.Clear();
+        ActivityComparison.IsVisible = false;
+        CompareActivity.Text = "Compare activity sources  ▾";
+        CompareActivity.IsEnabled = true;
+    }
+
+    private async void CompareActivityClicked(object? sender, EventArgs e)
+    {
+        if (!visible || pending != null || discovered is not { } sources) return;
+        if (ActivityComparison.IsVisible) { CloseComparison(); return; }
+        var date = day;
+        var window = HealthDay.For(date, TimeZoneInfo.Local);
+        var plan = connection.Plan;
+        bool CanRead() => PremiumAccess.Allows(PremiumFeature.Health) && Provider.Available
+            && HealthConnectSummary.InRange(date, Today) && window == HealthDay.For(date, TimeZoneInfo.Local)
+            && connection.Plan == plan && sources.HasActivity(Provider.Allowed);
+        if (!CanRead()) { UpdateAccess(); return; }
+
+        using var request = pending = new CancellationTokenSource();
+        CompareActivity.Text = "Checking activity…";
+        CompareActivity.IsEnabled = ByMeasure.IsEnabled = SourceButton.IsEnabled = SaveWeight.IsEnabled = false;
+        try
+        {
+            var apps = await sources.CompareActivityAsync(window, Provider.Allowed, Provider.ReadAsync, request.Token);
+            if (request.IsCancellationRequested || !visible) return;
+            if (!CanRead() || apps.Length == 0) { UpdateAccess(); return; }
+            ActivityComparison.Add(new Label { Text = $"Activity · {date:ddd, MMM d}", FontAttributes = FontAttributes.Bold });
+            var help = new Label { Text = "Each app shows its own totals. The same activity can appear in several apps. These numbers stay separate." +
+                (sources.Incomplete ? " Some sources may be missing. Tap Sync now to check again." : "") };
+            help.SetDynamicResource(StyleProperty, "Caption");
+            ActivityComparison.Add(help);
+            foreach (var app in apps)
+            {
+                var name = sources.DisplayName(app.Source);
+                var rows = new VerticalStackLayout { Spacing = 5 };
+                var heading = new Label { Text = name, FontAttributes = FontAttributes.Bold };
+                SemanticProperties.SetHeadingLevel(heading, SemanticHeadingLevel.Level2);
+                rows.Add(heading);
+                foreach (var row in app.Readings)
+                {
+                    var text = row.State switch
+                    {
+                        HealthReadState.Available => row.Value!.Format(row.Info.Metric, WeightUnit.Kilograms),
+                        HealthReadState.Failed => "Read failed",
+                        HealthReadState.NoPermission => "Access off",
+                        _ => "No total"
+                    };
+                    bool selected = plan.Id(row.Info.Metric) == app.Source.Id;
+                    var line = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto)], ColumnSpacing = 8 };
+                    line.Add(new Label { Text = row.Info.Name + (selected ? " · Selected" : ""), FontSize = 14 });
+                    line.Add(new Label { Text = text, FontAttributes = FontAttributes.Bold, FontSize = 14 }, 1);
+                    rows.Add(line);
+                }
+                if (app.Changes(plan, Provider.Allowed).Length > 0)
+                {
+                    var review = new Button { Text = "Review activity choices  ›", FontSize = 14, LineBreakMode = LineBreakMode.WordWrap };
+                    review.SetDynamicResource(StyleProperty, "SecondaryButton");
+                    SemanticProperties.SetDescription(review, $"Review activity choices for {name}");
+                    review.Clicked += async (_, _) =>
+                    {
+                        if (!visible || pending != null || !review.IsEnabled || discovered != sources) return;
+                        if (!CanRead()) { UpdateAccess(); return; }
+                        review.IsEnabled = false;
+                        try { await Navigation.PushAsync(new SourceChoicesPage(connection, sources, app)); }
+                        finally { review.IsEnabled = true; }
+                    };
+                    rows.Add(review);
+                }
+                var card = new Border { Content = rows };
+                card.SetDynamicResource(StyleProperty, "ReviewCard");
+                ActivityComparison.Add(card);
+            }
+            CompareActivity.Text = "Hide activity sources  ▴";
+            ActivityComparison.IsVisible = true;
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is IOException or TimeoutException or Java.Lang.SecurityException or UnauthorizedAccessException)
+        {
+            if (!request.IsCancellationRequested) CompareActivity.Text = "Couldn’t compare · Retry";
+        }
+        finally
+        {
+            if (pending == request)
+            {
+                pending = null;
+                CompareActivity.IsEnabled = ByMeasure.IsEnabled = SourceButton.IsEnabled = true;
+                SaveWeight.IsEnabled = SaveWeight.IsVisible;
+            }
         }
     }
 
@@ -325,10 +420,21 @@ public partial class HealthConnectPage : ContentPage
                 HealthDay.For(today, zone).End);
             var unit = WeightUnit.Kilograms;
             WeightCheckIn? existing = null;
+            bool weightCheckUnavailable = false;
             var row = rows.FirstOrDefault(r => r.Info == HealthMeasureInfo.Weight && r.Value != null);
             if (row != null)
-                (unit, existing) = await Task.Run(() =>
-                    (diary.ReadBodyProfile().Unit, diary.ReadCheckInDay(date).Weight), request.Token);
+            {
+                try
+                {
+                    (unit, existing) = await Task.Run(() =>
+                        (diary.ReadBodyProfile().Unit, diary.ReadCheckInDay(date).Weight), request.Token);
+                }
+                catch (Exception error) when (error is SqliteException or IOException or InvalidDataException)
+                {
+                    // The diary is needed for weight import only. Keep independent provider readings available.
+                    weightCheckUnavailable = true;
+                }
+            }
             if (request.IsCancellationRequested || !visible) return;
             if (rows.All(r => r.State == HealthReadState.NoPermission) ||
                 rows.Any(r => (r.State != HealthReadState.NoPermission) != Provider.Allowed(r.Info)))
@@ -337,11 +443,12 @@ public partial class HealthConnectPage : ContentPage
                 return;
             }
             BindableLayout.SetItemsSource(Readings, rows.Select(row => HealthResultRow.Create(row, unit)).ToArray());
-            if (row != null && HealthConnectSummary.WeightFor(row, date, TimeZoneInfo.Local, unit) is { } weight)
+            if (!weightCheckUnavailable && row != null && HealthConnectSummary.WeightFor(row, date, TimeZoneInfo.Local, unit) is { } weight)
             {
                 preview = (row, weight);
                 ImportPanel.IsVisible = true;
-                SaveWeight.IsEnabled = SaveWeight.IsVisible = existing == null;
+                SaveWeight.IsVisible = existing == null;
+                SaveWeight.IsEnabled = false;
                 WeightStatus.Text = existing != null
                     ? $"{date:MMM d} · Already checked in at {existing.Format(unit)}. Your entry is unchanged."
                     : $"{date:MMM d} · {weight.Format(unit)} from {row.Value!.Sources}";
@@ -360,6 +467,7 @@ public partial class HealthConnectPage : ContentPage
                     : connection.SourceId != null
                     ? $"\nNo readings from {connection.Source} for this day. Try All sources or a different day."
                     : "\nNo readings for this day. Sync your fitness app or try a previous day.";
+            if (weightCheckUnavailable) status += "\nCouldn’t check saved weights. Sync again before saving a weight.";
             ShowStatus(status);
             var sources = await HealthSources.DiscoverAsync(range, rows, Provider.Allowed, Provider.FindSourcesAsync, request.Token);
             if (request.IsCancellationRequested || !visible) return;
@@ -389,6 +497,7 @@ public partial class HealthConnectPage : ContentPage
             {
                 pending = null;
                 ByMeasure.IsEnabled = Sync.IsEnabled = SourceButton.IsEnabled = true;
+                SaveWeight.IsEnabled = SaveWeight.IsVisible;
                 Sync.Text = "Sync now";
             }
         }

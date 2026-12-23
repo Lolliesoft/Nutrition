@@ -38,8 +38,8 @@
                         <Switch Grid.Column="1" x:Name="Compact" SemanticProperties.Description="Compact calorie summary" AutomationId="CompactSummary" />
                         <Label Grid.Row="1" Text="Daily nutrition shortcut" VerticalOptions="Center" />
                         <Switch Grid.Row="1" Grid.Column="1" x:Name="DailyLink" SemanticProperties.Description="Daily nutrition shortcut" />
-                        <Label Grid.Row="2" Text="Connected activity" VerticalOptions="Center" />
-                        <Switch Grid.Row="2" Grid.Column="1" x:Name="ActivityCard" SemanticProperties.Description="Show connected activity" />
+                        <Label Grid.Row="2" Text="Activity &amp; net calories" VerticalOptions="Center" />
+                        <Switch Grid.Row="2" Grid.Column="1" x:Name="ActivityCard" SemanticProperties.Description="Show activity and net calories" />
                         <Label Grid.Row="3" Text="Profile greeting" VerticalOptions="Center" />
                         <Switch Grid.Row="3" Grid.Column="1" x:Name="Greet" SemanticProperties.Description="Show greeting" />
                         <Label Grid.Row="4" Text="Weekly calorie budget" VerticalOptions="Center" />

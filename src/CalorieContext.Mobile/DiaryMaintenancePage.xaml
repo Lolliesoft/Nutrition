@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="CalorieContext.Mobile.DiaryMaintenancePage" Title="Diary storage">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,12,16,24" Spacing="14">
+            <Border BackgroundColor="{DynamicResource WaterSurface}" StrokeThickness="0"
+                    StrokeShape="RoundRectangle 16" Padding="16">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Diary on this device" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                    <Label x:Name="DatabaseSize" Text="—" FontSize="28" FontAttributes="Bold"
+                           TextColor="{DynamicResource WaterAccent}" AutomationId="DiaryDatabaseSize" />
+                    <Label x:Name="FoodCount" />
+                    <Label x:Name="DocumentSize" Style="{StaticResource Caption}" />
+                    <Label Text="This total excludes the food catalogue and exported backups." Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Style="{StaticResource ReviewCard}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Check diary" FontAttributes="Bold" FontSize="18" SemanticProperties.HeadingLevel="Level2" />
+                    <Label Text="Check the database, indexes and links between records. Your entries stay on this device." Style="{StaticResource Caption}" />
+                    <Button x:Name="Check" Text="Run check" AutomationId="DiaryStorageCheck" Clicked="CheckClicked" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Style="{StaticResource ReviewCard}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Unused space" FontAttributes="Bold" FontSize="18" SemanticProperties.HeadingLevel="Level2" />
+                    <Label x:Name="Reusable" Text="—" FontSize="20" TextColor="{DynamicResource WaterAccent}"
+                           AutomationId="DiaryStorageUnused" FontAttributes="Bold" />
+                    <Label Text="The diary automatically reuses this space. You can also compact the database to reduce its size without deleting entries or documents." Style="{StaticResource Caption}" />
+                    <Button x:Name="Compact" Text="Compact diary" AutomationId="DiaryStorageCompact"
+                            Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"
+                            Clicked="CompactClicked" IsEnabled="False" />
+                </VerticalStackLayout>
+            </Border>
+            <ActivityIndicator x:Name="Spinner" IsVisible="False" Color="{DynamicResource WaterAccent}" />
+            <Label x:Name="Status" AutomationId="DiaryStorageStatus" FontAttributes="Bold" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

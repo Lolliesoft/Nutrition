@@ -258,7 +258,7 @@ public partial class WorkoutPage : ContentPage
         try
         {
             if (!await DisplayAlertAsync($"Save {selected.Length} {(selected.Length == 1 ? "workout" : "workouts")}?",
-                preview + "\n\nCreates activity check-ins with available distance, active calories and average heart rate from the same app and interval. Included in Android backups. No extra calorie credit.",
+                preview + "\n\nCreates activity check-ins with available distance, active calories and average heart rate from the same app and interval. Included in Android backups. Only the source selected in Activity & sleep goals can adjust today’s calorie budget.",
                 "Save", "Cancel") || request.IsCancellationRequested) return;
             var items = new List<WorkoutImport>();
             foreach (var row in selected)

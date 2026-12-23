@@ -10,6 +10,8 @@ public partial class BackupRestorePage : ContentPage
     private readonly DiaryStore diary;
     private readonly Action<DateOnly> selectDay;
     private PreparedAndroidBackup? backup;
+    private FileStream? locked;
+    private char[]? recoveryPassword;
     private AndroidBackupSummary? restored;
     internal Action? RestoreCompleted { get; init; }
     private bool busy;
@@ -48,25 +50,39 @@ public partial class BackupRestorePage : ContentPage
             ClearBackup();
             Heading.Text = "Choose a backup";
             Instructions.IsVisible = true;
-            ChooseButton.Text = "Choose backup ZIP";
+            ChooseButton.Text = "Choose Android backup";
             Review.IsVisible = false;
             ContinueButton.IsVisible = false;
             ShowStatus("Checking the backup…");
 
             string cache = FileSystem.CacheDirectory;
-            var (name, prepared) = await Task.Run(() =>
+            var (name, selection) = await Task.Run(() =>
             {
                 var (fileName, contents) = AndroidFileDocument.Open(document);
                 using var stream = contents;
-                return (fileName, DiaryStore.PrepareAndroidBackup(stream, cache));
+                return (fileName, AndroidBackupFile.Open(stream, cache));
             });
             if (!IsTopPage)
             {
-                prepared.Dispose();
+                selection.Preview?.Dispose();
+                selection.Locked?.Dispose();
                 return;
             }
-            backup = prepared;
-            ShowPreview(name, prepared.Summary);
+            if (selection.Locked != null)
+            {
+                locked = selection.Locked;
+                SelectedName.Text = name;
+                UnlockPanel.IsVisible = true;
+                Status.IsVisible = false;
+                Heading.Text = "Protected backup";
+                ChooseButton.Text = "Choose another backup";
+                Instructions.IsVisible = false;
+            }
+            else
+            {
+                backup = selection.Preview!;
+                ShowPreview(name, backup.Summary);
+            }
         }
         catch (InvalidDataException error)
         {
@@ -78,10 +94,51 @@ public partial class BackupRestorePage : ContentPage
         }
         catch (Exception error) when (IsFileError(error))
         {
-            ShowStatus("The backup could not be opened. Choose a CalorieContext Android backup ZIP and try again.");
+            ShowStatus("Couldn’t open the Android backup. Check available space or choose a complete local copy.");
         }
         finally
         {
+            SetBusy(false);
+        }
+    }
+
+    private async void UnlockClicked(object? sender, EventArgs e)
+    {
+        if (busy || locked is not { } file) return;
+        if (string.IsNullOrWhiteSpace(Password.Text))
+        {
+            ShowStatus("Enter the password used to protect this backup.");
+            return;
+        }
+        var password = Password.Text.ToCharArray();
+        Password.Text = "";
+        SetBusy(true);
+        ShowStatus("Unlocking and checking the backup…");
+        try
+        {
+            string cache = FileSystem.CacheDirectory;
+            var prepared = await Task.Run(() => AndroidBackupFile.Unlock(file, cache, password));
+            if (!IsTopPage)
+            {
+                prepared.Dispose();
+                return;
+            }
+            backup = prepared;
+            recoveryPassword = password;
+            file.Dispose();
+            locked = null;
+            UnlockPanel.IsVisible = false;
+            ShowPreview(SelectedName.Text, prepared.Summary);
+        }
+        catch (InvalidDataException error) { ShowStatus(error.Message); }
+        catch (Exception error) when (IsFileError(error) || error is SqliteException
+            or System.Security.Cryptography.CryptographicException or PlatformNotSupportedException)
+        {
+            ShowStatus("Couldn’t verify this backup. Check storage and try again. Your diary hasn’t changed.");
+        }
+        finally
+        {
+            if (recoveryPassword != password) Array.Clear(password);
             SetBusy(false);
         }
     }
@@ -90,7 +147,10 @@ public partial class BackupRestorePage : ContentPage
     {
         Heading.Text = "Review backup";
         Instructions.IsVisible = false;
-        ChooseButton.Text = "Choose another ZIP";
+        ChooseButton.Text = "Choose another backup";
+        RecoveryInfo.Text = recoveryPassword != null
+            ? "Protected backup. If this device has diary data, its recovery copy will use the same password."
+            : "Standard ZIP. If this device has diary data, save its unencrypted recovery ZIP in a private folder.";
         Status.IsVisible = false;
         FileName.Text = fileName;
         Created.Text = $"Saved {summary.CreatedAt.ToLocalTime():g}";
@@ -198,13 +258,15 @@ public partial class BackupRestorePage : ContentPage
                 return;
             bool confirmed = await DisplayAlertAsync("Restore this backup?",
                 needsRecovery
-                    ? "This replaces the diary and saved settings on this device. Choose where to save a recovery ZIP first."
-                    : "Restore the diary and settings from this ZIP to this device?",
+                    ? "This replaces the diary and saved settings on this device. " + (recoveryPassword != null
+                        ? "Save a recovery copy with the same password first."
+                        : "Save an unencrypted recovery ZIP in a private folder first.")
+                    : "Restore the diary and settings from this backup to this device?",
                 needsRecovery ? "Save recovery copy" : "Restore", "Cancel");
             if (!confirmed || !IsTopPage)
                 return;
 
-            using var recovery = needsRecovery ? await ChooseRecoveryLocationAsync() : null;
+            using var recovery = needsRecovery ? await ChooseRecoveryLocationAsync(recoveryPassword != null) : null;
             if (!IsTopPage)
             {
                 if (recovery is not null)
@@ -221,8 +283,13 @@ public partial class BackupRestorePage : ContentPage
             string cache = FileSystem.CacheDirectory;
             await Task.Run(() => Restore(selected, cache, recovery, () => recoverySaved = true));
             RestoreCompleted?.Invoke();
-            await ReminderPreferences.RefreshAllAsync();
             ShowResult(selected.Summary, recoverySaved);
+            BackupReminders.Restored();
+            try { await ReminderPreferences.RefreshAllAsync(); }
+            catch (Exception error) when (IsFileError(error) || error is SqliteException or Java.Lang.RuntimeException)
+            {
+                ShowStatus("Restored. Review your reminder settings under Notifications.");
+            }
         }
         catch (InvalidDataException error)
         {
@@ -230,13 +297,13 @@ public partial class BackupRestorePage : ContentPage
         }
         catch (SqliteException)
         {
-            ShowStatus(recoverySaved ? "Restore could not be completed. Your recovery ZIP was saved."
+            ShowStatus(recoverySaved ? "Restore could not be completed. Your recovery copy was saved."
                 : "The diary could not be restored. Try again.");
         }
-        catch (Exception error) when (IsFileError(error))
+        catch (Exception error) when (IsFileError(error) || error is System.Security.Cryptography.CryptographicException or PlatformNotSupportedException)
         {
             ShowStatus(needsRecovery && !recoverySaved
-                ? "The recovery ZIP could not be saved. Choose a folder and try again."
+                ? "The recovery copy could not be verified. Restore canceled. Check storage and try a private local folder."
                 : "The restore could not be completed. Try again.");
         }
         finally
@@ -245,12 +312,13 @@ public partial class BackupRestorePage : ContentPage
         }
     }
 
-    private static Task<AndroidUri?> ChooseRecoveryLocationAsync()
+    private static Task<AndroidUri?> ChooseRecoveryLocationAsync(bool protect)
     {
         if (Platform.CurrentActivity is not MainActivity activity)
             throw new IOException("Could not open the Android file picker.");
         string timestamp = DateTimeOffset.Now.ToString("yyyy-MM-dd-HHmmss", CultureInfo.InvariantCulture);
-        return activity.CreateBackupDocumentAsync($"CalorieContext-Before-restore-{timestamp}.zip");
+        string extension = protect ? AndroidBackupFile.Extension : ".zip";
+        return activity.CreateBackupDocumentAsync($"CalorieContext-Before-restore-{timestamp}{extension}");
     }
 
     private void Restore(PreparedAndroidBackup selected, string cache, AndroidUri? recovery, Action markRecoverySaved)
@@ -263,7 +331,7 @@ public partial class BackupRestorePage : ContentPage
                 writingRecovery = true;
                 AndroidFileDocument.SaveVerified(recovery, archive);
                 markRecoverySaved();
-            });
+            }, recoveryPassword);
         }
         finally
         {
@@ -288,6 +356,12 @@ public partial class BackupRestorePage : ContentPage
 
     private void ClearBackup()
     {
+        Password.Text = "";
+        UnlockPanel.IsVisible = false;
+        locked?.Dispose();
+        locked = null;
+        if (recoveryPassword != null) Array.Clear(recoveryPassword);
+        recoveryPassword = null;
         backup?.Dispose();
         backup = null;
     }
@@ -296,6 +370,7 @@ public partial class BackupRestorePage : ContentPage
     {
         busy = value;
         ChooseButton.IsEnabled = !value;
+        UnlockPanel.IsEnabled = !value;
         ContinueButton.IsEnabled = !value;
         Activity.IsVisible = value;
         Activity.IsRunning = value;
@@ -308,6 +383,7 @@ public partial class BackupRestorePage : ContentPage
             return;
         Status.Text = message;
         Status.IsVisible = true;
+        if (Review.IsVisible) _ = PreviewScroll.ScrollToAsync(0, 0, false);
         SemanticScreenReader.Default.Announce(message);
     }
 

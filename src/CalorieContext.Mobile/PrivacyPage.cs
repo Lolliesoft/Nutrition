@@ -63,7 +63,7 @@ internal sealed class PrivacyPage : ContentPage
         Section("Notifications and widgets",
             "Reminders can appear on your lock screen. Choose reminders under Settings → Notifications. Anyone who can see your home screen can see the totals you choose to show on a widget. Use the eye to hide them.");
         Section("Backups and sharing",
-            "Android backup ZIP files are unencrypted and may include health records, documents and photos. Store them in a private folder. Review reports before sharing. For a protected diary exchange with Windows, choose Encrypted diary transfer.");
+            "Android backups may include health records, documents and photos. A standard ZIP is unencrypted. Choose password protection for a .ccbackup file and keep the password separately. Backup reminders never upload files. Review reports before sharing. For Windows, choose Encrypted diary transfer.");
         var settings = new Button { Text = "Open Android app settings", AutomationId = "PrivacyAppSettings" };
         settings.Clicked += (_, _) => AppInfo.Current.ShowSettingsUI();
         body.Add(settings);

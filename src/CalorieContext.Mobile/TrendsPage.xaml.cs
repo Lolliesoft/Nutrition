@@ -31,7 +31,7 @@ public partial class TrendsPage : ContentPage
         Nutrients.Catalog = mainNavigation.Catalog;
         Nutrients.SelectNutrient(nutrient);
         Nutrients.EndDateRequested += NutrientEndDateRequested;
-        Nutrients.DiaryRequested += OpenDayAsync;
+        Nutrients.DiaryRequested += async day => await OpenDayAsync(day);
         ShowMode(showNutrients: nutrient is not null, targets: targets);
         Chart.Drawable = drawable;
         WeightChart.Drawable = weightPlot;
@@ -363,13 +363,18 @@ public partial class TrendsPage : ContentPage
 
         try
         {
-            var (week, body, milestones, workouts) = await Task.Run(() => diary.ReadWeekWithBodyProfile(requestedEnd));
+            var (week, body, milestones, workouts, insights) = await Task.Run(() => diary.ReadWeekWithBodyProfile(requestedEnd));
             if (request == loadVersion)
             {
                 MilestonePanel.IsVisible = milestones is not null;
                 MilestoneHeading.Text = milestones?.Next;
                 GoalRemaining.Text = milestones?.Remaining;
+                GoalTrend.Text = milestones?.Trend;
+                GoalTrend.IsVisible = milestones?.Trend != null;
                 GoalOutlook.Text = milestones?.Outlook;
+                GoalStepsToggle.IsVisible = milestones?.Steps.Length > 0;
+                BindableLayout.SetItemsSource(GoalSteps, milestones?.Steps);
+                ShowGoalSteps(false);
                 if (workouts != null)
                 {
                     WorkoutTotal.Text = workouts.Total;
@@ -378,6 +383,7 @@ public partial class TrendsPage : ContentPage
                     WorkoutSources.Text = workouts.Sources;
                     WorkoutCoverage.Text = workouts.Coverage.Length > 0 ? workouts.Coverage :
                         "Daily Health Connect totals are separate and may include these workouts.";
+                    WorkoutFood.Show(insights, OpenDayAsync);
                     WorkoutCard.IsVisible = true;
                 }
                 ShowWeek(week, body);
@@ -463,7 +469,7 @@ public partial class TrendsPage : ContentPage
             ? $"Start · {new WeightCheckIn(default, start, WeightUnit.Kilograms).Format(body.Unit)}"
             : "Log a weight check-in to track your goal.";
         if (body.Current is { } current)
-            WeightGoalNote.Text += $"\nLatest · {current.Format(body.Unit)}";
+            WeightGoalNote.Text += $"\nLatest · {current.Format(body.Unit)} on {current.Day:MMM d, yyyy}";
         if (goal is double progress)
         {
             WeightGoalPercent.Text = progress.ToString("P0", CultureInfo.CurrentCulture);
@@ -509,13 +515,13 @@ public partial class TrendsPage : ContentPage
         days.Text = Coverage(metric, loggedDays);
     }
 
-    private void OpenDayClicked(object? sender, EventArgs e)
+    private async void OpenDayClicked(object? sender, EventArgs e)
     {
         if (sender is Button { CommandParameter: DateOnly selected })
-            OpenDayAsync(selected);
+            await OpenDayAsync(selected);
     }
 
-    private async void OpenDayAsync(DateOnly selected)
+    private async Task OpenDayAsync(DateOnly selected)
     {
         if (closing)
             return;

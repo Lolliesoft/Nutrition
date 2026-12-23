@@ -3,6 +3,7 @@ namespace CalorieContext.Mobile;
 // Keep details inline so returning to a different statistic never loses the week.
 internal sealed class RecapView : VerticalStackLayout
 {
+    internal string IdPrefix { get; init; } = "Recap";
     private string? expanded;
     private bool opening;
     private Action<bool>? collapse;
@@ -31,7 +32,7 @@ internal sealed class RecapView : VerticalStackLayout
             Grid.SetColumnSpan(note, 3);
             var toggle = new Button { Padding = 0, MinimumHeightRequest = 0, MinimumWidthRequest = 0, FontSize = 18,
                 HorizontalOptions = LayoutOptions.Fill, VerticalOptions = LayoutOptions.Fill,
-                AutomationId = "Recap" + row.Name.Replace(" ", ""), BackgroundColor = Colors.Transparent };
+                AutomationId = IdPrefix + row.Name.Replace(" ", ""), BackgroundColor = Colors.Transparent };
             toggle.SetDynamicResource(Button.TextColorProperty, "Accent");
             // One button covers the whole row and exposes its contents to TalkBack.
             card.Add(toggle);
@@ -88,7 +89,7 @@ internal sealed class RecapView : VerticalStackLayout
             Grid.SetColumnSpan(bar, 3);
         }
         var link = new Button { BackgroundColor = Colors.Transparent, MinimumHeightRequest = 0,
-            Padding = 0, AutomationId = $"RecapDay{cell.Day:yyyyMMdd}" };
+            Padding = 0, AutomationId = $"{IdPrefix}Day{cell.Day:yyyyMMdd}" };
         SemanticProperties.SetDescription(link, $"{cell.Day:D}, {cell.Detail}. Open diary");
         link.Clicked += async (_, _) =>
         {

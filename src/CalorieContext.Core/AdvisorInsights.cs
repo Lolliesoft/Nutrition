@@ -160,6 +160,7 @@ public sealed class AdvisorInsights
     public DateOnly Start { get; }
     public int Length { get; }
     public CheckPattern[] Patterns { get; }
+    public MealRoutine? Routine { get; }
     public CheckGap[] Gaps { get; }
     public OutlookDate[] Outlook { get; }
     public int LoggedDays { get; }
@@ -185,6 +186,7 @@ public sealed class AdvisorInsights
             .ToDictionary(p => p.Key, p => p.Value.Select(f => new ReviewPortion(f, false)).ToArray());
         var current = logged.Where(p => p.Key >= Start && p.Key <= end).ToArray();
         LoggedDays = current.Length;
+        Routine = MealRoutine.Find(current);
         CheckPattern Pattern(ReviewRule rule)
         {
             CheckDate Measure(DateOnly date) => new(date,

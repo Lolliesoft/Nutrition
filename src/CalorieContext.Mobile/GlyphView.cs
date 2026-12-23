@@ -4,7 +4,8 @@ public enum AppGlyph
 {
     Diary, Food, Health, Trends, Water, Streak, Profile, Barcode, Breakfast, Lunch, Dinner,
     CheckIn, Clock, Information, Pill, Alert, Notes, Plus, ChevronDown, ChevronUp, Customize, Settings, Copy, Bookmark, Recipes, Target, Brush,
-    Pressure, Pulse, Steps, Moon, Scale, Flame, Workout, Pencil, ScanLabel, Camera, Minus, Pantry, Basket
+    Pressure, Pulse, Steps, Moon, Scale, Flame, Workout, Pencil, ScanLabel, Camera, Minus, Pantry, Basket,
+    DockDashboard, DockFoods, DockHealth, DockProgress, DockAdd
 }
 
 public sealed class GlyphView : GraphicsView
@@ -47,6 +48,15 @@ public sealed class GlyphView : GraphicsView
 
     private sealed class GlyphDrawable(GlyphView view) : IDrawable
     {
+        private static readonly PathF Cloche = new PathF()
+            .MoveTo(4, 16).CurveTo(4, 5.33f, 20, 5.33f, 20, 16).LineTo(4, 16);
+        private static readonly PathF Care = new PathF()
+            .MoveTo(12, 21).LineTo(4, 13).CurveTo(-2, 5, 7, 0, 12, 6)
+            .CurveTo(17, 0, 26, 5, 20, 13).LineTo(12, 21);
+        private static readonly PathF Area = new PathF()
+            .MoveTo(7, 15).LineTo(11.5f, 10).LineTo(15.3f, 13.1f).LineTo(21.3f, 5.1f)
+            .LineTo(21.3f, 17).LineTo(7, 17).LineTo(7, 15);
+
         private static readonly PathF Apple = new PathF()
             .MoveTo(12, 8).CurveTo(8, 5.8f, 4, 7.8f, 4, 12.5f).CurveTo(4, 17, 7.5f, 21, 10, 21)
             .CurveTo(11, 21, 11, 20.5f, 12, 20.5f).CurveTo(13, 20.5f, 13, 21, 14, 21).CurveTo(16.5f, 21, 20, 17, 20, 12.5f)
@@ -94,6 +104,46 @@ public sealed class GlyphView : GraphicsView
             .CurveTo(14, 3.4f, 17, 3.4f, 18.8f, 5.2f).CurveTo(20.6f, 7, 20.6f, 10, 18.8f, 11.8f)
             .LineTo(11.8f, 18.8f).CurveTo(10, 20.6f, 7, 20.6f, 5.2f, 18.8f);
 
+        private void DrawDockIcon(ICanvas canvas)
+        {
+            bool selected = view.Detail.Alpha > 0;
+            canvas.StrokeSize = selected ? 2.1f : 1.85f;
+            canvas.FillColor = view.Tint;
+            switch (view.Symbol)
+            {
+                case AppGlyph.DockDashboard:
+                    if (selected) canvas.FillRoundedRectangle(3, 3.5f, 18, 17, 3);
+                    canvas.DrawRoundedRectangle(3, 3.5f, 18, 17, 3);
+                    if (selected) canvas.StrokeColor = view.Detail;
+                    canvas.DrawLine(4, 9, 20, 9);
+                    canvas.DrawLine(10, 9, 10, 19);
+                    break;
+                case AppGlyph.DockFoods:
+                    if (selected) canvas.FillPath(Cloche);
+                    canvas.DrawPath(Cloche);
+                    canvas.DrawLine(2, 16, 22, 16);
+                    canvas.DrawLine(3.5f, 20, 20.5f, 20);
+                    canvas.DrawLine(12, 8, 12, 5);
+                    canvas.DrawLine(10, 5, 14, 5);
+                    if (selected) canvas.StrokeColor = view.Detail;
+                    canvas.DrawLine(8, 13, 10, 11);
+                    break;
+                case AppGlyph.DockHealth:
+                    if (selected) canvas.FillPath(Care);
+                    canvas.DrawPath(Care);
+                    if (selected) canvas.StrokeColor = view.Detail;
+                    canvas.DrawLine(9, 11.7f, 15, 11.7f);
+                    canvas.DrawLine(12, 8.7f, 12, 14.7f);
+                    break;
+                case AppGlyph.DockProgress:
+                    canvas.DrawLine(3, 3, 3, 21);
+                    canvas.DrawLine(3, 21, 21, 21);
+                    if (selected) canvas.FillPath(Area);
+                    canvas.DrawPath(Area);
+                    break;
+            }
+        }
+
         public void Draw(ICanvas canvas, RectF bounds)
         {
             float size = Math.Min(bounds.Width, bounds.Height);
@@ -110,6 +160,17 @@ public sealed class GlyphView : GraphicsView
             canvas.StrokeLineJoin = LineJoin.Round;
             switch (view.Symbol)
             {
+                case AppGlyph.DockAdd:
+                    canvas.StrokeSize = 3;
+                    canvas.DrawLine(4, 12, 20, 12);
+                    canvas.DrawLine(12, 4, 12, 20);
+                    break;
+                case AppGlyph.DockDashboard:
+                case AppGlyph.DockFoods:
+                case AppGlyph.DockHealth:
+                case AppGlyph.DockProgress:
+                    DrawDockIcon(canvas);
+                    break;
                 case AppGlyph.Brush:
                     canvas.DrawPath(Handle);
                     canvas.FillColor = view.Detail;

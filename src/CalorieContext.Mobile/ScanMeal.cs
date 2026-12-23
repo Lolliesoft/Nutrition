@@ -30,10 +30,15 @@ internal static class BarcodeLookup
     internal static bool UseNetwork(bool explicitSearch, bool automatic, bool localMatch, bool catalogLoaded = true) =>
         explicitSearch || automatic && catalogLoaded && !localMatch;
 
+    // The same package may have several editions. Pair only the exact offline
+    // edition so a second request is never required to use a local match.
+    internal static bool SameEdition(BrandedVersion version, UsdaBrandedResult hit) =>
+        hit.FdcId == version.Product.Provenance.FdcId && hit.Barcode != null && hit.Barcode == version.Product.Barcode;
+
     internal static BrandedVersion[] OtherLabels(BrandedVersion[] offline, IReadOnlyList<SavedProduct> saved,
         IEnumerable<UsdaBrandedResult> online) =>
         offline.Where(v => !saved.Any(s => s.Favorite == v.Product.Favorite)
-            && !online.Any(hit => hit.FdcId == v.Product.Provenance.FdcId)).ToArray();
+            && !online.Any(hit => SameEdition(v, hit))).ToArray();
 }
 
 internal sealed record ScanPortion

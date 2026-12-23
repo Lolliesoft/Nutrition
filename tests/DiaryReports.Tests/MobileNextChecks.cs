@@ -76,6 +76,25 @@ internal static class MobileNextChecks
         Require(WeightMilestones.Describe(loss with { Current = Reading(0, 74) }, falling, Day)!.Next == "Goal reached" &&
             WeightMilestones.Describe(loss with { Settings = new(TargetKg: 80, BaselineKg: 80) }, falling, Day)!.Next == "Weight maintenance" &&
             WeightMilestones.Describe(loss with { Current = null }, falling, Day) is null, "Goal states");
+        Require(progress.Steps.Select(s => s.Percent).SequenceEqual([25, 50, 75, 100]) &&
+            progress.Steps.Count(s => s.Reached && s.Estimate == null) == 2 &&
+            progress.Steps.Single(s => s.Next).Estimate == Day.AddDays(13) &&
+            progress.Steps.Last().Estimate == progress.Estimate && progress.Trend!.Contains("kg") &&
+            rising.Steps.All(s => s.Weight.Contains("lb")) && rising.Trend!.Contains("lb"),
+            "Quarter milestones use the current goal, elapsed calendar days and preferred units.");
+        Require(WeightMilestones.Describe(loss, [falling[0], falling[0], current], Day)!.Estimate == null &&
+            WeightMilestones.Describe(loss with { Current = Reading(0, 73) }, falling, Day)!.Steps
+                .All(s => s.Reached && s.Estimate == null && !s.Next) &&
+            WeightMilestones.Describe(loss with { Settings = new(TargetKg: 80, BaselineKg: 80) }, falling, Day)!.Steps.Length == 0,
+            "Repeated dates cannot manufacture a trend. Completed and maintenance goals need no forecasts.");
+        var mixed = new WeightCheckIn(falling[0].Day, falling[0].AmountIn(WeightUnit.Pounds), WeightUnit.Pounds);
+        Require(WeightMilestones.Describe(loss, [mixed, falling[1], current], Day)!.Estimate == progress.Estimate &&
+            WeightMilestones.Describe(loss, falling, Day.AddDays(8))!.Steps.All(s => s.Estimate == null),
+            "Mixed units preserve projections. Stale data clears every date.");
+        var last = DateOnly.MaxValue;
+        Require(WeightMilestones.Describe(loss with { Current = current with { Day = last } },
+            [falling[0] with { Day = last.AddDays(-10) }, falling[1] with { Day = last.AddDays(-5) }], last)!
+            .Steps.All(s => s.Estimate == null), "Projection dates cannot exceed the calendar.");
         Console.WriteLine("Android weight milestones passed for gain, loss, maintenance, missing and stale data.");
     }
 

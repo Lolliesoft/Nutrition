@@ -2,18 +2,28 @@ namespace CalorieContext.Mobile;
 
 internal sealed class SourceChoicesPage : ContentPage
 {
-    internal SourceChoicesPage(ConnectedHealth connection, HealthSources discovered)
+    internal SourceChoicesPage(ConnectedHealth connection, HealthSources discovered, SourceActivity? draft = null)
     {
         Title = "Sources by measurement";
         var rows = new VerticalStackLayout { Spacing = 9, Padding = new Thickness(18, 14) };
-        rows.Add(new Label { Text = $"Default · {connection.Source}", FontSize = 21, FontAttributes = FontAttributes.Bold });
+        var defaultName = connection.SourceId is { } id ? discovered.DisplayName(connection.Provider.Resolve(id)) : HealthSources.All;
+        rows.Add(new Label { Text = $"Default · {defaultName}", FontSize = 21, FontAttributes = FontAttributes.Bold });
         var help = new Label
         {
-            Text = "Choose an app for each measurement. A missing reading stays blank. Workouts follow the default. These choices stay on this phone."
+            Text = "Choose an app for each measurement. Your choices apply to all dates on this phone. A missing reading stays blank. Workouts follow the default."
                 + (discovered.Incomplete ? " Some sources could not be checked." : "")
         };
         help.SetDynamicResource(StyleProperty, "Caption");
         rows.Add(help);
+        var changes = draft?.Changes(connection.Plan, connection.Provider.Allowed) ?? [];
+        Label? proposal = null;
+        if (draft != null && changes.Length > 0)
+        {
+            string names = string.Join(", ", HealthMeasureInfo.Activity.Where(t => changes.Contains(t.Metric)).Select(t => t.Name));
+            proposal = new Label { Text = $"Proposed · {discovered.DisplayName(draft.Source)} for {names}. Review below before saving.",
+                FontAttributes = FontAttributes.Bold };
+            rows.Add(proposal);
+        }
         var choices = new List<(HealthMeasure Metric, Picker Picker, List<string?> Ids)>();
         var summary = new Label();
         summary.SetDynamicResource(StyleProperty, "Caption");
@@ -29,8 +39,7 @@ internal sealed class SourceChoicesPage : ContentPage
                 prefer.IsEnabled = false;
                 try
                 {
-                    var labels = apps.Select(o => apps.Count(a => a.Source.Name == o.Source.Name) > 1
-                        ? $"{o.Source.Name} ({o.Source.Id})" : o.Source.Name).ToArray();
+                    var labels = apps.Select(o => discovered.DisplayName(o.Source)).ToArray();
                     var result = await DisplayActionSheetAsync("Use for supported measurements", "Cancel", null, labels);
                     var index = Array.IndexOf(labels, result);
                     if (index < 0 || result == "Cancel") return;
@@ -55,16 +64,21 @@ internal sealed class SourceChoicesPage : ContentPage
         foreach (var info in HealthMeasureInfo.All)
         {
             bool saved = connection.Plan.Overrides.TryGetValue(info.Metric, out var selected);
+            if (draft != null && changes.Contains(info.Metric))
+            {
+                // Use inheritance if this is already the default. Do not pin it unnecessarily.
+                saved = draft.Source.Id != connection.SourceId;
+                selected = saved ? draft.Source.Id : null;
+            }
             if (!connection.Provider.Allowed(info) && !saved) continue;
             var options = discovered.Options.Where(o => o.Types.Contains(info)).Select(o => o.Source).ToList();
             if (selected != null && options.All(s => s.Id != selected)) options.Add(connection.Provider.Resolve(selected));
             var ids = new List<string?> { null, null };
-            var names = new List<string> { $"Default · {connection.Source}", HealthSources.All };
+            var names = new List<string> { $"Default · {defaultName}", HealthSources.All };
             foreach (var app in options)
             {
                 ids.Add(app.Id);
-                var name = options.Count(o => o.Name == app.Name) > 1 || names.Contains(app.Name)
-                    ? $"{app.Name} ({app.Id})" : app.Name;
+                var name = discovered.DisplayName(app);
                 names.Add(name + (discovered.Options.Any(o => o.Source.Id == app.Id && o.Types.Contains(info)) ? "" : " · no recent data"));
             }
             rows.Add(new Label { Text = info.Name + (connection.Provider.Allowed(info) ? "" : " · access off"), FontAttributes = FontAttributes.Bold });
@@ -76,7 +90,11 @@ internal sealed class SourceChoicesPage : ContentPage
             SemanticProperties.SetHint(picker, $"Data source for {info.Name}");
             rows.Add(picker);
             choices.Add((info.Metric, picker, ids));
-            picker.SelectedIndexChanged += (_, _) => Describe();
+            picker.SelectedIndexChanged += (_, _) =>
+            {
+                if (proposal != null) proposal.IsVisible = false;
+                Describe();
+            };
         }
         Describe();
         var reset = new Button { Text = "Use default for all" };

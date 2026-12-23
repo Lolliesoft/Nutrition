@@ -91,7 +91,7 @@ public partial class DiaryPage
 
     private void ArrangeSections()
     {
-        View[] sections = [NutritionSection, ConnectedActivity, AdvisorStrip, FastingTimer];
+        View[] sections = [NutritionSection, ActivitySection, AdvisorStrip, FastingTimer];
         for (int i = 0; i < display.Sections.Length; i++)
         {
             var item = sections[(int)display.Sections[i]];

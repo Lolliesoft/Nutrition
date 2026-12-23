@@ -34,7 +34,7 @@ internal static class DiaryGuide
             "The arc fills as you log food. It turns yellow at 80% and red above your target. Use Profile to set or review your target.",
             "Review profile", "Dashboard → profile icon → Choose calorie targets",
             "Check the date and calories left. For example, logging 500 kcal against a 2,000 kcal target leaves 1,500 kcal.",
-            "A partial total means some foods lack calorie data. Check those entries before relying on the amount left."),
+            "A partial total means some foods lack calorie data. Net subtracts active calories from logged food. In Profile → Activity & sleep goals you can optionally add a limited allowance to today’s gauge using saved workouts or Health Connect."),
         new(GuideTopic.Meal, Start, "Log a meal",
             "Use + beside Breakfast, Lunch, Dinner or Snacks. Choose Add food if a menu opens, then search by name and check the portion.",
             "Try breakfast", "Dashboard → + beside Breakfast",
@@ -66,7 +66,7 @@ internal static class DiaryGuide
             "Choose the same day in Meal planner. Tap Add food, choose a food and use Add to draft. Return to the dashboard and tap Projected to preview it.",
             "When you eat it, expand the planned meal and tap Log breakfast or the matching meal button. This moves it to Consumed. Adding it separately could count it twice."),
         new(GuideTopic.QuickAdd, Tips, "Use Quick add",
-            "The round + opens shortcuts for your selected day from any main tab. Choose a meal, log water, scan a barcode or add a check-in.",
+            "The diamond + opens shortcuts for your selected day from any main tab. Choose a meal, log water, scan a barcode or add a check-in.",
             "Try Quick add", "Centre + on the bottom navigation bar",
             "Check the date at the top. Choose a meal to open Foods with it selected, or tap Cancel to go back.",
             "Home screen widgets use today’s date. To log several foods on an earlier day, choose the date on the dashboard, then tap + → Meal Builder."),
@@ -123,7 +123,7 @@ internal static class DiaryGuide
         new(GuideTopic.Backup, Backup, "Protect your diary",
             "Export an Android backup before updating or changing phones. To exchange data with Windows, choose a diary transfer instead.",
             "Review backup options", "Settings → Export Android backup",
-            "Tap Save backup ZIP, choose a private folder and wait for verification. This ZIP is unencrypted. Import Android backup can replace the diary. Review it first.",
+            "Choose password protection for a .ccbackup file, or save an unencrypted ZIP. Keep the password separately. Wait for verification. Settings → Notifications offers backup reminders every 7 or 30 days. Import Android backup shows a preview before replacing your diary.",
             "For Windows, Export diary to Windows saves food entries. Encrypted diary transfer offers more options. Store the passphrase separately. Barcode lookup never backs up the diary.")
     ];
 }

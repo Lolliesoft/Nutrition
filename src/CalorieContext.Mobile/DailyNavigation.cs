@@ -181,38 +181,44 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
     {
         var bar = new Grid
         {
-            Padding = new Thickness(6, 3, 6, 4),
-            ColumnSpacing = 2,
+            Padding = new Thickness(4, 2),
+            ColumnSpacing = 0,
             // Keep + centered and give Dashboard and Progress more room at larger text sizes.
-            ColumnDefinitions = [new(new GridLength(1.2, GridUnitType.Star)), new(new GridLength(.8, GridUnitType.Star)),
-                new(new GridLength(48)), new(new GridLength(.9, GridUnitType.Star)), new(new GridLength(1.1, GridUnitType.Star))]
+            ColumnDefinitions = [new(new GridLength(1.19, GridUnitType.Star)), new(new GridLength(.81, GridUnitType.Star)),
+                new(new GridLength(56)), new(new GridLength(.86, GridUnitType.Star)), new(new GridLength(1.14, GridUnitType.Star))]
         };
-        bar.SetDynamicResource(VisualElement.BackgroundColorProperty, "CardSurface");
         AddTab(DailyTab.Diary, 0);
         AddTab(DailyTab.Food, 1);
+        var diamond = new Border
+        {
+            WidthRequest = 46, HeightRequest = 46, Rotation = 45, StrokeThickness = 0,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 14 },
+            HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center, InputTransparent = true
+        };
+        diamond.SetDynamicResource(VisualElement.BackgroundProperty, "DockDiamond");
         var quick = new Button
         {
             AutomationId = "DailyQuickAdd",
-            CornerRadius = 24,
-            HeightRequest = 48,
-            Padding = 0,
-            WidthRequest = 48,
-            MinimumWidthRequest = 0,
-            HorizontalOptions = LayoutOptions.Center
+            CornerRadius = 28, Padding = 0, MinimumWidthRequest = 48, MinimumHeightRequest = 56,
+            BackgroundColor = Colors.Transparent
         };
         SemanticProperties.SetDescription(quick, "Quick add");
         quick.Clicked += async (_, _) => await QuickAddAsync(page);
-        var plus = new GlyphView { Symbol = AppGlyph.Plus, WidthRequest = 26, HeightRequest = 26,
+        var plus = new GlyphView { Symbol = AppGlyph.DockAdd, WidthRequest = 28, HeightRequest = 28,
             HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
-        plus.SetDynamicResource(GlyphView.TintProperty, "AccentText");
-        bar.Add(new Grid { WidthRequest = 48, HeightRequest = 48, HorizontalOptions = LayoutOptions.Center,
-            VerticalOptions = LayoutOptions.Center, Children = { quick, plus } }, 2, 0);
+        plus.SetDynamicResource(GlyphView.TintProperty, "DockDepth");
+        bar.Add(new Grid { Children = { diamond, plus, quick } }, 2, 0);
         AddTab(DailyTab.Health, 3);
         AddTab(DailyTab.Trends, 4);
 
-        var rule = new BoxView { HeightRequest = 1 };
-        rule.SetDynamicResource(BoxView.ColorProperty, "Divider");
-        return new VerticalStackLayout { Children = { rule, bar } };
+        var dock = new Border
+        {
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 21 },
+            StrokeThickness = 0, Margin = new Thickness(8, 4, 8, 7), Content = bar,
+            Shadow = new Shadow { Brush = Brush.Black, Offset = new Point(0, 2), Radius = 5, Opacity = .16f }
+        };
+        dock.SetDynamicResource(VisualElement.BackgroundProperty, "DockBackground");
+        return dock;
 
         void AddTab(DailyTab tab, int column)
         {
@@ -228,17 +234,21 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
             {
                 Text = label,
                 AutomationId = $"DailyTab{tab}",
-                FontSize = 12,
-                Padding = new Thickness(0, 23, 0, 3),
-                MinimumHeightRequest = 54,
+                FontSize = 12, FontAttributes = active ? FontAttributes.Bold : FontAttributes.None,
+                Padding = new Thickness(0, 34, 0, 4),
+                MinimumHeightRequest = 60, BackgroundColor = Colors.Transparent,
                 MinimumWidthRequest = 0,
-                CornerRadius = 10
+                CornerRadius = 18
             };
-            button.SetDynamicResource(Button.TextColorProperty, "Accent");
-            if (active)
-                button.SetDynamicResource(VisualElement.BackgroundColorProperty, "AccentSurface");
-            else
-                button.BackgroundColor = Colors.Transparent;
+            string ink = active ? "DockSelected" : "DockInk";
+            button.SetDynamicResource(Button.TextColorProperty, ink);
+            button.SizeChanged += (_, _) =>
+            {
+                if (button.Width <= 0) return;
+                var scale = Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 1;
+                var size = Math.Clamp(Math.Floor((button.Width - 2) / (label.Length * .56 * scale)), 9, 12);
+                if (button.FontSize != size) button.FontSize = size;
+            };
             SemanticProperties.SetDescription(button, active ? $"{label}, selected" : label);
             button.Clicked += async (_, _) =>
             {
@@ -251,19 +261,30 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
             {
                 Symbol = tab switch
                 {
-                    DailyTab.Food => AppGlyph.Food,
-                    DailyTab.Health => AppGlyph.Health,
-                    DailyTab.Trends => AppGlyph.Trends,
-                    _ => AppGlyph.Diary
+                    DailyTab.Food => AppGlyph.DockFoods,
+                    DailyTab.Health => AppGlyph.DockHealth,
+                    DailyTab.Trends => AppGlyph.DockProgress,
+                    _ => AppGlyph.DockDashboard
                 },
-                WidthRequest = 19,
-                HeightRequest = 19,
+                WidthRequest = 24,
+                HeightRequest = 24,
                 HorizontalOptions = LayoutOptions.Center,
-                VerticalOptions = LayoutOptions.Start,
-                Margin = new Thickness(0, 7, 0, 0)
+                VerticalOptions = LayoutOptions.Center
             };
-            icon.SetDynamicResource(GlyphView.TintProperty, "Accent");
-            var item = new Grid { Children = { button, icon } };
+            icon.SetDynamicResource(GlyphView.TintProperty, ink);
+            var marker = new Border
+            {
+                InputTransparent = true, StrokeThickness = 0, WidthRequest = 50, HeightRequest = 31,
+                Margin = new Thickness(0, 4, 0, 0), HorizontalOptions = LayoutOptions.Center,
+                VerticalOptions = LayoutOptions.Start, Content = icon,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 16 }
+            };
+            if (active)
+            {
+                marker.SetDynamicResource(VisualElement.BackgroundColorProperty, "DockPill");
+                icon.SetDynamicResource(GlyphView.DetailProperty, "DockDepth");
+            }
+            var item = new Grid { Children = { marker, button } };
             bar.Add(item, column, 0);
         }
     }

@@ -54,7 +54,7 @@ internal sealed record DashboardSettings
     internal static string Label(DashboardSection section) => section switch
     {
         DashboardSection.Nutrition => "Nutrition summary",
-        DashboardSection.Connected => "Connected activity",
+        DashboardSection.Connected => "Activity & net calories",
         DashboardSection.Advisor => "Health Advisor alerts",
         DashboardSection.Fasting => "Fasting timer",
         _ => throw new ArgumentOutOfRangeException(nameof(section))

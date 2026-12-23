@@ -12,6 +12,14 @@ public partial class TrendsPage
     private float startX, startY;
     private bool dragging;
 
+    private void ToggleGoalSteps(object? sender, EventArgs e) => ShowGoalSteps(!GoalStepsDetail.IsVisible);
+
+    private void ShowGoalSteps(bool visible)
+    {
+        GoalStepsDetail.IsVisible = visible;
+        GoalStepsToggle.Text = visible ? "Hide milestones" : "Show all milestones";
+    }
+
     private async void WeightCheckInClicked(object? sender, EventArgs e)
     {
         if (closing) return;

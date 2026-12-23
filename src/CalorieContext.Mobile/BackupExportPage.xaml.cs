@@ -1,5 +1,6 @@
 using System.Globalization;
 using Android.Content;
+using CalorieContext.Core;
 using Microsoft.Data.Sqlite;
 
 namespace CalorieContext.Mobile;
@@ -13,6 +14,40 @@ public partial class BackupExportPage : ContentPage
     {
         this.diary = diary;
         InitializeComponent();
+        Protect.IsToggled = BackupReminders.LastProtected;
+        UpdateProtection();
+    }
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        LastBackup.Text = BackupReminders.Status;
+    }
+
+    protected override bool OnBackButtonPressed() => busy || base.OnBackButtonPressed();
+
+    protected override void OnNavigatedFrom(NavigatedFromEventArgs args)
+    {
+        base.OnNavigatedFrom(args);
+        Password.Text = Confirm.Text = "";
+    }
+
+    private void NextPassword(object? sender, EventArgs e) => Confirm.Focus();
+    private async void RemindersClicked(object? sender, EventArgs e)
+    {
+        if (!busy && IsTopPage) await Navigation.PushAsync(new NotificationSettingsPage());
+    }
+
+    private void ProtectionChanged(object? sender, ToggledEventArgs e) => UpdateProtection();
+
+    private void UpdateProtection()
+    {
+        Credentials.IsVisible = Protect.IsToggled;
+        if (!Protect.IsToggled) Password.Text = Confirm.Text = "";
+        SaveButton.Text = Protect.IsToggled ? "Save protected backup" : "Save backup ZIP";
+        ProtectionHint.Text = Protect.IsToggled ? AndroidBackupFile.Hint
+            : "Anyone who can open this ZIP can read your health and diary data. Choose a private folder.";
+        Status.IsVisible = false;
     }
 
     private bool IsTopPage => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);
@@ -21,17 +56,31 @@ public partial class BackupExportPage : ContentPage
     {
         if (busy)
             return;
+        if (Protect.IsToggled && !EncryptedDiaryFile.CanProtect(Password.Text))
+        {
+            ShowStatus(AndroidBackupFile.Hint);
+            Password.Focus();
+            return;
+        }
+        if (Protect.IsToggled && Password.Text != Confirm.Text)
+        {
+            ShowStatus("The passwords don’t match. Enter the same password twice.");
+            Confirm.Focus();
+            return;
+        }
+        bool protect = Protect.IsToggled;
+        var password = protect ? Password.Text!.ToCharArray() : null;
+        Password.Text = Confirm.Text = "";
         SetBusy(true);
         ShowStatus("Preparing backup…");
         bool prepared = false;
         try
         {
             string cache = FileSystem.CacheDirectory;
-            string cachePath = Path.Combine(cache, $"android-backup-{Guid.NewGuid():N}.zip");
             var createdAt = DateTimeOffset.Now;
-            using var archive = new FileStream(cachePath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
-                bufferSize: 65536, options: FileOptions.DeleteOnClose);
-            var summary = await Task.Run(() => diary.StageVerifiedBackup(archive, cache, createdAt.ToUniversalTime()));
+            using var archive = AndroidBackupFile.Temporary(cache);
+            var summary = await Task.Run(() => diary.StageVerifiedBackup(archive, cache, createdAt.ToUniversalTime(), password));
+            if (password != null) Array.Clear(password);
             long bytes = archive.Length;
             string size = bytes < 1_048_576 ? $"{Math.Ceiling(bytes / 1024d):N0} KB" : $"{bytes / 1_048_576d:N1} MB";
             prepared = true;
@@ -42,7 +91,8 @@ public partial class BackupExportPage : ContentPage
                 throw new IOException("Could not open the Android file picker.");
             ShowStatus($"Backup ready · {size}. Choose a private folder.");
             string stamp = createdAt.ToString("yyyy-MM-dd-HHmmss", CultureInfo.InvariantCulture);
-            using var document = await activity.CreateBackupDocumentAsync($"CalorieContext-Android-{stamp}.zip");
+            string extension = protect ? AndroidBackupFile.Extension : ".zip";
+            using var document = await activity.CreateBackupDocumentAsync($"CalorieContext-Android-{stamp}{extension}");
             if (document is null)
             {
                 ShowStatus("Backup save canceled.");
@@ -51,6 +101,8 @@ public partial class BackupExportPage : ContentPage
 
             ShowStatus("Saving and checking the backup…");
             await Task.Run(() => AndroidFileDocument.SaveVerified(document, archive));
+            await BackupReminders.VerifiedAsync(protect);
+            LastBackup.Text = BackupReminders.Status;
             string entries = summary.Entries == 1 ? "1 diary entry" : $"{summary.Entries:N0} diary entries";
             string foods = summary.FoodSettings == 1 ? "1 personalized food" : $"{summary.FoodSettings:N0} personalized foods";
             var dates = summary.FirstDay is { } start && summary.LastDay is { } end
@@ -61,6 +113,10 @@ public partial class BackupExportPage : ContentPage
         catch (InvalidDataException error)
         {
             ShowStatus(error.Message);
+        }
+        catch (Exception error) when (error is System.Security.Cryptography.CryptographicException or PlatformNotSupportedException)
+        {
+            ShowStatus("Password protection failed. No backup was exported. Keep your previous copy.");
         }
         catch (SqliteException error) when (error.SqliteErrorCode == 13)
         {
@@ -78,6 +134,7 @@ public partial class BackupExportPage : ContentPage
         }
         finally
         {
+            if (password != null) Array.Clear(password);
             SetBusy(false);
         }
     }
@@ -85,6 +142,8 @@ public partial class BackupExportPage : ContentPage
     private void SetBusy(bool value)
     {
         busy = value;
+        Options.IsEnabled = !value;
+        NavigationPage.SetHasBackButton(this, !value);
         SaveButton.IsEnabled = !value;
         Progress.IsVisible = value;
         Progress.IsRunning = value;

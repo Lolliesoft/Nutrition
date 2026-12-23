@@ -100,14 +100,18 @@
                             <Switch x:Name="Adjust" AutomationId="AdjustDailyBudget" Grid.Column="1" Toggled="AdjustmentChanged"
                                     OnColor="{DynamicResource WaterAccent}" SemanticProperties.Description="Adjust today’s calorie budget" />
                         </Grid>
-                        <Label Text="Applies immediately. Your calorie target may already include typical activity. Keep this off if you are unsure how much it covers." Style="{StaticResource Caption}" />
+                        <Label Text="Optional. Applies from today when saved. Your target may already include typical activity. Leave this off if you’re unsure how much it covers." Style="{StaticResource Caption}" />
                         <VerticalStackLayout x:Name="Rule" IsVisible="False" Spacing="6">
+                            <Label Text="Use active calories from" FontAttributes="Bold" />
+                            <Picker x:Name="BudgetSource" AutomationId="ActivityBudgetSource" Title="Calorie source"
+                                    SemanticProperties.Description="Calorie adjustment source" SelectedIndexChanged="SourceChanged" />
+                            <Label x:Name="SourceHint" Style="{StaticResource Caption}" />
                             <Label Text="Activity already included (kcal)" FontAttributes="Bold" />
-                            <Entry x:Name="Included" AutomationId="IncludedActivity" Keyboard="Numeric" ReturnType="Next" Placeholder="Required" SemanticProperties.Description="Activity calories already included" />
+                            <Entry x:Name="Included" AutomationId="IncludedActivity" Keyboard="Numeric" ReturnType="Next" Placeholder="Required" TextChanged="PreviewRule" SemanticProperties.Description="Activity calories already included" />
                             <Label Text="Maximum extra per day (kcal)" FontAttributes="Bold" />
-                            <Entry x:Name="Cap" AutomationId="MaximumCredit" Keyboard="Numeric" Placeholder="Required" SemanticProperties.Description="Maximum extra calories" />
-                            <Label Text="Only active calories above the included amount count, up to your maximum. Steps and logged workouts add nothing extra." />
-                            <Label Text="Requires a calorie target and automatic Health Connect refresh. Only today’s Dashboard changes. Profile targets, macros, plans and reports stay the same." Style="{StaticResource Caption}" />
+                            <Entry x:Name="Cap" AutomationId="MaximumCredit" Keyboard="Numeric" Placeholder="Required" TextChanged="PreviewRule" SemanticProperties.Description="Maximum extra calories" />
+                            <Label x:Name="RuleExample" FontAttributes="Bold" TextColor="{DynamicResource WaterAccent}" />
+                            <Label Text="Only active calories over the included amount count, up to your maximum. We never add steps or combine sources. Only today’s Dashboard calorie budget changes. Your saved target, macros and meal plan stay the same." Style="{StaticResource Caption}" />
                         </VerticalStackLayout>
                     </VerticalStackLayout>
                 </Border>

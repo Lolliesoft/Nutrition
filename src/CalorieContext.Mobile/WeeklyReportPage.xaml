@@ -48,6 +48,9 @@
                         <Button Text="Plan next week" Clicked="PlanClicked" AutomationId="PlanNextWeek" />
                     </VerticalStackLayout>
                 </Border>
+                <Border x:Name="WorkoutFoodCard" Style="{StaticResource ReportCard}" IsVisible="False">
+                    <local:WorkoutDayInsightsView x:Name="WorkoutFood" />
+                </Border>
                 <local:WorkoutPerformanceView x:Name="WorkoutCard" IsVisible="False" />
                 <Border Style="{StaticResource ReportCard}">
                     <VerticalStackLayout Spacing="7">

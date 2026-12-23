@@ -1,7 +1,22 @@
 namespace CalorieContext.Mobile;
 
 // Identity is the provider's stable key. Labels can be localized, shared by two apps or renamed.
-internal sealed record HealthSource(string Id, string Name);
+internal sealed record HealthSource(string Id, string Name)
+{
+    internal const string Garmin = "com.garmin.android.apps.connectmobile";
+
+    // Android can hide a writer's application label even when Health Connect exposes its readings.
+    internal static HealthSource AndroidOrigin(string id, Func<string, string> other) => new(id, id switch
+    {
+        Garmin => "Garmin Connect",
+        "com.sec.android.app.shealth" => "Samsung Health",
+        "com.fitbit.FitbitMobile" => "Google Health (Fitbit)",
+        "com.google.android.apps.fitness" => "Google Fit",
+        "android" => "Android phone",
+        _ when id.StartsWith("com.android.healthconnect.phone.", StringComparison.Ordinal) => "Android phone",
+        _ => other(id)
+    });
+}
 // Missing choices inherit the default. An explicit null uses Health Connect's combined sources.
 internal sealed record HealthSourcePlan(string? Default, IReadOnlyDictionary<HealthMeasure, string?> Overrides)
 {
@@ -32,9 +47,58 @@ internal interface IHealthDataProvider
 
 internal sealed record HealthSourceOption(HealthSource Source, HealthMeasureInfo[] Types);
 
+internal sealed record SourceActivity(HealthSource Source, HealthRead[] Readings)
+{
+    // A comparison is a preview only. Zero is a result, an absent value is not.
+    internal HealthMeasure[] Changes(HealthSourcePlan plan, Func<HealthMeasureInfo, bool> allowed) =>
+        Readings.Where(r => r is { State: HealthReadState.Available, Value.Origins: [var app] }
+                && app.Id == Source.Id && HealthMeasureInfo.Activity.Contains(r.Info)
+                && plan.Id(r.Info.Metric) != Source.Id && allowed(r.Info))
+            .Select(r => r.Info.Metric).ToArray();
+}
+
 internal sealed record HealthSources(HealthSourceOption[] Options, bool Incomplete)
 {
     internal const string All = "All sources";
+
+    // Never use a device-specific package suffix to distinguish similarly named sources.
+    internal string DisplayName(HealthSource source)
+    {
+        var matches = Options.Where(o => o.Source.Name == source.Name).ToArray();
+        int index = Array.FindIndex(matches, o => o.Source.Id == source.Id);
+        if (matches.Length == 1 && index == 0 && source.Name != All) return source.Name;
+        return index < 0 ? $"{source.Name} (saved)" : $"{source.Name} ({index + 1})";
+    }
+
+    internal bool HasActivity(Func<HealthMeasureInfo, bool> allowed) =>
+        Options.Any(o => o.Types.Any(t => HealthMeasureInfo.Activity.Contains(t) && allowed(t)));
+
+    // Compare only observed activity sources, on demand. Each total is an independent
+    // filtered Health Connect result. Never sum overlapping apps or populate the diary cache.
+    internal async Task<SourceActivity[]> CompareActivityAsync(HealthDay day, Func<HealthMeasureInfo, bool> allowed,
+        Func<HealthMeasure, HealthDay, string?, CancellationToken, Task<HealthValue?>> read, CancellationToken token,
+        TimeSpan? timeBudget = null)
+    {
+        token.ThrowIfCancellationRequested();
+        var results = new List<SourceActivity>();
+        var budget = timeBudget ?? TimeSpan.FromSeconds(16);
+        var start = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var app in Options)
+        {
+            var types = HealthMeasureInfo.Activity.Where(t => app.Types.Contains(t) && allowed(t)).ToArray();
+            if (types.Length == 0) continue;
+            var remaining = budget - start.Elapsed;
+            var rows = remaining <= TimeSpan.Zero
+                ? types.Select(t => new HealthRead(t, HealthReadState.Failed)).ToArray()
+                : await HealthConnectSummary.ReadAsync(day, app.Source.Id, allowed, read, token, types,
+                    timeBudget: remaining < TimeSpan.FromSeconds(6) ? remaining : TimeSpan.FromSeconds(6));
+            results.Add(new(app.Source, rows));
+        }
+        token.ThrowIfCancellationRequested();
+        // An earlier app may lose access while a later one is still responding.
+        return results.Select(r => r with { Readings = r.Readings.Where(x => allowed(x.Info)).ToArray() })
+            .Where(r => r.Readings.Length > 0).ToArray();
+    }
 
     // Discovery covers recent days. It cannot prove that another app has data
     // on the selected date, and it must never override a saved source choice.
@@ -45,7 +109,7 @@ internal sealed record HealthSources(HealthSourceOption[] Options, bool Incomple
             if (row.State != HealthReadState.Empty || plan.Id(row.Info.Metric) is not { } selected) continue;
             var alternate = Options.FirstOrDefault(o => o.Source.Id != selected && o.Types.Contains(row.Info));
             if (alternate != null)
-                return $"{alternate.Source.Name} recently supplied {row.Info.Name}. Check Sources by measurement to change apps.";
+                return $"{DisplayName(alternate.Source)} recently supplied {row.Info.Name}. Check Sources by measurement to change apps.";
         }
         return null;
     }
@@ -93,7 +157,7 @@ internal sealed record HealthSources(HealthSourceOption[] Options, bool Incomple
             {
                 incomplete = true;
             }
-            catch (Exception error) when (error is IOException or TimeoutException)
+            catch (Exception error) when (error is IOException or TimeoutException or UnauthorizedAccessException)
             {
                 incomplete = true;
             }

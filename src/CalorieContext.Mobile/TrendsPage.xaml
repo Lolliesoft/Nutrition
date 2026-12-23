@@ -105,6 +105,7 @@
                                    TextColor="{DynamicResource WaterAccent}" LineHeight="1.25" />
                         </Border>
                         <Label x:Name="WorkoutCoverage" AutomationId="TrendWorkoutCoverage" Style="{StaticResource Caption}" />
+                        <local:WorkoutDayInsightsView x:Name="WorkoutFood" Margin="0,6,0,0" />
                         <Button Text="Workout insights" AutomationId="TrendWorkoutInsights"
                                 SemanticProperties.Hint="Explore saved workout calories, minutes, sessions and distance"
                                 Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"
@@ -125,7 +126,7 @@
                                 StrokeShape="RoundRectangle 14" BackgroundColor="{DynamicResource AccentSurface}">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                 <VerticalStackLayout Spacing="3" VerticalOptions="Center">
-                                    <Label Text="Target weight" Style="{StaticResource Caption}" />
+                                    <Label Text="Current weight goal" Style="{StaticResource Caption}" />
                                     <Label x:Name="WeightTarget" AutomationId="TrendWeightTarget" FontAttributes="Bold" FontSize="22" />
                                     <Label x:Name="WeightGoalNote" Style="{StaticResource Caption}" />
                                 </VerticalStackLayout>
@@ -140,7 +141,32 @@
                             <Label x:Name="MilestoneHeading" AutomationId="WeightMilestone" FontAttributes="Bold"
                                    TextColor="{DynamicResource Accent}" />
                             <Label x:Name="GoalRemaining" AutomationId="WeightRemaining" />
+                            <Label x:Name="GoalTrend" AutomationId="WeightRate" FontAttributes="Bold"
+                                   FontSize="15" TextColor="{DynamicResource WaterAccent}" />
                             <Label x:Name="GoalOutlook" AutomationId="WeightOutlook" Style="{StaticResource Caption}" />
+                            <Button x:Name="GoalStepsToggle" AutomationId="WeightMilestonesToggle"
+                                    Clicked="ToggleGoalSteps" Style="{StaticResource SecondaryButton}"
+                                    FontSize="14" Padding="6,0" LineBreakMode="WordWrap" />
+                            <VerticalStackLayout x:Name="GoalStepsDetail" Spacing="6" IsVisible="False">
+                                <VerticalStackLayout x:Name="GoalSteps" Spacing="5">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="local:WeightMilestone">
+                                            <Grid ColumnDefinitions="*,*" ColumnSpacing="6" Padding="9,8">
+                                                <Grid.Triggers>
+                                                    <DataTrigger TargetType="Grid" Binding="{Binding Next}" Value="True">
+                                                        <Setter Property="BackgroundColor" Value="{DynamicResource AccentSurface}" />
+                                                    </DataTrigger>
+                                                </Grid.Triggers>
+                                                <Label Text="{Binding Label}" FontSize="14" FontAttributes="Bold" VerticalOptions="Center" />
+                                                <Label Grid.Column="1" Text="{Binding Status}" FontSize="14"
+                                                       HorizontalTextAlignment="End" VerticalOptions="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
+                                <Label Style="{StaticResource Caption}"
+                                       Text="Milestones reflect your latest weight and current goal. Estimates use up to four weeks of check-ins and can change with each new reading. Dates beyond two years are hidden." />
+                            </VerticalStackLayout>
                             <BoxView HeightRequest="1" Color="{DynamicResource Divider}" Margin="0,4,0,0" />
                         </VerticalStackLayout>
                         <Label x:Name="WeightNote" AutomationId="TrendWeightNote" Style="{StaticResource Caption}" />

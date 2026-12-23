@@ -67,10 +67,10 @@
             </Grid>
         </VerticalStackLayout>
         <Grid x:Name="FoodScopes" Grid.Row="1" ColumnDefinitions="*,*,1.17*,*" ColumnSpacing="4">
-            <Button x:Name="RecentButton" Text="Recent" AutomationId="RecentFoods"
-                    Style="{StaticResource FoodScope}" Clicked="RecentClicked" />
-            <Button x:Name="AllFoodsButton" Grid.Column="1" Text="All" AutomationId="AllFoods"
+            <Button x:Name="AllFoodsButton" Text="All" AutomationId="AllFoods"
                     Style="{StaticResource SelectedFoodScope}" Clicked="AllFoodsClicked" />
+            <Button x:Name="RecentButton" Grid.Column="1" Text="Recent" AutomationId="RecentFoods"
+                    Style="{StaticResource FoodScope}" Clicked="RecentClicked" />
             <Button x:Name="FavoritesButton" Grid.Column="2" Text="Favorites" AutomationId="FavoriteFoods"
                     Style="{StaticResource FoodScope}" Clicked="FavoritesClicked" />
             <Button x:Name="CustomButton" Grid.Column="3" Text="Custom" AutomationId="CustomFoods"

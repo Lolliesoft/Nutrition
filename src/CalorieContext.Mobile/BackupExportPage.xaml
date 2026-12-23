@@ -4,7 +4,29 @@
              x:Class="CalorieContext.Mobile.BackupExportPage"
              Title="Export Android backup">
     <Grid Padding="20,14,20,12" RowDefinitions="*,Auto" RowSpacing="12">
-        <ScrollView>
+        <ScrollView x:Name="Options">
+            <VerticalStackLayout Spacing="14">
+            <Border StrokeThickness="0" StrokeShape="RoundRectangle 16" Padding="16,12"
+                    BackgroundColor="{DynamicResource AccentSurface}">
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto" MinimumHeightRequest="48">
+                        <Label Text="Protect with a password" FontAttributes="Bold" FontSize="17" VerticalOptions="Center" />
+                        <Switch Grid.Column="1" x:Name="Protect" Toggled="ProtectionChanged" AutomationId="ProtectAndroidBackup"
+                                SemanticProperties.Description="Protect with a password" />
+                    </Grid>
+                    <Label x:Name="ProtectionHint" Style="{StaticResource Caption}" />
+                    <VerticalStackLayout x:Name="Credentials" IsVisible="False" Spacing="6">
+                        <Entry x:Name="Password" Placeholder="Password" IsPassword="True" ReturnType="Next"
+                               MaxLength="256" AutomationId="BackupPassword" IsTextPredictionEnabled="False" IsSpellCheckEnabled="False"
+                               Completed="NextPassword" />
+                        <Entry x:Name="Confirm" Placeholder="Repeat password" IsPassword="True" ReturnType="Done"
+                               MaxLength="256" AutomationId="ConfirmBackupPassword" IsTextPredictionEnabled="False" IsSpellCheckEnabled="False" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+            <Label x:Name="LastBackup" AutomationId="LastVerifiedBackup" Style="{StaticResource Caption}" />
+            <Button Text="Backup reminders" Style="{StaticResource SecondaryButton}" AutomationId="ConfigureBackupReminders"
+                    Clicked="RemindersClicked" />
             <Border Padding="16" StrokeShape="RoundRectangle 16"
                     Stroke="{DynamicResource CardStroke}"
                     BackgroundColor="{DynamicResource CardSurface}">
@@ -26,6 +48,7 @@
                     <Label Text="Intermittent fasting schedule and timer" />
                 </VerticalStackLayout>
             </Border>
+            </VerticalStackLayout>
         </ScrollView>
         <VerticalStackLayout Grid.Row="1" Spacing="8">
             <ActivityIndicator x:Name="Progress" HeightRequest="24" IsVisible="False" />

@@ -9,6 +9,7 @@ public partial class NotificationSettingsPage : ContentPage
     public NotificationSettingsPage()
     {
         InitializeComponent();
+        BackupInterval.ItemsSource = new[] { "Off", "Every 7 days", "Every 30 days" };
         RecapDay.ItemsSource = Enum.GetNames<DayOfWeek>();
         var schedule = RecapReminders.Current;
         RecapDay.SelectedIndex = (int)schedule.Day;
@@ -47,12 +48,16 @@ public partial class NotificationSettingsPage : ContentPage
         bool fastingAccess = PremiumAccess.Allows(PremiumFeature.Fasting);
         PausedFeatures.IsVisible = Master.IsToggled && !pantryAccess && !fastingAccess;
         Recap.IsToggled = RecapReminders.Enabled;
+        BackupInterval.SelectedIndex = BackupReminders.Days switch { 7 => 1, 30 => 2, _ => 0 };
+        BackupInterval.IsEnabled = Master.IsToggled || BackupReminders.Days != 0;
+        BackupStatus.Text = BackupReminders.Status;
         RecapOptions.IsVisible = Master.IsToggled && Recap.IsToggled;
         var recap = RecapReminders.Current;
         RecapStatus.Text = $"Saved · {recap.Day} at {recap.Time:t} local time";
         Categories.IsEnabled = PantryOptions.IsVisible = Master.IsToggled;
         Categories.Opacity = Master.IsToggled ? 1 : .55;
         bool blocked = Master.IsToggled && ((Health.IsToggled && !HealthReminders.Allowed)
+            || (BackupReminders.Days != 0 && !BackupReminders.Allowed)
             || ((Starts.IsToggled || Advance.IsToggled || Ends.IsToggled) && !FastingReminders.Allowed)
             || (pantryAccess && Pantry.IsToggled && !PantryReminders.Allowed) || (Recap.IsToggled && !RecapReminders.Allowed));
         Status.Text = !allowed ? "Android notifications are off. Allow them on this device to receive reminders."
@@ -111,6 +116,25 @@ public partial class NotificationSettingsPage : ContentPage
         catch (Exception error) when (error is PermissionException or Java.Lang.SecurityException or SqliteException or InvalidDataException)
         {
             await DisplayAlertAsync("Notifications", "Check Android notification access and try again.", "OK");
+        }
+        finally
+        {
+            Content.IsEnabled = true;
+            LoadSwitches();
+        }
+    }
+
+    private async void BackupChanged(object? sender, EventArgs e)
+    {
+        if (updating || BackupInterval.SelectedIndex < 0) return;
+        int days = BackupInterval.SelectedIndex switch { 1 => 7, 2 => 30, _ => 0 };
+        if (days == BackupReminders.Days) return;
+        updating = true;
+        Content.IsEnabled = false;
+        try
+        {
+            if (days != 0 && !await PremiumAccess.RequireAsync(this, PremiumFeature.ExportAndroid)) return;
+            await BackupReminders.SetAsync(days);
         }
         finally
         {

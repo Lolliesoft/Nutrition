@@ -57,22 +57,26 @@ internal sealed record ActivityGoals(int? Steps = null, double? Kilometres = nul
     }
 }
 
-// Use one aggregate only. Workouts, manual check-ins, steps and distance never contribute another credit.
+// Older rules have no source flag. Keep them on Health Connect, even if a watch is disconnected.
 internal sealed record ActivityAllowance(int IncludedKcal, int MaxExtraKcal)
 {
+    public bool UseSavedWorkouts { get; init; }
+    internal string SourceName => UseSavedWorkouts ? "Saved workouts" : "Health Connect";
     internal bool IsValid => IncludedKcal is >= 0 and <= 100_000 && MaxExtraKcal is > 0 and <= 100_000;
 
     internal int? Extra(HealthRead? active, DateOnly date, DateOnly today)
         => date == today ? Estimate(active) : null;
 
     // Historical estimates are for display only. Keep the dashboard's today-only guard.
-    internal int? Estimate(HealthRead? active)
-    {
-        if (!IsValid ||
-            active is not { State: HealthReadState.Available, Info.Metric: HealthMeasure.ActiveEnergy, Value.Number: var amount }
-            || !double.IsFinite(amount) || amount < 0) return null;
-        return (int)Math.Clamp(Math.Floor(amount / 1000) - IncludedKcal, 0, MaxExtraKcal);
-    }
+    internal int? Estimate(HealthRead? active, SavedActivityDay? saved = null) =>
+        Calculate(UseSavedWorkouts ? saved?.CompleteKcal : ConnectedKcal(active));
+
+    internal static double? ConnectedKcal(HealthRead? active) =>
+        active is { State: HealthReadState.Available, Info.Metric: HealthMeasure.ActiveEnergy, Value.Number: var amount }
+            && double.IsFinite(amount) && amount >= 0 ? amount / 1000 : null;
+
+    internal int? Calculate(double? kcal) => IsValid && kcal is >= 0 and < double.PositiveInfinity
+        ? (int)Math.Clamp(Math.Floor(kcal.Value) - IncludedKcal, 0, MaxExtraKcal) : null;
 
     internal static DiaryDaySummary Apply(DiaryDaySummary day, int? extra) =>
         day.Calories.HasTarget && extra is > 0

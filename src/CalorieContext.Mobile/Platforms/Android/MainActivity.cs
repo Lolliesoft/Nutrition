@@ -139,6 +139,12 @@ public class MainActivity : MauiAppCompatActivity
             dates.RemoveExtra(PantryReminders.OpenDates);
             await current.OpenPantryDatesAsync();
         }
+        if (Intent is { } backup && backup.GetBooleanExtra(BackupReminders.OpenExport, false)
+            && Microsoft.Maui.Controls.Application.Current is App backupApp)
+        {
+            backup.RemoveExtra(BackupReminders.OpenExport);
+            await backupApp.OpenBackupAsync();
+        }
         if (Intent is { } recap && recap.HasExtra(RecapReminders.OpenWeek)
             && Microsoft.Maui.Controls.Application.Current is App owner)
         {
@@ -159,7 +165,7 @@ public class MainActivity : MauiAppCompatActivity
             previous.FinishAndRemoveTask();
     }
 
-    // Do not make the first diary query compete with four alarm refreshes. Wait
+    // Do not make the first diary query compete with alarm refreshes. Wait
     // until a frame has been drawn, coalescing rapid resumes and theme changes.
     private void ScheduleRefresh()
     {
@@ -256,7 +262,9 @@ public class MainActivity : MauiAppCompatActivity
         return (await OpenDocumentPickerAsync(intent))?.Uri;
     }
 
-    internal Task<AndroidUri?> CreateBackupDocumentAsync(string fileName) => CreateDocumentAsync(fileName, "application/zip");
+    internal Task<AndroidUri?> CreateBackupDocumentAsync(string fileName) => CreateDocumentAsync(fileName,
+        fileName.EndsWith(AndroidBackupFile.Extension, StringComparison.OrdinalIgnoreCase)
+            ? "application/octet-stream" : "application/zip");
 
     internal Task<AndroidUri?> CreateCalendarDocumentAsync(string fileName) => CreateDocumentAsync(fileName, "text/calendar");
 

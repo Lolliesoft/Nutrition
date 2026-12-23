@@ -50,6 +50,8 @@ public partial class ActivityGoalsPage : ContentPage
         StartDay.DateSelected += DateChanged;
         DisplayDate(selected, false);
         var goals = history.On(DailyNavigation.Today);
+        BudgetSource.ItemsSource = new[] { "Health Connect", "Saved workouts" };
+        BudgetSource.SelectedIndex = goals.Allowance?.UseSavedWorkouts == true ? 1 : 0;
         Included.Text = goals.Allowance?.IncludedKcal.ToString();
         Cap.Text = goals.Allowance?.MaxExtraKcal.ToString();
         Adjust.IsToggled = Rule.IsVisible = goals.Allowance != null;
@@ -158,6 +160,22 @@ public partial class ActivityGoalsPage : ContentPage
 
     private void AdjustmentChanged(object? sender, ToggledEventArgs e) => Rule.IsVisible = e.Value;
 
+    private void SourceChanged(object? sender, EventArgs e)
+    {
+        SourceHint.Text = BudgetSource.SelectedIndex == 1
+            ? "Uses saved check-ins, including linked workouts. Works offline. Missing active calories or possible duplicate sessions pause the adjustment."
+            : "Uses a single daily total. Allow active calories and turn on automatic refresh in Health Connect. Saved sessions won’t be added on top.";
+    }
+
+    private void PreviewRule(object? sender, TextChangedEventArgs e)
+    {
+        if (RuleExample == null) return;
+        RuleExample.Text = ActivityGoals.TryRead(null, null, null, null, null, true, Included.Text, Cap.Text,
+            out var sample, out _) && sample.Allowance is { } allowance
+            ? $"Example · 500 active kcal would add {allowance.Calculate(500):N0} kcal."
+            : "Enter both amounts to see an example.";
+    }
+
     private async void SaveClicked(object? sender, EventArgs e)
     {
         if (!Save.IsEnabled) return;
@@ -177,7 +195,8 @@ public partial class ActivityGoalsPage : ContentPage
             return;
         }
         var start = selected;
-        goals = goals with { Weekly = weekly };
+        goals = goals with { Weekly = weekly, Allowance = goals.Allowance is { } rule
+            ? rule with { UseSavedWorkouts = BudgetSource.SelectedIndex == 1 } : null };
         var before = history.On(start);
         bool globalChange = goals.Allowance != history.On(DailyNavigation.Today).Allowance;
         bool targetsChanged = goals.Daily != before.Daily || goals.Weekly != before.Weekly;

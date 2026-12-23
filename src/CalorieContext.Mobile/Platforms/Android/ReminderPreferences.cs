@@ -39,5 +39,6 @@ internal static class ReminderPreferences
     internal static bool SystemAllowed => NotificationManagerCompat.From(AndroidApp.Context)?.AreNotificationsEnabled() == true;
 
     internal static Task RefreshAllAsync() => Task.WhenAll(
-        HealthReminders.RefreshAsync(), FastingReminders.RefreshAsync(), PantryReminders.RefreshAsync(), RecapReminders.RefreshAsync());
+        HealthReminders.RefreshAsync(), FastingReminders.RefreshAsync(), PantryReminders.RefreshAsync(), RecapReminders.RefreshAsync(),
+        BackupReminders.RefreshAsync());
 }

@@ -26,6 +26,7 @@ internal sealed class OpenFoodFactsClient(HttpClient client, string appVersion)
 
     internal async Task<ProductLookup> FindAsync(string barcode, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (GlobalTradeItemNumber.Normalize(barcode) is not string canonical)
             return new(ProductLookupStatus.NotFound);
 
@@ -35,9 +36,11 @@ internal sealed class OpenFoodFactsClient(HttpClient client, string appVersion)
         try
         {
             using var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             if (response.StatusCode == HttpStatusCode.NotFound)
                 return new(ProductLookupStatus.NotFound);
-            if (!response.IsSuccessStatusCode)
+            // Only a complete GET is a label, even if a partial body parses as JSON.
+            if (response.StatusCode != HttpStatusCode.OK)
                 return new(ProductLookupStatus.Unavailable);
 
             await using var body = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -50,6 +53,7 @@ internal sealed class OpenFoodFactsClient(HttpClient client, string appVersion)
         }
         catch (Exception error) when (error is HttpRequestException or JsonException or IOException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return new(ProductLookupStatus.Unavailable);
         }
     }

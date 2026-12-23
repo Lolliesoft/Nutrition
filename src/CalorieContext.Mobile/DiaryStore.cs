@@ -106,27 +106,30 @@ internal sealed partial class DiaryStore(string databasePath)
         return ReadWeek(db, transaction, end);
     }
 
-    internal (DiaryWeek Week, BodyProfileStatus Body, WeightMilestones? Milestones, WorkoutEnergy? Workouts)
+    internal (DiaryWeek Week, BodyProfileStatus Body, WeightMilestones? Milestones, WorkoutEnergy? Workouts,
+        WorkoutDayInsights? Insights)
         ReadWeekWithBodyProfile(DateOnly end)
     {
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: true);
-        var body = ReadBodyProfile(db, transaction);
         var today = PlanDay();
+        var body = new BodyProfileStatus(ReadBodySettings(db, transaction), ReadLatestWeight(db, transaction, today));
         var first = DateOnly.FromDayNumber(Math.Max(0, today.DayNumber - 27));
         var milestones = body.Settings.TargetKg.HasValue
             ? WeightMilestones.Describe(body, ReadWeights(db, transaction, first, today), today) : null;
         var week = ReadWeek(db, transaction, end);
-        return (week, body, milestones, ReadWeekEnergy(db, transaction, week));
+        var (energy, insights) = ReadWeekEnergy(db, transaction, week, today);
+        return (week, body, milestones, energy, insights);
     }
 
-    private static WorkoutEnergy? ReadWeekEnergy(SqliteConnection db, SqliteTransaction transaction, DiaryWeek week)
+    private static (WorkoutEnergy? Energy, WorkoutDayInsights? Insights) ReadWeekEnergy(
+        SqliteConnection db, SqliteTransaction transaction, DiaryWeek week, DateOnly today)
     {
-        if (week.CheckIns.ActivityDays.Count == 0) return null;
+        if (week.CheckIns.ActivityDays.Count == 0) return (null, null);
         using var command = db.CreateCommand();
         command.Transaction = transaction;
         var workouts = ReadWorkoutHistory(command, week.Days[0].Date, week.Days[^1].Date);
-        return WorkoutEnergy.Create(workouts.Entries);
+        return (WorkoutEnergy.Create(workouts.Entries), WorkoutDayInsights.Create(week, workouts.Entries, today));
     }
 
     internal WeeklyReport ReadWeeklyReport(DateOnly end)
@@ -141,13 +144,15 @@ internal sealed partial class DiaryStore(string databasePath)
         var history = ReadBiometrics(db, transaction, end, 14);
         var activity = ReadWeekCheckIns(db, transaction, history.First, end).ActivityDays;
         var performance = ReadWorkoutPerformance(db, transaction, end);
+        var (energy, insights) = ReadWeekEnergy(db, transaction, week, PlanDay());
         int? previousLogged = first.DayNumber >= 7 ? entries.Where(e => e.Day < first).Select(e => e.Day).Distinct().Count() : null;
         return WeeklyReport.Create(week, entries, ReadDiaryNutrients(db, transaction), ReadBodySettings(db, transaction))
             with
             {
                 Health = HealthComparisonRow.Create(end, history, activity),
                 Workouts = performance,
-                Energy = ReadWeekEnergy(db, transaction, week),
+                Energy = energy,
+                Insights = insights,
                 Recap = WeeklyRecap.Create(week, previousLogged, performance.Current)
             };
     }
@@ -1113,6 +1118,9 @@ internal sealed partial class DiaryStore(string databasePath)
             command.CommandText = ReportStorage.Schema;
             command.ExecuteNonQuery();
         }
+        // Do not label a partial upgrade as current. The schema and version roll
+        // back together if a required column or a parent record is missing.
+        ValidateDiaryStructure(command);
         command.CommandText = $"PRAGMA user_version = {SchemaVersion};";
         command.ExecuteNonQuery();
         transaction.Commit();

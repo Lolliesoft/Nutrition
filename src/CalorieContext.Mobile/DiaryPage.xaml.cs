@@ -183,6 +183,26 @@ public partial class DiaryPage : ContentPage
         catch (TimeoutException) { ClearWorkouts(); }
     }
 
+    private DailyActivity? dailyActivity;
+    private DiaryProgress consumed;
+    private (DateOnly Date, HealthRead Reading)? connectedEnergy;
+    private ActivityBalance? balance;
+
+    private void UpdateActivityBalance()
+    {
+        var active = connectedEnergy is { } live && live.Date == day ? live.Reading : null;
+        balance = dailyActivity?.Day == day ? dailyActivity.Balance(consumed, DailyNavigation.Today, active) : null;
+        Progress.SetExtra(balance?.Credit);
+        EnergyPanel.IsVisible = !display.HideActivity && balance is { Visible: true };
+        ActivitySection.IsVisible = EnergyPanel.IsVisible || ConnectedActivity.IsVisible;
+        if (!EnergyPanel.IsVisible || balance == null) return;
+        EnergyOrigin.Text = balance.Source + " · kcal";
+        ActiveBurn.Text = $"Active  {balance.ActiveText}";
+        NetFood.Text = $"Net  {balance.NetText}";
+        AdjustmentNote.Text = balance.Issue ?? balance.Status;
+        SemanticProperties.SetDescription(EnergyDetails, $"{EnergyOrigin.Text}. {ActiveBurn.Text}. {NetFood.Text}. {AdjustmentNote.Text}");
+    }
+
     private void ClearActivity()
     {
         ConnectedActivity.IsVisible = false;
@@ -190,7 +210,8 @@ public partial class DiaryPage : ContentPage
         DashboardReadings.Clear();
         DashboardReadings.RowDefinitions.Clear();
         DashboardReadings.ColumnDefinitions.Clear();
-        Progress.SetExtra(null);
+        connectedEnergy = null;
+        UpdateActivityBalance();
         SemanticProperties.SetDescription(ActivityDetails, "Open Health Connect");
     }
 
@@ -211,12 +232,16 @@ public partial class DiaryPage : ContentPage
             await ConnectedOverview.ReadAsync(selected, DateTimeOffset.Now, TimeZoneInfo.Local, plan.Default,
                 requested, connection.Provider, token, detailed, detailed, plan);
         var active = tiles.FirstOrDefault(t => t.Reading.Info.Metric == HealthMeasure.ActiveEnergy)?.Reading;
-        if (active == null && goals.Allowance != null)
+        if (active == null && goals.Allowance is { UseSavedWorkouts: false } &&
+            selected == DailyNavigation.Today && connection.Provider.Allowed(ConnectedOverview.Info(HealthMeasure.ActiveEnergy)))
             active = (await connection.ReadAsync(selected, [ConnectedOverview.Info(HealthMeasure.ActiveEnergy)], token)).FirstOrDefault();
         if (token.IsCancellationRequested || !PremiumAccess.Allows(PremiumFeature.Health) ||
             selected != mainNavigation.Day || plan != connection.Plan || !connection.Provider.Available) return;
         if (active != null && connection.Provider.Allowed(active.Info))
-            Progress.SetExtra(goals.Allowance?.Extra(active, selected, DailyNavigation.Today));
+        {
+            connectedEnergy = (selected, active);
+            UpdateActivityBalance();
+        }
         tiles = tiles.Where(t => connection.Provider.Allowed(t.Reading.Info)).ToArray();
         if (tiles.Length == 0 || !tiles.Any(t => t.Reading.Value != null || t.Days.Any(d => d.Reading?.Value != null))) return;
         // Preserve the configured order after filtering measurements without access.
@@ -238,7 +263,7 @@ public partial class DiaryPage : ContentPage
             if (i == tiles.Length - 1 && i % columns == 0) Grid.SetColumnSpan(view, columns);
         }
         SemanticProperties.SetDescription(ActivityDetails, string.Join(". ", details));
-        ConnectedActivity.IsVisible = true;
+        ActivitySection.IsVisible = ConnectedActivity.IsVisible = true;
     }
 
     private async void DashboardWorkoutsClicked(object? sender, EventArgs e) =>
@@ -377,9 +402,11 @@ public partial class DiaryPage : ContentPage
             : $"Resume meal · {scanReminders.Length} unfinished lists";
         DiaryStatus.Text = status;
         DiaryStatus.IsVisible = status is not null;
-        bool refreshActivity = display.HideActivity != summary.Dashboard.HideActivity ||
+        bool refreshActivity = dailyActivity?.Goals != summary.Activity?.Goals || display.HideActivity != summary.Dashboard.HideActivity ||
             display.WatchStyle != summary.Dashboard.WatchStyle || !display.Watch.SequenceEqual(summary.Dashboard.Watch);
         display = summary.Dashboard;
+        dailyActivity = summary.Activity;
+        consumed = summary.Food.Calories;
         ArrangeSections();
         if (refreshActivity) activity.Refresh();
         showNutrients = display.RememberNutrition && display.ShowNutrients;
@@ -388,6 +415,7 @@ public partial class DiaryPage : ContentPage
         Greeting.IsVisible = !display.HideGreeting && !string.IsNullOrWhiteSpace(Greeting.Text);
         DailyLink.IsVisible = display.DailyNutritionButton;
         Progress.ShowDashboard(summary, showNutrients);
+        UpdateActivityBalance();
         KitchenPanel.IsVisible = false;
         var nextMeal = summary.NextMeal;
         NextMealPanel.IsVisible = nextMeal != null;
@@ -871,7 +899,7 @@ public partial class DiaryPage : ContentPage
                 "Meal planner", "Saved meals", "Pantry", "Diary streak", "Home screen widgets", "USDA search",
                 "Import Android backup", "Export Android backup", "Restore Windows backup",
                 "Export diary to Windows", "Encrypted diary transfer", "Notifications", "Activities",
-                "Themes", "Dashboard", "Privacy and permissions", "Version", "About");
+                "Themes", "Dashboard", "Diary storage", "Privacy and permissions", "Version", "About");
             if (choice is null or "Close") return;
             if (choice == "Diary streak")
             {
@@ -897,6 +925,7 @@ public partial class DiaryPage : ContentPage
                 "Dashboard" => new DashboardSettingsPage(diary, display),
                 "Home screen widgets" => new WidgetSettingsPage(),
                 "Privacy and permissions" => new PrivacyPage(),
+                "Diary storage" => new DiaryMaintenancePage(diary),
                 "Version" => new VersionPage(),
                 "Notifications" => new NotificationSettingsPage(),
                 "Activities" => new ActivityPage(diary, day),

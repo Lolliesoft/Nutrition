@@ -79,6 +79,7 @@ internal sealed class UsdaBrandedClient(HttpClient client)
     private async Task<UsdaLookup<T>> RequestAsync<T>(string path, string key, Func<JsonElement, T?> read,
         CancellationToken cancellationToken) where T : class
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!ValidKey(key))
             return new(UsdaLookupStatus.KeyRejected);
         using var request = new HttpRequestMessage(HttpMethod.Get, $"{Api}/{path}");
@@ -86,7 +87,9 @@ internal sealed class UsdaBrandedClient(HttpClient client)
         try
         {
             using var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
+            cancellationToken.ThrowIfCancellationRequested();
+            // Never interpret a partial or pending result as a complete search or label.
+            if (response.StatusCode != HttpStatusCode.OK)
             {
                 return new(response.StatusCode switch
                 {
@@ -106,6 +109,7 @@ internal sealed class UsdaBrandedClient(HttpClient client)
         }
         catch (Exception error) when (error is HttpRequestException or JsonException or IOException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return new(UsdaLookupStatus.Unavailable);
         }
     }

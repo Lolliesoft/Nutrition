@@ -231,18 +231,28 @@ internal sealed partial class DiaryStore
     {
         var android = change.Android;
         var windows = change.Windows;
-        bool samePortion = TransferPortion(android) == TransferPortion(windows);
+        var before = TransferPortion(android);
+        var after = TransferPortion(windows);
+        bool samePortion = before == after;
+        bool sameUnit = before.Serving == after.Serving && android.Name == windows.Name;
+        bool keepServing = samePortion || (sameUnit && android.Grams.HasValue);
         var merged = windows with
         {
             Id = android.Id,
             Grams = samePortion ? android.Grams : windows.Grams,
-            Serving = samePortion ? android.Serving : windows.Serving,
+            Serving = keepServing ? android.Serving : windows.Serving,
             Quantity = samePortion ? android.Quantity : windows.Quantity
         };
         if (android.Name != windows.Name)
             return merged;
 
         var details = android.Nutrition.Details;
+        // The diary format omits package measurements and oxalate. Measurements
+        // describe a single serving, while oxalate belongs to the logged portion.
+        double factor = after.Quantity / before.Quantity;
+        double? oxalate = windows.Nutrition.Details.Oxalate;
+        if (oxalate == null && sameUnit && factor > 0 && details.Oxalate is double amount && double.IsFinite(amount * factor))
+            oxalate = amount * factor;
         return merged with
         {
             FoodId = android.FoodId,
@@ -253,6 +263,8 @@ internal sealed partial class DiaryStore
                     ProductSource = details.ProductSource, CustomFoodId = details.CustomFoodId, RecipeId = details.RecipeId,
                     CatalogSource = details.CatalogSource, CatalogCategory = details.CatalogCategory,
                     CatalogDrink = details.CatalogDrink, Ingredients = details.Ingredients,
+                    ServingMeasurements = sameUnit ? details.ServingMeasurements : null,
+                    Oxalate = oxalate,
                     VitaminC = windows.Nutrition.Details.VitaminC ?? (samePortion ? details.VitaminC : null),
                     VitaminB12 = windows.Nutrition.Details.VitaminB12 ?? (samePortion ? details.VitaminB12 : null),
                     TotalFolate = windows.Nutrition.Details.TotalFolate ?? (samePortion ? details.TotalFolate : null),

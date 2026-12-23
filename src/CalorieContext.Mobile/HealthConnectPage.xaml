@@ -75,6 +75,10 @@
                             SemanticProperties.Description="Automatically refresh and show connected readings" Toggled="AutoChanged" />
                 </Grid>
                 <Button Text="Sync now" x:Name="Sync" Clicked="SyncClicked" AutomationId="ReadHealthDay" />
+                <Button Text="Compare activity sources  ▾" x:Name="CompareActivity" Clicked="CompareActivityClicked"
+                        AutomationId="CompareActivitySources" IsVisible="False" Style="{StaticResource SecondaryButton}"
+                        FontSize="15" LineBreakMode="WordWrap" />
+                <VerticalStackLayout x:Name="ActivityComparison" Spacing="8" IsVisible="False" />
                 <Button Text="Compare connected readings  ›" Clicked="HistoryClicked" AutomationId="ConnectedHistory"
                         Style="{StaticResource SecondaryButton}" FontSize="15" />
             </VerticalStackLayout>
@@ -117,7 +121,7 @@
             <Border x:Name="Help" Style="{StaticResource ConnectCard}">
                 <VerticalStackLayout Spacing="6">
                     <Label Text="Missing a reading?" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
-                    <Label Text="Sync your watch or scale in its app, such as Garmin Connect, Samsung Health or Google Health for Fitbit. Allow that app to write the measurement to Health Connect." Style="{StaticResource Caption}" />
+                    <Label Text="Sync your watch or scale in its app, such as Garmin Connect, Samsung Health or Google Health (Fitbit). Allow that app to write the measurement to Health Connect." Style="{StaticResource Caption}" />
                     <Label Text="In Health Connect, check Data and access for entries on this date. Use Manage here to allow reading that type, then choose All sources and tap Sync now." Style="{StaticResource Caption}" />
                     <Label Text="If activity or sleep entries exist but totals are missing, check Data sources and priority in Health Connect. Make sure the app contributes to that category." Style="{StaticResource Caption}" />
                 </VerticalStackLayout>

@@ -37,6 +37,9 @@ public partial class DiaryPage
                     var range = new WorkoutPeriod(selected, false);
                     var (history, goals) = await Task.Run(() => (diary.ReadWorkoutHistory(range.Start, range.End),
                         diary.ReadActivityGoals(range.End).Weekly));
+                    if (balance is { Visible: true } energy)
+                        body.Add(SummaryRow(AppGlyph.Flame, $"{selected:MMM d} · Active {energy.ActiveText} · Net {energy.NetText} kcal", energy.Explanation));
+                    body.Add(SummaryAction("Activity & sleep goals", OpenActivityGoalsAsync));
                     body.Add(Caption(range.Label));
                     var latest = history.Entries.FirstOrDefault();
                     if (latest != null)
@@ -132,6 +135,19 @@ public partial class DiaryPage
             SemanticScreenReader.Default.Announce(title.Text);
         }
         finally { opening = false; }
+    }
+
+    private async Task OpenActivityGoalsAsync()
+    {
+        try
+        {
+            var history = await Task.Run(() => diary.ReadActivityHistory());
+            if (onScreen) await OpenDiaryPageAsync(() => new ActivityGoalsPage(diary, history));
+        }
+        catch (Exception error) when (error is SqliteException or InvalidDataException or IOException)
+        {
+            if (onScreen) await DisplayAlertAsync("Activity goals", "Couldn’t read your saved goals. Please try again.", "OK");
+        }
     }
 
     private static Style StyleFor(string key) => (Style)Application.Current!.Resources[key];

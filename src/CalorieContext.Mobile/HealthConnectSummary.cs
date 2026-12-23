@@ -188,7 +188,7 @@ internal static class HealthConnectSummary
             {
                 results.Add(new(info, HealthReadState.Failed));
             }
-            catch (Exception error) when (error is IOException or TimeoutException)
+            catch (Exception error) when (error is IOException or TimeoutException or UnauthorizedAccessException)
             {
                 results.Add(new(info, HealthReadState.Failed));
             }

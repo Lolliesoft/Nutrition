@@ -6,13 +6,17 @@ internal enum WorkoutMeasure { Minutes, Sessions, Distance, ActiveCalories }
 // these workouts as well as activity outside them.
 internal sealed record WorkoutEnergy(int Sessions, int Days, double Minutes, int Known, double? ActiveKcal, string Sources)
 {
+    internal bool PossibleOverlap { get; init; }
     internal string Summary => $"{ActivityCheckIn.FormatMinutes(Minutes)} · {Sessions} {(Sessions == 1 ? "session" : "sessions")} · " +
         $"{Days} active {(Days == 1 ? "day" : "days")}";
     internal string Total => Sessions == 0 ? "No saved workouts" :
         ActiveKcal is not double value ? "Active calories unavailable" :
-        $"{Amount(value)} active kcal" + (Known < Sessions ? " (partial)" : "");
-    internal string Coverage => Known == Sessions ? "" :
-        $"Active calories available for {Known} of {Sessions} sessions. Total calories and unknown values are excluded.";
+        $"{Amount(value)} active kcal" + (Known < Sessions ? " (partial)" : "") + (PossibleOverlap ? " · Check overlap" : "");
+    internal string Coverage => string.Join("\n", new[]
+    {
+        Known == Sessions ? null : $"Active calories available for {Known} of {Sessions} sessions. Total calories and unknown values are excluded.",
+        PossibleOverlap ? "Saved sessions may overlap. Review check-ins before using these totals." : null
+    }.OfType<string>());
     internal static string Amount(double value) => value is > 0 and < 1 ? "<1" : value.ToString("N0");
 
     internal static WorkoutEnergy Create(WorkoutEntry[] entries)
@@ -30,7 +34,8 @@ internal sealed record WorkoutEnergy(int Sessions, int Days, double Minutes, int
         var sources = available.GroupBy(Source).OrderByDescending(g => g.Sum(e => e.ActiveKcal)).ThenBy(g => g.Key)
             .Select(g => $"{g.Key} · {Amount(g.Sum(e => e.ActiveKcal!.Value))} kcal");
         return new(entries.Length, entries.Select(e => e.Activity.Day).Distinct().Count(), entries.Sum(e => e.Activity.Minutes),
-            available.Length, available.Length == 0 ? null : available.Sum(e => e.ActiveKcal), string.Join("\n", sources));
+            available.Length, available.Length == 0 ? null : available.Sum(e => e.ActiveKcal), string.Join("\n", sources))
+        { PossibleOverlap = SavedActivityDay.HasOverlap(entries) };
     }
 }
 
@@ -92,7 +97,8 @@ internal sealed record WorkoutInsights(DateOnly First, DateOnly End, DatedReadin
         {
             comparison += $"\n{Back(13):MMM d} – {Back(7):MMM d}   ·   {Describe(previous)}";
             if (end > today) comparison += "\nSelected week still in progress";
-            else if (Known(current) && Missing(current) + Missing(previous) == 0 && Value(previous) > 0)
+            else if (Known(current) && Missing(current) + Missing(previous) == 0 && Value(previous) > 0 &&
+                !(calories && (SavedActivityDay.HasOverlap(current) || SavedActivityDay.HasOverlap(previous))))
             {
                 double change = Math.Round((Value(current) / Value(previous) - 1) * 100, 1);
                 comparison += change == 0 ? "\nUnchanged from the previous week" :

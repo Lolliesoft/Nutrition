@@ -253,7 +253,27 @@
                             <Button x:Name="DailyLink" IsVisible="False" Text="Daily nutrition  ›" AutomationId="DailyNutrition"
                                     Style="{StaticResource SecondaryButton}" Clicked="DailyNutritionClicked" />
                         </VerticalStackLayout>
-                        <Border Grid.Row="1" Margin="0,6,0,0" x:Name="ConnectedActivity" IsVisible="False" StrokeThickness="0" StrokeShape="RoundRectangle 14"
+                        <VerticalStackLayout Grid.Row="1" x:Name="ActivitySection" Margin="0,6,0,0" Spacing="5" IsVisible="False">
+                        <Border x:Name="EnergyPanel" IsVisible="False" StrokeThickness="0" StrokeShape="RoundRectangle 14"
+                                BackgroundColor="{DynamicResource AccentSurface}">
+                            <Grid>
+                                <VerticalStackLayout InputTransparent="True" Padding="13,9" Spacing="4">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7">
+                                        <local:GlyphView Symbol="Workout" WidthRequest="19" HeightRequest="19" Tint="{DynamicResource Accent}" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" x:Name="EnergyOrigin" FontSize="13" FontAttributes="Bold" TextColor="{DynamicResource Accent}" VerticalOptions="Center" />
+                                        <Label Grid.Column="2" Text="›" FontSize="18" TextColor="{DynamicResource Accent}" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                        <Label x:Name="ActiveBurn" FontSize="15" FontAttributes="Bold" />
+                                        <Label Grid.Column="1" x:Name="NetFood" FontSize="15" FontAttributes="Bold" />
+                                    </Grid>
+                                    <Label x:Name="AdjustmentNote" Style="{StaticResource Caption}" FontSize="13" />
+                                </VerticalStackLayout>
+                                <Button AutomationId="DashboardActivityBalance" x:Name="EnergyDetails" Clicked="DashboardWorkoutsClicked"
+                                        BackgroundColor="Transparent" Padding="0" SemanticProperties.Hint="Open workout summary and budget settings" />
+                            </Grid>
+                        </Border>
+                        <Border x:Name="ConnectedActivity" IsVisible="False" StrokeThickness="0" StrokeShape="RoundRectangle 14"
                                 BackgroundColor="{DynamicResource WaterSurface}">
                             <Grid>
                                 <VerticalStackLayout InputTransparent="True" Padding="10,8" Spacing="5">
@@ -268,6 +288,7 @@
                                         BackgroundColor="Transparent" Padding="0" SemanticProperties.Hint="Open Health Connect" />
                             </Grid>
                         </Border>
+                        </VerticalStackLayout>
                         <Grid Grid.Row="2" Margin="0,6,0,0" x:Name="AdvisorStrip" IsVisible="False" BackgroundColor="{DynamicResource AccentSurface}">
                             <Button x:Name="AlertSummary" AutomationId="DashboardAdvisorReview" FontSize="13" MinimumHeightRequest="44"
                                     TextColor="{DynamicResource HealthAlert}" Style="{StaticResource SecondaryButton}" Padding="30,0,6,0"

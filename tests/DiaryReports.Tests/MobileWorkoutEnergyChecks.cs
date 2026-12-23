@@ -16,7 +16,8 @@ internal static class MobileWorkoutEnergyChecks
             var end = new DateOnly(2027, 1, 3);
             DateOnly Day(int offset) => end.AddDays(offset);
             var store = new DiaryStore(Path.Combine(directory.FullName, "test.db")) { PlanDay = () => end };
-            Check(store.ReadWeekWithBodyProfile(end).Workouts == null && store.ReadWeeklyReport(end).Energy == null,
+            Check(store.ReadWeekWithBodyProfile(end) is { Workouts: null, Insights: null } &&
+                store.ReadWeeklyReport(end) is { Energy: null, Insights: null },
                 "Empty weeks have no summary.");
             store.SaveActivity(new(0, Day(-7), "Running", 25) { Energy = new(100, "manual-active") });
             store.SaveActivity(new(0, Day(-6), "Yoga", 20) { Energy = new(0, "manual-active") });
@@ -46,6 +47,41 @@ internal static class MobileWorkoutEnergyChecks
                 summary.Sources.Contains("Estimated · 110") && summary.Sources.Contains("Manual · 0"),
                 "A linked reading wins once. No watch energy retains the diary estimate.");
             var history = store.ReadWorkoutHistory(Day(-7), Day(1));
+            Check(store.ReadWeeklyReport(end).Insights is { Net.Value: "—", Protein.Value: "—" },
+                "A workout without food is not a zero-calorie day.");
+            void Log(int offset, double? kcal, double? protein) =>
+                store.Save(new DiaryEntry(0, Day(offset), "Lunch", "Test meal", null, null, new(kcal, protein, 15, 3)));
+            Log(-6, 0, 0);
+            Log(-5, 500, 10);
+            Log(-2, 999, 99);
+            Log(-1, 120, 20);
+            Log(-1, null, 5);
+            Log(0, 1160, null);
+            Log(1, 500, 40);
+            var report = store.ReadWeeklyReport(end);
+            var insight = report.Insights!;
+            Check(insight.Net.Value == Nutrition.FormatCalories(500) && insight.Net.Coverage.StartsWith("2 of 6") &&
+                insight.Days.Select(d => d.Net).SequenceEqual(new double?[] { 0, null, null, null, null, 1000 }) &&
+                insight.Days.SequenceEqual(store.ReadWeekWithBodyProfile(end).Insights!.Days),
+                "Daily net pairs full food and workout days. Explicit zero counts, duplicate sources and rest days do not.");
+            Check(insight.Days[1] is { Saved.Energy: { Known: 1, Sessions: 2 }, Active: null } &&
+                insight.Days[^2] is { Food: null, Active: 110, Protein: 25 } &&
+                insight.Protein.Value == Nutrition.FormatGrams(35d / 3) && insight.Protein.Coverage.StartsWith("3 of 6"),
+                "Partial food and exercise calories are excluded independently of protein.");
+            var shifted = WorkoutDayInsights.Create(store.ReadWeek(Day(1)), history.Entries, end)!;
+            Check(shifted.Days.Length == 5 && shifted.Days[^1].Day.Date == end && shifted.Net.Value == Nutrition.FormatCalories(1000),
+                "Respect both the selected week boundary and today's cutoff.");
+            var timed = history.Entries.Single(e => e.Activity.Day == end);
+            var overlap = WorkoutDayInsights.Create(store.ReadWeek(end), [timed, timed with { Key = "second" }], end)!;
+            Check(overlap.Days.Single() is { Saved.PossibleOverlap: true, Active: null, Net: null } &&
+                overlap.Net.Detail.Contains("overlap") && overlap.Days.Single().Saved.Energy.Coverage.Contains("overlap"),
+                "A possible overlap excludes the day and asks for review.");
+            bool IncludesInsight(RecapSections sections) => ReviewDocument.Build(report.Summary, sections, report)
+                .Tables.Any(t => t.Name == WorkoutDayInsights.Title && t.Rows.Length == 6);
+            Check(IncludesInsight(RecapSections.Nutrition | RecapSections.Workouts) &&
+                !IncludesInsight(RecapSections.Nutrition) && !IncludesInsight(RecapSections.Workouts),
+                "Workout food totals require both export sections.");
+            Console.WriteLine("Android weekly food and exercise matches, per-nutrient coverage and report privacy passed.");
             WorkoutInsights Chart(string? category = null, DateOnly? today = null, int days = 7) =>
                 WorkoutInsights.Create(history, end, days, WorkoutMeasure.ActiveCalories, category, today);
             var chart = Chart();

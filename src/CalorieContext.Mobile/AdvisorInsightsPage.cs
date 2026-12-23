@@ -6,9 +6,10 @@ namespace CalorieContext.Mobile;
 internal sealed class AdvisorInsightsPage(DiaryStore diary, DailyNavigation navigation, DateOnly end)
     : PlannerSheet("Advisor insights")
 {
-    private enum Section { Patterns, Gaps, Plans }
+    private enum Section { ForYou, Patterns, Gaps, Plans }
     private Section section;
     private AdvisorInsights report = null!;
+    private AdvisorObservation[] observations = [];
     private HealthAdvisorSettings settings;
     private Dictionary<DateOnly, PlanReview> reviews = [];
     private ReviewRule? selected;
@@ -34,9 +35,14 @@ internal sealed class AdvisorInsightsPage(DiaryStore diary, DailyNavigation navi
         if (report == null && Body.Children.Count == 0) Body.Add(Note("Reading your diary…"));
         try
         {
-            var data = await Task.Run(() => diary.ReadAdvisorInsights(end, length));
+            var (data, highlights) = await Task.Run(() =>
+            {
+                var snapshot = diary.ReadAdvisorInsights(end, length);
+                return (snapshot, AdvisorObservation.Highlights(snapshot.Report));
+            });
             if (ticket != request) return;
             (report, settings, reviews) = data;
+            observations = highlights;
             Render();
         }
         catch (Exception ex) when (ex is SqliteException or IOException or InvalidDataException)
@@ -77,10 +83,11 @@ internal sealed class AdvisorInsightsPage(DiaryStore diary, DailyNavigation navi
     private void Render()
     {
         Body.Clear();
-        var tabs = new Grid { ColumnDefinitions = [new(), new(), new()], ColumnSpacing = 5 };
+        var tabs = new Grid { ColumnDefinitions = [new(), new(), new(), new()], ColumnSpacing = 4 };
         foreach (var tab in Enum.GetValues<Section>())
         {
-            var button = Choice(tab.ToString(), section == tab, () => { section = tab; Render(); });
+            var button = Choice(tab == Section.ForYou ? "For you" : tab.ToString(), section == tab, () => { section = tab; Render(); });
+            button.MinimumWidthRequest = 0;
             button.AutomationId = "Insights" + tab;
             tabs.Add(button, (int)tab);
         }
@@ -106,18 +113,89 @@ internal sealed class AdvisorInsightsPage(DiaryStore diary, DailyNavigation navi
                 await Load();
             };
             Body.Add(Pair(period, range, true));
-            if (report.Patterns.Length == 0)
+            if (section == Section.ForYou) ShowObservations();
+            else if (report.Patterns.Length == 0)
                 Body.Add(Panel(Heading("Choose a check"), Note("Add a daily nutrient target or set a number in Advisor checks. You can still review planned foods under Plans.")));
             else if (section == Section.Gaps) ShowGaps();
             else ShowPatterns();
         }
         if (section != Section.Plans && report.Patterns.Length > 0)
         {
-            Body.Add(Note(AdvisorInsights.Footnote));
+            if (section != Section.ForYou) Body.Add(Note(AdvisorInsights.Footnote));
             Body.Add(Tap("Preview summary", () => Open(new InsightsPreviewPage(report.Summary()))));
         }
         Body.Add(Pair(Tap("Daily targets", () => Open(new ReportSettingsPage(diary, selected?.Target.Field is >= 4 ? selected.Target.Field : 4))),
             Tap("Advisor checks", () => Open(new HealthAdvisorPage(diary, settings)))));
+    }
+
+    private async Task ShowSection(Section next, ReviewRule? rule = null)
+    {
+        if (rule != null) selected = rule;
+        section = next;
+        Render();
+        if (Body.Parent is ScrollView scroll) await scroll.ScrollToAsync(0, 0, false);
+    }
+
+    private void ShowObservations()
+    {
+        if (report.LoggedDays == 0)
+        {
+            Body.Add(Panel(Heading("No food logged in this period"),
+                Note("Choose another period or log a meal. Planned portions stay under Plans."),
+                Tap("Open diary", () => navigation.OpenRecapDayAsync(this, end), true)));
+            return;
+        }
+        if (report.Patterns.FirstOrDefault(p => p.Rule.Difference != null) is { } conflict)
+            Body.Add(Panel(Heading($"{conflict.Rule.Title} · Review settings"),
+                Note(conflict.Rule.Reference), Note(conflict.Rule.Difference!),
+                Tap("Compare checks", () => ShowSection(Section.Patterns, conflict.Rule))));
+
+        if (observations.Length > 0)
+        {
+            Body.Add(Note("Based on your current checks and logged portions. A complete day has a value for every logged portion. Plans are excluded."));
+            foreach (var item in observations)
+            {
+                var check = item.Pattern;
+                var day = item.Example;
+                var example = Tap($"Review {day.Day:MMM d}", () => Open(new InsightDatePage(diary, navigation, day, check.Rule)));
+                SemanticProperties.SetDescription(example, $"Review {check.Rule.Title} on {day.Day:MMMM d}");
+                var pattern = Tap("See pattern", () => ShowSection(Section.Patterns, check.Rule));
+                SemanticProperties.SetDescription(pattern, $"See pattern for {check.Rule.Title}");
+                var card = Panel(Heading(check.Rule.Title), Note(check.Rule.Reference),
+                    Accent(check.Summary + (check.Coverage == null ? "" : $" · {check.Coverage}")),
+                    new Label { Text = item.Detail }, Pair(example, pattern));
+                card.AutomationId = $"AdvisorObservation{check.Rule.Target.Field}";
+                Body.Add(card);
+            }
+            Body.Add(Note(AdvisorInsights.Meaning));
+        }
+        else if (report.Patterns.FirstOrDefault(p => p.Rule.Difference == null) is { } single)
+        {
+            // One day's reading is useful before there is enough data for a comparison.
+            // Preserve any known overage even if a portion is missing a value.
+            var day = single.Dates.LastOrDefault(d => !d.Complete && d.Outside)
+                ?? single.Dates.LastOrDefault(d => d.Complete) ?? single.Dates.Last(d => d.Logged);
+            var reading = day.Readings.MinBy(r => r.Priority)!;
+            Body.Add(Panel(Heading(single.Rule.Title), Note(single.Rule.Reference),
+                Accent((reading.Meal == null ? "" : $"{reading.Meal} · ") + reading.Outcome,
+                    reading.Over ? "HealthAlert" : "Accent"),
+                Note("A comparison needs at least two days with a value for every logged portion."),
+                Tap($"Review {day.Day:MMM d}", () => Open(new InsightDatePage(diary, navigation, day, single.Rule)))));
+        }
+
+        if (report.Gaps.FirstOrDefault() is { } gap)
+            Body.Add(Panel(Heading("Incomplete entries"), Note($"{gap.Name} · {gap.Summary}"),
+                Accent($"Missing {gap.Fields}", "HealthInfo"), Tap("Review missing amounts", () => ShowSection(Section.Gaps))));
+
+        if (report.Routine is { } habit)
+        {
+            var message = $"You logged this meal on {habit.Days} of {report.LoggedDays} days with food.";
+            if (habit.Food != null) message += $" {habit.Food} appeared on {habit.FoodDays} of those days.";
+            Body.Add(Panel(Heading(habit.Meal), new Label { Text = message },
+                Tap($"Open diary · {habit.Latest:MMM d}", () => navigation.OpenRecapDayAsync(this, habit.Latest))));
+        }
+        if (report.Patterns.Length == 0)
+            Body.Add(Note("Choose a daily nutrient target or enter a numeric Advisor check to compare meals against your own settings."));
     }
 
     private void ShowPatterns()
@@ -182,12 +260,7 @@ internal sealed class AdvisorInsightsPage(DiaryStore diary, DailyNavigation navi
             Body.Add(Heading("Other checks"));
             foreach (var other in patterns.Where(p => p != current))
             {
-                var pick = Tap(other.Rule.Title + "  ›", async () =>
-                {
-                    selected = other.Rule;
-                    Render();
-                    if (Body.Parent is ScrollView scroll) await scroll.ScrollToAsync(0, 0, false);
-                });
+                var pick = Tap(other.Rule.Title + "  ›", () => ShowSection(Section.Patterns, other.Rule));
                 Body.Add(Panel(Pair(Accent(other.Summary), pick), Note(other.Rule.Reference +
                     (other.Coverage == null ? "" : " · " + other.Coverage))));
             }

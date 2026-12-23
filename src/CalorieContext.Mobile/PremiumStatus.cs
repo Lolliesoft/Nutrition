@@ -43,7 +43,8 @@ internal readonly record struct PremiumStatus(PremiumMode Mode, PremiumPlan Plan
 
     internal bool Allows(PremiumFeature feature) => Mode == PremiumMode.Unlocked || IsPaid ||
         IsTrial && feature is PremiumFeature.Barcode or PremiumFeature.Health or PremiumFeature.Meals
-            or PremiumFeature.Recipes or PremiumFeature.Pantry or PremiumFeature.Shopping or PremiumFeature.Fasting;
+            or PremiumFeature.Recipes or PremiumFeature.Pantry or PremiumFeature.Shopping or PremiumFeature.Fasting
+            or PremiumFeature.RestoreWindows;
 }
 
 // Local development fixture only. These dates and receipts must never grant a Play entitlement.

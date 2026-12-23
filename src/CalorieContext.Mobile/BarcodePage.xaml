@@ -81,7 +81,7 @@
                                 </Grid>
                                 <Button Text="Edit label" IsVisible="{Binding EditBelow}" Clicked="EditLabelClicked"
                                         CommandParameter="{Binding .}" Style="{StaticResource SecondaryButton}" />
-                                <Button Text="View label" IsVisible="{Binding ReviewBelow}" Clicked="ReviewClicked"
+                                <Button Text="{Binding ReviewText}" IsVisible="{Binding ReviewBelow}" Clicked="ReviewClicked"
                                         CommandParameter="{Binding .}" Style="{StaticResource SecondaryButton}" />
                             </VerticalStackLayout>
                         </Border>

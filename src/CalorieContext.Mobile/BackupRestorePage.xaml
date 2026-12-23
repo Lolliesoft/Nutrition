@@ -4,13 +4,21 @@
              x:Class="CalorieContext.Mobile.BackupRestorePage"
              Title="Import Android backup">
     <Grid Padding="20,14,20,12" RowDefinitions="*,Auto" RowSpacing="12">
-        <ScrollView>
+        <ScrollView x:Name="PreviewScroll">
             <VerticalStackLayout Spacing="14">
                 <Label x:Name="Heading" Text="Choose a backup" FontSize="28" FontAttributes="Bold"
                        SemanticProperties.HeadingLevel="Level1" />
-                <Label x:Name="Instructions" Text="Choose a ZIP saved with Export Android backup to recover your diary on this device."
+                <Label x:Name="Instructions" Text="Choose a protected backup (.ccbackup) or a standard ZIP from Export Android backup. You can check the contents without replacing anything."
                        Style="{StaticResource Caption}" />
-                <Button x:Name="ChooseButton" AutomationId="ChooseRestoreZip" Text="Choose backup ZIP" Clicked="PickClicked" />
+                <Button x:Name="ChooseButton" AutomationId="ChooseRestoreZip" Text="Choose Android backup" Clicked="PickClicked" />
+                <VerticalStackLayout x:Name="UnlockPanel" IsVisible="False" Spacing="8">
+                    <Label x:Name="SelectedName" FontAttributes="Bold" />
+                    <Label Text="Enter the original password. If you’ve lost it, choose a different backup." Style="{StaticResource Caption}" />
+                    <Entry x:Name="Password" IsPassword="True" ReturnType="Go" Completed="UnlockClicked" MaxLength="256"
+                           AutomationId="RestoreBackupPassword" Placeholder="Backup password" IsSpellCheckEnabled="False"
+                           IsTextPredictionEnabled="False" />
+                    <Button Text="Unlock and review" AutomationId="UnlockAndroidBackup" Clicked="UnlockClicked" />
+                </VerticalStackLayout>
                 <ActivityIndicator x:Name="Activity" IsVisible="False" />
                 <Label x:Name="Status" AutomationId="BackupRestoreStatus" Style="{StaticResource Caption}" IsVisible="False" />
 
@@ -19,6 +27,7 @@
                     <VerticalStackLayout Spacing="8">
                         <Label x:Name="FileName" FontAttributes="Bold" MaxLines="2" LineBreakMode="TailTruncation" />
                         <Label x:Name="Created" Style="{StaticResource Caption}" />
+                        <Label x:Name="RecoveryInfo" Style="{StaticResource Caption}" />
                         <Label x:Name="DateRange" AutomationId="RestoreDiaryDates" Style="{StaticResource Caption}" />
                         <BoxView HeightRequest="1" Margin="0,4" Color="{DynamicResource Divider}" />
                         <Grid x:Name="PreviewRows" ColumnDefinitions="*,Auto" ColumnSpacing="12" RowSpacing="7" />

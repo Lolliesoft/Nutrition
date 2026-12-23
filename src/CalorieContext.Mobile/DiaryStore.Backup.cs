@@ -16,11 +16,20 @@ internal sealed partial class DiaryStore
             throw new IOException("The saved file differs from the diary export. Choose another location.");
     }
 
-    internal AndroidBackupSummary StageVerifiedBackup(Stream archive, string cacheDirectory, DateTimeOffset createdAt)
+    internal AndroidBackupSummary StageVerifiedBackup(Stream archive, string cacheDirectory, DateTimeOffset createdAt,
+        char[]? password = null)
     {
-        ExportBackup(archive, cacheDirectory, createdAt);
+        if (password is null)
+            ExportBackup(archive, cacheDirectory, createdAt);
+        else
+        {
+            using var zip = AndroidBackupFile.Temporary(cacheDirectory);
+            ExportBackup(zip, cacheDirectory, createdAt);
+            AndroidBackupFile.Protect(zip, archive, password);
+        }
         archive.Position = 0;
-        using var preview = PrepareAndroidBackup(archive, cacheDirectory);
+        using var preview = password is null ? PrepareAndroidBackup(archive, cacheDirectory)
+            : AndroidBackupFile.Unlock(archive, cacheDirectory, password);
         archive.Position = 0;
         return preview.Summary;
     }

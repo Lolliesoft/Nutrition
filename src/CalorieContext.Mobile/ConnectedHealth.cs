@@ -9,6 +9,7 @@ internal sealed class ConnectedHealth
     private const string AutoKey = "health_connect_auto";
     private const string SourceKey = "health_connect_source";
     private readonly Dictionary<(HealthDay, HealthMeasure, string?), (long At, DateTime Checked, HealthRead Row)> recent = new();
+    private int revision;
     internal IHealthDataProvider Provider { get; }
     internal HealthSourcePlan Plan { get; private set; }
     internal string? SourceId => Plan.Default;
@@ -82,7 +83,11 @@ internal sealed class ConnectedHealth
             ? entry.Checked : (DateTime?)null).Min();
     }
 
-    internal void Forget() => recent.Clear();
+    internal void Forget()
+    {
+        revision++;
+        recent.Clear();
+    }
 
     internal async Task<HealthRead[]> ReadAsync(DateOnly date, HealthMeasureInfo[] types, CancellationToken token,
         bool force = false)
@@ -91,6 +96,7 @@ internal sealed class ConnectedHealth
         if (!PremiumAccess.Allows(PremiumFeature.Health) || !Provider.Available || !HealthConnectSummary.InRange(date, DailyNavigation.Today))
             return [];
         var plan = Plan;
+        int started = revision;
         var window = HealthDay.For(date, TimeZoneInfo.Local);
         var now = Environment.TickCount64;
         // Reuse an open day's measurements when switching tabs. Never cache a failed request or a denial.
@@ -99,7 +105,10 @@ internal sealed class ConnectedHealth
         var fresh = await HealthConnectSummary.ReadAsync(window, plan.Default, Provider.Allowed,
             Provider.ReadAsync, token, missing, plan);
         token.ThrowIfCancellationRequested();
-        if (plan != Plan) return [];
+        // Never repopulate the cache after stop, permission changes or a switch away and back.
+        if (started != revision || plan != Plan || !Provider.Available || !PremiumAccess.Allows(PremiumFeature.Health)
+            || !HealthConnectSummary.InRange(date, DailyNavigation.Today) || window != HealthDay.For(date, TimeZoneInfo.Local))
+            return [];
         var results = new List<HealthRead>(types.Length);
         var checkedAt = DateTime.Now;
         foreach (var info in types)

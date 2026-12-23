@@ -30,7 +30,7 @@ public partial class FoodSearchPage : ContentPage
     private bool personalized;
     private FoodSuggestion[] suggestions = [];
     private bool initialized;
-    private FoodScope scope;
+    private FoodScope scope = FoodScope.All;
     private int searchVersion;
     private CancellationTokenSource? catalogRequest;
     private int appearanceVersion;
@@ -81,8 +81,7 @@ public partial class FoodSearchPage : ContentPage
             ToolbarItems.Remove(RecipesAction);
             ToolbarItems.Remove(ProblemFoodsAction);
             FoodActions.IsVisible = RecentButton.IsVisible = false;
-            FoodScopes.ColumnDefinitions.RemoveAt(0);
-            Grid.SetColumn(AllFoodsButton, 0);
+            FoodScopes.ColumnDefinitions.RemoveAt(1);
             Grid.SetColumn(FavoritesButton, 1);
             Grid.SetColumn(CustomButton, 2);
         }
@@ -184,7 +183,8 @@ public partial class FoodSearchPage : ContentPage
         }
         if (!initialized)
         {
-            SetScope(recentFoods.Count > 0 ? FoodScope.Recent : FoodScope.All);
+            // Open the catalogue even with history. Keep the chosen tab when returning from a food.
+            SetScope(FoodScope.All);
             initialized = true;
         }
         await RefreshResultsAsync();

@@ -51,6 +51,14 @@ public partial class App : Application
         await navigation.PushAsync(new RecipeImportPage(diary, catalog, shared: share));
     }
 
+    internal async Task OpenBackupAsync()
+    {
+        if (Windows.FirstOrDefault()?.Page is not NavigationPage navigation || navigation.Navigation.ModalStack.Count > 0 ||
+            navigation.CurrentPage is WelcomePage or BackupExportPage or BackupRestorePage or BackupImportPage) return;
+        if (BackupReminders.Days != 0 && BackupReminders.Allowed && PremiumAccess.Allows(PremiumFeature.ExportAndroid))
+            await navigation.PushAsync(new BackupExportPage(diary));
+    }
+
     internal async Task OpenPantryDatesAsync()
     {
         if (Windows.FirstOrDefault()?.Page is not NavigationPage navigation || navigation.Navigation.ModalStack.Count > 0)
@@ -143,6 +151,16 @@ public partial class App : Application
         Resources["ToolbarText"] = primary;
         Resources["ToolbarStroke"] = new SolidColorBrush(primary);
         Resources["ToolbarLogo"] = ImageSource.FromFile(Palette.Logo);
+        // The dock uses the dark brand colour even for the two light launcher tiles.
+        var dock = Mix(darkAccent, Colors.Black, Palette.Key == "terracotta" ? .22f : .02f);
+        var depth = Mix(dock, Colors.Black, .26f);
+        var highlight = Mix(lightAccent, Colors.White, Palette.Key == "terracotta" ? .28f : .06f);
+        Resources["DockBackground"] = Gradient(dock, depth);
+        Resources["DockInk"] = Mix(Colors.White, dock, .10f);
+        Resources["DockSelected"] = highlight;
+        Resources["DockPill"] = highlight.WithAlpha(.14f);
+        Resources["DockDepth"] = depth;
+        Resources["DockDiamond"] = Gradient(Mix(highlight, Colors.White, .36f), highlight);
         Resources["BrushTip"] = isDark ? darkAccent : ring;
         Resources["HydrationSurface"] = Mix(card, Color.FromArgb("#229CD7"), isDark ? 0.18f : 0.095f);
         Resources["HydrationInk"] = Color.FromArgb(isDark ? "#7EDBFF" : "#137AA7");
@@ -166,6 +184,12 @@ public partial class App : Application
         Resources["MealCarbsText"] = Color.FromArgb(isDark ? "#FFE2A8" : "#704510");
         Resources["MealFatText"] = Color.FromArgb(isDark ? "#F2B7EC" : "#703260");
     }
+
+    private static LinearGradientBrush Gradient(Color from, Color to) => new()
+    {
+        StartPoint = new Point(0, 0), EndPoint = new Point(1, .6),
+        GradientStops = [new GradientStop(from, 0), new GradientStop(to, 1)]
+    };
 
     private static Color Mix(Color surface, Color accent, float amount) => new(
         surface.Red + (accent.Red - surface.Red) * amount,

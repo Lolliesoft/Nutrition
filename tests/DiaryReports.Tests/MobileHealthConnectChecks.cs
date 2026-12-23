@@ -11,6 +11,80 @@ internal static class MobileHealthConnectChecks
         if (!condition) throw new InvalidOperationException("Health Connect · " + what);
     }
 
+    private static async Task CompareActivityAsync(HealthDay window)
+    {
+        static HealthSource Known(string id) => HealthSource.AndroidOrigin(id,
+            _ => throw new InvalidOperationException("A known source should not require package visibility."));
+        var fitbit = Known("com.fitbit.FitbitMobile");
+        Check(Known(Garmin.Id) == Garmin && Known(Samsung.Id) == Samsung && fitbit.Name == "Google Health (Fitbit)" &&
+            HealthSource.AndroidOrigin("other", _ => "My app").Name == "My app", "friendly app names even with package restrictions");
+        var phone = Known("com.android.healthconnect.phone.device1");
+        var other = Known("com.android.healthconnect.phone.device2");
+        var steps = HealthMeasureInfo.Activity.Single(t => t.Metric == HealthMeasure.Steps);
+        var energy = HealthMeasureInfo.Activity.Single(t => t.Metric == HealthMeasure.ActiveEnergy);
+        var distance = HealthMeasureInfo.Activity.Single(t => t.Metric == HealthMeasure.Distance);
+        var sources = new HealthSources([
+            new(Garmin, [steps, energy, distance, HealthMeasureInfo.Sleep]),
+            new(fitbit, [steps, energy, distance]),
+            new(Samsung, [steps, distance]),
+            new(phone, [HealthMeasureInfo.Weight]),
+            new(other, [HealthMeasureInfo.Weight])
+        ], false);
+        Check(sources.DisplayName(phone) == "Android phone (1)" && sources.DisplayName(other) == "Android phone (2)"
+            && !sources.HasActivity(t => t == HealthMeasureInfo.Sleep) && sources.HasActivity(t => t == energy),
+            "stable, private names and activity-only comparisons");
+        int reads = 0;
+        var apps = await sources.CompareActivityAsync(window, _ => true, (metric, range, id, _) =>
+        {
+            Check(range == window && id != null && HealthMeasureInfo.Activity.Any(t => t.Metric == metric),
+                "comparison requests only the selected day's filtered activity");
+            reads++;
+            return Task.FromResult<HealthValue?>((id, metric) switch
+            {
+                (_, HealthMeasure.Steps) => new(500, [Known(id!)]),
+                ("com.fitbit.FitbitMobile", HealthMeasure.ActiveEnergy) => new(0, [fitbit]),
+                ("com.fitbit.FitbitMobile", HealthMeasure.Distance) => new(300, [Samsung, fitbit]),
+                ("com.sec.android.app.shealth", HealthMeasure.Distance) => throw new UnauthorizedAccessException(),
+                (_, HealthMeasure.Distance) => null,
+                _ => new(120000, [Known(id!)])
+            });
+        }, default);
+        var plan = new HealthSourcePlan(Garmin.Id, new Dictionary<HealthMeasure, string?> { [HealthMeasure.Steps] = Samsung.Id });
+        Check(reads == 8 && apps.Length == 3 &&
+            apps.All(app => app.Readings.Single(row => row.Info == steps).Value?.Number == 500) &&
+            apps[0].Readings.Single(row => row.Info == distance).State == HealthReadState.Empty &&
+            apps.Skip(1).All(app => app.Readings.Single(row => row.Info == distance).State == HealthReadState.Failed),
+            "overlapping apps stay separate, mixed origins and failures do not become zero totals");
+        Check(apps[0].Changes(plan, _ => true).SequenceEqual([HealthMeasure.Steps]) &&
+            apps[1].Changes(plan, _ => true).SequenceEqual([HealthMeasure.Steps, HealthMeasure.ActiveEnergy]) &&
+            apps[1].Changes(plan, t => t != steps).SequenceEqual([HealthMeasure.ActiveEnergy]) &&
+            apps[2].Changes(plan, _ => true).Length == 0 && plan.Id(HealthMeasure.Steps) == Samsung.Id,
+            "draft only new authorized readings including zero, without replacing a saved preference");
+        bool allowed = true;
+        var revoked = await sources.CompareActivityAsync(window, t => t == steps && allowed, (_, _, id, _) =>
+        {
+            if (id == fitbit.Id) allowed = false;
+            return Task.FromResult<HealthValue?>(new(500, [Known(id!)]));
+        }, default);
+        Check(revoked.Length == 0, "recheck earlier apps after permission changes");
+        var timedOut = await sources.CompareActivityAsync(window, t => t == energy, (_, _, _, _) =>
+            throw new InvalidOperationException("No reads after the deadline"), default, TimeSpan.Zero);
+        Check(timedOut.Length == 2 && timedOut.All(r => r.Readings.Single().State == HealthReadState.Failed),
+            "time-limited comparison reports unavailable totals instead of silently dropping sources");
+        using var stop = new CancellationTokenSource();
+        try
+        {
+            await sources.CompareActivityAsync(window, _ => true, (_, _, _, _) =>
+            {
+                stop.Cancel();
+                return Task.FromResult<HealthValue?>(new(5, [Garmin]));
+            }, stop.Token);
+            throw new InvalidOperationException("An obsolete source comparison was displayed.");
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        Console.WriteLine("v0.7.345 Health Connect passed for per-app activity, zeroes, incomplete access, overlapping totals, source preferences and cancellation.");
+    }
+
     private static async Task CheckSourcesAsync(HealthDay window)
     {
         Check(HealthSources.InitialSelection(null, false, Garmin.Id) == "" &&
@@ -110,6 +184,7 @@ internal static class MobileHealthConnectChecks
         Check(HealthMeasureInfo.All.Select(i => i.Metric).Distinct().Count() == Enum.GetValues<HealthMeasure>().Length &&
             HealthMeasureInfo.All.All(i => !string.IsNullOrWhiteSpace(i.Name)), "complete measurement definitions");
         await CheckSourcesAsync(spring);
+        await CompareActivityAsync(spring);
 
         var seen = new List<HealthMeasure>();
         Task<HealthValue?> Read(HealthMeasure metric, HealthDay day, string? source, CancellationToken token)

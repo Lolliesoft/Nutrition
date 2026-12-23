@@ -27,21 +27,22 @@ internal sealed record AndroidBackupSummary(DateTimeOffset CreatedAt, DateOnly? 
 
 internal static class BackupInput
 {
+    internal static long AvailableBytes(string folder)
+    {
+#if ANDROID
+        using var storage = new Android.OS.StatFs(folder);
+        return storage.AvailableBytes;
+#else
+        return new DriveInfo(folder).AvailableFreeSpace;
+#endif
+    }
+
     // The document provider may stream from a cloud folder without reporting a
     // length. Stage just that case, then recheck space for the uncompressed diary.
     internal static DateTimeOffset Extract(Stream source, Stream database, string folder, bool android,
         Func<long>? freeSpace = null)
     {
-        long Available()
-        {
-            if (freeSpace != null) return freeSpace();
-#if ANDROID
-            using var storage = new Android.OS.StatFs(folder);
-            return storage.AvailableBytes;
-#else
-            return new DriveInfo(folder).AvailableFreeSpace;
-#endif
-        }
+        long Available() => freeSpace?.Invoke() ?? AvailableBytes(folder);
         DateTimeOffset Unpack(Stream zip) => android
             ? DiaryBackupArchive.ExtractAndroid(zip, database, Available())
             : DiaryBackupArchive.Extract(zip, database, Available());
@@ -49,19 +50,24 @@ internal static class BackupInput
         if (source.CanSeek) return Unpack(source);
         using var staged = new FileStream(Path.Combine(folder, "backup.zip"), FileMode.CreateNew,
             FileAccess.ReadWrite, FileShare.None, bufferSize: 65536, options: FileOptions.DeleteOnClose);
+        Stage(source, staged, Available);
+        return Unpack(staged);
+    }
+
+    internal static void Stage(Stream source, Stream staged, Func<long> available)
+    {
         var buffer = new byte[128 * 1024];
         long remaining = 0;
         int read;
         while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
         {
-            if (remaining < read) remaining = Math.Min(Available(), 8 * 1024 * 1024);
+            if (remaining < read) remaining = Math.Min(available(), 8 * 1024 * 1024);
             if (remaining < read)
                 throw new InvalidDataException("There isn’t enough storage to preview this backup. Free space and try again.");
             staged.Write(buffer, 0, read);
             remaining -= read;
         }
         staged.Position = 0;
-        return Unpack(staged);
     }
 }
 
@@ -600,7 +606,8 @@ internal sealed partial class DiaryStore
         return Equals(command.ExecuteScalar(), 1L);
     }
 
-    internal void RestoreAndroidBackup(PreparedAndroidBackup backup, string cacheDirectory, Action<Stream>? saveRecovery)
+    internal void RestoreAndroidBackup(PreparedAndroidBackup backup, string cacheDirectory, Action<Stream>? saveRecovery,
+        char[]? recoveryPassword = null)
     {
         backup.CheckPreview();
         // Attached databases must leave with this connection, including on a failed restore.
@@ -618,10 +625,8 @@ internal sealed partial class DiaryStore
         command.Transaction = transaction;
         if (saveRecovery is not null)
         {
-            string path = Path.Combine(cacheDirectory, $"android-recovery-{Guid.NewGuid():N}.zip");
-            using var archive = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
-                bufferSize: 65536, options: FileOptions.DeleteOnClose);
-            StageVerifiedBackup(archive, cacheDirectory, DateTimeOffset.UtcNow);
+            using var archive = AndroidBackupFile.Temporary(cacheDirectory);
+            StageVerifiedBackup(archive, cacheDirectory, DateTimeOffset.UtcNow, recoveryPassword);
             archive.Position = 0;
             saveRecovery(archive);
         }

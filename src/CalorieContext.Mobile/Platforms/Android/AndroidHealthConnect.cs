@@ -24,7 +24,6 @@ internal static class HealthPlatform
 
 internal sealed partial class AndroidHealthConnect : IHealthDataProvider
 {
-    private const string Garmin = "com.garmin.android.apps.connectmobile";
     public string Name => "Health Connect";
     public string Privacy => HealthPrivacyActivity.Policy;
     public string UnavailableMessage => "This feature requires Health Connect on Android 14 or newer.";
@@ -33,23 +32,10 @@ internal sealed partial class AndroidHealthConnect : IHealthDataProvider
     {
         const string legacyKey = "health_connect_garmin";
         bool? legacy = Preferences.Default.ContainsKey(legacyKey) ? Preferences.Default.Get(legacyKey, false) : null;
-        return HealthSources.InitialSelection(legacy, HealthMeasureInfo.All.Any(Allowed), Garmin);
+        return HealthSources.InitialSelection(legacy, HealthMeasureInfo.All.Any(Allowed), HealthSource.Garmin);
     }
 
-    public HealthSource Resolve(string id)
-    {
-        // Phone step sources can include a device-specific suffix. Never display that identifier.
-        string label = id switch
-        {
-            Garmin => "Garmin Connect",
-            "com.sec.android.app.shealth" => "Samsung Health",
-            "com.google.android.apps.fitness" => "Google Fit",
-            "android" => "Android phone",
-            _ when id.StartsWith("com.android.healthconnect.phone.", StringComparison.Ordinal) => "Android phone",
-            _ => ApplicationLabel(id)
-        };
-        return new(id, label);
-    }
+    public HealthSource Resolve(string id) => HealthSource.AndroidOrigin(id, ApplicationLabel);
 
     private static string ApplicationLabel(string id)
     {

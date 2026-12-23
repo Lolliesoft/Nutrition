@@ -238,7 +238,7 @@ internal sealed class TrainingPage : ContentPage
         var header = Card(true);
         header.Add(Strong(adjustments ? "Calorie adjustments" : "Sleep & activity", 19));
         header.Add(Note(adjustments
-            ? "Estimates use each day’s rule and the selected source’s daily active calories. Only today’s dashboard can add an allowance. Saved targets stay unchanged."
+            ? "Estimates use each day’s rule and one source of active calories. Only today’s Dashboard can add an allowance. Saved targets stay unchanged."
             : "Compare daily watch readings by saved workout dates. Sleep follows the date Health Connect reports. Daily pulse covers the full day."));
         var metrics = adjustments ? TrainingReadings.Measures.Where(i => i.Metric == HealthMeasure.ActiveEnergy).ToArray()
             : TrainingReadings.Measures;
@@ -289,17 +289,20 @@ internal sealed class TrainingPage : ContentPage
         }));
         var history = Card();
         history.Add(Strong("Daily estimates"));
-        history.Add(Note("Uses all activities. No extra calories are added for individual workouts. Readings may change after a sync."));
+        history.Add(Note("Saved workouts and Health Connect totals stay separate. Changes to check-ins or watch readings can change an estimate."));
         foreach (var d in period.Days.Reverse())
         {
             var active = readings?.Reading(d.Date, HealthMeasure.ActiveEnergy);
             var result = snapshot.Adjustment(d.Date, DailyNavigation.Today, active);
             history.Add(Strong($"{d.Date:MMM d} · {result}", 15));
-            if (snapshot.Goals.On(d.Date).Allowance != null && (snapshot.Goals.AllowanceChange(d.Date) != null || d.Date == DailyNavigation.Today))
-                history.Add(Note($"Base {TrainingStat.Number(snapshot.Targets[d.Date])} kcal · Active {TrainingStat.Number(active?.Value?.Number / 1000)} kcal"));
+            if (snapshot.Goals.On(d.Date).Allowance is { } rule && (snapshot.Goals.AllowanceChange(d.Date) != null || d.Date == DailyNavigation.Today))
+            {
+                double? kcal = rule.UseSavedWorkouts ? snapshot.Saved.GetValueOrDefault(d.Date)?.CompleteKcal : ActivityAllowance.ConnectedKcal(active);
+                history.Add(Note($"{rule.SourceName} · Base {TrainingStat.Number(snapshot.Targets[d.Date])} kcal · Active {TrainingStat.Number(kcal)} kcal"));
+            }
         }
         static string Rule(ActivityAllowance? rule) => rule == null ? "Off" :
-            $"{rule.IncludedKcal:N0} kcal included · up to {rule.MaxExtraKcal:N0} kcal extra";
+            $"{rule.SourceName} · {rule.IncludedKcal:N0} kcal included · up to {rule.MaxExtraKcal:N0} kcal extra";
     }
 
     private async Task LoadWatchAsync(Label status)

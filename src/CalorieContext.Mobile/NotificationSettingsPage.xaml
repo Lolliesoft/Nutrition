@@ -54,6 +54,17 @@
                     <Label x:Name="RecapStatus" Style="{StaticResource Caption}" />
                 </VerticalStackLayout>
             </Border>
+            <Border Stroke="{DynamicResource CardStroke}" BackgroundColor="{DynamicResource CardSurface}"
+                    Padding="14,12" StrokeShape="RoundRectangle 16">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Backup reminders" FontSize="17" FontAttributes="Bold" />
+                    <Picker x:Name="BackupInterval" AutomationId="BackupInterval" Title="Reminder frequency"
+                            SemanticProperties.Description="Backup reminder frequency" SelectedIndexChanged="BackupChanged" />
+                    <Label x:Name="BackupStatus" Style="{StaticResource Caption}" AutomationId="BackupReminderStatus" />
+                    <Label Text="Reminders arrive around 9 a.m. local time. You choose the file location each time. Nothing uploads automatically."
+                           Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </Border>
             <Button x:Name="SystemSettings" Text="Android notification settings" Style="{StaticResource SecondaryButton}"
                     Clicked="SystemClicked" AutomationId="AndroidNotifications" />
             <Border x:Name="TimingPanel" StrokeThickness="0" BackgroundColor="{DynamicResource AccentSurface}"

@@ -12,6 +12,7 @@ internal static class MobileTrendChecks
             CheckWeek(new DiaryStore(Path.Combine(folder.FullName, "diary.sqlite")));
             CheckNutrientTrends(new DiaryStore(Path.Combine(folder.FullName, "nutrient-diary.sqlite")));
             CheckWeeklyReport(new DiaryStore(Path.Combine(folder.FullName, "weekly-report-diary.sqlite")));
+            CheckGoalProjection(Path.Combine(folder.FullName, "weekly-weight.sqlite"));
             Console.WriteLine("Android weekly trends passed for date ranges, logged zero, missing coverage, and per-nutrient averages.");
             Console.WriteLine("Android nutrient trends passed for 7- and 30-day coverage, saved targets and limits, and historical dates.");
             Console.WriteLine("Android weekly report passed for imported diary entries, nutrient coverage, water totals, and selected-week weights.");
@@ -21,6 +22,22 @@ internal static class MobileTrendChecks
             SqliteConnection.ClearAllPools();
             folder.Delete(recursive: true);
         }
+    }
+
+    private static void CheckGoalProjection(string path)
+    {
+        var today = new DateOnly(2026, 12, 31);
+        var diary = new DiaryStore(path) { PlanDay = () => today };
+        diary.SaveBodyProfile(new BodyProfile(), new BodyProfile(TargetKg: 75), new(today.AddDays(-10), 82, WeightUnit.Kilograms));
+        diary.SaveWeight(new(today.AddDays(-5), 81, WeightUnit.Kilograms));
+        diary.SaveWeight(new(today, 80, WeightUnit.Kilograms));
+        diary.SaveWeight(new(today.AddDays(1), 74, WeightUnit.Kilograms));
+        var overview = diary.ReadWeekWithBodyProfile(today);
+        Require(overview.Body.Current?.Day == today && overview.Milestones?.Estimate == today.AddDays(25),
+            "Future check-ins do not override the latest measured weight or its projection.");
+        diary.DeleteWeight(today.AddDays(-5));
+        Require(diary.ReadWeekWithBodyProfile(today).Milestones!.Steps.All(s => s.Estimate == null),
+            "Deleting a check-in invalidates projections that no longer have enough data.");
     }
 
     private static void CheckWeek(DiaryStore diary)

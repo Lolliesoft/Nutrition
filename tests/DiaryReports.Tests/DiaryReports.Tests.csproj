@@ -17,6 +17,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/Biometrics.cs" Link="Mobile/Biometrics.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/ActivityGoalHistory.cs" Link="Mobile/ActivityGoalHistory.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/ActivityGoals.cs" Link="Mobile/ActivityGoals.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DailyActivity.cs" Link="Mobile/DailyActivity.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.ActivityGoals.cs" Link="Mobile/DiaryStore.ActivityGoals.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/WorkoutHistory.cs" Link="Mobile/WorkoutHistory.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/SleepInsights.cs" Link="Mobile/SleepInsights.cs" />
@@ -101,6 +102,9 @@
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.cs" Link="Mobile/DiaryStore.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.AdvisorCare.cs" Link="Mobile/DiaryStore.AdvisorCare.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Backup.cs" Link="Mobile/DiaryStore.Backup.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Maintenance.cs" Link="Mobile/DiaryStore.Maintenance.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/AndroidBackupFile.cs" Link="Mobile/AndroidBackupFile.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/BackupSchedule.cs" Link="Mobile/BackupSchedule.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Transfer.cs" Link="Mobile/DiaryStore.Transfer.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.CheckIns.cs" Link="Mobile/DiaryStore.CheckIns.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.DailyOverview.cs" Link="Mobile/DiaryStore.DailyOverview.cs" />

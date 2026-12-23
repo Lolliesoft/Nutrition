@@ -25,6 +25,8 @@ public sealed class LauncherActivity : Activity
                     diary.PutExtra(HealthReminders.OpenSchedule, true);
                 else if (source.GetBooleanExtra(PantryReminders.OpenDates, false))
                     diary.PutExtra(PantryReminders.OpenDates, true);
+                else if (source.GetBooleanExtra(BackupReminders.OpenExport, false))
+                    diary.PutExtra(BackupReminders.OpenExport, true);
                 else if (source.HasExtra(RecapReminders.OpenWeek))
                     diary.PutExtra(RecapReminders.OpenWeek, source.GetIntExtra(RecapReminders.OpenWeek, -1));
             }

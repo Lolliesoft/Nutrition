@@ -252,7 +252,7 @@ internal sealed class PremiumPage : ContentPage
     }
 
     private static string TrialEnd(PremiumStatus current) =>
-        $"Trial ends {LocalDate(current.TrialEnds)}. No automatic charge. Backups and restores require Premium.";
+        $"Trial ends {LocalDate(current.TrialEnds)}. No automatic charge. Windows restore is included. Importing or exporting Android backups requires Premium.";
 
     private static string FeatureDescription(PremiumFeature item) => item switch
     {
@@ -263,8 +263,8 @@ internal sealed class PremiumPage : ContentPage
         PremiumFeature.Pantry => "Track what you have on hand before you shop.",
         PremiumFeature.Shopping => "Build a shopping list from your meal plan and pantry.",
         PremiumFeature.Fasting => "Set a schedule or start a timer manually.",
-        PremiumFeature.ExportAndroid => "Save a copy of your diary and settings in an Android backup ZIP.",
-        PremiumFeature.ImportAndroid => "Review an Android backup ZIP before restoring it to this device.",
+        PremiumFeature.ExportAndroid => "Save your diary and settings with optional password protection.",
+        PremiumFeature.ImportAndroid => "Review an Android backup before restoring it to this device.",
         PremiumFeature.RestoreWindows => "Review a backup from CalorieContext for Windows before importing it.",
         _ => throw new ArgumentOutOfRangeException(nameof(item))
     };
@@ -273,7 +273,7 @@ internal sealed class PremiumPage : ContentPage
     {
         if (feature is { } item && !current.Allows(item))
         {
-            string requirement = current.IsTrial ? "Backups and restores are outside the trial." : "This feature requires Premium.";
+            string requirement = current.IsTrial ? "Android backup import and export require Premium. Your trial includes Windows restore." : "This feature requires Premium.";
             Intro(item.Name(), $"{requirement} {FeatureDescription(item)}");
         }
         else

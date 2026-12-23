@@ -135,19 +135,25 @@ internal sealed partial class DiaryStore
         return prefs;
     }
 
-    // Page through grouped rows without decoding the entire diary's nutrition.
+    // Each logged date contributes at least one meal. Bound the grouped sort to
+    // the newest dates needed for this page, even in a multi-year diary.
     internal PastMeal[] PastMeals(DateOnly through, string? meal, int offset)
     {
         using var db = Open();
         using var cmd = db.CreateCommand();
-        cmd.CommandText = """
+        cmd.CommandText = meal == null ? """
             SELECT day, meal, COUNT(*) FROM entries
-            WHERE day <= $day AND ($meal IS NULL OR meal = $meal)
+            WHERE day IN (SELECT DISTINCT day FROM entries WHERE day <= $day
+                          ORDER BY day DESC LIMIT 25 + $offset)
             GROUP BY day,meal ORDER BY day DESC, MIN(id) LIMIT 25 OFFSET $offset;
+            """ : """
+            SELECT day, $meal, COUNT(*) FROM entries
+            WHERE day <= $day AND meal = $meal
+            GROUP BY day ORDER BY day DESC LIMIT 25 OFFSET $offset;
             """;
         cmd.Parameters.AddWithValue("$day", DayKey(through));
-        cmd.Parameters.AddWithValue("$meal", (object?)meal ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("$offset", offset);
+        if (meal != null) cmd.Parameters.AddWithValue("$meal", meal);
+        cmd.Parameters.AddWithValue("$offset", Math.Max(0, offset));
         using var rows = cmd.ExecuteReader();
         var result = new List<PastMeal>();
         while (rows.Read()) result.Add(new(ReadDayKey(rows.GetString(0)), rows.GetString(1), rows.GetInt32(2)));

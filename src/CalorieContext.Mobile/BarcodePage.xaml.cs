@@ -31,7 +31,7 @@ internal sealed record BarcodeMatch(SavedProduct? Product, UsdaBrandedResult? Us
     public bool ReviewInRow => CanReview && !Quick;
     public bool EditBelow => CanEdit && Quick;
     public bool ReviewBelow => CanReview && Quick;
-    public string ReviewText => NeedsSave ? "Review match" : "View label";
+    public string ReviewText => Usda != null && Offline != null ? "View online" : NeedsSave ? "Review match" : "View label";
     internal string? Barcode => Product?.Barcode ?? Usda?.Barcode;
 }
 
@@ -416,7 +416,7 @@ public partial class BarcodePage : ContentPage
 
     private async Task OpenUsdaMatchAsync(UsdaBrandedResult match, string barcode)
     {
-        if (lookup is not null || opening)
+        if (lookup is not null || opening || selecting)
             return;
         using var request = new CancellationTokenSource();
         lookup = request;
@@ -457,6 +457,14 @@ public partial class BarcodePage : ContentPage
         if (sender is not Button { CommandParameter: BarcodeMatch { CanLog: true, Product: { } product, Barcode: string barcode } match } button
             || !IsCurrent(barcode) || selecting || (quick && scans == null)) return;
         selecting = true;
+        // A user can choose a local portion while an online review is pending.
+        // A delayed response must not open a second portion or add another scan.
+        if (lookup is not null)
+        {
+            CancelLookup();
+            ShowStatus(null);
+            ShowResults();
+        }
         button.IsEnabled = false;
         var active = scans;
         int version = barcodeVersion;
@@ -656,8 +664,12 @@ public partial class BarcodePage : ContentPage
         matches.AddRange(visible.Select(v => new BarcodeMatch(v.Product, Offline: v)));
         if (openFoodFactsMatch is not null && !saved.Any(product => product.Source == ProductSource.OpenFoodFacts))
             matches.Add(new BarcodeMatch(openFoodFactsMatch, NeedsSave: true));
-        matches.AddRange(usdaMatches.Where(match => !saved.Any(product => product.Provenance.FdcId == match.FdcId))
-            .Select(match => new BarcodeMatch(null, match, NeedsSave: true)));
+        foreach (var hit in usdaMatches)
+        {
+            if (saved.Any(product => product.Provenance.FdcId == hit.FdcId)) continue;
+            var local = offline.FirstOrDefault(version => BarcodeLookup.SameEdition(version, hit));
+            matches.Add(new BarcodeMatch(local?.Product, hit, NeedsSave: local == null, Offline: local));
+        }
         var rows = matches.Select(hit => hit.Product is not { } product ? hit : hit with
         {
             Pantry = pantry,

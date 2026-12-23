@@ -17,13 +17,14 @@ internal static class MobileAdvisorInsightChecks
             Verify(root.FullName);
             CheckBoundaries();
             CheckRates();
+            CheckObservations();
         }
         finally
         {
             SqliteConnection.ClearAllPools();
             root.Delete(true);
         }
-        Console.WriteLine("Advisor insights, food contrasts, gaps, projections, backup restore and period boundaries passed.");
+        Console.WriteLine("Advisor insights, personal meal observations, food contrasts, gaps, projections, backup restore and period boundaries passed.");
     }
 
     private static void Verify(string root)
@@ -74,6 +75,10 @@ internal static class MobileAdvisorInsightChecks
 
         var week = Read();
         var salt = week.Patterns.Single(p => p.Rule.Field.Name == "Sodium");
+        var highlights = AdvisorObservation.Highlights(week);
+        Require(week.Routine is { Meal: "Lunch", Days: 7, Food: "Private soup", FoodDays: 3 } && week.Routine.Latest == end &&
+            highlights.Length == 3 && highlights.Single(x => x.Pattern == salt).Example.Day == end.AddDays(-1),
+            "Personal examples exclude plans, use the latest matching date and count repeated servings once per date");
         Require(week.LoggedDays == 7 && salt is { Current: { Complete: 6, Outside: 3 }, Previous: { Complete: 2, Outside: 0 },
             Incomplete: 1, PartialOver: 1, WeekSplit: not null, Meal: { Days: 3, Total: 3 } }
             && salt.Comparison.Contains("50 percentage") && salt.Rule.Source == (ReviewSource.Personal | ReviewSource.Advisor),
@@ -118,8 +123,57 @@ internal static class MobileAdvisorInsightChecks
         restored.RestoreAndroidBackup(backup, root, null);
         var restoredData = restored.ReadAdvisorInsights(end, 7);
         Require(restoredData.Report.Summary() == fixedReport.Summary() && restoredData.Report.Outlook.Length == 3 &&
+            restoredData.Report.Routine == fixedReport.Routine && AdvisorObservation.Highlights(restoredData.Report)
+                .Select(x => x.Detail).SequenceEqual(AdvisorObservation.Highlights(fixedReport).Select(x => x.Detail)) &&
             restoredData.Report.Gaps.Single().Fields == "Calcium" && restoredData.Reviews[end].Alerts.Any(a => a.Contains("Marked draft")),
             "Restore regenerates insights from the diary, checks, flagged food, corrections and plans");
+    }
+
+    private static void CheckObservations()
+    {
+        var end = new DateOnly(2028, 3, 1);
+        RecordedPortion Meal(string meal, double? amount, string food = "Private item")
+        {
+            var values = new double?[NutritionField.Food.Count];
+            values[2] = values[4] = amount;
+            return new(1, meal, food, values, 0);
+        }
+        Dictionary<DateOnly, RecordedPortion[]> logged = new()
+        {
+            [end] = [Meal("Lunch", 90), Meal("Dinner", null)],
+            [end.AddDays(-1)] = [Meal("Lunch", 6), Meal("Lunch", 8), Meal("Dinner", 15)],
+            [end.AddDays(-2)] = [Meal("Lunch", 18), Meal("Dinner", 5)],
+            [end.AddDays(-3)] = [Meal("Lunch", 0)],
+            [end.AddDays(-4)] = [Meal("Lunch", 8)],
+            [end.AddDays(-5)] = [Meal("Breakfast", 2)],
+            [end.AddDays(-6)] = [Meal("Dinner", 16)],
+            [end.AddDays(-7)] = [Meal("Lunch", 80)],
+            [end.AddDays(1)] = [Meal("Lunch", 100)]
+        };
+        var unconfigured = new AdvisorInsights(end, 7, [], [], null, logged, []);
+        Require(AdvisorObservation.Highlights(unconfigured).Length == 0 &&
+            unconfigured.Routine is { Meal: "Lunch", Days: 5, FoodDays: 5 } &&
+            !unconfigured.Summary().Contains("Private item"), "Meal routine without any unrequested numeric checks or exported names");
+        var report = new AdvisorInsights(end, 7, [new(4, 10, true)], [], 10, logged, []);
+        var observations = AdvisorObservation.Highlights(report);
+        var daily = observations.Single(o => !o.Pattern.Rule.PerMeal);
+        var perMeal = observations.Single(o => o.Pattern.Rule.PerMeal);
+        Require(daily.Detail.Contains("Lunch averaged 16 mg on 2 days") && daily.Detail.Contains("4 mg on 2 days") &&
+            daily.Example.Day == end.AddDays(-1) && daily.Pattern.PartialOver == 1,
+            "Compare the same logged meal, zero included, without unlogged meals, incomplete dates or out-of-period values");
+        Require(perMeal.Detail.Contains("Dinner exceeded") && perMeal.Detail.Contains("2 of 3 dates") &&
+            perMeal.Example.Day == end.AddDays(-1), "Meal checks count only the specific meal exceeding its own limit");
+        var conflict = new AdvisorInsights(end, 7, [new(4, 10, true)], [new(4, 15, true)], null, logged, []);
+        Require(AdvisorObservation.Highlights(conflict).Length == 0, "Conflicting settings do not generate interpretations");
+        var sparse = new Dictionary<DateOnly, RecordedPortion[]> { [end] = [Meal("Lunch", 12)] };
+        AdvisorObservation[] ForGoal() => AdvisorObservation.Highlights(new(end, 7, [new(4, 10, false)], [], null, sparse, []));
+        Require(ForGoal().Length == 0, "A single day is not a pattern");
+        sparse[end.AddDays(-2)] = [Meal("Lunch", 14)];
+        sparse[end.AddDays(-1)] = [Meal("Lunch", null)];
+        Require(!ForGoal().Single().Detail.Contains("consecutive"), "Incomplete data breaks a run");
+        sparse[end.AddDays(-1)] = [Meal("Lunch", 10)];
+        sparse[end.AddDays(-4)] = [Meal("Lunch", 11)];
+        Require(ForGoal().Single().Detail.Contains("3 consecutive days"), "The exact goal counts, an unlogged day interrupts the run");
     }
 
     private static void CheckBoundaries()

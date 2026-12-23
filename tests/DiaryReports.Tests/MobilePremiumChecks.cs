@@ -27,11 +27,14 @@ internal static class MobilePremiumChecks
                 "Use elapsed UTC hours, independent of selected diary date and local time zone.");
             foreach (var feature in features)
             {
-                bool backup = feature is PremiumFeature.ExportAndroid or PremiumFeature.ImportAndroid or PremiumFeature.RestoreWindows;
+                bool backup = feature is PremiumFeature.ExportAndroid or PremiumFeature.ImportAndroid;
                 Check(state.Allows(feature) != backup, $"Wrong trial access for {feature}.");
                 if (backup) Check(PremiumFeatures.SettingsFeature(feature.Name()) == feature, "Settings backup mismatch.");
             }
         }
+        Check(PremiumFeatures.SettingsFeature("Restore Windows backup") == PremiumFeature.RestoreWindows &&
+              trial.At(now.AddDays(10).AddTicks(-1)).Allows(PremiumFeature.RestoreWindows),
+            "Windows restore is available until the last instant of the trial.");
         Check(trial.At(now.AddDays(10).AddTicks(-1)).IsTrial && trial.At(now.AddDays(10)).Mode == PremiumMode.Free &&
             !features.Any(trial.At(now.AddDays(10)).Allows), "Expire at the 240-hour boundary.");
         Check(blank.Select(PremiumMode.LastDay, PremiumPlan.Monthly, now).At(now).TrialDay == 10, "Last day fixture.");

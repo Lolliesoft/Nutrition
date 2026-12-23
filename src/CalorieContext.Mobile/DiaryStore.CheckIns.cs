@@ -245,11 +245,12 @@ internal sealed partial class DiaryStore
         return weights;
     }
 
-    private static WeightCheckIn? ReadLatestWeight(SqliteConnection db, SqliteTransaction transaction)
+    private static WeightCheckIn? ReadLatestWeight(SqliteConnection db, SqliteTransaction transaction, DateOnly? through = null)
     {
         using var command = db.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = "SELECT day, amount, unit FROM weight_checkins ORDER BY day DESC LIMIT 1;";
+        command.CommandText = "SELECT day, amount, unit FROM weight_checkins WHERE day <= $through ORDER BY day DESC LIMIT 1;";
+        command.Parameters.AddWithValue("$through", DayKey(through ?? DateOnly.MaxValue));
         using var reader = command.ExecuteReader();
         return reader.Read() ? ReadWeight(reader) : null;
     }

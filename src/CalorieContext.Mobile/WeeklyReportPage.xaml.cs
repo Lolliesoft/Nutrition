@@ -44,6 +44,8 @@ public partial class WeeklyReportPage : ContentPage
             Highlights.IsVisible = Highlights.Text.Length > 0;
         }
         WorkoutCard.Show(report.Workouts, report.Energy);
+        WorkoutFoodCard.IsVisible = report.Insights != null;
+        WorkoutFood.Show(report.Insights, day => navigation.OpenRecapDayAsync(this, day));
         CoverageNote.Text = WeeklyReport.CoverageDescription;
         BindableLayout.SetItemsSource(NutritionRows, report.Nutrients);
         TargetSummary.Text = report.TargetSummary;

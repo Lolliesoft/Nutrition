@@ -6,13 +6,14 @@ internal sealed record TrainingSnapshot(TrainingReport Report, WaterUnit Unit, A
     IReadOnlyDictionary<DateOnly, double?> Targets)
 {
     internal TrainingPair[] Nutrition(TrainingPeriod period) => period.Nutrition(Unit.Symbol(), (double)Unit.Factor());
+    internal IReadOnlyDictionary<DateOnly, SavedActivityDay> Saved { get; init; } = new Dictionary<DateOnly, SavedActivityDay>();
 
     internal string Adjustment(DateOnly date, DateOnly today, HealthRead? reading)
     {
         if (date < today && Goals.AllowanceChange(date) == null) return "No dated rule";
         if (Goals.On(date).Allowance is not { } rule) return "Off";
         if (Targets.GetValueOrDefault(date) is not > 0) return "No calorie target";
-        if (rule.Estimate(reading) is not int extra) return "Active energy unavailable";
+        if (rule.Estimate(reading, Saved.GetValueOrDefault(date)) is not int extra) return "Active energy unavailable";
         return $"+{extra:N0} kcal · {Targets[date] + extra:N0} kcal total";
     }
 }
@@ -62,13 +63,17 @@ internal sealed partial class DiaryStore
         using var tx = db.BeginTransaction(deferred: true);
         using var cmd = db.CreateCommand();
         cmd.Transaction = tx;
-        var sessions = ReadWorkoutHistory(cmd, first, end).Entries.Select(e =>
+        var entries = ReadWorkoutHistory(cmd, first, end).Entries;
+        var sessions = entries.Select(e =>
             (e.Activity.Day, new TrainingSession(e.Name, e.Activity.Minutes, e.ActiveKcal,
                 e.Source, e.Details?.Kind, e.Details?.AverageBpm)));
         var water = ReadWeekWater(db, tx, first, end).ToDictionary(e => e.Day, e => (long)e.Millilitres);
         var report = MonthlyFoodStorage.ReadTraining(tx, end, length, water, sessions);
         var plans = PlansFor(db, tx, first, end);
         return new(report, ReadWaterUnit(db, tx), ReadActivityHistory(cmd, first, end),
-            report.Days.ToDictionary(d => d.Date, d => (double?)plans(d.Date).Targets.Calories));
+            report.Days.ToDictionary(d => d.Date, d => (double?)plans(d.Date).Targets.Calories))
+        {
+            Saved = entries.GroupBy(e => e.Activity.Day).ToDictionary(g => g.Key, g => SavedActivityDay.From(g.ToArray()))
+        };
     }
 }

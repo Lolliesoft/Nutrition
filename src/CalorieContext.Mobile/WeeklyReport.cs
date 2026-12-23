@@ -1,4 +1,5 @@
 using System.Globalization;
+using CalorieContext.Core;
 
 namespace CalorieContext.Mobile;
 
@@ -53,6 +54,62 @@ internal sealed record HealthComparisonRow(string Name, string Previous, string 
     }
 }
 
+// Match dates before averaging. A workout-only date cannot reduce the intake
+// from a different day, and one day with two sessions still has one vote.
+internal sealed record WorkoutDayIntake(TrendDay Day, SavedActivityDay Saved)
+{
+    internal double? Active => Saved.CompleteKcal;
+    internal double? Food => Day.HasEntries && Day.Calories.IsComplete ? Day.Calories.Subtotal : null;
+    internal double? Net => Active is double active ? EnergyBalance.Net(Food, active) : null;
+    internal double? Protein => Day.HasEntries && Day.Protein.IsComplete ? Day.Protein.Subtotal : null;
+    internal string FoodText => Food.HasValue ? Nutrition.FormatCalories(Food) : !Day.HasEntries ? "No food logged" : "Incomplete";
+    internal string ActiveText => Active.HasValue ? Nutrition.FormatCalories(Active)
+        : Saved.PossibleOverlap ? "Check overlap"
+        : Saved.Energy.Known > 0 ? $"{Saved.Energy.Known} of {Saved.Energy.Sessions} sessions" : "Unavailable";
+    internal string ProteinText => Protein.HasValue ? Nutrition.FormatGrams(Protein)
+        : !Day.HasEntries ? "No food logged" : "Incomplete";
+    internal GoalCell NetCell => new(Day.Date, Net, null, Net.HasValue
+        ? $"{FoodText} food − {ActiveText} active\n{Nutrition.FormatCalories(Net)} net"
+        : $"Food · {FoodText}\nActive · {ActiveText}");
+}
+
+internal sealed record WorkoutDayInsights(WorkoutDayIntake[] Days, RecapStat Net, RecapStat Protein)
+{
+    internal const string Title = "Food & exercise";
+    internal const string Description = "Averages use days with saved workouts through today. Net is logged food minus active workout calories. Only complete values count.";
+
+    internal static WorkoutDayInsights? Create(DiaryWeek week, WorkoutEntry[] entries, DateOnly today)
+    {
+        var byDate = entries.ToLookup(e => e.Activity.Day);
+        var days = week.Days.Where(day => day.Date <= today && byDate.Contains(day.Date)).Select(day =>
+        {
+            // Use the same saved active reading as the workout card. Daily
+            // Health Connect totals can overlap these sessions and stay separate.
+            return new WorkoutDayIntake(day, SavedActivityDay.From(byDate[day.Date].ToArray()));
+        }).ToArray();
+        if (days.Length == 0) return null;
+
+        var matched = days.Where(d => d.Net.HasValue).ToArray();
+        string coverage = $"{matched.Length} of {days.Length} workout {(days.Length == 1 ? "day" : "days")}";
+        string calculation = matched.Length == 0 ? "Needs food and active calories on the same day"
+            : $"{Nutrition.FormatCalories(matched.Average(d => d.Food))} food − {Nutrition.FormatCalories(matched.Average(d => d.Active))} active";
+        if (days.Any(d => d.Saved.PossibleOverlap))
+            calculation += "\nNet excludes days with possible workout overlap. Review those check-ins.";
+        const RecapSections sections = RecapSections.Nutrition | RecapSections.Workouts;
+        var net = new RecapStat("Net calories", Nutrition.FormatCalories(matched.Average(d => d.Net)), coverage, calculation,
+            days.Select(d => d.NetCell).ToArray(), sections);
+
+        // Protein coverage is independent of calorie coverage.
+        var cells = days.Select(d => GoalCell.Create(d.Day.Date, d.Protein, d.Day.Plan.Targets.Protein,
+            n => Nutrition.FormatGrams(n), d.ProteinText)).ToArray();
+        var row = new GoalRow("Protein", cells);
+        var protein = new RecapStat(row.Name, Nutrition.FormatGrams(days.Average(d => d.Protein)),
+            $"{cells.Count(c => c.Amount.HasValue)} of {days.Length} workout {(days.Length == 1 ? "day" : "days")}",
+            row.Compared == 0 ? "" : $"Goal met on {row.Reached} of {row.Compared} with targets", cells, sections);
+        return new(days, net, protein);
+    }
+}
+
 internal sealed record WeeklyReport(DateOnly End, int LoggedDays, IReadOnlyList<WeeklyNutrientRow> Nutrients,
     IReadOnlyList<DatedSummaryRow> Water, long WaterMillilitres, IReadOnlyList<DatedSummaryRow> Weights,
     string? WeightTarget, string? WeightGoalProgress)
@@ -61,6 +118,7 @@ internal sealed record WeeklyReport(DateOnly End, int LoggedDays, IReadOnlyList<
     internal required RecapData Summary { get; init; }
     internal WorkoutPerformance? Workouts { get; init; }
     internal WorkoutEnergy? Energy { get; init; }
+    internal WorkoutDayInsights? Insights { get; init; }
     internal string DateRange => DiaryWeek.FormatRange(End);
     internal HealthComparisonRow[] Health { get; init; } = [];
     internal const string HealthDescription = "Daily averages for logged days. Each measurement uses the last reading per day, unit and context. Days show previous → selected week.";

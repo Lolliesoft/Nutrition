@@ -6,9 +6,13 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
-## Android v0.7.342 · Diary responsiveness, barcode lookup and themed Recent apps
+## Android v0.7.354 · Backup and diary reliability
 
-Barcode lookup checks local labels first. Change the online fallback in **Settings → Privacy and permissions**. The Dashboard reuses meal summaries and guards against stale data when switching dates. The Android task icon now uses the chosen theme. See the [v0.7.337–342 guide](docs/ANDROID_0.7.342.md) for upgrade, theme, keyboard and undo checks.
+Foods opens in **All**. **Restore Windows backup** is included throughout the ten-day trial. The development APK stays unlocked by default. See the [v0.7.349–354 guide](docs/ANDROID_0.7.354.md) for protected Android backups, reminders, recovery, Windows transfer checks, diary storage and offline lookups.
+
+## Android v0.7.348 · Ocean dock and activity insights
+
+Use the diamond **+** to log an activity. The Dashboard shows active and net calories when data is available. **Profile → Activity & sleep goals** can optionally adjust today’s calorie budget from saved workouts or Health Connect. The [v0.7.343–348 guide](docs/ANDROID_0.7.348.md) covers the new dock, food filters, source comparison, weekly insights, weight milestones and Health Advisor observations.
 
 ## Android v0.7.342 · Diary responsiveness, barcode lookup and themed Recent apps
 
