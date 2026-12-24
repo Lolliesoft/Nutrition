@@ -68,7 +68,7 @@ internal sealed partial class DiaryStore
         command.CommandText = $"SELECT millilitres FROM {WaterTransferTable} WHERE day = $day;";
         if (command.ExecuteScalar() is long fromWindows && fromWindows > 0)
             entries.Insert(0, new WaterEntry(0, day, fromWindows, null) { Unit = unit });
-        return new WaterDay(entries, plan.Water, unit);
+        return new WaterDay(entries, plan.Water, unit) { Day = day };
     }
 
     private static IReadOnlyList<WaterDayTotal> ReadWeekWater(SqliteConnection db, SqliteTransaction transaction,
@@ -141,16 +141,16 @@ internal sealed partial class DiaryStore
         transaction.Commit();
     }
 
-    internal DashboardWaterChange? StepWater(DateOnly day, bool add, TimeOnly time, WaterDay expected, int? addMillilitres = null)
+    internal DashboardWaterChange? StepWater(DateOnly day, bool add, TimeOnly time, WaterDay expected, int? amountMl = null)
     {
-        if (addMillilitres is int selected && (!add || !WaterEntry.IsValidAmount(selected))) return null;
+        // Only quick steps clamp to the remaining log. An exact edit must match the preview.
+        int amount = amountMl ?? expected.QuickStep(add);
+        if (expected.Day != day || !expected.CanAdjust(add, amount)) return null;
         using var db = Open();
         using var tx = db.BeginTransaction();
         var plan = PlanFor(db, tx, day);
         var before = ReadWaterDay(db, tx, day, plan);
-        if (before.Unit != expected.Unit || !before.Entries.SequenceEqual(expected.Entries) ||
-            (!add && before.Millilitres == 0)) return null;
-        int amount = addMillilitres ?? before.Unit.QuickAmount();
+        if (!before.Matches(expected)) return null;
         if (add)
         {
             using var command = db.CreateCommand();
@@ -189,7 +189,7 @@ internal sealed partial class DiaryStore
         using var db = Open();
         using var tx = db.BeginTransaction();
         var current = ReadWaterDay(db, tx, change.Day, PlanFor(db, tx, change.Day));
-        if (!current.Entries.SequenceEqual(change.After.Entries)) return false;
+        if (!current.Matches(change.After)) return false;
         if (change.Delta > 0)
             SetStepEntry(db, tx, current.Entries[^1] with { Millilitres = 0 });
         else

@@ -12,6 +12,16 @@ public partial class WaterPage : ContentPage
     private int loadVersion;
     private bool editing;
     private WaterUnit Unit => snapshot?.Unit ?? WaterUnit.Millilitres;
+    // The dashboard shortcut is local to this phone, independent of widget amounts and dated goals.
+    private const string StepKey = "dashboard.water.step.ml";
+    internal static int? QuickMl
+    {
+        get
+        {
+            int ml = Preferences.Default.Get(StepKey, 0);
+            return WaterEntry.IsValidAmount(ml) ? ml : null;
+        }
+    }
 
     internal WaterPage(DiaryStore diary, DateOnly day)
     {
@@ -67,6 +77,7 @@ public partial class WaterPage : ContentPage
         int second = first == 237 ? 473 : 500;
         Small.Text = $"+ {Unit.Format(first)}";
         Small.CommandParameter = first;
+        ShowStep(water);
         Large.Text = $"+ {Unit.Format(second)}";
         Large.CommandParameter = second;
         Total.Text = Unit.Format(water.Millilitres);
@@ -190,28 +201,60 @@ public partial class WaterPage : ContentPage
         }
     }
 
-    private async void GoalClicked(object? sender, EventArgs e)
+    private void ShowStep(WaterDay water)
     {
-        await EditAsync(async () =>
+        var configured = QuickMl;
+        StepDescription.Text = Unit.Format(water.QuickStep(true, configured)) +
+            (configured is null ? " per tap · Default" : " per tap");
+    }
+
+    private async void StepClicked(object? sender, EventArgs e) => await EditAsync(async () =>
+    {
+        var water = snapshot!;
+        string? text = await PromptAmountAsync("Dashboard water amount",
+            $"Enter the amount per tap in {Unit.Symbol()}. Leave it blank to use {Unit.Format(Unit.QuickAmount())}.",
+            water.QuickStep(true, QuickMl));
+        if (text is null) return;
+        if (string.IsNullOrWhiteSpace(text)) Preferences.Default.Remove(StepKey);
+        else if (TryReadAmount(text, out int ml)) Preferences.Default.Set(StepKey, ml);
+        else { ShowStatus(AmountHelp); return; }
+        ShowStep(water);
+        ShowStatus("Dashboard amount saved.");
+    });
+
+    private async void GoalClicked(object? sender, EventArgs e) => await EditAsync(async () =>
+    {
+        if (await EditGoalAsync(this, diary, day, snapshot!)) await RefreshAsync("Daily water goal updated.");
+    });
+
+    internal static async Task<bool> EditGoalAsync(Page page, DiaryStore diary, DateOnly day, WaterDay water)
+    {
+        if (day != DailyNavigation.Today || water.Day != day) return false;
+        var unit = water.Unit;
+        var targets = await Task.Run(() => diary.ReadTargetMonth(day).Dates[day.Day - 1]);
+        string message = targets.WaterSource == "Profile"
+            ? $"Enter your goal in {unit.Symbol()} to see the drop fill. Leave blank to log without a goal."
+            : $"Today uses a custom {targets.WaterSource.ToLowerInvariant()} goal of {unit.Format(targets.Effective.Water!.Value)}. " +
+              $"Change it in Progress → Targets. This edits your profile default in {unit.Symbol()} only. Leave blank to clear it.";
+        string? text = await page.DisplayPromptAsync(targets.WaterSource == "Profile" ? "Daily water goal" : "Profile water goal",
+            message,
+            "Save", "Cancel", unit.Symbol(), maxLength: 10, keyboard: Keyboard.Numeric,
+            initialValue: targets.Profile.Water is int goal ? unit.Input(goal) : "");
+        if (text is null) return false;
+        int? next = null;
+        if (!string.IsNullOrWhiteSpace(text))
         {
-            string? text = await PromptAmountAsync("Daily water goal",
-                $"Enter your goal in {Unit.Symbol()}. Leave it blank to remove the goal.", snapshot?.Goal);
-            if (text is null)
-                return;
-            int? goal = null;
-            if (!string.IsNullOrWhiteSpace(text))
+            if (!unit.TryRead(text, WaterEntry.MaxMillilitres, out long amount))
             {
-                if (!TryReadAmount(text, out int amount))
-                {
-                    ShowStatus(AmountHelp);
-                    return;
-                }
-                goal = amount;
+                await page.DisplayAlertAsync("Daily water goal", InputHelp(unit), "OK");
+                return false;
             }
-            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Diary)) return;
-            await Task.Run(() => diary.SaveWaterGoal(goal));
-            await RefreshAsync(goal.HasValue ? "Daily water goal saved." : "Daily water goal cleared.");
-        });
+            next = (int)amount;
+        }
+        if (day != DailyNavigation.Today || !await PremiumAccess.RequireAsync(page, PremiumFeature.Diary))
+            return false;
+        await Task.Run(() => diary.SaveWaterGoal(next));
+        return true;
     }
 
     private Task<string> PromptAmountAsync(string title, string message, long? amount, int maxLength = 10) =>
@@ -243,9 +286,10 @@ public partial class WaterPage : ContentPage
         }
     }
 
-    private string AmountHelp => Unit == WaterUnit.Millilitres
+    private string AmountHelp => InputHelp(Unit);
+    private static string InputHelp(WaterUnit unit) => unit == WaterUnit.Millilitres
         ? $"Enter a whole amount from 1 to {WaterEntry.MaxMillilitres:N0} mL."
-        : $"Enter a positive amount in {Unit.Symbol()} up to {Unit.Input(WaterEntry.MaxMillilitres)}. Saved to the nearest mL.";
+        : $"Enter a positive amount in {unit.Symbol()} up to {unit.Input(WaterEntry.MaxMillilitres)}. Saved to the nearest mL.";
 
     private bool TryReadAmount(string? text, out int amount)
     {

@@ -61,9 +61,9 @@
                 </VerticalStackLayout>
                 <Label Text="Arrange shortcuts" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                 <Grid ColumnDefinitions="*,Auto">
-                    <Label Text="Water by calories" VerticalOptions="Center" />
+                    <Label Text="Compact water drop" VerticalOptions="Center" />
                     <Switch x:Name="WaterByCalories" Grid.Column="1" AutomationId="WaterByCalories"
-                            SemanticProperties.Description="Show water beside calories instead of in the shortcut row" />
+                            SemanticProperties.Description="Show the water drop below calories and macros. Turn off to use the shortcut row." />
                 </Grid>
                 <Label Text="Use the arrows to order the shortcuts. Hidden tools and any that don’t fit stay in the ••• menu."
                        Style="{StaticResource Caption}" />

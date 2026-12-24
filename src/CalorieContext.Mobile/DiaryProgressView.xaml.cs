@@ -3,7 +3,6 @@ namespace CalorieContext.Mobile;
 public partial class DiaryProgressView : ContentView
 {
     private readonly CalorieArc ring = new();
-    private readonly WaterDrop drop = new();
     private static readonly BindableProperty TrackProperty = BindableProperty.Create("MeterTrack", typeof(Color),
         typeof(DiaryProgressView), Colors.Transparent, propertyChanged: (view, _, value) =>
         {
@@ -11,18 +10,13 @@ public partial class DiaryProgressView : ContentView
             meter.ring.Track = (Color)value;
             meter.RingCanvas.Invalidate();
         });
-    private static readonly BindableProperty DropInkProperty = BindableProperty.Create("DropInk", typeof(Color),
-        typeof(DiaryProgressView), Colors.Transparent, propertyChanged: (view, _, value) =>
-        {
-            var meter = (DiaryProgressView)view;
-            meter.drop.Ink = (Color)value;
-            meter.DropCanvas.Invalidate();
-        });
+    internal event EventHandler? WaterGoalRequested;
     internal event EventHandler<bool>? WaterStepRequested;
     internal WaterDay? Water => overview?.Water;
     private bool showNutrients;
     private bool showProjection;
     private bool stackMacros;
+    private bool sideBySide;
     private DiaryDaySummary? displayed;
     private DailyOverview? overview;
     internal event EventHandler? ProfileRequested;
@@ -65,9 +59,7 @@ public partial class DiaryProgressView : ContentView
         InitializeComponent();
         RingCanvas.Drawable = ring;
         AdditionalTotals.OpenNutrient += (_, nutrient) => InspectNutrient?.Invoke(this, nutrient);
-        DropCanvas.Drawable = drop;
         SetDynamicResource(TrackProperty, "ProgressTrack");
-        SetDynamicResource(DropInkProperty, "HydrationInk");
     }
 
     internal void ShowDashboard(DailyOverview? summary, bool nutrients)
@@ -87,51 +79,74 @@ public partial class DiaryProgressView : ContentView
         Dispatcher.Dispatch(() =>
         {
             if (EnergyGrid.Width <= 0) return;
-            bool previous = stackMacros;
+            var previous = (stackMacros, sideBySide);
             ResizeMeters();
-            if (previous != stackMacros) ShowMacros();
+            if (previous != (stackMacros, sideBySide)) ShowMacros();
         });
     }
 
     private void ResizeMeters()
     {
-        double width = EnergyGrid.Width > 0 ? EnergyGrid.Width : 340;
-        bool small = width < 305;
+        var config = Android.App.Application.Context.Resources?.Configuration;
+        double width = EnergyGrid.Width > 0 ? EnergyGrid.Width : (config?.ScreenWidthDp ?? 360) - 46;
+        double scale = Math.Max(config?.FontScale ?? 1f, 1);
         bool compact = overview?.Dashboard.CompactSummary == true;
-        // Reserve space for scaled text inside the arc on small displays.
-        var fontScale = Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 1f;
-        bool stackWater = SummaryWater.IsVisible && DiaryMetricLayout.StackWater(width, fontScale);
-        Grid.SetColumnSpan(EnergyColumn, !SummaryWater.IsVisible || stackWater ? 2 : 1);
-        Grid.SetRow(SummaryWater, stackWater ? 1 : 0);
-        Grid.SetColumn(SummaryWater, stackWater ? 0 : 1);
-        Grid.SetColumnSpan(SummaryWater, stackWater ? 2 : 1);
-        EnergyGrid.RowSpacing = stackWater ? 6 : 0;
-        double waterWidth = (stackWater ? width : (width - EnergyGrid.ColumnSpacing) * .4) - 2;
-        WaterHeading.IsVisible = waterWidth >= 96 + 36 * fontScale;
-        bool narrowWater = waterWidth < 115 * fontScale;
-        CalorieRing.HeightRequest = Math.Max(compact ? 86 : Math.Clamp(width * .32, 86, 115),
-            Math.Min(132, 80 * fontScale));
-        DropCanvas.WidthRequest = narrowWater || compact ? 32 : 42;
-        DropCanvas.HeightRequest = compact ? 33 : small ? 42 : 54;
-        WaterAmount.FontSize = narrowWater ? 11 : 12;
-        WaterPercent.FontSize = narrowWater ? 15 : 19;
-        CaloriesRemaining.FontSize = CaloriesRemaining.Text?.Length > 6 ? 17 : compact || small || fontScale > 1.2f ? 22 : 28;
+        // Keep the meal planner's regular summary. Give large text the full width on phones.
+        sideBySide = overview != null && width >= 298 * scale;
+        Grid.SetColumnSpan(EnergyColumn, sideBySide ? 1 : 2);
+        Grid.SetRow(NutritionColumn, sideBySide ? 0 : 1);
+        Grid.SetColumn(NutritionColumn, sideBySide ? 1 : 0);
+        Grid.SetColumnSpan(NutritionColumn, sideBySide ? 1 : 2);
+        EnergyGrid.RowSpacing = sideBySide ? 0 : 6;
+        NutritionColumn.Spacing = sideBySide ? 3 : 5;
+        MacrosButton.FontSize = NutrientsButton.FontSize = sideBySide ? 12 : 13;
+        double arcWidth = sideBySide ? (width - EnergyGrid.ColumnSpacing) * .44 : width;
+        CalorieRing.HeightRequest = sideBySide ? Math.Clamp(arcWidth * .56, 75, 115)
+            : Math.Max(compact ? 86 : Math.Clamp(width * .32, 86, 115), Math.Min(165, 80 * scale));
+        CaloriesRemaining.FontSize = CaloriesRemaining.Text?.Length > 6 ? 17 :
+            sideBySide ? (arcWidth < 150 * scale ? 22 : 26) : compact || width < 305 || scale > 1.2 ? 22 : 28;
+        CaloriesTotal.FontSize = sideBySide ? 12 : 13;
+        SetTargetButton.FontSize = sideBySide ? 12 : 14;
 
-        bool stack = DiaryMetricLayout.Stack(width, fontScale);
-        if (stack == stackMacros) return;
-        stackMacros = stack;
-        Macros.RowSpacing = stack ? 10 : 0;
-        Position(ProteinColumn, 0);
-        Position(CarbsColumn, 1);
-        Position(FatColumn, 2);
-        void Position(VerticalStackLayout column, int index)
+        // Keep +/- and the precise editor independent. Wrap the status below the amount as needed.
+        bool wrapWater = DiaryMetricLayout.StackWater(width, scale) || width < 284 * scale ||
+            WaterPercent.Text?.Length > 5;
+        Grid.SetColumnSpan(WaterSummary, wrapWater ? 2 : 1);
+        foreach (var status in new View[] { WaterGoal, WaterPercent })
         {
-            Grid.SetColumn(column, stack ? 0 : index);
-            Grid.SetRow(column, stack ? index : 0);
-            Grid.SetColumnSpan(column, stack ? 3 : 1);
+            Grid.SetRow(status, wrapWater ? 1 : 0);
+            Grid.SetColumn(status, wrapWater ? 1 : 2);
+            Grid.SetColumnSpan(status, wrapWater ? 2 : 1);
+            status.HorizontalOptions = LayoutOptions.Center;
+        }
+        Grid.SetRowSpan(MinusHost, wrapWater ? 2 : 1);
+        Grid.SetRowSpan(PlusHost, wrapWater ? 2 : 1);
+        Grid.SetColumnSpan(WaterDetails, WaterGoal.IsVisible && !wrapWater ? 1 : 2);
+        Grid.SetRowSpan(WaterDetails, !WaterGoal.IsVisible && wrapWater ? 2 : 1);
+
+        stackMacros = sideBySide || DiaryMetricLayout.Stack(width, scale);
+        Macros.RowSpacing = sideBySide ? 6 : stackMacros ? 10 : 0;
+        Position(ProteinColumn, ProteinHeading, ProteinTotal, ProteinNote, ProteinBar, 0);
+        Position(CarbsColumn, CarbsHeading, CarbsTotal, CarbsNote, CarbsBar, 1);
+        Position(FatColumn, FatHeading, FatTotal, FatNote, FatBar, 2);
+        void Position(Grid column, Label heading, Label value, Label note, Grid bar, int index)
+        {
+            Grid.SetColumn(column, stackMacros ? 0 : index);
+            Grid.SetRow(column, stackMacros ? index : 0);
+            Grid.SetColumnSpan(column, stackMacros ? 3 : 1);
+            Grid.SetColumnSpan(heading, stackMacros ? 1 : 2);
+            Grid.SetColumnSpan(value, stackMacros ? 1 : 2);
+            Grid.SetColumn(value, stackMacros ? 1 : 0);
+            Grid.SetRow(value, stackMacros ? 0 : 1);
+            value.HorizontalTextAlignment = stackMacros ? TextAlignment.End : TextAlignment.Start;
+            heading.FontSize = sideBySide ? 12 : 14;
+            value.FontSize = sideBySide ? 13 : 16;
+            note.FontSize = sideBySide ? 11 : 12;
+            bar.HeightRequest = sideBySide ? 5 : 6;
         }
     }
 
+    private void GoalClicked(object? sender, EventArgs e) => WaterGoalRequested?.Invoke(this, e);
     private void WaterClicked(object? sender, EventArgs e) => WaterRequested?.Invoke(this, e);
     private void LessWaterClicked(object? sender, EventArgs e) => WaterStepRequested?.Invoke(this, false);
     private void MoreWaterClicked(object? sender, EventArgs e) => WaterStepRequested?.Invoke(this, true);
@@ -146,25 +161,24 @@ public partial class DiaryProgressView : ContentView
 
     private void ShowWater(WaterDay? water, bool animate = false)
     {
-        this.AbortAnimation("WaterLevel");
         if (!SummaryWater.IsVisible || water is null) return;
         var unit = water.Unit;
         long amount = water.Millilitres;
-        int step = unit.QuickAmount();
+        int step = water.QuickStep(true, WaterPage.QuickMl);
         LessWater.IsEnabled = amount > 0;
+        MinusHost.Opacity = amount > 0 ? 1 : .45;
+        MoreWater.IsEnabled = water.CanAdjust(true, step);
         SemanticProperties.SetDescription(LessWater, $"Remove {unit.Format(Math.Min(step, amount))} of water");
         SemanticProperties.SetDescription(MoreWater, $"Add {unit.Format(step)} of water");
         WaterAmount.Text = water.Goal is > 0
-            ? $"{unit.DisplayNumber(amount)} / {unit.Format(water.Goal.Value)}" : unit.Format(amount);
+            ? $"{unit.DisplayNumber(amount)} / {unit.Format(water.Goal.Value)}" : $"{unit.Format(amount)} · No goal";
+        WaterGoal.IsVisible = water.GoalRatio is null && water.Day == DailyNavigation.Today;
         WaterPercent.Text = water.Percentage;
-        WaterPercent.IsVisible = water.GoalRatio is not null && water.GoalRatio < 100;
-        SemanticProperties.SetDescription(WaterDetails, $"Open water log, {WaterAmount.Text}, " +
-            (water.GoalRatio is null ? "no goal set" : water.Percentage + " of goal"));
-        double next = Math.Clamp(water.GoalRatio ?? 0, 0, 1);
-        if (!animate || next == drop.Fill || OperatingSystem.IsAndroidVersionAtLeast(26)
-            && !Android.Animation.ValueAnimator.AreAnimatorsEnabled()) Paint(next);
-        else new Animation(Paint, drop.Fill, next, Easing.CubicOut).Commit(this, "WaterLevel", length: 280);
-        void Paint(double level) { drop.Fill = level; DropCanvas.Invalidate(); }
+        WaterPercent.IsVisible = water.GoalRatio is not null;
+        SemanticProperties.SetDescription(WaterDetails, $"Log water, {WaterAmount.Text}" +
+            (water.GoalRatio is null ? "" : $", {water.Percentage} of goal"));
+        SemanticProperties.SetHint(WaterDetails, "Add or subtract an exact amount, or open the water log.");
+        DropCanvas.SetLevel(water.GoalRatio, animate);
     }
 
     private void ConsumedClicked(object? sender, EventArgs e) { showProjection = false; RefreshMode(); }
@@ -328,8 +342,7 @@ public partial class DiaryProgressView : ContentView
     {
         DiaryProgress? metric = displayed == null ? null : macro.Read(displayed);
         string text = metric?.Logged.Subtotal is double amount ? macro.Format(amount) : "—";
-        heading.IsVisible = !stackMacros;
-        value.Text = stackMacros ? $"{heading.Text} · {text}" : text;
+        value.Text = text;
         double fraction = Math.Clamp(metric?.Fraction ?? 0, 0, 1);
         bar.IsVisible = metric?.Logged.IsComplete == true;
         fill.IsVisible = fraction > 0;

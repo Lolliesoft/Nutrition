@@ -7,25 +7,72 @@ public partial class DiaryPage
     private DashboardWaterChange? waterUndo;
     private IDispatcherTimer? undoTimer;
 
+    private async void WaterAdjustmentClicked(object? sender, EventArgs args)
+    {
+        if (opening || summarySheet != null || Content is not Grid host || displayedDay != day ||
+            Progress.Water is not { } snapshot || snapshot.Day != day ||
+            !await PremiumAccess.RequireAsync(this, PremiumFeature.Diary)) return;
+        ClearWaterUndo();
+        var selected = day;
+        var sheet = new WaterAdjustmentSheet(selected, snapshot, snapshot.QuickStep(true, WaterPage.QuickMl),
+            CloseSummary, async (add, ml) =>
+            {
+                if (summarySheet is not WaterAdjustmentSheet || day != selected) return;
+                CloseSummary();
+                // Keep the amount and date the user previewed, even after a resume or widget update.
+                await ChangeWaterAsync(add, ml, snapshot);
+            },
+            () => { CloseSummary(); WaterClicked(sender, args); },
+            () => { CloseSummary(); WaterGoalClicked(sender, args); })
+        {
+            Margin = new Thickness(-12, -2, -12, 0)
+        };
+        AttachSheet(host, sheet);
+        SemanticScreenReader.Default.Announce($"Log water for {selected:D}");
+    }
+
+    private async void WaterGoalClicked(object? sender, EventArgs args)
+    {
+        if (opening || day != DailyNavigation.Today || displayedDay != day || Progress.Water is not { } water)
+            return;
+        opening = true;
+        try
+        {
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Diary)) return;
+            if (await WaterPage.EditGoalAsync(this, diary, day, water) && onScreen)
+            {
+                ClearWaterUndo();
+                await RefreshSelectedDayAsync();
+            }
+        }
+        catch (Exception ex) when (ex is SqliteException or InvalidDataException or InvalidOperationException)
+        {
+            if (onScreen) await DisplayAlertAsync("Daily water goal", "Couldn’t update the goal. Please try again.", "OK");
+        }
+        finally { opening = false; }
+    }
+
     private async void WaterStepClicked(object? sender, bool add) => await ChangeWaterAsync(add);
     private async void UndoWaterClicked(object? sender, EventArgs args) => await ChangeWaterAsync(null);
     private void DismissWaterClicked(object? sender, EventArgs args) => ClearWaterUndo();
 
-    private async Task ChangeWaterAsync(bool? add)
+    private async Task ChangeWaterAsync(bool? add, int? amount = null, WaterDay? preview = null)
     {
-        if (opening || displayedDay != day || Progress.Water is not { } water) return;
+        if (opening || displayedDay != day || (preview ?? Progress.Water) is not { } water || water.Day != day) return;
         var selected = day;
         var previous = waterUndo;
         if (add is null && previous?.Day != selected) return;
         opening = true;
         try
         {
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Diary)) return;
             var now = TimeOnly.FromDateTime(DateTime.Now);
             DashboardWaterChange? change = null;
             bool saved;
             if (add.HasValue)
             {
-                change = await Task.Run(() => diary.StepWater(selected, add.Value, now, water));
+                int ml = amount ?? water.QuickStep(add.Value, WaterPage.QuickMl);
+                change = await Task.Run(() => diary.StepWater(selected, add.Value, now, water, ml));
                 saved = change is not null;
             }
             else saved = await Task.Run(() => diary.UndoWaterStep(previous!));
@@ -38,7 +85,9 @@ public partial class DiaryPage
                 await DisplayAlertAsync("Water log changed", "Review the updated amount and try again.", "OK");
                 return;
             }
-            Progress.UpdateWater(change?.After ?? previous!.Before);
+            var updated = change?.After ?? previous!.Before;
+            Progress.UpdateWater(updated);
+            WaterTool.Show(updated);
             if (change is null) return;
             waterUndo = change;
             WaterChangeText.Text = change.Message;

@@ -46,7 +46,8 @@ public partial class DiaryPage : ContentPage
         workouts = new(this, null, ClearWorkouts, DiscoverWorkoutsAsync);
         sharedDiaryCheck = new(token => AndroidSharedDiaryFolder.CheckForUpdates(diary, token), ShowSharedDiaryNotice);
         Progress.ProfileRequested += ProfileClicked;
-        Progress.WaterRequested += WaterClicked;
+        Progress.WaterRequested += WaterAdjustmentClicked;
+        Progress.WaterGoalRequested += WaterGoalClicked;
         Progress.WaterStepRequested += WaterStepClicked;
         Progress.NutrientsRequested += NutrientsClicked;
         Progress.InspectNutrient += InspectNutrient;

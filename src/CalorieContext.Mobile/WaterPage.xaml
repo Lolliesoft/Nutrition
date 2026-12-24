@@ -29,6 +29,15 @@
                         MinimumHeightRequest="48" SemanticProperties.Description="Water unit"
                         SelectedIndexChanged="ChangeUnit" />
             </VerticalStackLayout>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <VerticalStackLayout VerticalOptions="Center" Spacing="2">
+                    <Label Text="Dashboard + and −" FontAttributes="Bold" />
+                    <Label x:Name="StepDescription" AutomationId="WaterStepDescription" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+                <Button x:Name="StepButton" Grid.Column="1" Text="Change" AutomationId="ChangeWaterStep"
+                        Style="{StaticResource SecondaryButton}" Padding="8,0" Clicked="StepClicked"
+                        SemanticProperties.Description="Change the Dashboard water amount" />
+            </Grid>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                 <Button x:Name="Small" Text="+ 250 mL" AutomationId="AddWater250" CommandParameter="250" Clicked="PresetClicked"
                         Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"

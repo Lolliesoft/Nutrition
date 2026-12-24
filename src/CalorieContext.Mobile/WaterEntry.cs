@@ -1,4 +1,5 @@
 using System.Globalization;
+using CalorieContext.Core;
 
 namespace CalorieContext.Mobile;
 
@@ -22,9 +23,30 @@ internal sealed record WaterEntry(long Id, DateOnly Day, long Millilitres, int? 
 
 internal sealed record WaterDay(IReadOnlyList<WaterEntry> Entries, int? Goal, WaterUnit Unit = default)
 {
-    internal long Millilitres => Entries.Sum(static entry => (long)entry.Millilitres);
+    // Even an empty log belongs to the specific date the user reviewed.
+    internal DateOnly? Day { get; init; }
+    internal long Millilitres => Entries.Sum(static entry => entry.Millilitres);
     internal double? GoalRatio => Goal is > 0 ? (double)Millilitres / Goal.Value : null;
-    internal string Percentage => GoalRatio is not double ratio ? "" : $"{(ratio is > 0 and < .01 ? "<1" : Math.Floor(ratio * 100 + 1e-9).ToString("N0"))}%";
+    internal string Percentage => PercentageFor(Millilitres);
+
+    internal string PercentageFor(long totalMl)
+    {
+        if (Goal is not > 0 || totalMl < 0) return "";
+        decimal percent = totalMl * 100m / Goal.Value;
+        return percent is > 0 and < 1 ? "<1%" : $"{decimal.Truncate(percent):N0}%";
+    }
+
+    internal int QuickStep(bool add, int? configuredMl = null)
+    {
+        int step = configuredMl is int ml && WaterEntry.IsValidAmount(ml) ? ml : Unit.QuickAmount();
+        return add ? step : (int)Math.Min(step, Millilitres);
+    }
+
+    internal bool CanAdjust(bool add, int amountMl) => WaterEntry.IsValidAmount(amountMl) &&
+        WaterDiaryTransfer.IsValidTotal(Millilitres + (add ? amountMl : -amountMl));
+
+    internal bool Matches(WaterDay other) => Day == other.Day && Goal == other.Goal &&
+        Unit == other.Unit && Entries.SequenceEqual(other.Entries);
 }
 
 internal sealed record DashboardWaterChange(DateOnly Day, WaterDay Before, WaterDay After)

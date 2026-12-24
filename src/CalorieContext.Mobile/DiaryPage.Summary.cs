@@ -127,11 +127,7 @@ public partial class DiaryPage
                 if (contentHeight > 0)
                     panel.HeightRequest = Math.Min(Math.Ceiling(contentHeight) + 2, sheet.Height);
             };
-            Grid.SetRowSpan(summarySheet, 2);
-            foreach (var child in host.Children.OfType<View>())
-                AutomationProperties.SetExcludedWithChildren(child, true);
-            if (NavigationPage.GetTitleView(this) is View toolbar) toolbar.IsEnabled = false;
-            host.Add(summarySheet);
+            AttachSheet(host, summarySheet);
             SemanticScreenReader.Default.Announce(title.Text);
         }
         finally { opening = false; }
@@ -187,9 +183,20 @@ public partial class DiaryPage
         return border;
     }
 
+    private void AttachSheet(Grid host, Grid sheet)
+    {
+        summarySheet = sheet;
+        Grid.SetRowSpan(sheet, host.RowDefinitions.Count);
+        foreach (var child in host.Children.OfType<View>())
+            AutomationProperties.SetExcludedWithChildren(child, true);
+        if (NavigationPage.GetTitleView(this) is View toolbar) toolbar.IsEnabled = false;
+        host.Add(sheet);
+    }
+
     private void CloseSummary()
     {
         if (summarySheet == null || Content is not Grid host) return;
+        if (summarySheet is WaterAdjustmentSheet water) water.DismissKeyboard();
         host.Remove(summarySheet);
         summarySheet = null;
         foreach (var child in host.Children.OfType<View>())

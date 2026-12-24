@@ -6,6 +6,10 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.378 · Compact water drop
+
+Tap the water drop or the amount on the Dashboard to add or subtract an exact amount. Pick a preset, drag the slider or type a value, then check the new total before saving. Today’s **Set goal** button starts the filling drop without changing your water entries. [See the water guide](docs/ANDROID_0.7.378.md).
+
 ## Android v0.7.377 · Premium access and diary history
 
 Open **Settings → CalorieContext Premium → My access** to see the dates for this installation. Progress and Health move to Premium on day 11, both barcode scanners on day 31 and activity check-ins on day 51. Day 101 keeps the diary readable. Windows restore is included through day 100. Android backups, exports and encrypted transfers require Premium from the start. Purchases are unavailable in this test build. [See the v0.7.372–377 guide](docs/ANDROID_0.7.377.md).

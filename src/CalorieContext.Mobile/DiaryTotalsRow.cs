@@ -98,7 +98,11 @@ internal sealed class DiaryTotalsRow : ContentView
             }
             if (OpenNutrient != null && total.Balance is { Target: { } target } progress)
             {
-                var caption = new Label { Text = $"{(target.Maximum ? "Limit" : "Goal")} {progress.Amount(target.Amount)}", FontSize = 12 };
+                // Keep the target beside its balance on a narrow dashboard tile.
+                string goal = $"{(target.Maximum ? "Limit" : "Goal")} {progress.Amount(target.Amount)}";
+                bool inline = stacked && total.DailyStatus != null;
+                var caption = new Label { Text = inline ? $"{goal} · {total.DailyStatus}" : goal,
+                    FontSize = stacked ? 11 : 12 };
                 caption.SetDynamicResource(StyleProperty, "Caption");
                 if (DashboardBar.NutrientProgress(progress) is { } bar) cell.Add(bar);
                 cell.Add(caption);
@@ -110,7 +114,8 @@ internal sealed class DiaryTotalsRow : ContentView
                 }
                 bool over = progress.OverLimit;
                 if (over) amount.SetDynamicResource(Label.TextColorProperty, "HealthAlert");
-                if (total.DailyStatus is string statusText)
+                if (inline && over) caption.SetDynamicResource(Label.TextColorProperty, "HealthAlert");
+                if (!inline && total.DailyStatus is string statusText)
                 {
                     var status = new Label { Text = statusText, FontSize = 12 };
                     status.SetDynamicResource(Label.TextColorProperty, over ? "HealthAlert" : "Accent");

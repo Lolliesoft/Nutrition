@@ -51,6 +51,40 @@ internal sealed class CalorieArc : IDrawable
     }
 }
 
+// Both the dashboard and the unsaved preview use the same scale and colour.
+internal sealed class WaterDropView : GraphicsView
+{
+    private readonly WaterDrop drop = new();
+    private static readonly BindableProperty InkProperty = BindableProperty.Create("DropInk", typeof(Color),
+        typeof(WaterDropView), Colors.Transparent, propertyChanged: (view, _, value) =>
+        {
+            var canvas = (WaterDropView)view;
+            canvas.drop.Ink = (Color)value;
+            canvas.Invalidate();
+        });
+
+    public WaterDropView()
+    {
+        Drawable = drop;
+        SetDynamicResource(InkProperty, "HydrationInk");
+        AutomationProperties.SetIsInAccessibleTree(this, false);
+        Unloaded += (_, _) => this.AbortAnimation("WaterLevel");
+    }
+
+    internal void SetLevel(double? ratio, bool animate = true)
+    {
+        this.AbortAnimation("WaterLevel");
+        double next = Math.Clamp(ratio ?? 0, 0, 1);
+        if (!animate || ratio is null || next == drop.Fill || !IsLoaded ||
+            OperatingSystem.IsAndroidVersionAtLeast(26) && !Android.Animation.ValueAnimator.AreAnimatorsEnabled())
+            Paint(next);
+        else
+            new Animation(Paint, drop.Fill, next, Easing.CubicOut).Commit(this, "WaterLevel", length: 280);
+
+        void Paint(double level) { drop.Fill = level; Invalidate(); }
+    }
+}
+
 internal sealed class WaterDrop : IDrawable
 {
     private static readonly PathF Outline = new PathF().MoveTo(22, 2)

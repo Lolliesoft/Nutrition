@@ -20,6 +20,7 @@ internal static partial class MobileMealPlanChecks
             !(legacy with { Hidden = [DashboardShortcut.Water] }).ShowWaterByCalories,
             "Preserve existing shortcut order and deliberate hiding when upgrading an older Dashboard.");
         CheckDashboard281(folder, day);
+        CheckCompactWater(folder, day);
         CheckKitchen290(folder, day);
         CheckMilestone300(folder, day);
         CheckStability310(folder, day);
