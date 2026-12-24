@@ -59,6 +59,14 @@ internal sealed class AboutPolicyPage : ContentPage
             "Use your camera, choose an individual image with the Android file picker or type a barcode. Barcode decoding, label recognition and food photo suggestions run on your device. Photos you save with recipes can be included in backups.",
             "For label recognition, Google ML Kit sends diagnostics and usage metrics to Google over HTTPS. Examples include an installation identifier, device model, app version, image dimensions, processing time and errors. Google uses these to maintain and improve ML Kit and detect misuse. The label image and recognized text stay on your device during recognition.");
         WebLink("Google ML Kit privacy", "https://developers.google.com/ml-kit/terms");
+        Section("Medication and supplement lookups",
+            "Saved barcode links are stored with your diary and included in Android backups. Scan a printed number or type it in. Before an online lookup, review which service will receive the code. It can identify a specific product.",
+            "Health Canada supplies DIN and NPN records. US searches use the FDA’s National Drug Code Directory and the NIH Dietary Supplement Label Database. These services receive the code and connection information such as your IP address. Only product identifiers are used for follow-up requests.",
+            "Listings may be incomplete or outdated. Check the exact product, form and strength against the current package before saving. Scanning never chooses a dose or records taking it.");
+        WebLink("Health Canada drug products", "https://health-products.canada.ca/dpd-bdpp/search?lang=eng");
+        WebLink("Health Canada natural products", "https://health-products.canada.ca/lnhpd-bdpsnh/?lang=eng");
+        WebLink("US FDA National Drug Code Directory", "https://open.fda.gov/apis/drug/ndc/");
+        WebLink("NIH Dietary Supplement Label Database", "https://dsld.od.nih.gov/");
         Section("Online food searches",
             "The app checks your saved foods and offline catalog first. Online lookup for unmatched barcodes is on by default. You can turn it off in Settings → Privacy and permissions. With it off, Search online requests a lookup for that code only.",
             "An online lookup sends the barcode to Open Food Facts and, if you have added a key, USDA FoodData Central. Camera images, diary entries and your health profile are excluded from these requests.",

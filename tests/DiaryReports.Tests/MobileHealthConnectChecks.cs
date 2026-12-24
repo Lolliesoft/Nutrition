@@ -185,6 +185,7 @@ internal static class MobileHealthConnectChecks
             HealthMeasureInfo.All.All(i => !string.IsNullOrWhiteSpace(i.Name)), "complete measurement definitions");
         await CheckSourcesAsync(spring);
         await CompareActivityAsync(spring);
+        await CheckRefreshAsync(spring, fall);
 
         var seen = new List<HealthMeasure>();
         Task<HealthValue?> Read(HealthMeasure metric, HealthDay day, string? source, CancellationToken token)
@@ -263,6 +264,67 @@ internal static class MobileHealthConnectChecks
         Console.WriteLine("Android Health Connect passed for permissions, app discovery, filter migration, source isolation, history, time boundaries, confirmed weight import and backup.");
     }
 
+    private static async Task CheckRefreshAsync(HealthDay day, HealthDay other)
+    {
+        var steps = HealthMeasureInfo.Activity[0];
+        var distance = HealthMeasureInfo.Activity[1];
+        var plan = new HealthSourcePlan(Garmin.Id, new Dictionary<HealthMeasure, string?>());
+        var cache = new HealthReadCache();
+        bool allowed = true;
+        int calls = 0;
+        Task<HealthRead[]> Read(HealthDay window, HealthMeasureInfo[] types, double count, bool force = false) =>
+            cache.ReadAsync(window, plan, types, i => allowed || i != steps, (_, _, id, _) =>
+            {
+                calls++;
+                Check(id == Garmin.Id, "keep the selected source on refresh");
+                return Task.FromResult<HealthValue?>(new(count, [Garmin, Garmin]));
+            }, () => true, default, force);
+
+        var first = await Read(day, [steps, steps, distance], 0);
+        var checkedAt = cache.CheckedAt(day, plan, [steps]);
+        Check(calls == 2 && first is [{ Value.Number: 0, Value.Origins.Length: 1 }, { Value.Number: 0 }] &&
+            checkedAt != null && (await Read(day, [steps], 10)).Single().Value?.Number == 0 && calls == 2 &&
+            cache.CheckedAt(day, plan, [steps]) == checkedAt, "deduplicate measurements, retain real zeroes and do not retime cached readings");
+
+        await Read(other, [steps], 100);
+        var slow = new TaskCompletionSource<HealthValue?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var earlier = cache.ReadAsync(day, plan, [steps], _ => true, (_, _, _, _) => slow.Task, () => true, default, true);
+        var later = await Read(day, [steps], 24, true);
+        slow.SetResult(new(1, [Garmin]));
+        Check((await earlier).Single().Value?.Number == 24 && later.Single().Value?.Number == 24 &&
+            (await Read(day, [steps], 30)).Single().Value?.Number == 24,
+            "an older response must never replace the user's newer sync");
+
+        allowed = false;
+        var denied = await Read(day, [steps, distance], 10);
+        Check(denied is [{ State: HealthReadState.NoPermission, Value: null }, { Value.Number: 0 }] &&
+            cache.CheckedAt(other, plan, [steps]) == null && cache.CheckedAt(day, plan, [steps]) == null,
+            "revocation clears that measurement on every date without hiding other allowed measurements");
+        allowed = true;
+        Check((await Read(other, [steps], 5)).Single().Value?.Number == 5, "a new grant must get new data");
+        var failed = await cache.ReadAsync(other, plan, [steps], _ => true, (_, _, _, _) => throw new IOException(),
+            () => true, default, true);
+        Check(failed.Single() is { State: HealthReadState.Failed, Value: null } &&
+            cache.CheckedAt(other, plan, [steps]) == null && (await Read(other, [steps], 7)).Single().Value?.Number == 7,
+            "a failed manual refresh cannot silently reuse a prior success or suppress retries");
+        var stale = await cache.ReadAsync(day, plan, [steps], _ => true,
+            (_, _, _, _) => Task.FromResult<HealthValue?>(new(12, [Garmin])), () => false, default);
+        Check(stale.Length == 0 && cache.CheckedAt(day, plan, [steps]) == null, "leaving the page invalidates in-flight data");
+
+        var absent = new HealthRead(HealthMeasureInfo.Sleep, HealthReadState.Empty);
+        var status = HealthConnectSummary.SyncStatus([denied[0], denied[1], absent, failed[0]], checkedAt);
+        Check(status.Contains("1 of 3") && status.Contains("1 without data") && status.Contains("1 failed") &&
+            HealthConnectSummary.SyncStatus(failed, null) == "Refresh unsuccessful",
+            "sync results separate readings, missing measurements, failures and access off");
+        var stalled = await HealthDiagnostics.InspectAsync(DateOnly.FromDateTime(day.Start.Date), TimeZoneInfo.Utc,
+            null, i => i == steps, (_, _, _, _) => throw new InvalidOperationException("Read after deadline"),
+            default, timeBudget: TimeSpan.Zero);
+        Check(stalled.Single(x => x.Reading.Info == steps).Reading.State == HealthReadState.Failed &&
+            stalled.Where(x => x.Reading.Info != steps).All(x => x.Reading.State == HealthReadState.NoPermission),
+            "a timeout cannot masquerade as an empty history or a permission denial");
+        Console.WriteLine("v0.7.366 Health Connect passed for duplicate requests, overlapping syncs, revocation, retry and missing readings.");
+    }
+
     private static async Task CheckHistoryAsync(HealthDay spring)
     {
         var today = DateOnly.FromDateTime(spring.Start.Date);
@@ -303,6 +365,22 @@ internal static class MobileHealthConnectChecks
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
         Check(dates.Count == 1, "switching weeks stops subsequent reads");
+        int requested = 0;
+        var revoked = await ConnectedSeries.LoadAsync(today, today, steps, (_, _, _) =>
+            Task.FromResult<HealthRead[]>([++requested == 1 ? new(steps, HealthReadState.Available, new(8, [Garmin]))
+                : new(steps, HealthReadState.NoPermission)]), default);
+        Check(requested == 2 && revoked.Count == 0 && revoked.Average == null &&
+            revoked.Days.All(d => d.Reading?.State == HealthReadState.NoPermission),
+            "a lost permission clears the whole week's values and skips remaining reads");
+        requested = 0;
+        var slow = new TaskCompletionSource<HealthRead[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var delayed = await ConnectedSeries.LoadAsync(today, today, steps, (_, _, _) => ++requested == 1
+            ? Task.FromResult<HealthRead[]>([new(steps, HealthReadState.Available, new(4, [Garmin]))]) : slow.Task,
+            default, TimeSpan.FromMilliseconds(250)).WaitAsync(TimeSpan.FromSeconds(5));
+        slow.SetResult([new(steps, HealthReadState.Available, new(9, [Garmin]))]);
+        Check(requested == 2 && delayed.Count == 1 && delayed.Average == 4 &&
+            delayed.Days.Skip(1).All(d => d.Reading?.State == HealthReadState.Failed),
+            "one slow response ends the week request without losing earlier results or creating zeroes");
         var energy = series with { Metric = HealthMeasure.ActiveEnergy };
         Check(energy.Unit == "kcal" && energy.Display(170000) == 170, "daily energy uses kcal");
         var shortWalk = series with { Metric = HealthMeasure.Distance };

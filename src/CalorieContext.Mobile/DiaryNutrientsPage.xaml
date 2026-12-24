@@ -2,7 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="CalorieContext.Mobile.DiaryNutrientsPage" Title="Diary nutrients">
-    <Grid RowDefinitions="*,Auto" RowSpacing="14" Padding="20,12,20,12">
+    <Grid RowDefinitions="*,Auto" RowSpacing="12" Padding="20,12,20,12" SafeAreaEdges="All">
         <ScrollView>
             <VerticalStackLayout Spacing="14">
                 <Label Text="Choose up to three nutrients for the Dashboard and each meal. Tap a nutrient on the Dashboard to see the foods, personal targets and Health Advisor limits."
@@ -11,19 +11,25 @@
                     <Label Text="First nutrient" Style="{StaticResource Caption}" />
                     <Picker x:Name="First" AutomationId="DiaryNutrientFirst" MinimumHeightRequest="48"
                             SemanticProperties.Description="First additional diary nutrient" />
+                    <Button x:Name="FirstTarget" AutomationId="DiaryTargetFirst" Clicked="TargetsClicked" Style="{StaticResource SecondaryButton}"
+                            IsVisible="False" MinimumHeightRequest="48" LineBreakMode="WordWrap" FontSize="14" Padding="6,4" />
                 </VerticalStackLayout>
                 <VerticalStackLayout Spacing="2">
                     <Label Text="Second nutrient" Style="{StaticResource Caption}" />
                     <Picker x:Name="Second" AutomationId="DiaryNutrientSecond" MinimumHeightRequest="48"
                             SemanticProperties.Description="Second additional diary nutrient" />
+                    <Button x:Name="SecondTarget" AutomationId="DiaryTargetSecond" Clicked="TargetsClicked" Style="{StaticResource SecondaryButton}"
+                            IsVisible="False" MinimumHeightRequest="48" LineBreakMode="WordWrap" FontSize="14" Padding="6,4" />
                 </VerticalStackLayout>
                 <VerticalStackLayout Spacing="2">
                     <Label Text="Third nutrient" Style="{StaticResource Caption}" />
                     <Picker x:Name="Third" AutomationId="DiaryNutrientThird" MinimumHeightRequest="48"
                             SemanticProperties.Description="Third additional diary nutrient" />
+                    <Button x:Name="ThirdTarget" AutomationId="DiaryTargetThird" Clicked="TargetsClicked" Style="{StaticResource SecondaryButton}"
+                            IsVisible="False" MinimumHeightRequest="48" LineBreakMode="WordWrap" FontSize="14" Padding="6,4" />
                 </VerticalStackLayout>
-                <Button Text="Daily goals and limits" Style="{StaticResource SecondaryButton}" Clicked="TargetsClicked" />
-                <Button Text="Use my first three targets" Style="{StaticResource SecondaryButton}" Clicked="UseGoalsClicked" />
+                <Button Text="Daily goals and limits" Style="{StaticResource SecondaryButton}" Clicked="TargetsClicked" LineBreakMode="WordWrap" />
+                <Button Text="Use my first three targets" Style="{StaticResource SecondaryButton}" Clicked="UseGoalsClicked" LineBreakMode="WordWrap" />
             </VerticalStackLayout>
         </ScrollView>
         <VerticalStackLayout Grid.Row="1" Spacing="6">

@@ -203,6 +203,55 @@ internal static class MobilePlanComparisonChecks
         Console.WriteLine("Android v0.7.361 shared daily limits passed for the dashboard, Nutrition review, detail and projection.");
     }
 
+    private static void CheckDailyTargetDetails(string path)
+    {
+        var day = new DateOnly(2026, 12, 23);
+        var diary = new DiaryStore(path) { PlanDay = () => day };
+        var sodium = DiaryNutrient.Optional.Single(n => n.Name == "Sodium");
+        diary.SaveDiaryNutrients([sodium]);
+        diary.SaveHealthAdvisorSettings(new(new(true, 250), default, default, default));
+        var preferences = ReportPreferences.Empty.WithGoal(4, "200", true);
+        diary.WithReports(store => store.Save(preferences, store.Read()));
+        var target = diary.ReadNutrientTargets().Single();
+        Check(target is { Source: ReviewSource.Personal, Target.Amount: 200, Other.Amount: 250 },
+            "The nutrient picker must use the effective target and retain the second limit.");
+        var food = new DiaryEntry(0, day, "Lunch", "Missing", 100, null, new Nutrition(70, 5, 1, 3));
+        diary.Save(food);
+        diary.Save(food with { Name = "Unknown planned" }, EntryDestination.Draft);
+        var projected = diary.ReadGoalDay(day, sodium, true);
+        var rows = projected.Meals.Single().Foods;
+        Check(rows.Length == 2 && rows.Single(f => !f.Planned).CanCorrect && !rows.Single(f => f.Planned).CanCorrect,
+            "Open corrections only for missing values on logged foods, even if a planned portion has the same id.");
+        DiaryNutrientTotal Tile(bool withPlan = false)
+        {
+            var overview = diary.ReadDailyOverview(day, day);
+            return (withPlan ? overview.Projection! : overview.Food).ExtraNutrients.Single();
+        }
+        Check(Tile() is { Amount: "—", DailyStatus: null, Balance.Fraction: null }
+            && Tile().DailyDescription.Contains("Amount unavailable"), "An unavailable amount cannot imply a full allowance.");
+        var correction = diary.WithCorrections(c => c.Review(c.Read(rows.Single(f => !f.Planned).Entry.Id),
+            target.Target.Nutrient, 190, false));
+        diary.WithCorrections(c => c.Apply(correction, []));
+        Check(Tile() is { DailyStatus: "10 mg left", Balance.Total: 190 } && Tile().DailyDescription.Contains("Personal")
+            && Tile(true) is { DailyStatus: null, Balance.Total: null, Balance.Known: 190 }
+            && Tile(true).DailyDescription.Contains("Known subtotal") && !Tile(true).DailyDescription.Contains("left"),
+            "A correction restores the consumed balance, while missing planned data keeps the projection incomplete.");
+        diary.Save(food with { Name = "Known plan", Nutrition = food.Nutrition with
+            { Details = food.Nutrition.Details with { Sodium = 15 } } }, EntryDestination.Draft);
+        Check(Tile(true) is { DailyStatus: "Already over limit", Balance.Fraction: null }
+            && Tile().DailyStatus == "10 mg left", "An over-limit subtotal is labelled without claiming a complete bar.");
+        Check(PlanMetric.Protein.BalanceText(new(new(40, 1, 1), 50)) == "10 g left"
+            && PlanMetric.Fat.BalanceText(new(new(26, 2, 2), 25)) == "1 g over"
+            && PlanMetric.Carbs.BalanceText(new(new(26, 1, 2), 25)) == null,
+            "Only complete macros show a remaining or over-target amount.");
+        Check(!DiaryMetricLayout.Stack(310, 1) && DiaryMetricLayout.Stack(310, 1.4)
+            && !DiaryMetricLayout.Stack(310, 1.4, 2) && !DiaryMetricLayout.Stack(250, 1, 3, true)
+            && DiaryMetricLayout.Stack(250, 1) && !DiaryMetricLayout.Stack(150, 2, 1)
+            && !DiaryMetricLayout.StackWater(310, 1) && DiaryMetricLayout.StackWater(310, 2),
+            "Scaled labels or narrow columns reflow without stacking a single nutrient or the usual three-column layout.");
+        Console.WriteLine("Android v0.7.363–364 daily balances, corrections and responsive nutrient layouts passed.");
+    }
+
     private static void CheckDailyGoals(string path)
     {
         var day = new DateOnly(2026, 12, 19);
@@ -542,6 +591,7 @@ internal static class MobilePlanComparisonChecks
             CheckMonthlyDiary(Path.Combine(folder.FullName, "nutrition.db"));
             CheckDailyGoals(Path.Combine(folder.FullName, "daily-goals.db"));
             CheckSharedNutrientLimits(Path.Combine(folder.FullName, "shared-limits.db"));
+            CheckDailyTargetDetails(Path.Combine(folder.FullName, "target-details.db"));
             CheckAdvisorReview(Path.Combine(folder.FullName, "review.db"));
             string path = Path.Combine(folder.FullName, "diary.db");
             var diary = new DiaryStore(path) { PlanDay = () => new DateOnly(2026, 12, 31) };

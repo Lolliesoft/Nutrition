@@ -75,7 +75,7 @@ internal static class MobileCheckInChecks
         var outside = last.AddDays(1);
         var targets = new DiaryTargets(2100, 110, 200, 70);
         var food = new DiaryEntry(0, last, "Breakfast", "Logged oats", null, null, new Nutrition(325, 18, 54, 6));
-        var seeded = new DiaryStore(path);
+        var seeded = new DiaryStore(path) { PlanDay = () => last };
         seeded.Save(food);
         seeded.Save(food with { Name = "Tomorrow's oats", Day = outside }, EntryDestination.Draft);
         seeded.SaveTargetEdits(default, targets);
@@ -93,7 +93,7 @@ internal static class MobileCheckInChecks
             command.ExecuteNonQuery();
         }
 
-        var diary = new DiaryStore(path);
+        var diary = new DiaryStore(path) { PlanDay = () => last };
         var empty = diary.ReadCheckInDay(last);
         Require(empty is { Weight: null, ActivityMinutes: 0, PreferredUnit: WeightUnit.Pounds }
             && empty.Activities.Count == 0 && diary.ReadTargets() == targets
@@ -131,7 +131,7 @@ internal static class MobileCheckInChecks
         RequireThrows<InvalidOperationException>(() => diary.SaveActivity(walk with { Day = last }),
             "An edit cannot change an activity on another date.");
 
-        var reopened = new DiaryStore(path);
+        var reopened = new DiaryStore(path) { PlanDay = () => last };
         var week = reopened.ReadWeek(last);
         Require(week.CheckIns.Weights.SequenceEqual([kilos, pounds])
             && week.CheckIns.ActivityDays.SequenceEqual([new ActivityDayTotal(first, 45, 2), new ActivityDayTotal(last, 45, 1)])

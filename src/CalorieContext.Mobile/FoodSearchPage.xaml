@@ -181,12 +181,14 @@
         <Border x:Name="QuickReceipt" Grid.Row="4" BackgroundColor="{DynamicResource AccentSurface}" Padding="12,6"
                 IsVisible="False" StrokeThickness="0" StrokeShape="RoundRectangle 16">
             <VerticalStackLayout Spacing="3">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
-                    <Label x:Name="QuickSummary" VerticalOptions="Center" FontAttributes="Bold" />
+                <Label x:Name="QuickSummary" FontAttributes="Bold" />
+                <Label x:Name="QuickMacros" Style="{StaticResource Caption}" />
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                    <Button x:Name="EditQuick" Text="Edit" Clicked="EditQuickClicked" Padding="6,0" AutomationId="EditQuickLog"
+                            SemanticProperties.Description="Edit the food just logged" Style="{StaticResource SecondaryButton}" />
                     <Button Text="Undo" Clicked="UndoQuickClicked" Grid.Column="1" Padding="8,0" AutomationId="UndoQuickLog" Style="{StaticResource SecondaryButton}" />
                     <Button Text="Done" Clicked="DoneQuickClicked" Grid.Column="2" Padding="10,0" />
                 </Grid>
-                <Label x:Name="QuickMacros" Style="{StaticResource Caption}" />
             </VerticalStackLayout>
         </Border>
         <Grid x:Name="FoodActions" Grid.Row="4" ColumnDefinitions="*,1.2*" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="8">

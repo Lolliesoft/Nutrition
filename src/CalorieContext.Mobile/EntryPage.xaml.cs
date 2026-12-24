@@ -21,6 +21,10 @@ public partial class EntryPage : ContentPage
     private readonly ServingMeasurements servingMeasurements;
     private PortionUnit portionUnit;
     private double? generatedPortionAmount;
+    private readonly double? startingAmount;
+    private readonly bool previousLabelPortion;
+    private readonly PortionUnit startingUnit;
+    private bool settingPortion;
     private readonly bool customEditor;
     private readonly FoodFavorite? favorite;
     private readonly ProblemFood? problemFood;
@@ -44,6 +48,11 @@ public partial class EntryPage : ContentPage
     private (double? Amount, bool IsValid) carbPortion;
     private bool RequiresCalories => source is null || source.Nutrition.Calories.HasValue;
     private bool saving;
+    private bool previewReady;
+    private bool updatingMeals;
+    private bool finished;
+    private int previewVersion;
+    private readonly int entryGeneration;
     private bool isFavorite;
     private bool brandedSaved;
     private bool isProblemFood;
@@ -57,6 +66,7 @@ public partial class EntryPage : ContentPage
         bool manualDetails = false)
     {
         this.diary = diary;
+        entryGeneration = diary.EntryGeneration;
         this.day = day;
         this.food = food;
         this.product = product;
@@ -95,6 +105,16 @@ public partial class EntryPage : ContentPage
             problemName?.Trim() is { Length: > 0 and <= ProblemFood.MaxNameLength } name)
             problemFood = new(problemKey, name);
         InitializeComponent();
+        // Do not attach the manual form and recipe controls to Android's
+        // native view tree for every catalog lookup.
+        if (measured) DetailsStack.Children.Remove(ManualFields);
+        if (recipe == null) FoodHeading.Children.Remove(RecipeSummary);
+        EntryLayout.SizeChanged += (_, _) => FitActionTray();
+        SystemBarGap.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(RowDefinition.Height)) FitActionTray();
+        };
+        Portion.Focused += (_, _) => FitActionTray();
 
         CatalogSource.Text = recipe is not null ? recipe.Yield : custom is not null ? "Custom Foods"
             : product?.SourceName ?? source?.SourceName ?? food?.Source.Label();
@@ -141,6 +161,7 @@ public partial class EntryPage : ContentPage
 
         if (customEditor)
         {
+            previewReady = true;
             Title = custom is null ? "Create custom food" : "Edit custom food";
             MealFields.IsVisible = false;
             CaloriePreview.IsVisible = false;
@@ -160,7 +181,12 @@ public partial class EntryPage : ContentPage
         }
         else
         {
-            LoadDiaryContext(selectedMeal);
+            MealPicker.ItemsSource = DiaryEntry.MealChoices(null, selectedMeal, source?.Meal ?? selectedMeal);
+            MealPicker.SelectedItem = selectedMeal;
+            PreviewDate.Text = day.ToString("D", CultureInfo.CurrentCulture);
+            ProjectionCaption.Text = "Reading diary…";
+            SaveButton.IsEnabled = false;
+            BrandedLibraryButton.IsEnabled = false;
             EditCustomButton.IsVisible = custom is not null;
             EditRecipeButton.IsVisible = ScaleRecipeButton.IsVisible = recipe is not null && recipeCatalog is not null;
             CookRecipeButton.IsVisible = PlanRecipeButton.IsVisible = recipe is not null;
@@ -190,6 +216,15 @@ public partial class EntryPage : ContentPage
                 : recipe is not null ? initialRecipeServings
                 : custom != null || product != null ? initialLabelServings
                 : recorded?.Amount ?? initialCatalogGrams ?? 100;
+            startingAmount = generatedPortionAmount;
+            startingUnit = portionUnit;
+            if (previousScan != null && original == null)
+            {
+                PortionHint.Text = $"Last scanned portion · {previousScan.Description}. Change the amount below for this entry.";
+                PortionHint.IsVisible = true;
+            }
+            previousLabelPortion = previousScan != null &&
+                (startingUnit != PortionUnit.Servings || startingAmount != 1);
             if (scanPortion != null)
             {
                 Title = "Scanned portion";
@@ -198,7 +233,7 @@ public partial class EntryPage : ContentPage
                 ProjectionCaption.Text = "With this meal";
             }
             SetAmount(Portion, generatedPortionAmount);
-            Portion.TextChanged += (_, _) => UpdateMeasuredPortion();
+            Portion.TextChanged += (_, _) => { if (!settingPortion) UpdateMeasuredPortion(); };
             UpdateMeasuredPortion();
         }
         else
@@ -254,21 +289,15 @@ public partial class EntryPage : ContentPage
                 CaloriesInput, ProteinInput, CarbsInput, FatInput);
             CaloriesInput.TextChanged += (_, _) => UpdateManualCaloriePreview();
             UpdateManualCaloriePreview();
-            if (dailyImpact != null || dailyChecks.Count > 0 || advisor.Care.Conditions != CareCondition.None || advisor.Care.Safety.Enabled || advisor.Labels.Enabled)
+            if (!customEditor)
             {
                 foreach (var input in new[] { NameInput, ProteinInput, CaloriesInput, CarbsInput, FatInput })
                     input.TextChanged += (_, _) => UpdateManualNutrientChecks();
                 ExtraNutrition.AmountsChanged += (_, _) => UpdateManualNutrientChecks();
-                UpdateManualNutrientChecks();
-            }
-            if (mealCarbCheck is not null)
-            {
                 CarbsInput.TextChanged += (_, _) => UpdateManualMealCarbPortion();
-                UpdateManualMealCarbPortion();
             }
         }
-        if (mealCarbCheck is not null)
-            MealPicker.SelectedIndexChanged += (_, _) => UpdateMealCarbCheck();
+        MealPicker.SelectedIndexChanged += (_, _) => UpdateMealCarbCheck();
         SwapFood.IsVisible = original is { HasLeftover: false } && recipeCatalog != null;
         if (!Planning && !customEditor && original is { Id: > 0 })
         {
@@ -281,11 +310,24 @@ public partial class EntryPage : ContentPage
         {
             foreach (var input in new[] { Portion, NameInput, ServingInput, ProteinInput, CaloriesInput, CarbsInput, FatInput })
                 input.TextChanged += (_, _) => entryChanged = true;
-            MealPicker.SelectedIndexChanged += (_, _) => entryChanged = true;
+            MealPicker.SelectedIndexChanged += (_, _) => { if (!updatingMeals) entryChanged = true; };
         }
     }
 
     private bool entryChanged;
+
+    private void FitActionTray()
+    {
+        // Keep the date and facts scrollable even with large text, landscape
+        // or the IME covering the bottom of a small display.
+        var available = EntryLayout.Height - SystemBarGap.Height.Value;
+        if (available <= 0) return;
+        var max = Math.Max(72, Math.Floor(available * .68) - ActionTray.Padding.VerticalThickness);
+        if (ActionScroll.MaximumHeightRequest == max) return;
+        ActionScroll.MaximumHeightRequest = max;
+        if (Portion.IsFocused && ActionScroll.Height > max)
+            Dispatcher.Dispatch(() => _ = ActionScroll.ScrollToAsync(Portion, ScrollToPosition.MakeVisible, false));
+    }
 
     private async void ManualDetailsClicked(object? sender, EventArgs e)
     {
@@ -330,70 +372,95 @@ public partial class EntryPage : ContentPage
 
     internal Task StartLabelScanAsync() => LabelScan.ScanAsync();
 
-    protected override void OnAppearing()
+    protected override async void OnAppearing()
     {
         base.OnAppearing();
         StartTrackingFooterInsets();
-        LoadProblemFood();
-        LoadFavorite();
+        if (!customEditor && !finished) await RefreshPreviewAsync();
     }
 
-    private void LoadFavorite()
+    private async void RetryPreviewClicked(object? sender, EventArgs e) => await RefreshPreviewAsync();
+
+    private async Task RefreshPreviewAsync()
     {
-        if (favorite is not { } selection)
-            return;
+        int version = ++previewVersion;
+        previewReady = false;
+        RetryPreview.IsVisible = false;
+        SaveButton.IsEnabled = BrandedLibraryButton.IsEnabled = false;
+        ProblemFoodButton.IsVisible = FavoriteButton.IsVisible = ReviewBarcodeButton.IsVisible = false;
+        HealthChecks.IsVisible = DailyImpacts.IsVisible = false;
+        ProjectionCaption.Text = "Reading diary…";
+        ProjectionNote.IsVisible = false;
+        loggedCalories = null;
+        ProjectedCalories.Text = "—";
+        EntryPreview preview;
         try
         {
-            var state = diary.ReadFavoriteState(selection);
-            isFavorite = state == true;
-            FavoriteButton.IsVisible = state is not null;
-            ReviewBarcodeButton.IsVisible = state.HasValue && product?.Barcode is not null && scanPortion == null;
-            ShowFavorite();
-            if (product?.Source == ProductSource.UsdaBranded)
-            {
-                brandedSaved = state.HasValue;
-                BrandedLibraryButton.Text = brandedSaved ? "Remove from Foods" : "Save to Foods";
-            }
+            preview = await Task.Run(() => diary.ReadEntryPreview(day, destination, original?.Id, favorite,
+                problemFood?.Key, pendingScans));
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
-            FavoriteButton.IsVisible = false;
+            if (version != previewVersion) return;
+            ProjectionCaption.Text = "Diary unavailable";
+            RetryPreview.IsVisible = true;
+            return;
         }
+        if (version != previewVersion || finished) return;
+        LoadDiaryContext(preview);
+        ApplyFavorite(preview.Favorite);
+        if (problemFood != null)
+        {
+            isProblemFood = preview.ProblemFood;
+            ShowProblemFood();
+            ProblemFoodButton.IsVisible = true;
+        }
+        previewReady = true;
+        // Re-read the current controls. The user may have edited the portion
+        // or changed meals while the database read was running.
+        if (measured) UpdateMeasuredPortion();
+        else
+        {
+            UpdateManualCaloriePreview();
+            UpdateManualNutrientChecks();
+            UpdateManualMealCarbPortion();
+            SaveButton.IsEnabled = true;
+        }
+    }
+
+    private void ApplyFavorite(bool? state)
+    {
+        if (favorite == null) return;
+        isFavorite = state == true;
+        FavoriteButton.IsVisible = state.HasValue;
+        ReviewBarcodeButton.IsVisible = state.HasValue && product?.Barcode is not null && scanPortion == null;
+        ShowFavorite();
+        if (product?.Source != ProductSource.UsdaBranded) return;
+        brandedSaved = state.HasValue;
+        BrandedLibraryButton.Text = brandedSaved ? "Remove from Foods" : "Save to Foods";
+        BrandedLibraryButton.IsEnabled = true;
     }
 
     private async void FavoriteClicked(object? sender, EventArgs e)
     {
-        if (favorite is not { } selection)
+        if (favorite is not { } selection || !FavoriteButton.IsEnabled || saving)
             return;
+        FavoriteButton.IsEnabled = false;
         try
         {
-            diary.SetFoodFavorite(selection, !isFavorite);
-            isFavorite = !isFavorite;
+            bool next = !isFavorite;
+            await Task.Run(() => diary.SetFoodFavorite(selection, next));
+            isFavorite = next;
             ShowFavorite();
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
             await DisplayAlertAsync("Favorites", "This favorite could not be updated.", "OK");
         }
+        finally { FavoriteButton.IsEnabled = true; }
     }
 
     private void ShowFavorite() => FavoriteButton.Text = isFavorite ? "★ Remove from Favorites" : "☆ Add to Favorites";
-
-    private void LoadProblemFood()
-    {
-        if (problemFood is not { } item)
-            return;
-        try
-        {
-            isProblemFood = diary.IsProblemFood(item.Key);
-            ShowProblemFood();
-            ProblemFoodButton.IsVisible = true;
-        }
-        catch (Exception error) when (error is SqliteException or InvalidDataException)
-        {
-            ProblemFoodButton.IsVisible = false;
-        }
-    }
 
     private async void ProblemFoodClicked(object? sender, EventArgs e)
     {
@@ -484,16 +551,9 @@ public partial class EntryPage : ContentPage
         saving = true;
         try
         {
-            await Navigation.PushAsync(new RecipeMealPlanPage(diary, recipe, day, selectedMeal, servings ?? Math.Min(1, recipe.Servings),
-                onSaved: Planning ? RefreshDraftProjection : null));
+            await Navigation.PushAsync(new RecipeMealPlanPage(diary, recipe, day, selectedMeal, servings ?? Math.Min(1, recipe.Servings)));
         }
         finally { saving = false; }
-
-        void RefreshDraftProjection()
-        {
-            LoadDiaryContext(selectedMeal);
-            UpdateMeasuredPortion();
-        }
     }
 
     private async void RecipeSourceClicked(object? sender, EventArgs e)
@@ -544,7 +604,7 @@ public partial class EntryPage : ContentPage
                 await Task.Run(() => diary.SaveProduct(branded, editing: false));
                 SemanticScreenReader.Default.Announce("Saved to Foods.");
             }
-            LoadFavorite();
+            if (favorite is { } key) ApplyFavorite(await Task.Run(() => diary.ReadFavoriteState(key)));
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException or ArgumentException)
         {
@@ -591,7 +651,10 @@ public partial class EntryPage : ContentPage
     {
         bool valid = TryReadPortion(out var amount, out var entry);
         Nutrition? nutrition = entry?.Nutrition;
-        SaveButton.IsEnabled = valid;
+        SaveButton.IsEnabled = valid && previewReady && !finished;
+        bool changed = !valid || portionUnit != startingUnit || amount != startingAmount;
+        RestorePortion.IsVisible = startingAmount.HasValue && (changed || previousLabelPortion);
+        RestorePortion.Text = changed ? "Reset portion" : "Use 1 label serving";
         if (PortionShortcuts.IsVisible)
             foreach (var shortcut in PortionShortcuts.Children.OfType<Button>())
                 FilterButtons.Select(shortcut, valid && shortcut.CommandParameter is string text &&
@@ -660,32 +723,37 @@ public partial class EntryPage : ContentPage
         PortionOptions.ShowUnit(unit);
         ConfigurePortionInput();
         generatedPortionAmount = amount;
-        SetAmount(Portion, amount);
+        settingPortion = true;
+        try { SetAmount(Portion, amount); }
+        finally { settingPortion = false; }
         UpdateMeasuredPortion();
     }
 
-    private void LoadDiaryContext(string selectedMeal)
+    private void RestorePortionClicked(object? sender, EventArgs e)
     {
-        IReadOnlyList<DiaryEntry>? entries = null;
-        try
+        Portion.Unfocus();
+        if (previousLabelPortion && portionUnit == startingUnit &&
+            TryReadPortion(out double amount) && amount == startingAmount)
+            SelectPortion(PortionUnit.Servings, 1);
+        else SelectPortion(startingUnit, startingAmount);
+    }
+
+    private void LoadDiaryContext(EntryPreview preview)
+    {
+        var entries = preview.Entries;
+        var selectedMeal = MealPicker.SelectedItem as string ?? DiaryEntry.Meals[0];
+        var choices = DiaryEntry.MealChoices(entries, selectedMeal, source?.Meal ?? selectedMeal);
+        if (MealPicker.ItemsSource is not string[] previous || !previous.SequenceEqual(choices))
         {
-            entries = diary.ReadEntryContext(day, destination, original?.Id);
-            if (pendingScans != null) entries = [.. entries, .. pendingScans];
+            updatingMeals = true;
+            MealPicker.ItemsSource = choices;
+            MealPicker.SelectedItem = selectedMeal;
+            updatingMeals = false;
         }
-        catch (Exception error) when (error is SqliteException or InvalidDataException)
-        {
-            // The portion remains editable when diary totals are unavailable.
-        }
-
-        MealPicker.ItemsSource = DiaryEntry.MealChoices(entries, selectedMeal, source?.Meal ?? selectedMeal);
-        MealPicker.SelectedItem = selectedMeal;
-
-        if (entries is not null)
-            loggedCalories = LoggedNutrient.ForDay(entries, nutrition => nutrition.Calories);
-
-        PreviewDate.Text = day.ToString("D", CultureInfo.CurrentCulture);
+        loggedCalories = LoggedNutrient.ForDay(entries, nutrition => nutrition.Calories);
         bool partial = loggedCalories is { IsComplete: false };
-        ProjectionCaption.Text = Planning ? (partial ? "Known projected calories" : "Projected calories")
+        ProjectionCaption.Text = scanPortion != null ? "With this meal"
+            : Planning ? (partial ? "Known projected calories" : "Projected calories")
             : (partial ? "Known calories" : "Diary") + (original is null ? " after adding" : " after saving");
         string entryKind = Planning ? "draft or logged" : "logged";
         ProjectionNote.Text = loggedCalories switch
@@ -695,25 +763,16 @@ public partial class EntryPage : ContentPage
             _ => null
         };
         ProjectionNote.IsVisible = ProjectionNote.Text is not null;
+        advisor = preview.Advisor;
         LoadHealthChecks(entries);
         dailyImpact = null;
+        DailyImpacts.Children.Clear();
         DailyImpacts.IsVisible = false;
-        if (entries == null) return;
-        try
-        {
-            var limits = GoalBaseline.AdvisorLimits(advisor);
-            var goals = DailyNutrientTarget.Combine(diary.ReadDailyGoals(), limits);
-            if (goals.Length == 0) return;
-            dailyImpact = new GoalImpactPanel(DailyImpacts, GoalBaseline.For(goals.Select(g => g.Target), entries), Planning);
-            if (recipe != null)
-                dailyImpact.AddRecipeSizer(recipe.ForPortion(recipeBatch, 1, PortionUnit.Servings),
-                    count => SelectPortion(PortionUnit.Servings, count), GoalBaseline.For(limits.Where(l => l.Field < 4), entries));
-        }
-        catch (Exception ex) when (ex is SqliteException or InvalidDataException)
-        {
-            ProjectionNote.Text = "Daily nutrient targets unavailable.";
-            ProjectionNote.IsVisible = true;
-        }
+        if (preview.Goals.Length == 0) return;
+        dailyImpact = new GoalImpactPanel(DailyImpacts, preview.Goals, Planning);
+        if (recipe != null)
+            dailyImpact.AddRecipeSizer(recipe.ForPortion(recipeBatch, 1, PortionUnit.Servings),
+                count => SelectPortion(PortionUnit.Servings, count), preview.RecipeLimits);
     }
 
     private void UpdateManualCaloriePreview()
@@ -731,14 +790,13 @@ public partial class EntryPage : ContentPage
 
     private void LoadHealthChecks(IReadOnlyList<DiaryEntry>? entries)
     {
-        try
-        {
-            advisor = diary.ReadHealthAdvisorSettings();
-        }
-        catch (Exception error) when (error is SqliteException or InvalidDataException)
-        {
-            return;
-        }
+        foreach (var check in dailyChecks) HealthCheckRows.Children.Remove(check);
+        dailyChecks.Clear();
+        if (mealCarbCheck != null) HealthCheckRows.Children.Remove(mealCarbCheck);
+        mealCarbCheck = null;
+        entriesForCarbCheck = null;
+        displayedReview = null;
+        FoodReviews.Clear();
 
         if (entries is not null)
         {
@@ -775,6 +833,7 @@ public partial class EntryPage : ContentPage
 
     private void UpdateHealthChecks(Nutrition? portion, bool validPortion = true)
     {
+        if (!previewReady) return;
         dailyImpact?.Update(validPortion ? portion : null);
         foreach (var check in dailyChecks)
             check.Show(portion, validPortion);
@@ -812,6 +871,8 @@ public partial class EntryPage : ContentPage
 
     private void UpdateManualNutrientChecks()
     {
+        if (!previewReady || dailyImpact == null && dailyChecks.Count == 0 && !advisor.Labels.Enabled &&
+            advisor.Care.Conditions == CareCondition.None && !advisor.Care.Safety.Enabled) return;
         var nutrition = source?.Nutrition ?? default;
         UpdateHealthChecks(nutrition with
         {
@@ -905,7 +966,7 @@ public partial class EntryPage : ContentPage
 
     private async void SaveClicked(object? sender, EventArgs e)
     {
-        if (saving || LabelScan.IsReading || (!customEditor && MealPicker.SelectedItem is not string))
+        if (saving || finished || !previewReady || LabelScan.IsReading || (!customEditor && MealPicker.SelectedItem is not string))
             return;
 
         string meal = MealPicker.SelectedItem as string ?? DiaryEntry.Meals[0];
@@ -925,6 +986,7 @@ public partial class EntryPage : ContentPage
                 try
                 {
                     scanPortion(new(product, amount, portionUnit));
+                    finished = true;
                     await Navigation.PopAsync();
                 }
                 catch (Exception ex) when (ex is SqliteException or InvalidDataException)
@@ -997,28 +1059,41 @@ public partial class EntryPage : ContentPage
         }
 
         saving = true;
+        EntryLayout.IsEnabled = false;
         try
         {
             if (scanPortion != null && libraryItem != null)
             {
                 scanPortion(new ScanPortion(new RecipeIngredient(libraryItem.Name, 1, libraryItem.Serving, null, libraryItem.PerServing)));
+                finished = true;
                 await Navigation.PopAsync();
                 return;
             }
             if (!Planning && !customEditor && entry.Id == 0)
             {
                 var fixes = await Task.Run(() => diary.SavedOffers(entry));
+                if (Navigation.NavigationStack.LastOrDefault() != this) return;
                 if (fixes.Length > 0 && await DisplayAlertAsync("Use saved corrections?",
                     string.Join("\n\n", fixes.Select(f => f.Description)), "Use corrections", "Keep original"))
                     entry = DiaryStore.WithCorrections(entry, fixes);
             }
-            if (libraryItem is not null)
-                diary.SaveCustomFood(libraryItem, editing: customEditor && custom is not null,
-                    entry: customEditor ? null : entry, destination: destination);
-            else if (fromScanner && product != null)
-                diary.SaveBarcode(entry, destination);
-            else
-                diary.Save(entry, destination);
+            if (Navigation.NavigationStack.LastOrDefault() != this) return;
+            bool committed = await Task.Run(() =>
+            {
+                if (original != null)
+                    return diary.TryChangeEntry(original, entry, destination, entryGeneration);
+                if (libraryItem is not null)
+                    diary.SaveCustomFood(libraryItem, editing: customEditor && custom is not null,
+                        entry: customEditor ? null : entry, destination: destination);
+                else if (fromScanner && product != null)
+                    diary.SaveBarcode(entry, destination);
+                else
+                    diary.Save(entry, destination);
+                return true;
+            });
+            if (!committed) { await CloseChangedEntryAsync(); return; }
+            finished = true;
+            if (Navigation.NavigationStack.LastOrDefault() != this) return;
             if (customEditor)
             {
                 await ReturnToFoodLibraryAsync();
@@ -1035,12 +1110,23 @@ public partial class EntryPage : ContentPage
         finally
         {
             saving = false;
+            if (!finished) EntryLayout.IsEnabled = true;
         }
+    }
+
+    protected override bool OnBackButtonPressed() => saving || base.OnBackButtonPressed();
+
+    private async Task CloseChangedEntryAsync()
+    {
+        finished = true;
+        if (Navigation.NavigationStack.LastOrDefault() != this) return;
+        await DisplayAlertAsync("Entry changed", "Nothing was changed. Reopen the food to review its current portion.", "OK");
+        if (Navigation.NavigationStack.LastOrDefault() == this) await Navigation.PopAsync();
     }
 
     private async void DeleteClicked(object? sender, EventArgs e)
     {
-        if (saving || LabelScan.IsReading || (original is null && !(customEditor && custom is not null)))
+        if (saving || finished || LabelScan.IsReading || (original is null && !(customEditor && custom is not null)))
             return;
 
         saving = true;
@@ -1050,16 +1136,24 @@ public partial class EntryPage : ContentPage
             {
                 if (await DisplayAlertAsync("Delete custom food?", custom.Name, "Delete", "Cancel"))
                 {
-                    diary.DeleteCustomFood(custom);
-                    await ReturnToFoodLibraryAsync();
+                    await Task.Run(() => diary.DeleteCustomFood(custom));
+                    finished = true;
+                    if (Navigation.NavigationStack.LastOrDefault() == this) await ReturnToFoodLibraryAsync();
                 }
                 return;
             }
             if (await DisplayAlertAsync(Planning ? "Remove this draft food?" : "Delete this entry?", original!.Name,
                 Planning ? "Remove" : "Delete", "Cancel"))
             {
-                diary.Delete(original!, destination);
-                await ReturnToDestinationAsync(Navigation, destination);
+                if (Navigation.NavigationStack.LastOrDefault() != this) return;
+                if (!await Task.Run(() => diary.TryChangeEntry(original!, null, destination, entryGeneration)))
+                {
+                    await CloseChangedEntryAsync();
+                    return;
+                }
+                finished = true;
+                if (Navigation.NavigationStack.LastOrDefault() == this)
+                    await ReturnToDestinationAsync(Navigation, destination);
             }
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)

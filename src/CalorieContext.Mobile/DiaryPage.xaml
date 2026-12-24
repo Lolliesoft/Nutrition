@@ -196,7 +196,7 @@
                             Padding="14,8,6,2" BackgroundColor="{DynamicResource AccentSurface}">
                         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="4">
                             <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                                <Label Text="Daily targets updated" TextColor="{DynamicResource Accent}" FontSize="16"
+                                <Label x:Name="TargetNoticeTitle" Text="Daily targets updated" TextColor="{DynamicResource Accent}" FontSize="16"
                                        FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                                 <Label x:Name="TargetNoticeContext" Style="{StaticResource Caption}" FontSize="13" />
                             </VerticalStackLayout>

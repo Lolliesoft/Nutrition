@@ -57,6 +57,7 @@ public partial class HealthPage
             }
 
             int denied = 0, missing = 0, failed = 0;
+            bool historyIncomplete = false;
             for (int i = 0; i < tiles.Length; i++)
             {
                 var tile = tiles[i];
@@ -65,6 +66,7 @@ public partial class HealthPage
                 if (tile.Reading.State == HealthReadState.NoPermission) denied++;
                 if (tile.Reading.State == HealthReadState.Empty) missing++;
                 if (tile.Reading.State == HealthReadState.Failed) failed++;
+                historyIncomplete |= tile.Days.Any(d => d.Reading?.State == HealthReadState.Failed);
                 if (i % 2 == 0) WatchTiles.RowDefinitions.Add(new(GridLength.Auto));
                 var card = CreateWatchTile(tile, unit, day, source, goals, layout);
                 WatchTiles.Add(card, i % 2, i / 2);
@@ -72,6 +74,7 @@ public partial class HealthPage
             }
             string hint = failed > 0 ? "Some reads failed. Tap a tile to check access."
                 : denied > 0 ? "Tap a tile with access off to review permissions."
+                : historyIncomplete ? "Some earlier readings couldn’t load. Tap Refresh to try again."
                 : missing > 0 ? "Missing data? Sync your fitness app, then refresh." : "Read only";
             WatchStatus.Text = denied == tiles.Length ? hint : $"Checked {DateTime.Now:t} · {hint}";
             WatchLegend.IsVisible = denied + failed < tiles.Length && (layout.ConnectedTrends || layout.ConnectedChanges);

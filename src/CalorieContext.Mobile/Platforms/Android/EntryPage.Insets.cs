@@ -13,6 +13,7 @@ public partial class EntryPage
 
     protected override void OnDisappearing()
     {
+        previewVersion++;
         footer?.Stop();
         base.OnDisappearing();
     }

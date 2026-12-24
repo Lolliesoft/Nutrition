@@ -8,6 +8,7 @@ import argparse
 import hashlib
 from pathlib import Path
 import re
+import ssl
 import subprocess
 import xml.etree.ElementTree as ET
 import zipfile
@@ -126,6 +127,28 @@ def check_task_icons(xml):
                 f"Launcher and Recent apps icons differ for {palette}")
 
 
+def check_health_network(apk, manifest, aapt):
+    # Legacy Health Canada compatibility must stay limited to one exact host.
+    require("android:networkSecurityConfig(" in manifest, "Missing network security configuration")
+    with zipfile.ZipFile(apk) as archive:
+        pem = archive.read("res/raw/sectigo_r46.pem").decode("ascii")
+        fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest()
+        require(fingerprint == "7bb647a62aeeac88bf257aa522d01ffea395e0ab45c73f93f65654ec38f25a06",
+                "Unexpected Health Canada compatibility CA")
+    for folder in ("xml", "xml-v35"):
+        config = run(aapt, "dump", "xmltree", apk, f"res/{folder}/health_network.xml")
+        require("cleartextTrafficPermitted" in config and "0xffffffff" not in config,
+                "Review cleartext or wildcard network policy")
+        if folder == "xml":
+            require(config.count("E: domain-config") == 1 and config.count("E: domain ") == 1
+                    and "health-products.canada.ca" in config and "includeSubdomains" in config
+                    and config.count("E: certificates") == 2 and '"system"' in config,
+                    "Check Health Canada hostname and additional root scope")
+        else:
+            require("E: domain-config" not in config and "E: trust-anchors" not in config,
+                    "Use only system trust on Android 15 and above")
+
+
 def check_archives(apk, abis, assets):
     with zipfile.ZipFile(apk) as archive:
         names = archive.namelist()
@@ -202,6 +225,8 @@ def main():
             check_task_icons(xml)
         if code >= 357:
             check_health_privacy(xml, grants)
+        if code >= 372:
+            check_health_network(apk, xml, executable("aapt"))
         require(re.search(r"android:allowBackup\([^)]+\)=\(type 0x12\)0x0\b", xml),
                 "Android system backup must be disabled")
         require(not re.search(r"android:(?:testOnly|debuggable|usesCleartextTraffic)\([^)]+\)="

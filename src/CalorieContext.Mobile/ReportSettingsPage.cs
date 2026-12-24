@@ -108,10 +108,14 @@ internal sealed class ReportSettingsPage : ContentPage
         Note("Choose a nutrient to see its daily target. You can change your personal target and Health Advisor limit separately.");
         var fields = NutritionField.Additional;
         var targets = DailyNutrientTarget.Combine(data.Goals, advisorLimits);
-        var nutrient = new Picker { Title = "Nutrient", ItemsSource = fields.Select(f => $"{f.Name} ({f.Unit})").ToArray() };
+        var nutrient = new Picker { Title = "Nutrient", ItemsSource = fields.Select(f => $"{f.Name} ({f.Unit})").ToArray(),
+            AutomationId = "DailyNutrientPicker" };
         var source = new Label { FontSize = 15, AutomationId = "DailyNutrientSource" };
-        var kind = new Picker { Title = "Target type", ItemsSource = new[] { "Daily goal · at least", "Daily limit · at most" } };
-        var amount = new Entry { Keyboard = Keyboard.Numeric, ReturnType = ReturnType.Done };
+        var kind = new Picker { Title = "Target type", ItemsSource = new[] { "Daily goal · at least", "Daily limit · at most" },
+            AutomationId = "DailyNutrientKind" };
+        var amount = new Entry { Keyboard = Keyboard.Numeric, ReturnType = ReturnType.Done, AutomationId = "DailyNutrientAmount" };
+        var preview = new Label { IsVisible = false, FontSize = 14, AutomationId = "DailyNutrientPreview" };
+        preview.SetDynamicResource(Label.TextColorProperty, "Accent");
         form.Add(nutrient);
         form.Add(source);
         var editAdvisor = Add("Edit in Health Advisor", async () =>
@@ -131,8 +135,35 @@ internal sealed class ReportSettingsPage : ContentPage
         form.Add(title);
         form.Add(kind);
         form.Add(amount);
+        form.Add(preview);
         var save = Add("Save personal target", () => Save(data.WithGoal(selected, amount.Text, kind.SelectedIndex == 1)), true);
-        var remove = Add("Remove personal target", () => Save(data.WithoutGoal(selected)));
+        var remove = Add("Remove personal target", async () =>
+        {
+            var current = data.Goals.Single(g => g.Field == selected);
+            var limit = advisorLimits.FirstOrDefault(g => g.Field == selected);
+            string effect = limit == null ? "The Dashboard will show intake only."
+                : $"Health Advisor will still apply its {limit.Amount:G} {limit.Nutrient.Unit} limit.";
+            if (await DisplayAlertAsync($"Remove your {current.Nutrient.Name.ToLowerInvariant()} target?",
+                $"{current.Label}\n{effect}", "Remove", "Cancel"))
+                await Save(data.WithoutGoal(selected));
+        });
+
+        void Preview()
+        {
+            preview.IsVisible = false;
+            if (!amount.IsVisible || string.IsNullOrWhiteSpace(amount.Text)) return;
+            try
+            {
+                var candidate = data.WithGoal(selected, amount.Text, kind.SelectedIndex == 1)
+                    .Goals.Single(g => g.Field == selected);
+                if (data.Goals.Contains(candidate)) return;
+                var next = DailyNutrientTarget.Resolve(selected, candidate,
+                    advisorLimits.FirstOrDefault(g => g.Field == selected));
+                preview.Text = $"After saving\n{next!.Description}";
+            }
+            catch (ArgumentException ex) { preview.Text = ex.Message; }
+            preview.IsVisible = true;
+        }
 
         void Select(bool adding = false)
         {
@@ -152,17 +183,22 @@ internal sealed class ReportSettingsPage : ContentPage
             bool maximum = current?.Maximum ?? DailyNutrientTarget.DefaultMaximum(field);
             kind.SelectedIndex = personalDraft?.Kind ?? (maximum ? 1 : 0);
             amount.Placeholder = $"Daily amount ({field.Unit})";
+            SemanticProperties.SetDescription(amount, $"Personal daily amount for {field.Name} in {field.Unit}");
             amount.Text = personalDraft?.Amount ?? current?.Amount.ToString("G") ?? "";
             personalDraft = null;
             remove.IsVisible = current != null;
+            Preview();
         }
         nutrient.SelectedIndex = selected - 4;
         Select();
+        amount.TextChanged += (_, _) => Preview();
+        kind.SelectedIndexChanged += (_, _) => Preview();
         nutrient.SelectedIndexChanged += (_, _) => Select();
         addPersonal.Clicked += (_, _) => Select(adding: true);
         if (targets.Length > 0) Note("Daily targets · tap to review");
         foreach (var target in targets)
-            Add($"{target.Target.Nutrient.Name} · {target.Target.Label}\n{target.Origin}", () =>
+            Add($"{target.Target.Nutrient.Name} · {target.Target.Label}\n{target.Origin}" +
+                (target.Other == null ? "" : $"\n{target.OtherOrigin} · {target.Other.Label}"), () =>
             {
                 nutrient.SelectedIndex = target.Target.Field - 4;
                 return scroll.ScrollToAsync(0, 0, false);

@@ -12,8 +12,8 @@ internal sealed partial class DiaryStore
         return ReadBodyProfile(db, transaction);
     }
 
-    private static BodyProfileStatus ReadBodyProfile(SqliteConnection db, SqliteTransaction transaction) =>
-        new(ReadBodySettings(db, transaction), ReadLatestWeight(db, transaction));
+    private BodyProfileStatus ReadBodyProfile(SqliteConnection db, SqliteTransaction transaction) =>
+        new(ReadBodySettings(db, transaction), ReadLatestWeight(db, transaction, PlanDay()));
 
     private static BodyProfile ReadBodySettings(SqliteConnection db, SqliteTransaction? transaction = null)
     {
@@ -52,7 +52,7 @@ internal sealed partial class DiaryStore
         return review;
     }
 
-    private static void WriteBodyProfile(SqliteConnection db, SqliteTransaction transaction, BodyProfileEdit change)
+    private void WriteBodyProfile(SqliteConnection db, SqliteTransaction transaction, BodyProfileEdit change)
     {
         var (original, edited, firstWeight) = change;
         if (!edited.IsValid || firstWeight is { } initial && !WeightCheckIn.IsValidAmount(initial.Amount, initial.Unit))

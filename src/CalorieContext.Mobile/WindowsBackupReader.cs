@@ -244,20 +244,25 @@ internal static class WindowsBackupReader
     {
         var fields = ReadColumns(command, "entries");
         var linkFields = hasImportLedger ? ReadColumns(command, "android_diary_imports") : [];
-        bool hasLinks = linkFields.Contains("entry_id") && linkFields.Contains("transfer_id");
+        // Early ledgers only tracked transfer_id, before a Windows row could be linked back.
+        if (hasImportLedger && !linkFields.Contains("transfer_id"))
+            throw new InvalidDataException("The Windows backup is missing its diary transfer IDs.");
+        bool hasLinks = linkFields.Contains("entry_id");
         bool hasExportOrigins = hasLinks && linkFields.Contains("export_origin");
         string[] optionalNutrition = ["satfat", "cholesterol", "sodium", "fiber", "sugar", "added_sugars", "calcium",
             "potassium", "phosphorus", "additional_nutrients"];
         string projection = string.Join(", ", optionalNutrition.Select(name => fields.Contains(name) ? $"e.{name}" : "NULL"));
         command.CommandText = $"""
             SELECT e.id, e.day, e.meal, e.name, e.serving, e.quantity, e.calories, e.protein, e.carbs, e.fat,
-                   {projection}, {(hasLinks ? "link.transfer_id" : "NULL")}, {(hasExportOrigins ? "link.export_origin" : "NULL")}
+                   {projection}, {(hasLinks ? "link.transfer_id" : "NULL")}, {(hasExportOrigins ? "link.export_origin" : "NULL")},
+                   {(hasLinks ? "link.entry_id" : "NULL")}
             FROM main.entries AS e
             {(hasLinks ? "LEFT JOIN main.android_diary_imports AS link ON e.id = link.entry_id" : "")}
             ORDER BY e.day, e.id;
             """;
         var entries = new List<BackupEntry>();
         var linkedIds = new HashSet<Guid>();
+        long? previousRow = null;
         using (var rows = command.ExecuteReader())
         {
             while (rows.Read())
@@ -271,10 +276,16 @@ internal static class WindowsBackupReader
                     !double.IsFinite(quantity) || quantity <= 0)
                     throw new InvalidDataException("A diary entry has an invalid date or serving quantity.");
 
+                // Rows from the same Windows entry are adjacent in the join.
+                // A damaged ledger must not turn one portion into two on Android.
+                var rowId = rows.GetInt64(0);
+                if (previousRow == rowId || (!rows.IsDBNull(22) && rows.IsDBNull(20)))
+                    throw new InvalidDataException("The Windows backup has an invalid or repeated diary link.");
+                previousRow = rowId;
                 Guid? transferId = null;
                 if (!rows.IsDBNull(20))
                 {
-                    if (rows.GetValue(20) is not string id || !Guid.TryParseExact(id, "N", out var parsed) ||
+                    if (rows.GetValue(20) is not string { Length: 32 } id || !Guid.TryParseExact(id, "N", out var parsed) ||
                         parsed == Guid.Empty || !linkedIds.Add(parsed))
                         throw new InvalidDataException("The Windows backup has an invalid or repeated diary link.");
                     transferId = parsed;
@@ -307,7 +318,7 @@ internal static class WindowsBackupReader
                 string? exportOrigin = rows.IsDBNull(21) ? null : rows.GetString(21);
                 if (exportOrigin is not null && (!transferId.HasValue || !AndroidDiaryFile.IsWindowsFingerprint(exportOrigin)))
                     throw new InvalidDataException("The Windows backup has an invalid diary origin.");
-                entries.Add(new BackupEntry(key.WindowsFingerprint(rows.GetInt64(0)), entry, transferId)
+                entries.Add(new BackupEntry(key.WindowsFingerprint(rowId), entry, transferId)
                     { PriorWindowsOrigin = exportOrigin?.ToUpperInvariant() });
             }
         }

@@ -1,11 +1,31 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="CalorieContext.Mobile.MedicationEditorPage">
-    <Grid RowDefinitions="*,Auto" Padding="20,12,20,12" RowSpacing="12">
-        <ScrollView>
+             x:Class="CalorieContext.Mobile.MedicationEditorPage" SafeAreaEdges="Container" HideSoftInputOnTapped="True">
+    <Grid RowDefinitions="*,Auto" Padding="20,12,20,12" RowSpacing="12" SafeAreaEdges="SoftInput">
+        <ScrollView x:Name="FieldsScroll">
             <VerticalStackLayout Spacing="14">
                 <Label x:Name="DateCaption" Style="{StaticResource Caption}" IsVisible="False" />
+                <Border x:Name="MatchCard" IsVisible="False" BackgroundColor="{DynamicResource AccentSurface}"
+                        Padding="14" StrokeThickness="0" StrokeShape="RoundRectangle 16">
+                    <VerticalStackLayout Spacing="7">
+                        <Label Text="Compare with your package" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
+                        <Label x:Name="MatchName" FontAttributes="Bold" LineBreakMode="CharacterWrap" />
+                        <Label x:Name="MatchDetails" />
+                        <Label x:Name="MatchSource" Style="{StaticResource Caption}" />
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                            <CheckBox x:Name="Verified" AutomationId="ConfirmMedicationMatch"
+                                      SemanticProperties.Description="I checked this match against my package" />
+                            <Label Grid.Column="1" Text="I checked this match against my package." VerticalOptions="Center" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+                <VerticalStackLayout x:Name="BarcodeInfo" IsVisible="False" Spacing="4">
+                    <Label x:Name="BarcodeNumber" AutomationId="MedicationLinkedBarcode" FontAttributes="Bold" />
+                    <Button x:Name="Unlink" Style="{StaticResource SecondaryButton}" Text="Unlink barcode" IsVisible="False"
+                            AutomationId="UnlinkMedicationBarcode" Clicked="UnlinkClicked" />
+                </VerticalStackLayout>
+                <Label x:Name="ScanHint" Style="{StaticResource Caption}" IsVisible="False" />
                 <VerticalStackLayout Spacing="2">
                     <Label Text="Medication or supplement name" Style="{StaticResource Caption}" />
                     <Entry x:Name="NameInput" AutomationId="MedicationName" MinimumHeightRequest="48"
@@ -29,7 +49,7 @@
         </ScrollView>
         <VerticalStackLayout Grid.Row="1" Spacing="5">
             <Label x:Name="Status" Style="{StaticResource Caption}" IsVisible="False" />
-            <Button x:Name="SaveButton" Text="Save" AutomationId="SaveMedication" Clicked="SaveClicked" />
+            <Button x:Name="SaveButton" Text="Save" AutomationId="SaveMedication" Clicked="SaveClicked" LineBreakMode="WordWrap" />
             <Button x:Name="RemoveButton" Text="Remove" AutomationId="RemoveMedication" Style="{StaticResource SecondaryButton}"
                     IsVisible="False" Clicked="RemoveClicked" />
         </VerticalStackLayout>

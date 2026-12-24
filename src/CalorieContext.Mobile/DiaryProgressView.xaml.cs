@@ -22,6 +22,8 @@ public partial class DiaryProgressView : ContentView
     internal WaterDay? Water => overview?.Water;
     private bool showNutrients;
     private bool showProjection;
+    private bool stackMacros;
+    private DiaryDaySummary? displayed;
     private DailyOverview? overview;
     internal event EventHandler? ProfileRequested;
     internal event EventHandler? WaterRequested;
@@ -76,13 +78,20 @@ public partial class DiaryProgressView : ContentView
         DayModes.IsVisible = !compact || summary?.CanProject == true;
         SummaryContent.Spacing = compact ? 3 : 5;
         SummaryWater.IsVisible = summary?.Dashboard.ShowWaterByCalories == true;
-        Grid.SetColumnSpan(EnergyColumn, SummaryWater.IsVisible ? 1 : 2);
-        ResizeMeters();
         ShowWater(summary?.Water);
         RefreshMode();
     }
 
-    private void EnergyResized(object? sender, EventArgs e) => ResizeMeters();
+    private void EnergyResized(object? sender, EventArgs e)
+    {
+        Dispatcher.Dispatch(() =>
+        {
+            if (EnergyGrid.Width <= 0) return;
+            bool previous = stackMacros;
+            ResizeMeters();
+            if (previous != stackMacros) ShowMacros();
+        });
+    }
 
     private void ResizeMeters()
     {
@@ -91,9 +100,14 @@ public partial class DiaryProgressView : ContentView
         bool compact = overview?.Dashboard.CompactSummary == true;
         // Reserve space for scaled text inside the arc on small displays.
         var fontScale = Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 1f;
-        // Leave both water controls room even when Android magnifies text.
-        double waterWidth = (width - EnergyGrid.ColumnSpacing) * .4 - 2;
-        WaterHeading.IsVisible = waterWidth >= 88 + 36 * fontScale;
+        bool stackWater = SummaryWater.IsVisible && DiaryMetricLayout.StackWater(width, fontScale);
+        Grid.SetColumnSpan(EnergyColumn, !SummaryWater.IsVisible || stackWater ? 2 : 1);
+        Grid.SetRow(SummaryWater, stackWater ? 1 : 0);
+        Grid.SetColumn(SummaryWater, stackWater ? 0 : 1);
+        Grid.SetColumnSpan(SummaryWater, stackWater ? 2 : 1);
+        EnergyGrid.RowSpacing = stackWater ? 6 : 0;
+        double waterWidth = (stackWater ? width : (width - EnergyGrid.ColumnSpacing) * .4) - 2;
+        WaterHeading.IsVisible = waterWidth >= 96 + 36 * fontScale;
         bool narrowWater = waterWidth < 115 * fontScale;
         CalorieRing.HeightRequest = Math.Max(compact ? 86 : Math.Clamp(width * .32, 86, 115),
             Math.Min(132, 80 * fontScale));
@@ -101,7 +115,21 @@ public partial class DiaryProgressView : ContentView
         DropCanvas.HeightRequest = compact ? 33 : small ? 42 : 54;
         WaterAmount.FontSize = narrowWater ? 11 : 12;
         WaterPercent.FontSize = narrowWater ? 15 : 19;
-        CaloriesRemaining.FontSize = CaloriesRemaining.Text?.Length > 6 ? 17 : compact || small ? 22 : 28;
+        CaloriesRemaining.FontSize = CaloriesRemaining.Text?.Length > 6 ? 17 : compact || small || fontScale > 1.2f ? 22 : 28;
+
+        bool stack = DiaryMetricLayout.Stack(width, fontScale);
+        if (stack == stackMacros) return;
+        stackMacros = stack;
+        Macros.RowSpacing = stack ? 10 : 0;
+        Position(ProteinColumn, 0);
+        Position(CarbsColumn, 1);
+        Position(FatColumn, 2);
+        void Position(VerticalStackLayout column, int index)
+        {
+            Grid.SetColumn(column, stack ? 0 : index);
+            Grid.SetRow(column, stack ? index : 0);
+            Grid.SetColumnSpan(column, stack ? 3 : 1);
+        }
     }
 
     private void WaterClicked(object? sender, EventArgs e) => WaterRequested?.Invoke(this, e);
@@ -153,6 +181,7 @@ public partial class DiaryProgressView : ContentView
         const string body = "Consumed shows the calories, macros and nutrients in foods you’ve logged for the selected day.\n\n" +
             "Projected adds the remaining foods in that day’s meal plan without logging them.\n\n" +
             "The calorie arc turns yellow at 80% of your target. The arc and each macro or nutrient bar turn red above their own target.\n\n" +
+            "If a food is missing a value, the subtotal includes only known amounts. Tap a nutrient to review the missing foods.\n\n" +
             "Nutrient bars include enabled Health Advisor limits. If two limits differ, the lower one applies. Tap a nutrient to review both settings.";
         await page.DisplayAlertAsync("Consumed and Projected", body + (overview?.CanProject == true
             ? "\n\nWhen you log a planned meal, it moves to Consumed and counts only once."
@@ -192,6 +221,7 @@ public partial class DiaryProgressView : ContentView
 
     internal void Show(DiaryDaySummary? day, bool projected = false)
     {
+        displayed = day;
         var calories = day?.Calories;
         bool partial = calories is { Logged.IsComplete: false };
         string logged = calories?.Logged.Subtotal is double total
@@ -218,12 +248,9 @@ public partial class DiaryProgressView : ContentView
         ResizeMeters();
         RingCanvas.Invalidate();
 
-        ShowMacro(ProteinTotal, ProteinNote, ProteinBar, ProteinFill, nameof(ProteinFill), day?.Protein, projected ? PlanMetric.Protein : null);
-        ShowMacro(CarbsTotal, CarbsNote, CarbsBar, CarbsFill, nameof(CarbsFill), day?.Carbs, projected ? PlanMetric.Carbs : null);
-        ShowMacro(FatTotal, FatNote, FatBar, FatFill, nameof(FatFill), day?.Fat, projected ? PlanMetric.Fat : null);
+        ShowMacros();
         NutritionTabs.IsVisible = day is not null && NutrientsRequested is not null;
         SummaryDivider.IsVisible = !NutritionTabs.IsVisible;
-        AdditionalTotals.Totals = day?.ExtraNutrients;
         EmptyNutrients.IsVisible = day?.ExtraNutrients.Count == 0;
         UpdateNutritionMode();
     }
@@ -264,6 +291,14 @@ public partial class DiaryProgressView : ContentView
 
         Macros.IsVisible = !showNutrients;
         NutrientOptions.IsVisible = showNutrients;
+        // Avoid building invisible nutrient tiles or rebuilding equivalent ones
+        // when water, a meal note or another unrelated field changes.
+        if (showNutrients)
+        {
+            var totals = displayed?.ExtraNutrients;
+            if (totals == null || AdditionalTotals.Totals == null || !AdditionalTotals.Totals.SequenceEqual(totals))
+                AdditionalTotals.Totals = totals;
+        }
         Grid.SetColumn(ActiveTab, showNutrients ? 1 : 0);
         StyleTab(MacrosButton, !showNutrients);
         StyleTab(NutrientsButton, showNutrients);
@@ -282,23 +317,34 @@ public partial class DiaryProgressView : ContentView
         SemanticProperties.SetDescription(button, selected ? $"{button.Text}, selected" : button.Text);
     }
 
-    private static void ShowMacro(Label value, Label note, Grid bar, BoxView fill, string tint, DiaryProgress? metric, PlanMetric? planned)
+    private void ShowMacros()
     {
-        value.Text = planned is not null && metric?.Logged.Subtotal is double amount
-            ? planned.Format(amount) : Nutrition.FormatGrams(metric?.Logged.Subtotal);
+        ShowMacro(ProteinHeading, ProteinTotal, ProteinNote, ProteinBar, ProteinFill, nameof(ProteinFill), PlanMetric.Protein);
+        ShowMacro(CarbsHeading, CarbsTotal, CarbsNote, CarbsBar, CarbsFill, nameof(CarbsFill), PlanMetric.Carbs);
+        ShowMacro(FatHeading, FatTotal, FatNote, FatBar, FatFill, nameof(FatFill), PlanMetric.Fat);
+    }
+
+    private void ShowMacro(Label heading, Label value, Label note, Grid bar, BoxView fill, string tint, PlanMetric macro)
+    {
+        DiaryProgress? metric = displayed == null ? null : macro.Read(displayed);
+        string text = metric?.Logged.Subtotal is double amount ? macro.Format(amount) : "—";
+        heading.IsVisible = !stackMacros;
+        value.Text = stackMacros ? $"{heading.Text} · {text}" : text;
         double fraction = Math.Clamp(metric?.Fraction ?? 0, 0, 1);
-        bar.IsVisible = metric.HasValue;
+        bar.IsVisible = metric?.Logged.IsComplete == true;
         fill.IsVisible = fraction > 0;
         fill.SetDynamicResource(BoxView.ColorProperty, metric?.OverTarget == true ? "OverTarget" : tint);
         bar.ColumnDefinitions[0].Width = new GridLength(fraction, GridUnitType.Star);
         bar.ColumnDefinitions[1].Width = new GridLength(1 - fraction, GridUnitType.Star);
         var notes = new[] { CoverageNote(metric), TargetNote(metric?.Target, "g"),
-            metric is { } progress ? planned?.BalanceText(progress) : null };
-        SetNote(note, string.Join('\n', notes.OfType<string>()));
+            metric is { } progress ? macro.BalanceText(progress) : null };
+        SetNote(note, string.Join(stackMacros ? " · " : "\n", notes.OfType<string>()));
+        SemanticProperties.SetDescription(value, $"{heading.Text}. {text}. {note.Text}");
+        AutomationProperties.SetIsInAccessibleTree(note, false);
     }
 
     private static string? CoverageNote(DiaryProgress? metric) => metric is { Logged.IsComplete: false } partial
-        ? $"{partial.Logged.KnownEntries:N0} of {partial.Logged.EntryCount:N0} entries" : null;
+        ? $"{partial.Logged.KnownEntries:N0} of {partial.Logged.EntryCount:N0} with data" : null;
 
     private static string? TargetNote(double? target, string unit) => target is double amount
         ? $"Target {DiaryTargets.Format(amount, unit)}" : null;

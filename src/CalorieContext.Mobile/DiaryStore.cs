@@ -343,13 +343,17 @@ internal sealed partial class DiaryStore(string databasePath)
     }
 
     internal TargetProposal? SaveProfileSettings(ProfileSettings original, ProfileSettings edited, BodyProfileEdit? body = null,
-        BodyProfileStatus? estimateBasis = null, TargetChange? explicitChange = null)
+        BodyProfileStatus? estimateBasis = null, TargetChange? explicitChange = null, DateOnly? weightStart = null)
     {
         if (edited == original && body is not { Changed: true })
             return null;
 
         using var db = Open();
         using var transaction = db.BeginTransaction();
+        if (weightStart is DateOnly start && (start.DayNumber != PlanDay().DayNumber + 1 ||
+            explicitChange != TargetChange.ReviewedWeight || original.Goals.Method != TargetMethod.Recommended ||
+            estimateBasis is null))
+            throw new InvalidOperationException("The review date changed. Reopen Daily targets to review your estimate.");
         if (estimateBasis is not null && (ReadBodyProfile(db, transaction) != estimateBasis ||
             ReadProfileSettings(db, transaction) != original))
             throw new InvalidOperationException("Your profile or check-ins changed. Reopen setup to review the estimate.");
@@ -390,7 +394,8 @@ internal sealed partial class DiaryStore(string databasePath)
             original.Split == edited.Split && original.Goals.Method == edited.Goals.Method)
             review = AdjustPlan(db, transaction, before, fromWeight: false);
         else
-            RecordPlan(db, transaction, before, explicitChange ?? (inputsChanged ? TargetChange.Profile : TargetChange.Manual));
+            RecordPlan(db, transaction, before, explicitChange ?? (inputsChanged ? TargetChange.Profile : TargetChange.Manual),
+                startTomorrow: weightStart.HasValue);
         transaction.Commit();
         return review;
     }
@@ -960,11 +965,17 @@ internal sealed partial class DiaryStore(string databasePath)
     internal void Delete(DiaryEntry entry, EntryDestination destination = EntryDestination.Diary)
     {
         using var db = Open();
+        DeleteEntry(db, null, entry, destination);
+    }
+
+    private static bool DeleteEntry(SqliteConnection db, SqliteTransaction? transaction, DiaryEntry entry, EntryDestination destination)
+    {
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = $"DELETE FROM {EntryTable(destination)} WHERE id = $id AND day = $day;";
         command.Parameters.AddWithValue("$id", entry.Id);
         command.Parameters.AddWithValue("$day", DayKey(entry.Day));
-        command.ExecuteNonQuery();
+        return command.ExecuteNonQuery() == 1;
     }
 
     private static string EntryTable(EntryDestination destination) => destination == EntryDestination.Draft

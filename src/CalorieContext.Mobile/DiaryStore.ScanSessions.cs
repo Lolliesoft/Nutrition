@@ -19,6 +19,11 @@ internal sealed record ScanDefaults(ProductSource Source, string Key, string Ser
 
     internal string Description => Unit == PortionUnit.Grams ? $"{Amount:0.##} g"
         : Amount == 1 ? "1 serving" : $"{Amount:0.##} servings";
+
+    internal string DescribeFor(SavedProduct product) =>
+        Matches(product) && product.ForRecipe().ForPortion(Amount, Unit)?.Nutrition.Calories is double calories &&
+            double.IsFinite(calories)
+            ? $"{Description} · {Nutrition.FormatCalories(calories)}" : Description;
 }
 
 // Explicitly preserve the source and the unscaled label, including ingredient evidence.

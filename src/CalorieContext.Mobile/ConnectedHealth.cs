@@ -8,7 +8,7 @@ internal sealed class ConnectedHealth
 {
     private const string AutoKey = "health_connect_auto";
     private const string SourceKey = "health_connect_source";
-    private readonly Dictionary<(HealthDay, HealthMeasure, string?), (long At, DateTime Checked, HealthRead Row)> recent = new();
+    private readonly HealthReadCache recent = new();
     private int revision;
     internal IHealthDataProvider Provider { get; }
     internal HealthSourcePlan Plan { get; private set; }
@@ -79,9 +79,10 @@ internal sealed class ConnectedHealth
     internal DateTime? CheckedAt(DateOnly date, HealthMeasureInfo[] types)
     {
         var day = HealthDay.For(date, TimeZoneInfo.Local);
-        return types.Select(i => recent.TryGetValue((day, i.Metric, Plan.Id(i.Metric)), out var entry)
-            ? entry.Checked : (DateTime?)null).Min();
+        return recent.CheckedAt(day, Plan, types);
     }
+
+    internal void Revoke(HealthMeasure metric) => recent.Revoke(metric);
 
     internal void Forget()
     {
@@ -93,39 +94,14 @@ internal sealed class ConnectedHealth
         bool force = false)
     {
         token.ThrowIfCancellationRequested();
-        if (!PremiumAccess.Allows(PremiumFeature.Health) || !Provider.Available || !HealthConnectSummary.InRange(date, DailyNavigation.Today))
-            return [];
+        if (!PremiumAccess.Allows(PremiumFeature.Health) || !Provider.Available) { Forget(); return []; }
+        if (!HealthConnectSummary.InRange(date, DailyNavigation.Today)) return [];
         var plan = Plan;
         int started = revision;
         var window = HealthDay.For(date, TimeZoneInfo.Local);
-        var now = Environment.TickCount64;
-        // Reuse an open day's measurements when switching tabs. Never cache a failed request or a denial.
-        var missing = types.Where(i => force || !recent.TryGetValue((window, i.Metric, plan.Id(i.Metric)), out var entry)
-            || now - entry.At >= 60_000 || !Provider.Allowed(i)).ToArray();
-        var fresh = await HealthConnectSummary.ReadAsync(window, plan.Default, Provider.Allowed,
-            Provider.ReadAsync, token, missing, plan);
-        token.ThrowIfCancellationRequested();
-        // Never repopulate the cache after stop, permission changes or a switch away and back.
-        if (started != revision || plan != Plan || !Provider.Available || !PremiumAccess.Allows(PremiumFeature.Health)
-            || !HealthConnectSummary.InRange(date, DailyNavigation.Today) || window != HealthDay.For(date, TimeZoneInfo.Local))
-            return [];
-        var results = new List<HealthRead>(types.Length);
-        var checkedAt = DateTime.Now;
-        foreach (var info in types)
-        {
-            var key = (window, info.Metric, plan.Id(info.Metric));
-            var row = fresh.FirstOrDefault(x => x.Info == info);
-            if (!Provider.Allowed(info)) row = new(info, HealthReadState.NoPermission);
-            if (row != null)
-            {
-                if (row.State is HealthReadState.Available or HealthReadState.Empty)
-                    recent[key] = (now, checkedAt, row);
-                else recent.Remove(key);
-            }
-            else if (recent.TryGetValue(key, out var cached)) row = cached.Row;
-            results.Add(row ?? new(info, HealthReadState.Failed));
-        }
-        return results.ToArray();
+        bool Current() => started == revision && plan == Plan && Provider.Available && PremiumAccess.Allows(PremiumFeature.Health)
+            && HealthConnectSummary.InRange(date, DailyNavigation.Today) && window == HealthDay.For(date, TimeZoneInfo.Local);
+        return await recent.ReadAsync(window, plan, types, Provider.Allowed, Provider.ReadAsync, Current, token, force);
     }
 }
 

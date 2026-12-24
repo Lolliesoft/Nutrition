@@ -8,32 +8,32 @@
             <Setter Property="FontSize" Value="12" />
         </Style>
         <Style x:Key="MacroBar" TargetType="Grid">
-            <Setter Property="HeightRequest" Value="5" />
+            <Setter Property="HeightRequest" Value="6" />
             <Setter Property="IsVisible" Value="False" />
             <Setter Property="AutomationProperties.IsInAccessibleTree" Value="False" />
         </Style>
         <Style x:Key="MacroBarSegment" TargetType="BoxView">
-            <Setter Property="CornerRadius" Value="2.5" />
+            <Setter Property="CornerRadius" Value="3" />
         </Style>
     </ContentView.Resources>
     <Border Padding="10,8" StrokeShape="RoundRectangle 19"
             Stroke="{DynamicResource CardStroke}"
             BackgroundColor="{DynamicResource CardSurface}">
         <VerticalStackLayout x:Name="SummaryContent" Spacing="5">
-            <Grid x:Name="DayModes" ColumnDefinitions="*,*,44" ColumnSpacing="5" IsVisible="False">
+            <Grid x:Name="DayModes" ColumnDefinitions="*,*,48" ColumnSpacing="5" IsVisible="False">
                 <Button x:Name="ConsumedButton" Text="Consumed" AutomationId="DashboardConsumed" FontSize="13" MinimumWidthRequest="0"
-                        MinimumHeightRequest="44" Padding="2,0" Clicked="ConsumedClicked" />
+                        MinimumHeightRequest="48" Padding="2,0" LineBreakMode="WordWrap" Clicked="ConsumedClicked" />
                 <Button Grid.Column="1" x:Name="ProjectedButton" Text="Projected" AutomationId="DashboardProjected" FontSize="13"
-                        MinimumWidthRequest="0" MinimumHeightRequest="44" Padding="2,0" Clicked="ProjectedClicked" IsEnabled="False" />
-                <Grid Grid.Column="2" WidthRequest="44" HeightRequest="44">
+                        MinimumWidthRequest="0" MinimumHeightRequest="48" Padding="2,0" LineBreakMode="WordWrap" Clicked="ProjectedClicked" IsEnabled="False" />
+                <Grid Grid.Column="2" WidthRequest="48" HeightRequest="48">
                     <Button Style="{StaticResource SecondaryButton}" Clicked="ExplainModesClicked" Padding="0"
-                            MinimumWidthRequest="0" MinimumHeightRequest="44" AutomationId="DashboardModesInfo"
+                            MinimumWidthRequest="0" MinimumHeightRequest="48" AutomationId="DashboardModesInfo"
                             SemanticProperties.Description="About Consumed and Projected" />
                     <local:GlyphView Symbol="Information" Tint="{DynamicResource HealthInfo}" InputTransparent="True"
                                      WidthRequest="21" HeightRequest="21" HorizontalOptions="Center" VerticalOptions="Center" />
                 </Grid>
             </Grid>
-            <Grid x:Name="EnergyGrid" ColumnDefinitions="3*,2*" ColumnSpacing="8" SizeChanged="EnergyResized">
+            <Grid x:Name="EnergyGrid" ColumnDefinitions="3*,2*" RowDefinitions="Auto,Auto" ColumnSpacing="8" SizeChanged="EnergyResized">
                 <VerticalStackLayout x:Name="EnergyColumn" VerticalOptions="Center" Spacing="3">
                     <Grid x:Name="CalorieRing" HeightRequest="98">
                         <GraphicsView x:Name="RingCanvas" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
@@ -60,7 +60,7 @@
                                     <local:GlyphView Symbol="Minus" WidthRequest="16" HeightRequest="16" Tint="{DynamicResource HydrationInk}" />
                                 </Border>
                                 <Button x:Name="LessWater" AutomationId="DashboardWaterMinus" Clicked="LessWaterClicked"
-                                        MinimumWidthRequest="0" MinimumHeightRequest="44" Padding="0" Style="{StaticResource SecondaryButton}" />
+                                        MinimumWidthRequest="0" MinimumHeightRequest="48" Padding="0" Style="{StaticResource SecondaryButton}" />
                             </Grid>
                             <Label x:Name="WaterHeading" Grid.Column="1" Text="Water" FontSize="12" FontAttributes="Bold" VerticalOptions="Center" />
                             <Grid Grid.Column="2">
@@ -69,7 +69,7 @@
                                     <local:GlyphView Symbol="Plus" WidthRequest="16" HeightRequest="16" Tint="{DynamicResource HydrationInk}" />
                                 </Border>
                                 <Button x:Name="MoreWater" AutomationId="DashboardWaterPlus" Clicked="MoreWaterClicked"
-                                        MinimumWidthRequest="0" MinimumHeightRequest="44" Padding="0" Style="{StaticResource SecondaryButton}" />
+                                        MinimumWidthRequest="0" MinimumHeightRequest="48" Padding="0" Style="{StaticResource SecondaryButton}" />
                             </Grid>
                         </Grid>
                         <Grid Grid.Row="1">
@@ -92,27 +92,27 @@
             <Label x:Name="CaloriesCoverage" Style="{StaticResource MetricNote}" AutomationId="CaloriesCoverage" IsVisible="False" />
             <Label x:Name="PlanNote" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource Accent}" IsVisible="False" />
             <BoxView x:Name="SummaryDivider" HeightRequest="1" Color="{DynamicResource Divider}" />
-            <Grid x:Name="NutritionTabs" ColumnDefinitions="*,*,44" ColumnSpacing="4" IsVisible="False">
+            <Grid x:Name="NutritionTabs" ColumnDefinitions="*,*,48" ColumnSpacing="4" IsVisible="False">
                 <BoxView Grid.ColumnSpan="3" HeightRequest="1" Color="{DynamicResource Divider}" VerticalOptions="End" />
                 <Button x:Name="MacrosButton" Text="Macros" AutomationId="ShowDiaryMacros" FontSize="13"
                         Style="{StaticResource SecondaryButton}" MinimumWidthRequest="0"
-                        MinimumHeightRequest="44" Padding="4,0" Clicked="MacrosClicked" />
+                        MinimumHeightRequest="48" Padding="4,0" LineBreakMode="WordWrap" Clicked="MacrosClicked" />
                 <Button x:Name="NutrientsButton" Grid.Column="1" Text="Nutrients" AutomationId="ShowDiaryNutrients" FontSize="13"
                         Style="{StaticResource SecondaryButton}" MinimumWidthRequest="0"
-                        MinimumHeightRequest="44" Padding="4,0" Clicked="NutrientsClicked" />
+                        MinimumHeightRequest="48" Padding="4,0" LineBreakMode="WordWrap" Clicked="NutrientsClicked" />
                 <BoxView x:Name="ActiveTab" VerticalOptions="End" HeightRequest="3" CornerRadius="1.5"
                          InputTransparent="True" Margin="8,0" Color="{DynamicResource Accent}" />
                 <Grid Grid.Column="2">
                     <Button AutomationId="CustomizeDiaryNutrients" Clicked="CustomizeNutrientsClicked"
-                            Style="{StaticResource SecondaryButton}" Padding="0" MinimumWidthRequest="0" MinimumHeightRequest="44"
+                            Style="{StaticResource SecondaryButton}" Padding="0" MinimumWidthRequest="0" MinimumHeightRequest="48"
                             SemanticProperties.Description="Customize nutrients" />
                     <local:GlyphView Symbol="Customize" Tint="{DynamicResource Accent}" WidthRequest="20" HeightRequest="20"
-                                     HorizontalOptions="Center" VerticalOptions="Center" />
+                                     HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
                 </Grid>
             </Grid>
-            <Grid x:Name="Macros" ColumnDefinitions="*,*,*" ColumnSpacing="12">
-                <VerticalStackLayout Spacing="4">
-                    <Label Text="Protein" Style="{StaticResource Caption}" />
+            <Grid x:Name="Macros" ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8">
+                <VerticalStackLayout x:Name="ProteinColumn" Spacing="4">
+                    <Label x:Name="ProteinHeading" Text="Protein" Style="{StaticResource Caption}" AutomationProperties.IsInAccessibleTree="False" />
                     <Label x:Name="ProteinTotal" AutomationId="ProteinTotal" Text="—" FontAttributes="Bold" />
                     <Grid x:Name="ProteinBar" Style="{StaticResource MacroBar}" ColumnDefinitions="0,*">
                         <BoxView Grid.ColumnSpan="2" Style="{StaticResource MacroBarSegment}" Color="{DynamicResource ProgressTrack}" />
@@ -120,8 +120,8 @@
                     </Grid>
                     <Label x:Name="ProteinNote" Style="{StaticResource MetricNote}" IsVisible="False" />
                 </VerticalStackLayout>
-                <VerticalStackLayout Grid.Column="1" Spacing="4">
-                    <Label Text="Carbs" Style="{StaticResource Caption}" />
+                <VerticalStackLayout Grid.Column="1" x:Name="CarbsColumn" Spacing="4">
+                    <Label x:Name="CarbsHeading" Text="Carbs" Style="{StaticResource Caption}" AutomationProperties.IsInAccessibleTree="False" />
                     <Label x:Name="CarbsTotal" AutomationId="CarbsTotal" Text="—" FontAttributes="Bold" />
                     <Grid x:Name="CarbsBar" Style="{StaticResource MacroBar}" ColumnDefinitions="0,*">
                         <BoxView Grid.ColumnSpan="2" Style="{StaticResource MacroBarSegment}" Color="{DynamicResource ProgressTrack}" />
@@ -129,8 +129,8 @@
                     </Grid>
                     <Label x:Name="CarbsNote" Style="{StaticResource MetricNote}" IsVisible="False" />
                 </VerticalStackLayout>
-                <VerticalStackLayout Grid.Column="2" Spacing="4">
-                    <Label Text="Fat" Style="{StaticResource Caption}" />
+                <VerticalStackLayout Grid.Column="2" x:Name="FatColumn" Spacing="4">
+                    <Label x:Name="FatHeading" Text="Fat" Style="{StaticResource Caption}" AutomationProperties.IsInAccessibleTree="False" />
                     <Label x:Name="FatTotal" AutomationId="FatTotal" Text="—" FontAttributes="Bold" />
                     <Grid x:Name="FatBar" Style="{StaticResource MacroBar}" ColumnDefinitions="0,*">
                         <BoxView Grid.ColumnSpan="2" Style="{StaticResource MacroBarSegment}" Color="{DynamicResource ProgressTrack}" />

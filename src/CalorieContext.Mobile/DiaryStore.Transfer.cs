@@ -7,6 +7,14 @@ internal sealed partial class DiaryStore
 {
     private const string DiaryTransferColumns = EntryColumns + ", transfer_id, windows_origin";
 
+    private static Guid ReadDiaryLink(SqliteDataReader row, int column)
+    {
+        if (row.GetValue(column) is not string { Length: 32 } text ||
+            !Guid.TryParseExact(text, "N", out var id) || id == Guid.Empty)
+            throw new InvalidDataException("A diary entry has an unreadable transfer ID.");
+        return id;
+    }
+
     private static void AddDiaryTransferIdentity(SqliteCommand command)
     {
         command.CommandText = "SELECT name FROM pragma_table_info('entries') WHERE name IN ('transfer_id', 'windows_origin');";
@@ -73,9 +81,7 @@ internal sealed partial class DiaryStore
         while (rows.Read())
         {
             var entry = ReadEntry(rows);
-            if (rows.IsDBNull(13) || !Guid.TryParseExact(rows.GetString(13), "N", out var id))
-                throw new InvalidDataException("A diary entry has an unreadable transfer ID.");
-
+            var id = ReadDiaryLink(rows, 13);
             entries.Add(TransferSnapshot(entry, id, rows.IsDBNull(14) ? null : rows.GetString(14)));
         }
         rows.Close();
@@ -180,10 +186,12 @@ internal sealed partial class DiaryStore
             using var rows = command.ExecuteReader();
             while (rows.Read())
             {
-                if (rows.IsDBNull(13) || !Guid.TryParseExact(rows.GetString(13), "N", out var id))
-                    continue;
+                var id = ReadDiaryLink(rows, 13);
                 if (keys.Contains(id))
-                    matches.Add(id, ReadEntry(rows));
+                {
+                    if (!matches.TryAdd(id, ReadEntry(rows)))
+                        throw new InvalidDataException("More than one diary entry has the same transfer ID.");
+                }
                 else if (!rows.IsDBNull(14) && origins.Contains(rows.GetString(14)) && !history.Contains(LinkedDiaryKey(id)))
                 {
                     string origin = rows.GetString(14);

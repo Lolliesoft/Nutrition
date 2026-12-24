@@ -19,7 +19,7 @@
             <RowDefinition x:Name="SystemBarGap" Height="0" />
         </Grid.RowDefinitions>
         <ScrollView x:Name="FoodScroll">
-            <VerticalStackLayout Padding="20,14,20,14" Spacing="12">
+            <VerticalStackLayout x:Name="DetailsStack" Padding="20,14,20,14" Spacing="12">
                 <VerticalStackLayout x:Name="FoodHeading" Spacing="4">
                     <Label x:Name="FoodName" FontSize="25" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level1" />
                     <Label x:Name="CatalogSource" AutomationId="EntryFoodSource" Style="{StaticResource Caption}"
@@ -28,6 +28,8 @@
                     <Label x:Name="PublishedServing" Style="{StaticResource Caption}" IsVisible="False" />
                     <Label x:Name="ServingBasis" Style="{StaticResource Caption}" IsVisible="False" />
                     <Label x:Name="PortionHint" Style="{StaticResource Caption}" IsVisible="False" />
+                    <Button x:Name="RestorePortion" AutomationId="RestoreEntryPortion" IsVisible="False"
+                            Clicked="RestorePortionClicked" Style="{StaticResource PortionShortcut}" />
                     <Button x:Name="SwapFood" Text="Find alternatives" AutomationId="FindFoodSwaps"
                             Style="{StaticResource PortionShortcut}" Clicked="SwapClicked" IsVisible="False" />
                     <Button x:Name="ReviewBarcodeButton" Text="Compare offline labels" AutomationId="ReviewSavedBarcode"
@@ -141,6 +143,8 @@
                 </VerticalStackLayout>
                 <Button x:Name="ManualDetailsButton" Text="Edit manual details" AutomationId="EditManualDetails"
                         Style="{StaticResource PortionShortcut}" Clicked="ManualDetailsClicked" IsVisible="False" />
+                <Button x:Name="RetryPreview" AutomationId="RetryEntryPreview" Text="Retry diary preview"
+                        IsVisible="False" Clicked="RetryPreviewClicked" Style="{StaticResource SecondaryButton}" />
                 <VerticalStackLayout x:Name="DailyImpacts" IsVisible="False" Spacing="8" />
                 <Border x:Name="HealthChecks" IsVisible="False"
                         BackgroundColor="{DynamicResource AccentSurface}" StrokeThickness="0"
@@ -154,8 +158,9 @@
             </VerticalStackLayout>
         </ScrollView>
 
-        <Border Grid.Row="1" StrokeThickness="0" StrokeShape="RoundRectangle 18,18,0,0"
+        <Border x:Name="ActionTray" Grid.Row="1" StrokeThickness="0" StrokeShape="RoundRectangle 18,18,0,0"
                 BackgroundColor="{DynamicResource CardSurface}" Padding="16,10">
+            <ScrollView x:Name="ActionScroll" VerticalScrollBarVisibility="Default">
             <VerticalStackLayout Spacing="8">
                 <local:PortionOptionsView x:Name="PortionOptions" />
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
@@ -179,7 +184,7 @@
                 <Button x:Name="CatalogPortionButton" AutomationId="CatalogPortions" Text="Choose a serving size"
                         IsVisible="False" Style="{StaticResource PortionShortcut}" Clicked="CatalogPortionClicked" />
                 <Label x:Name="FormError" AutomationId="EntryError" Style="{StaticResource Caption}" TextColor="{DynamicResource HealthAlert}" IsVisible="False" />
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                <Grid x:Name="EntryActions" ColumnDefinitions="*,*" ColumnSpacing="6">
                     <Button x:Name="DeleteButton" Text="Delete entry" AutomationId="DeleteEntry" Style="{StaticResource SecondaryButton}"
                             TextColor="{DynamicResource HealthAlert}" LineBreakMode="WordWrap" Padding="4,4"
                             IsVisible="False" Clicked="DeleteClicked" />
@@ -187,6 +192,7 @@
                             LineBreakMode="WordWrap" Padding="6,4" />
                 </Grid>
             </VerticalStackLayout>
+            </ScrollView>
         </Border>
     </Grid>
 </ContentPage>

@@ -48,9 +48,18 @@ internal sealed record DiaryNutrientTotal(DiaryNutrient Nutrient, LoggedNutrient
         ? DiaryTargets.Format(value, Nutrient.Unit) : "—";
     internal string? Coverage => Logged.EntryCount == 0 || Logged.IsComplete ? null
         : $"{Logged.KnownEntries:N0}/{Logged.EntryCount:N0} with data";
+    internal string? DailyStatus => Balance switch
+    {
+        { Complete: true, Target: not null } complete => complete.Status,
+        { OverLimit: true } => "Already over limit",
+        _ => null
+    };
     internal string Description => $"{Nutrient.Name}. " + (Logged.Subtotal is double value && Logged.EntryCount > 0
         ? $"{(Logged.IsComplete ? "" : "Known subtotal ")}{DiaryTargets.Format(value, Nutrient.Unit)}." : "Amount unavailable.")
         + (Coverage is null ? "" : $" {Logged.KnownEntries:N0} of {Logged.EntryCount:N0} foods with data.");
+
+    internal string DailyDescription => string.Join(" ", new[] { Description, DailyTarget?.Description, DailyStatus }
+        .Where(text => !string.IsNullOrEmpty(text)));
 
     internal static DiaryNutrientTotal[] ForFoods(IEnumerable<DiaryEntry> foods, IEnumerable<DiaryNutrient> nutrients) =>
         nutrients.Select(nutrient => new DiaryNutrientTotal(nutrient, LoggedNutrient.ForDay(foods, nutrient.Read))).ToArray();

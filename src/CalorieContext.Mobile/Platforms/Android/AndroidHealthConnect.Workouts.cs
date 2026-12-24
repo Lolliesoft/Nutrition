@@ -1,4 +1,3 @@
-using Android.Content.PM;
 using Android.Health.Connect;
 using Android.Health.Connect.DataTypes;
 using Android.Runtime;
@@ -10,8 +9,7 @@ namespace CalorieContext.Mobile;
 internal sealed partial class AndroidHealthConnect
 {
     private const string ReadExercise = "android.permission.health.READ_EXERCISE";
-    public bool CanReadWorkouts => OperatingSystem.IsAndroidVersionAtLeast(34)
-        && AndroidApp.Context.CheckSelfPermission(ReadExercise) == Permission.Granted;
+    public bool CanReadWorkouts => CanRead(ReadExercise);
 
     private sealed class WorkoutPermission : Permissions.BasePlatformPermission
     {

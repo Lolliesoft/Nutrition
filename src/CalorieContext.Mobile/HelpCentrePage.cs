@@ -64,7 +64,7 @@ internal sealed class HelpCentrePage : ContentPage
         intro.Add(Card(buttons));
         var paths = new VerticalStackLayout { Spacing = 6 };
         paths.Add(Heading("Short tours", 18));
-        paths.Add(Caption("Each saves your place separately. Try a step, then use Back to return."));
+        paths.Add(Caption("Each saves your place separately. Try a step, then use Back to return. For help with missing readings, nutrient totals or restoring a backup, choose Quick logging & troubleshooting."));
         foreach (var tour in DiaryGuide.ExtraTours)
         {
             int step = GuidePreferences.ReadStep(tour);

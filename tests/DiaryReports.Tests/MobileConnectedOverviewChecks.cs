@@ -68,6 +68,11 @@ internal static class MobileConnectedOverviewChecks
         Check((await Load(Today, selected)).Length == 0 && provider.Calls.Count == 0, "unavailable provider");
         provider.Available = true;
         provider.Denied.Add(HealthMeasure.RestingHeartRate);
+        var timedOut = await ConnectedOverview.ReadAsync(Today, Now, TimeZoneInfo.Utc, Watch.Id, selected,
+            provider, default, trends: true, timeBudget: TimeSpan.Zero);
+        Check(provider.Calls.Count == 0 && timedOut.All(t => t.Reading.State ==
+            (t.Reading.Info.Metric == HealthMeasure.RestingHeartRate ? HealthReadState.NoPermission : HealthReadState.Failed)),
+            "one expired watch budget must cover the entire history and preserve denial status");
         var other = new HealthSource("other", Watch.Name);
         provider.Nights = new([
             new(Watch, Now.AddHours(-16), Now.AddHours(-8), TimeSpan.FromMinutes(10)),

@@ -3,6 +3,18 @@ using CalorieContext.Core;
 namespace CalorieContext.Mobile;
 
 internal enum EnergyState { Unknown, Normal, Near, Over }
+
+internal static class DiaryMetricLayout
+{
+    // Keep the three columns on ordinary phones. At larger font scales,
+    // allocate a whole row before the amount, unit and target start wrapping.
+    internal static bool Stack(double width, double fontScale, int count = 3, bool meal = false) =>
+        width > 0 && count > 1 && width < count * (meal ? 74 : 86) * Math.Max(1, fontScale) + (count - 1) * 8;
+
+    internal static bool StackWater(double width, double fontScale) =>
+        width > 0 && (width < 256 || width < 225 * Math.Max(1, fontScale));
+}
+
 internal readonly record struct ArcLayout(float Radius, float Stroke, float Baseline)
 {
     // Allow for the outer stroke at the crown AND the round end caps at the baseline.

@@ -27,8 +27,12 @@ public partial class ProfilePage : ContentPage
         int request = ++generation;
         try
         {
-            var (settings, body) = await Task.Run(diary.ReadProfile);
+            var ((settings, body), upcoming) = await Task.Run(() => (diary.ReadProfile(), diary.ReadUpcomingTargetDay()));
             if (request != generation) return;
+            ScheduledTargetInfo.IsVisible = upcoming.HasValue;
+            ScheduledTargetInfo.Text = upcoming is { } start
+                ? $"The daily targets below start {start:MMM d}. Today’s targets stay the same."
+                : null;
             Summary.Show(settings);
             BodySummary.Show(body);
             PersonalSummary.Show(settings, body);

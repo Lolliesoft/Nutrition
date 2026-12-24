@@ -64,7 +64,31 @@ internal static class TargetAdjustments
     {
         var estimate = EnergyEstimate.Calculate(profile.Goals.WithMethod(TargetMethod.Recommended),
             body, profile.Advisor, out reason);
-        if (estimate is null) return null;
+        return estimate is null ? null : ForEstimate(profile, estimate);
+    }
+
+    // An outgrown loss/gain goal can still have a valid maintenance estimate.
+    // Re-run all normal eligibility checks and never apply this alternative silently.
+    internal static EnergyEstimate? DisplayEstimate(ProfileSettings profile, BodyProfileStatus body)
+    {
+        var goals = profile.Goals.WithMethod(TargetMethod.Recommended);
+        var standard = EnergyEstimate.Calculate(goals, body, profile.Advisor, out _);
+        if (standard != null || profile.Goals.Method != TargetMethod.Recommended ||
+            body.Current is not WeightCheckIn weight) return standard;
+        double kg = weight.AmountIn(WeightUnit.Kilograms);
+        bool reviewMaintenance = goals.Goal switch
+        {
+            WeightGoal.Lose => body.Bmi < 25 || kg <= body.Settings.TargetKg,
+            WeightGoal.Gain => kg >= body.Settings.TargetKg,
+            _ => false
+        };
+        return reviewMaintenance
+            ? EnergyEstimate.Calculate(goals with { Goal = WeightGoal.Maintain }, body, profile.Advisor, out _)
+            : null;
+    }
+
+    internal static DiaryTargets? ForEstimate(ProfileSettings profile, EnergyEstimate estimate)
+    {
         var kcal = estimate.Targets.Calories;
         if (profile.Split is MacroSplit split) return split.Calculate(kcal);
         // Only Recommended owns unlinked grams. Explicit grams remain independent.
@@ -76,6 +100,8 @@ internal static class TargetAdjustments
 internal sealed record TargetProposal(ProfileSettings Profile, BodyProfileStatus Body, DiaryTargets Proposed, TargetChange Reason)
 {
     internal BodyProfileStatus? PreviousBody { get; init; }
+    internal DateOnly? WeightStart { get; init; }
+    internal string? MaintenanceReason { get; init; }
 }
 
 internal sealed record TargetNotice(Guid Id, DateOnly Day, DiaryTargets Before, DiaryTargets After,
@@ -91,7 +117,10 @@ internal sealed partial class DiaryStore
 {
     private const string AdjustmentKey = "target_adjustment";
     private const string NoticeKey = "target_notice";
-    internal TargetReviewThreshold ReviewThreshold { get; set; } = TargetReviewThreshold.Kcal25;
+    internal TargetReviewThreshold? ReviewThreshold { get; set; }
+    internal TargetReviewThreshold ReviewThresholdFor(ProfileSettings profile) =>
+        ReviewThreshold ?? (profile.Goals.Method == TargetMethod.Recommended
+            ? TargetReviewThreshold.EveryChange : TargetReviewThreshold.Kcal25);
 
     private static TargetAdjustmentMode? ReadAdjustment(SqliteConnection db, SqliteTransaction? tx = null)
     {
@@ -142,24 +171,34 @@ internal sealed partial class DiaryStore
         if (profile.Mode != TargetAdjustmentMode.Fixed && profile.Targets.Calories.HasValue)
         {
             var body = change?.After ?? ReadBodyProfile(db, tx);
-            if (body.Current?.Day <= PlanDay() &&
-                TargetAdjustments.Estimate(profile, body, out _) is DiaryTargets next &&
-                next.Calories != profile.Targets.Calories)
+            var today = PlanDay();
+            bool defer = fromWeight && profile.Goals.Method == TargetMethod.Recommended;
+            var targets = TargetAdjustments.Estimate(profile, body, out string reason);
+            string? maintenanceReason = null;
+            if (defer && targets is null && TargetAdjustments.DisplayEstimate(profile, body) is { } maintenance)
             {
+                targets = TargetAdjustments.ForEstimate(profile, maintenance);
+                maintenanceReason = reason;
+            }
+            if (body.Current?.Day <= today && targets is DiaryTargets next && next.Calories != profile.Targets.Calories)
+            {
+                DateOnly? start = defer ? today.AddDays(1) : null;
                 // A user-confirmed Health Connect import may offer a review, never an automatic edit.
-                if (profile.Mode == TargetAdjustmentMode.Ask || reviewOnly)
+                if (profile.Mode == TargetAdjustmentMode.Ask || reviewOnly || maintenanceReason != null)
                 {
                     RecordPlan(db, tx, before, TargetChange.Profile);
-                    if (!ReviewThreshold.ShouldReview(profile.Targets.Calories, next.Calories)) return null;
+                    if (!ReviewThresholdFor(profile).ShouldReview(profile.Targets.Calories, next.Calories)) return null;
                     return new(profile, body, next, fromWeight ? TargetChange.ReviewedWeight : TargetChange.ReviewedProfile)
                     {
-                        PreviousBody = change?.Before
+                        PreviousBody = change?.Before, WeightStart = start, MaintenanceReason = maintenanceReason
                     };
                 }
                 var cause = fromWeight ? TargetChange.AutomaticWeight : TargetChange.AutomaticProfile;
+                var baseline = defer ? CurrentEffectivePlan(db, tx, today).Targets : profile.Targets;
                 next.Save(tx, beforeEdit: profile.Targets);
-                RecordPlan(db, tx, before, cause);
-                WriteNotice(db, tx, new(Guid.NewGuid(), PlanDay(), profile.Targets, next, profile.Split, cause));
+                RecordPlan(db, tx, before, cause, startTomorrow: defer);
+                if (!defer || UpcomingTargetDay(db, tx, today) != null)
+                    WriteNotice(db, tx, new(Guid.NewGuid(), start ?? today, baseline, next, profile.Split, cause));
                 return null;
             }
         }
@@ -178,7 +217,8 @@ internal sealed partial class DiaryStore
             var current = CurrentPlan(db, tx);
             if (current.Targets != notice.After || current.Split != notice.Split) return false;
             notice.Before.Save(tx, beforeEdit: notice.After);
-            RecordPlan(db, tx, current, TargetChange.Undo);
+            bool pending = notice.Reason == TargetChange.AutomaticWeight && notice.Day > PlanDay();
+            RecordPlan(db, tx, current, pending ? TargetChange.AutomaticWeight : TargetChange.Undo, startTomorrow: pending);
         }
         else WriteNotice(db, tx, null);
         tx.Commit();

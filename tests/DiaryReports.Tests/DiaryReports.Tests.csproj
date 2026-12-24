@@ -102,6 +102,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/TargetPerformance.cs" Link="Mobile/TargetPerformance.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/WeeklyReport.cs" Link="Mobile/WeeklyReport.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.cs" Link="Mobile/DiaryStore.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.EntryPreview.cs" Link="Mobile/DiaryStore.EntryPreview.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.AdvisorCare.cs" Link="Mobile/DiaryStore.AdvisorCare.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Backup.cs" Link="Mobile/DiaryStore.Backup.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Maintenance.cs" Link="Mobile/DiaryStore.Maintenance.cs" />
@@ -122,6 +123,7 @@
     <Compile Include="../../src/CalorieContext.Mobile/HealthScheduleAgenda.cs" Link="Mobile/HealthScheduleAgenda.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/HealthLabTrends.cs" Link="Mobile/HealthLabTrends.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Journal.cs" Link="Mobile/DiaryStore.Journal.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.MedicationCodes.cs" Link="Mobile/DiaryStore.MedicationCodes.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.MealPlans.cs" Link="Mobile/DiaryStore.MealPlans.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.MealUndo.cs" Link="Mobile/DiaryStore.MealUndo.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/PlanNutrition.cs" Link="Mobile/PlanNutrition.cs" />
@@ -152,6 +154,9 @@
     <Compile Include="../../src/CalorieContext.Mobile/DiaryStore.Water.cs" Link="Mobile/DiaryStore.Water.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/FastingPlan.cs" Link="Mobile/FastingPlan.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/Medication.cs" Link="Mobile/Medication.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/MedicationPackageCode.cs" Link="Mobile/MedicationPackageCode.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/MedicationPackageLookup.cs" Link="Mobile/MedicationPackageLookup.cs" />
+    <Compile Include="../../src/CalorieContext.Mobile/SupplementPackageLookup.cs" Link="Mobile/SupplementPackageLookup.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/WaterEntry.cs" Link="Mobile/WaterEntry.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/DiaryTargets.cs" Link="Mobile/DiaryTargets.cs" />
     <Compile Include="../../src/CalorieContext.Mobile/NutritionFact.cs" Link="Mobile/NutritionFact.cs" />

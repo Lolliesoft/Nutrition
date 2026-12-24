@@ -12,7 +12,9 @@ public partial class DiaryPage
         TargetNoticePanel.IsVisible = notice is not null;
         if (notice is null) return;
         var source = notice.Reason == TargetChange.AutomaticWeight ? "Latest weight check-in" : "Profile change";
-        TargetNoticeContext.Text = $"{source} · {notice.Day:MMM d}";
+        bool scheduled = notice.Day > diary.PlanDay();
+        TargetNoticeTitle.Text = scheduled ? "Daily targets scheduled" : "Daily targets updated";
+        TargetNoticeContext.Text = scheduled ? $"{source} · Starts {notice.Day:MMM d}" : $"{source} · {notice.Day:MMM d}";
         TargetNoticeEnergy.Text = $"{notice.Before.Calories:#,##0.##} → {notice.After.Calories:#,##0.##} kcal";
     }
 
@@ -24,12 +26,13 @@ public partial class DiaryPage
         {
             var before = notice.Before;
             var after = notice.After;
-            string change = $"{notice.Reason.Label()}\n{notice.Day:D}\n\n" +
+            string change = $"{notice.Reason.Label()}\nEffective {notice.Day:D}\n\n" +
                 $"Calories   {TargetNoticeEnergy.Text}\n" +
                 $"Protein   {Grams(before.Protein)} → {Grams(after.Protein)}\n" +
                 $"Carbs   {Grams(before.Carbs)} → {Grams(after.Carbs)}\n" +
                 $"Fat   {Grams(before.Fat)} → {Grams(after.Fat)}";
             if (notice.Split is { } split) change += $"\n\n{split.Summary}";
+            if (notice.Day > diary.PlanDay()) change += "\n\nToday’s targets stay the same.";
             await DisplayAlertAsync("Daily target changes", change +
                 "\n\nManage updates in Profile → Daily targets → Edit.", "Close");
         }
@@ -48,8 +51,9 @@ public partial class DiaryPage
         opening = true;
         try
         {
+            var when = notice.Day > diary.PlanDay() ? $"from {notice.Day:MMM d}" : "starting today";
             if (undo && !await DisplayAlertAsync("Undo daily target update?",
-                $"Restore {notice.Before.Calories:#,##0.##} kcal and the previous macros starting today? " +
+                $"Restore {notice.Before.Calories:#,##0.##} kcal and the previous macros {when}? " +
                 "Your check-ins, profile and update setting will stay as they are.", "Undo", "Cancel")) return;
             bool resolved = await Task.Run(() => diary.ResolveTargetNotice(notice.Id, undo));
             await RefreshSelectedDayAsync();

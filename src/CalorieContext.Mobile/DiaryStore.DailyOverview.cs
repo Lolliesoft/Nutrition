@@ -17,8 +17,7 @@ internal sealed partial class DiaryStore
         command.Transaction = transaction;
         var display = ReadDashboardSettings(db, transaction);
         var drafts = ReadDay(db, day, transaction, EntryDestination.Draft);
-        var marked = entries.Count == 0 && (!display.AdvisorAlerts || drafts.Count == 0)
-            ? [] : ReadProblemFoods(command).Select(item => item.Key).ToHashSet(StringComparer.Ordinal);
+        var marked = ReadDayFlags(command, display.AdvisorAlerts ? entries.Concat(drafts) : entries);
         var markedEntries = marked.Count == 0 ? entries : entries.Select(entry =>
             ProblemFood.KeyFor(entry) is string key && marked.Contains(key) ? entry with { IsProblemFood = true } : entry).ToArray();
         var schedule = ScheduleFor(db, transaction, day, day)(day);
@@ -121,6 +120,25 @@ internal sealed partial class DiaryStore
 
     private static bool ReadStreakVisibility(SqliteConnection db, SqliteTransaction? transaction) =>
         (ReadNumberSetting(db, transaction, StreakKey) ?? 1) == 1;
+
+    // Startup only needs flags for foods visible on this date. Query by indexed key
+    // instead of reading and sorting every name in the user's problem-food library.
+    private static HashSet<string> ReadDayFlags(SqliteCommand command, IEnumerable<DiaryEntry> foods)
+    {
+        var flags = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var keys in foods.Select(ProblemFood.KeyFor).OfType<string>().Distinct(StringComparer.Ordinal).Chunk(128))
+        {
+            command.Parameters.Clear();
+            var names = new string[keys.Length];
+            for (int i = 0; i < keys.Length; i++)
+                command.Parameters.AddWithValue(names[i] = $"$k{i}", keys[i]);
+            command.CommandText = $"SELECT food_key FROM main.{ProblemFoodsTable} WHERE food_key IN ({string.Join(',', names)});";
+            using var rows = command.ExecuteReader();
+            while (rows.Read()) flags.Add(rows.GetString(0));
+        }
+        command.Parameters.Clear();
+        return flags;
+    }
 
     private static DiaryStreak ReadStreak(SqliteConnection db, SqliteTransaction transaction, DateOnly today,
         Dictionary<int, DateOnly>? firstMilestones = null)

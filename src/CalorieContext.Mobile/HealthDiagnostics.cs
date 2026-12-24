@@ -22,8 +22,9 @@ internal static class HealthDiagnostics
     internal static async Task<ConnectionReading[]> InspectAsync(DateOnly today, TimeZoneInfo zone, string? source,
         Func<HealthMeasureInfo, bool> allowed,
         Func<HealthMeasure, HealthDay, string?, CancellationToken, Task<HealthValue?>> read, CancellationToken token,
-        Action<int>? progress = null, HealthSourcePlan? plan = null)
+        Action<int>? progress = null, HealthSourcePlan? plan = null, TimeSpan? timeBudget = null)
     {
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
         var result = new List<ConnectionReading>();
         foreach (var info in HealthMeasureInfo.All)
         {
@@ -43,7 +44,8 @@ internal static class HealthDiagnostics
             {
                 token.ThrowIfCancellationRequested();
                 var window = new HealthDay(HealthDay.For(start, zone).Start, HealthDay.For(end, zone).End);
-                return (await HealthConnectSummary.ReadAsync(window, source, allowed, read, token, [info], plan)).Single();
+                return (await HealthConnectSummary.ReadAsync(window, source, allowed, read, token, [info], plan,
+                    (timeBudget ?? HealthConnectSummary.ReadBudget) - elapsed.Elapsed)).Single();
             }
 
             DateOnly first = today.AddDays(1 - HealthConnectSummary.HistoryDays);

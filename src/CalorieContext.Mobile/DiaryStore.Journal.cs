@@ -144,17 +144,24 @@ internal sealed partial class DiaryStore
         return logs;
     }
 
-    internal void SaveMedication(SavedMedication item, bool editing)
+    internal void SaveMedication(SavedMedication item, bool editing) =>
+        SaveMedicationCore(item, editing, null);
+
+    private void SaveMedicationCore(SavedMedication item, bool editing, string? barcode)
     {
         if (item.Id == Guid.Empty || !SavedMedication.HasValidFields(item.Name, item.Amount))
             throw new ArgumentException("Enter a valid medication or supplement name and amount.", nameof(item));
         using var db = Open();
+        using var transaction = db.BeginTransaction();
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = editing ? $"UPDATE {MedicationTable} SET name = $name, amount = $amount WHERE id = $id;"
             : $"INSERT INTO {MedicationTable} ({MedicationColumns}) VALUES ($id, $name, $amount);";
         BindMedicationFields(command, item.Id, item.Name, item.Amount);
         if (command.ExecuteNonQuery() == 0)
             throw new InvalidOperationException("This saved item is no longer available.");
+        if (barcode != null) WriteMedicationBarcode(db, transaction, item.Id, barcode);
+        transaction.Commit();
     }
 
     internal void LogMedication(DateOnly day, Guid medication, Guid logId, TimeOnly? time)
@@ -203,7 +210,9 @@ internal sealed partial class DiaryStore
     private void DeleteMedicationRecord(Guid id, DateOnly? day)
     {
         using var db = Open();
+        using var transaction = db.BeginTransaction();
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         command.Parameters.AddWithValue("$id", id.ToString("N"));
         if (day is DateOnly date)
         {
@@ -213,6 +222,8 @@ internal sealed partial class DiaryStore
         else
             command.CommandText = $"DELETE FROM {MedicationTable} WHERE id = $id;";
         command.ExecuteNonQuery();
+        if (day is null) WriteMedicationBarcode(db, transaction, id, null);
+        transaction.Commit();
     }
 
     private static void BindMedicationFields(SqliteCommand command, Guid id, string name, string? amount)

@@ -19,6 +19,8 @@
                 <Button Text="Target history" AutomationId="TargetHistory" Clicked="HistoryClicked" Style="{StaticResource SecondaryButton}" />
                 <local:PersonalGoalsView x:Name="PersonalSummary" EditRequested="SetUpProfileClicked" />
                 <local:BodyProfileSummary x:Name="BodySummary" EditRequested="EditBodyClicked" />
+                <Label x:Name="ScheduledTargetInfo" AutomationId="ProfileScheduledTargets" IsVisible="False"
+                       TextColor="{DynamicResource Accent}" FontAttributes="Bold" />
                 <local:ProfileSummaryView x:Name="Summary" EditTargets="EditTargetsClicked"
                                           EditAdvisor="EditHealthAdvisorClicked" />
             </VerticalStackLayout>

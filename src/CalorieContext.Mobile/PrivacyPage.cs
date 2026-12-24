@@ -46,6 +46,8 @@ internal sealed class PrivacyPage : ContentPage
         row.Add(new Label { Text = "Look up unmatched barcodes online", FontAttributes = FontAttributes.Bold, VerticalOptions = LayoutOptions.Center });
         row.Add(automatic, 1);
         barcodes.Add(row);
+        Section("Medication and supplement scans",
+            "Your own barcode links work offline. For an online search, confirm the product code and destination first. UPCs go to the US FDA and NIH, NDCs to the FDA, and DINs or NPNs to Health Canada. No package photos or diary entries are sent to these databases. The food barcode switch does not control this feature.");
         var online = Section("Online tools",
             "The barcode switch only controls automatic lookups. Online USDA searches send the query or food ID with your API key. Importing a recipe link contacts the website and any redirect sites.");
         online.Add(Open("Manage USDA key", "PrivacyUsdaKey", () => new UsdaApiKeyPage()));

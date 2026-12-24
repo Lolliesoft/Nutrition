@@ -30,6 +30,7 @@
     </intent>
   </queries>
   <application android:allowBackup="false" android:supportsRtl="true"
+               android:networkSecurityConfig="@xml/health_network"
                android:icon="@drawable/launcher_ocean_blue" android:roundIcon="@drawable/launcher_ocean_blue">
     <!-- The target must precede its launcher aliases. The default retains the original component name. -->
     <activity android:name="com.lolliesoft.caloriecontext.MainActivity"

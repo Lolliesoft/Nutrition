@@ -125,7 +125,8 @@
                 <VerticalStackLayout Spacing="6">
                     <Label Text="Missing a reading?" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
                     <Label Text="Sync your watch or scale in its app, such as Garmin Connect, Samsung Health or Google Health (Fitbit). Allow that app to write the measurement to Health Connect." Style="{StaticResource Caption}" />
-                    <Label Text="In Health Connect, check Data and access for entries on this date. Use Manage here to allow reading that type, then choose All sources and tap Sync now." Style="{StaticResource Caption}" />
+                    <Label Text="A dash means a reading is missing, unavailable or turned off. A zero means a source reported zero. Use Manage to review access." Style="{StaticResource Caption}" />
+                    <Label Text="Check Data and access in Health Connect for entries on this date. Check Sources by measurement here, since a saved choice can override All sources. Tap Sync now to retry." Style="{StaticResource Caption}" />
                     <Label Text="If activity or sleep entries exist but totals are missing, check Data sources and priority in Health Connect. Make sure the app contributes to that category." Style="{StaticResource Caption}" />
                 </VerticalStackLayout>
             </Border>

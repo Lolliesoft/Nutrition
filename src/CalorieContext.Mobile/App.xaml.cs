@@ -27,10 +27,10 @@ public partial class App : Application
     internal static DiaryStore OpenDiary(Android.Content.Context context)
     {
         var directory = context.NoBackupFilesDir?.AbsolutePath ?? FileSystem.AppDataDirectory;
-        var threshold = (TargetReviewThreshold)Preferences.Default.Get(ReviewThresholdKey, (int)TargetReviewThreshold.Kcal25);
+        var threshold = (TargetReviewThreshold)Preferences.Default.Get(ReviewThresholdKey, -1);
         return new DiaryStore(Path.Combine(directory, "diary.sqlite"))
         {
-            ReviewThreshold = Enum.IsDefined(threshold) ? threshold : TargetReviewThreshold.Kcal25
+            ReviewThreshold = Enum.IsDefined(threshold) ? threshold : null
         };
     }
 
@@ -104,6 +104,7 @@ public partial class App : Application
     }
 
     private DailyNavigation? daily;
+    internal ConnectedHealth? HealthConnection => daily?.Connection;
 
     internal Task OpenWidgetAsync(string destination) => daily?.OpenWidgetAsync(destination) ?? Task.CompletedTask;
 

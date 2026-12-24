@@ -271,6 +271,7 @@ internal sealed partial class DiaryStore
         var (nutrientGoals, correctionRules, correctionEdits) = version >= ReportSchemaVersion
             ? new ReportStorage(source).ValidateBackup() : (0, 0, 0);
         ValidateBackupRecords(command);
+        if (version >= DiaryTransferSchemaVersion) ValidateBackupDiaryLinks(command);
         int foodSettings = ReadFoodPreferences(command).Items.Count;
         _ = ReadOverviewSettings(command);
         var scans = version >= ScanListsSchemaVersion ? ValidateScanBackup(command) : default;
@@ -335,6 +336,7 @@ internal sealed partial class DiaryStore
             throw new InvalidDataException("The last cook does not match the pantry in this backup.");
         int planTemplates = version >= PlanTemplateSchemaVersion ? ReadPlanTemplates(command).Length : 0;
         var journal = version >= JournalSchemaVersion ? ReadBackupJournal(command, version >= NoteTransferSchemaVersion) : default;
+        ValidateMedicationBarcodes(command, version >= JournalSchemaVersion);
         int healthEvents = version >= HealthScheduleSchemaVersion ? ReadHealthEvents(command).Count : 0;
         int labResults = version >= HealthRecordsSchemaVersion
             ? ReadLabResults(command, hasMetadata: version >= WindowsHealthImportSchemaVersion).Count : 0;
@@ -557,6 +559,24 @@ internal sealed partial class DiaryStore
             throw new InvalidDataException(message);
     }
 
+    // A missing ID would be silently regenerated on insert and a Windows replay
+    // could import the same food twice. Check links before offering to restore.
+    private static void ValidateBackupDiaryLinks(SqliteCommand command)
+    {
+        // A large diary need not hold a managed set of all its IDs. Sort in
+        // SQLite using the same case-insensitive identity as Guid parsing.
+        command.CommandText = "SELECT transfer_id FROM main.entries ORDER BY transfer_id COLLATE NOCASE;";
+        using var rows = command.ExecuteReader();
+        Guid previous = Guid.Empty;
+        while (rows.Read())
+        {
+            var id = ReadDiaryLink(rows, 0);
+            if (id == previous)
+                throw new InvalidDataException("The backup contains repeated diary transfer IDs. Choose another backup.");
+            previous = id;
+        }
+    }
+
     private static void ValidateBackupRecords(SqliteCommand command)
     {
         command.CommandText = "PRAGMA foreign_key_check;";
@@ -663,7 +683,8 @@ internal sealed partial class DiaryStore
             """;
         command.ExecuteNonQuery();
 
-        foreach (var (table, columns) in BackupSourceTables(backup.SchemaVersion))
+        var source = BackupSourceTables(backup.SchemaVersion).ToArray();
+        foreach (var (table, columns) in source)
         {
             command.CommandText = $"INSERT INTO main.{table} ({columns}) SELECT {columns} FROM backup.{table};";
             command.ExecuteNonQuery();
@@ -671,6 +692,18 @@ internal sealed partial class DiaryStore
         // A review opened before restore must not be able to consume a restored list.
         command.CommandText = "UPDATE main.scan_pending SET token=lower(hex(randomblob(16)));";
         command.ExecuteNonQuery();
+        // A trigger can silently ignore an insert. Check the final counts,
+        // including tables absent in older versions, while rollback is possible.
+        var copied = source.Select(item => item.Name).ToHashSet(StringComparer.Ordinal);
+        foreach (var (table, _) in BackupTables)
+        {
+            string expected = copied.Contains(table) ? $"(SELECT count(*) FROM backup.{table})" : "0";
+            command.CommandText = $"SELECT count(*) = {expected} FROM main.{table};";
+            if (!Equals(command.ExecuteScalar(), 1L))
+                throw new InvalidDataException("Some records were not restored. Your original diary is unchanged.");
+        }
+        if (backup.SchemaVersion < DiaryTransferSchemaVersion) ValidateBackupDiaryLinks(command);
+        ValidateDiaryStructure(command);
         transaction.Commit();
         Interlocked.Increment(ref swapGeneration);
         Volatile.Write(ref lastMealSwap, null);

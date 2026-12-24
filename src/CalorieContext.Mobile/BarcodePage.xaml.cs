@@ -21,8 +21,9 @@ internal sealed record BarcodeMatch(SavedProduct? Product, UsdaBrandedResult? Us
     public bool CanLog => Product is not null && !NeedsSave;
     internal ScanDefaults? Previous { get; init; }
     internal bool Preferred { get; init; }
-    public string? Memory => Previous == null ? null : (Preferred ? "Last used · " : "Last portion · ") + Previous.Description;
-    public bool HasMemory => Memory != null;
+    public string? Memory => Previous == null || Product == null ? null :
+        (Preferred ? "Last used · " : "Last portion · ") + Previous.DescribeFor(Product);
+    public bool HasMemory => Previous != null && Product != null;
     public bool Quick { get; init; }
     public string QuickText => "Add " + (Previous?.Description ?? "1 serving");
     internal bool Pantry { get; init; }

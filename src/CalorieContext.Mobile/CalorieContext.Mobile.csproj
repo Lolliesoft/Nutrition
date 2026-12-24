@@ -13,8 +13,8 @@
     <ApplicationId>com.lolliesoft.caloriecontext</ApplicationId>
     <AndroidLaunchActivity>com.lolliesoft.caloriecontext.MainActivity</AndroidLaunchActivity>
     <RunActivity>$(AndroidLaunchActivity)</RunActivity>
-    <ApplicationDisplayVersion>0.7.361</ApplicationDisplayVersion>
-    <ApplicationVersion>362</ApplicationVersion>
+    <ApplicationDisplayVersion>0.7.371</ApplicationDisplayVersion>
+    <ApplicationVersion>372</ApplicationVersion>
     <!-- Keep the seekable, already compressed USDA blocks in the APK. -->
     <AndroidStoreUncompressedFileExtensions>$(AndroidStoreUncompressedFileExtensions);.ccb</AndroidStoreUncompressedFileExtensions>
   </PropertyGroup>

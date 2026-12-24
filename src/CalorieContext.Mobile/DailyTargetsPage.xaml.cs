@@ -23,11 +23,18 @@ public partial class DailyTargetsPage : ContentPage
         {
             Title = "Review estimated targets";
             ReviewInfo.Text = $"{targets.Targets.Calories:N0} → {proposal.Proposed.Calories:N0} kcal";
+            if (proposal.WeightStart is { } start)
+            {
+                ReviewInfo.Text += $"\nFrom tomorrow, {start:MMM d}. Today’s targets stay the same.";
+                SaveButton.Text = "Apply from tomorrow";
+            }
+            if (proposal.MaintenanceReason is { Length: > 0 } reason)
+                ReviewInfo.Text += $"\n{reason} This estimate uses maintenance calories. Your weight goal stays the same.";
             ReviewInfo.IsVisible = true;
         }
         ThresholdChoice.ItemsSource = Thresholds.Select(value => value == TargetReviewThreshold.EveryChange
             ? "Every change" : $"{(int)value} kcal or more").ToArray();
-        ThresholdChoice.SelectedIndex = Array.IndexOf(Thresholds, diary.ReviewThreshold);
+        ThresholdChoice.SelectedIndex = Array.IndexOf(Thresholds, diary.ReviewThresholdFor(original));
         UpdateChoice.ItemsSource = Enum.GetValues<TargetAdjustmentMode>().Select(mode => mode.Label()).ToArray();
         UpdateChoice.SelectedIndex = (int)targets.Mode;
         TargetsEditor.Edited += UpdateModeChanged;
@@ -37,10 +44,22 @@ public partial class DailyTargetsPage : ContentPage
     {
         base.OnAppearing();
         if (basis is not null) return;
+        SaveButton.IsEnabled = false;
         try
         {
-            basis = proposal?.Body ?? await Task.Run(diary.ReadBodyProfile);
+            if (proposal is not null) basis = proposal.Body;
+            else
+            {
+                var (body, upcoming) = await Task.Run(() => (diary.ReadBodyProfile(), diary.ReadUpcomingTargetDay()));
+                basis = body;
+                if (upcoming.HasValue)
+                {
+                    ReviewInfo.Text = $"Targets shown are scheduled for {upcoming.Value:MMM d}. Editing calories or macros here replaces the scheduled plan and starts today.";
+                    ReviewInfo.IsVisible = true;
+                }
+            }
             ShowUpdateHint();
+            SaveButton.IsEnabled = true;
         }
         catch (Exception error) when (error is SqliteException or InvalidDataException)
         {
@@ -64,17 +83,24 @@ public partial class DailyTargetsPage : ContentPage
             UpdateHint.Text = "Your targets stay the same until you edit them.";
             return;
         }
+        bool recommended = original.Goals.Method == TargetMethod.Recommended;
         ThresholdLabel.Text = mode == TargetAdjustmentMode.Ask
-            ? "When to ask on this device" : "When to ask for Health Connect weights";
+            ? "When to ask on this device" : recommended ? "Health Connect and maintenance reviews" : "When to ask for Health Connect weights";
         SemanticProperties.SetDescription(ThresholdChoice, ThresholdLabel.Text);
-        if (basis is not null && TargetAdjustments.Estimate(original, basis, out var reason) is null)
+        if (basis is not null && TargetAdjustments.Estimate(original, basis, out var reason) is null &&
+            TargetAdjustments.DisplayEstimate(original, basis) is null)
         {
             UpdateHint.Text = $"Updates paused. {reason}";
             return;
         }
         string action = mode == TargetAdjustmentMode.Ask
-            ? "After weight or profile changes, we compare the new estimate with your saved target. Small changes add up."
+            ? "After a weight or profile change, we compare your estimate with your saved target."
             : "Weight check-ins and profile edits update targets automatically. We ask before using a saved Health Connect weight to change targets.";
+        if (recommended)
+        {
+            action += " Weight-based changes start the next day.";
+            if (mode == TargetAdjustmentMode.Automatic) action += " We always ask before switching to maintenance calories.";
+        }
         string macros = TargetsEditor.Split is not null ? "Your percentages stay linked." :
             original.Goals.Method == TargetMethod.Recommended ? "Recommended macros follow calories. Custom grams stay fixed." :
             "Your custom grams stay fixed.";
@@ -86,7 +112,8 @@ public partial class DailyTargetsPage : ContentPage
         if (offer is null || page.Navigation.NavigationStack.LastOrDefault() != page) return;
         string saved = offer.Reason == TargetChange.ReviewedWeight ? "Weight saved." : "Profile saved.";
         string message = $"{saved} Your new estimate is {offer.Proposed.Calories:N0} kcal per day. " +
-            $"Your current target is {offer.Profile.Targets.Calories:N0} kcal. You can review the change before saving.";
+            $"Your saved target is {offer.Profile.Targets.Calories:N0} kcal. " +
+            (offer.WeightStart is { } start ? $"Changes start tomorrow, {start:MMM d}." : "You can review the change before saving.");
         if (await page.DisplayAlertAsync("Review daily targets?", message, "Review targets", "Keep targets") &&
             page.Navigation.NavigationStack.LastOrDefault() == page)
             page.Navigation.InsertPageBefore(new DailyTargetsPage(diary, offer.Profile, offer), page);
@@ -111,7 +138,7 @@ public partial class DailyTargetsPage : ContentPage
                     "Keep manual target", "Go back")) return;
 
             var mode = (TargetAdjustmentMode)UpdateChoice.SelectedIndex;
-            var threshold = ThresholdChoice.SelectedIndex >= 0 ? Thresholds[ThresholdChoice.SelectedIndex] : diary.ReviewThreshold;
+            var threshold = ThresholdChoice.SelectedIndex >= 0 ? Thresholds[ThresholdChoice.SelectedIndex] : diary.ReviewThresholdFor(original);
             if (mode != original.Mode && mode != TargetAdjustmentMode.Fixed)
             {
                 if (edited.Calories is null || basis is null)
@@ -119,7 +146,8 @@ public partial class DailyTargetsPage : ContentPage
                     ShowError("Set a daily calorie target and complete your profile first.");
                     return;
                 }
-                if (TargetAdjustments.Estimate(original, basis, out var reason) is null)
+                if (TargetAdjustments.Estimate(original, basis, out var reason) is null &&
+                    TargetAdjustments.DisplayEstimate(original, basis) is null)
                 {
                     ShowError(reason);
                     return;
@@ -133,8 +161,9 @@ public partial class DailyTargetsPage : ContentPage
                 updated = updated with { Goals = original.Goals.WithMethod(TargetMethod.Customize) };
             await Task.Run(() => diary.SaveProfileSettings(original, updated, estimateBasis: proposal?.Body ??
                 (mode != original.Mode && mode != TargetAdjustmentMode.Fixed ? basis : null),
-                explicitChange: accepted ? proposal!.Reason : TargetChange.Manual));
-            if (mode != TargetAdjustmentMode.Fixed && threshold != diary.ReviewThreshold)
+                explicitChange: proposal?.WeightStart != null ? TargetChange.ReviewedWeight
+                    : accepted ? proposal!.Reason : TargetChange.Manual, weightStart: proposal?.WeightStart));
+            if (mode != TargetAdjustmentMode.Fixed && threshold != diary.ReviewThresholdFor(original))
             {
                 Preferences.Default.Set(App.ReviewThresholdKey, (int)threshold);
                 diary.ReviewThreshold = threshold;

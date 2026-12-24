@@ -268,6 +268,11 @@ internal sealed partial class DiaryStore
     {
         using var db = Open();
         using var transaction = db.BeginTransaction(deferred: true);
+        return ReadFavoriteState(db, transaction, favorite);
+    }
+
+    private static bool? ReadFavoriteState(SqliteConnection db, SqliteTransaction transaction, FoodFavorite favorite)
+    {
         if (!FavoriteFoodExists(db, transaction, favorite))
             return null;
         using var command = db.CreateCommand();

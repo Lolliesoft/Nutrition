@@ -8,7 +8,7 @@ internal sealed record PlanHistoryRow(DatedPlan Item, WaterUnit Water, WeightUni
     private DayPlan Plan => Item.Plan;
     public string Reason => Plan.Reason.Label();
     public bool HasReason => Plan.Reason != TargetChange.Earlier;
-    public string Date => (Latest ? "Current · " : "") +
+    public string Date => (Latest ? Item.Start > DailyNavigation.Today ? "Scheduled · " : "Current · " : "") +
         (Item.Start == DateOnly.MinValue ? "Earlier plan" : Item.Start.ToString("MMM d, yyyy"));
     public string Energy => Plan.Targets.Calories is double amount ? DiaryTargets.Format(amount, "kcal") : "No calorie target";
     public string Macros => $"Protein {Grams(Plan.Targets.Protein)} · Carbs {Grams(Plan.Targets.Carbs)} · Fat {Grams(Plan.Targets.Fat)}";
@@ -55,7 +55,11 @@ public partial class TargetHistoryPage : ContentPage
             var (items, (settings, body)) = await Task.Run(() => (diary.ReadPlanHistory(before), diary.ReadProfile()));
             var water = settings.Unit;
             var weight = body.Unit;
-            foreach (var item in items.Take(30)) rows.Add(new(item, water, weight, rows.Count == 0));
+            foreach (var item in items.Take(30))
+            {
+                bool latest = rows.Count == 0 || rows[^1].Item.Start > DailyNavigation.Today;
+                rows.Add(new(item, water, weight, latest));
+            }
             Older.IsVisible = items.Count > 30;
             Status.Text = "Save targets in Profile to start your history.";
             Status.IsVisible = rows.Count == 0;

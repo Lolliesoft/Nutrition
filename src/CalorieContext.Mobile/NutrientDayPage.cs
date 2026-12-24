@@ -64,7 +64,11 @@ internal sealed class NutrientDayPage : ContentPage
         if (total.Complete && data.DailyTarget is { Other: { } secondary } targets)
             summary.Add(Note($"{targets.OtherOrigin} · {(total with { Target = secondary }).Status}"));
         if (total.Count > 0 && !total.Complete)
-            summary.Add(Note("Missing values are unknown. The total and meal percentages are incomplete."));
+        {
+            summary.Add(Note("The subtotal counts only foods with data. Missing values can change the total, so no progress bar or meal percentages are shown."));
+            if (data.Meals.Any(meal => meal.Foods.Any(f => f.CanCorrect)))
+                summary.Add(Note("Use the food label to fill in a missing value for a logged portion below."));
+        }
         if (projected) summary.Add(Note("Includes the remaining planned portions. Planned foods are labelled below."));
         summary.Add(Link(total.Target == null ? "Set daily target" : "Manage daily targets",
             () => new ReportSettingsPage(diary, total.Field.Index)));
@@ -98,7 +102,10 @@ internal sealed class NutrientDayPage : ContentPage
                 var title = $"{food.Name} · {value}";
                 section.Add(new Label { Text = title });
                 section.Add(Note($"{(row.Planned ? "Planned" : "Logged")} · {food.PortionDescription ?? "Recorded portion"}"));
-                if (food.CanSwap && total.Target != null && row.Amount.HasValue)
+                if (row.CanCorrect)
+                    section.Add(Link($"Enter {nutrient.Name.ToLowerInvariant()} for this portion",
+                        () => new NutrientCorrectionPage(diary, food.Id, nutrient.Name)));
+                else if (food.CanSwap && total.Target != null && row.Amount.HasValue)
                     section.Add(Link("Find alternatives", () => new FoodSwapPage(diary, catalog,
                         new(food, row.Planned ? EntryDestination.Draft : EntryDestination.Diary), focus: total.Field.Index),
                         row.Planned ? PremiumFeature.Meals : null));

@@ -76,6 +76,80 @@ internal enum HealthReadState { NoPermission, Empty, Available, Failed }
 
 internal sealed record HealthRead(HealthMeasureInfo Info, HealthReadState State, HealthValue? Value = null);
 
+// One window, UI context only. Each pending read owns its slots until a newer
+// read replaces them. A late native response cannot undo a refresh or revocation.
+internal sealed class HealthReadCache
+{
+    private readonly record struct Key(HealthDay Day, HealthMeasure Metric, string? Source);
+    private sealed record Entry(HealthRead? Row = null, long At = 0, DateTime? Checked = null);
+    private readonly Dictionary<Key, Entry> entries = new();
+
+    internal void Clear() => entries.Clear();
+
+    internal void Revoke(HealthMeasure metric)
+    {
+        foreach (var key in entries.Keys.Where(k => k.Metric == metric).ToArray()) entries.Remove(key);
+    }
+
+    internal DateTime? CheckedAt(HealthDay day, HealthSourcePlan plan, HealthMeasureInfo[] types) =>
+        types.Select(i => entries.GetValueOrDefault(new(day, i.Metric, plan.Id(i.Metric)))?.Checked).Min();
+
+    internal async Task<HealthRead[]> ReadAsync(HealthDay day, HealthSourcePlan plan, HealthMeasureInfo[] types,
+        Func<HealthMeasureInfo, bool> allowed,
+        Func<HealthMeasure, HealthDay, string?, CancellationToken, Task<HealthValue?>> read,
+        Func<bool> current, CancellationToken token, bool force = false)
+    {
+        token.ThrowIfCancellationRequested();
+        Key KeyFor(HealthMeasureInfo info) => new(day, info.Metric, plan.Id(info.Metric));
+        var requested = types.DistinctBy(i => i.Metric).ToArray();
+        var pending = new Entry();
+        var missing = new List<HealthMeasureInfo>();
+        var started = Environment.TickCount64;
+        foreach (var info in requested)
+        {
+            var key = KeyFor(info);
+            if (!allowed(info)) { Revoke(info.Metric); continue; }
+            if (!force && entries.TryGetValue(key, out var item) && item.Row != null && started - item.At < 60_000)
+                continue;
+            entries[key] = pending;
+            missing.Add(info);
+        }
+
+        try
+        {
+            var fresh = await HealthConnectSummary.ReadAsync(day, plan.Default, allowed, read, token, missing, plan);
+            token.ThrowIfCancellationRequested();
+            if (!current()) return [];
+            var results = new List<HealthRead>(requested.Length);
+            var checkedAt = DateTime.Now;
+            foreach (var info in requested)
+            {
+                var key = KeyFor(info);
+                var cached = entries.GetValueOrDefault(key);
+                var row = ReferenceEquals(cached, pending) ? fresh.FirstOrDefault(r => r.Info == info) : cached?.Row;
+                if (!allowed(info) || row?.State == HealthReadState.NoPermission)
+                {
+                    Revoke(info.Metric);
+                    row = new(info, HealthReadState.NoPermission);
+                }
+                else if (ReferenceEquals(cached, pending) && row?.State is HealthReadState.Available or HealthReadState.Empty)
+                    entries[key] = new(row, Environment.TickCount64, checkedAt);
+                results.Add(row ?? new(info, HealthReadState.Failed));
+            }
+            return results.ToArray();
+        }
+        finally
+        {
+            // Neither a failure nor a cancelled request is a usable cache entry.
+            foreach (var info in missing)
+            {
+                var key = KeyFor(info);
+                if (ReferenceEquals(entries.GetValueOrDefault(key), pending)) entries.Remove(key);
+            }
+        }
+    }
+}
+
 internal sealed record ConnectedDay(DateOnly Date, HealthRead? Reading)
 {
     internal string Detail => Reading switch
@@ -109,18 +183,39 @@ internal sealed record ConnectedSeries(HealthMeasure Metric, ConnectedDay[] Days
         history.Summary(Metric, Days.Select(d => (d.Date, d.Reading?.Value?.Number)));
 
     internal static async Task<ConnectedSeries> LoadAsync(DateOnly end, DateOnly today, HealthMeasureInfo info,
-        Func<DateOnly, HealthMeasureInfo[], CancellationToken, Task<HealthRead[]>> read, CancellationToken token)
+        Func<DateOnly, HealthMeasureInfo[], CancellationToken, Task<HealthRead[]>> read, CancellationToken token,
+        TimeSpan? timeBudget = null)
     {
+        // A chart gets one deadline, even if the first slow native request never completes.
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
+        budget.CancelAfter(timeBudget ?? HealthConnectSummary.ReadBudget);
+        bool revoked = false;
         var days = new ConnectedDay[DiaryWeek.DaysInWeek];
         for (int i = 0; i < days.Length; i++)
         {
             token.ThrowIfCancellationRequested();
             var date = DiaryWeek.FirstDay(end).AddDays(i);
-            var item = HealthConnectSummary.InRange(date, today)
-                ? (await read(date, [info], token)).SingleOrDefault() : null;
+            HealthRead? item = null;
+            if (HealthConnectSummary.InRange(date, today))
+            {
+                if (!revoked && !budget.IsCancellationRequested)
+                {
+                    try
+                    {
+                        var rows = await read(date, [info], budget.Token).WaitAsync(budget.Token);
+                        item = rows.FirstOrDefault(row => row.Info == info);
+                        revoked = item?.State == HealthReadState.NoPermission;
+                    }
+                    catch (OperationCanceledException) when (!token.IsCancellationRequested && budget.IsCancellationRequested) { }
+                }
+                item ??= new(info, HealthReadState.Failed);
+            }
             days[i] = new(date, item);
         }
         token.ThrowIfCancellationRequested();
+        if (revoked)
+            for (int i = 0; i < days.Length; i++)
+                if (days[i].Reading != null) days[i] = new(days[i].Date, new(info, HealthReadState.NoPermission));
         return new(info.Metric, days);
     }
 }
@@ -128,6 +223,21 @@ internal sealed record ConnectedSeries(HealthMeasure Metric, ConnectedDay[] Days
 internal static class HealthConnectSummary
 {
     internal const int HistoryDays = 28;
+    internal static readonly TimeSpan ReadBudget = TimeSpan.FromSeconds(18);
+    internal static string SyncStatus(HealthRead[] rows, DateTime? checkedAt)
+    {
+        int values = rows.Count(r => r.State == HealthReadState.Available);
+        int shared = rows.Count(r => r.State != HealthReadState.NoPermission);
+        int missing = rows.Count(r => r.State == HealthReadState.Empty);
+        int failed = rows.Count(r => r.State == HealthReadState.Failed);
+        if (shared == 0) return "Access off";
+        if (failed == shared) return "Refresh unsuccessful";
+        var status = $"{values} of {shared} allowed measurements received";
+        if (checkedAt.HasValue) status = $"Checked {checkedAt:t} · {status}";
+        if (missing > 0) status += $" · {missing} without data";
+        if (failed > 0) status += $" · {failed} failed";
+        return status;
+    }
     internal static bool InRange(DateOnly date, DateOnly today) =>
         today.DayNumber - date.DayNumber is >= 0 and < HistoryDays;
 
@@ -158,9 +268,10 @@ internal static class HealthConnectSummary
         // Limit the whole batch. A slow or non-cooperative provider should not
         // multiply its per-request timeout by every measurement on the page.
         using var batch = CancellationTokenSource.CreateLinkedTokenSource(token);
-        batch.CancelAfter(timeBudget ?? TimeSpan.FromSeconds(18));
+        if (timeBudget <= TimeSpan.Zero) batch.Cancel();
+        else batch.CancelAfter(timeBudget ?? ReadBudget);
         var results = new List<HealthRead>();
-        foreach (var info in metrics ?? HealthMeasureInfo.All)
+        foreach (var info in (metrics ?? HealthMeasureInfo.All).DistinctBy(t => t.Metric))
         {
             token.ThrowIfCancellationRequested();
             if (!allowed(info))
@@ -176,13 +287,20 @@ internal static class HealthConnectSummary
                 var value = await read(info.Metric, day, selected, batch.Token).WaitAsync(batch.Token).ConfigureAwait(false);
                 // A filtered reading must be attributable to the selected source alone.
                 if (value is not null && (!double.IsFinite(value.Number) || value.Number < 0 ||
+                    info.Metric == HealthMeasure.Weight && value.Number == 0 ||
+                    info.Metric == HealthMeasure.BodyFat && value.Number > 100 ||
+                    info.Metric == HealthMeasure.Sleep && value.Number > TimeSpan.MaxValue.TotalMilliseconds ||
                     info.Metric == HealthMeasure.BloodPressure && (value.Diastolic is not double lower || !double.IsFinite(lower) || lower < 0) ||
                     HealthMeasureInfo.Vitals.Contains(info) && (value.Measured is not { } time || time < day.Start ||
                         time >= day.End || value.Origins.Length != 1 || string.IsNullOrWhiteSpace(value.Origins[0].Id)) ||
                     selected != null && (value.Origins.Length == 0 || value.Origins.Any(o => o.Id != selected))))
                     results.Add(new(info, HealthReadState.Failed));
                 else
+                {
+                    if (value is { Origins.Length: > 1 })
+                        value = value with { Origins = value.Origins.DistinctBy(o => o.Id).ToArray() };
                     results.Add(new(info, value is null ? HealthReadState.Empty : HealthReadState.Available, value));
+                }
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
             {

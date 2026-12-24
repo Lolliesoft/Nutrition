@@ -38,7 +38,7 @@ public partial class BackupRestorePage : ContentPage
     {
         if (busy)
             return;
-        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.ImportAndroid)) return;
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.ImportAndroid) || busy || !IsTopPage) return;
         SetBusy(true);
         try
         {
@@ -180,7 +180,7 @@ public partial class BackupRestorePage : ContentPage
             ("Remembered food matches", summary.RememberMatches ? summary.RecipeMatches.ToString("N0") : "Off"),
             ("Meal draft days", summary.DraftDays.ToString("N0")),
             ("Saved comparison days", summary.ComparisonDays.ToString("N0")),
-            ("Daily nutrient targets", summary.NutrientGoals.ToString("N0")),
+            ("Personal nutrient targets", summary.NutrientGoals.ToString("N0")),
             ("Saved corrections", summary.CorrectionRules.ToString("N0")),
             ("Nutrition edit history", summary.CorrectionEdits.ToString("N0")),
             ("Shopping lists", summary.ShoppingLists.ToString("N0")),
@@ -249,7 +249,8 @@ public partial class BackupRestorePage : ContentPage
         if (backup is not { } selected)
             return;
 
-        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.ImportAndroid)) return;
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.ImportAndroid) ||
+            busy || !IsTopPage || !ReferenceEquals(selected, backup)) return;
         SetBusy(true);
         bool recoverySaved = false;
         bool needsRecovery = false;
@@ -295,7 +296,7 @@ public partial class BackupRestorePage : ContentPage
         }
         catch (InvalidDataException error)
         {
-            ShowStatus(error.Message);
+            ShowStatus(error.Message + (recoverySaved ? " Your recovery copy was saved." : ""));
         }
         catch (SqliteException)
         {
@@ -350,10 +351,15 @@ public partial class BackupRestorePage : ContentPage
         ChooseButton.IsVisible = false;
         Review.IsVisible = false;
         Status.IsVisible = false;
+        string restoredCount = summary.Entries == 1 ? "1 food entry" : $"{summary.Entries:N0} food entries";
+        RestoreSummary.Text = summary.Entries == 0
+            ? "Verified record counts. This backup contained no food entries."
+            : $"Verified record counts, including {restoredCount}.\n{DateRange.Text}";
         RecoverySaved.IsVisible = recoverySaved;
         Result.IsVisible = true;
-        ContinueButton.Text = restored.LatestDiaryDay is DateOnly day ? $"View {day:MMM d} diary" : "Back to diary";
-        SemanticScreenReader.Default.Announce("Restore complete.");
+        ContinueButton.Text = restored.LatestDiaryDay is DateOnly day ? $"View {day:MMM d, yyyy} diary" : "Back to diary";
+        _ = PreviewScroll.ScrollToAsync(0, 0, false);
+        SemanticScreenReader.Default.Announce($"Restore complete. {RestoreSummary.Text}");
     }
 
     private void ClearBackup()

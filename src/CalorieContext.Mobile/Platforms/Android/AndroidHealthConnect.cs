@@ -81,8 +81,14 @@ internal sealed partial class AndroidHealthConnect : IHealthDataProvider
     private static HealthConnectManager? Manager =>
         AndroidApp.Context.GetSystemService(Java.Lang.Class.FromType(typeof(HealthConnectManager)))?.JavaCast<HealthConnectManager>();
 
-    public bool Allowed(HealthMeasureInfo info) => OperatingSystem.IsAndroidVersionAtLeast(34)
-        && AndroidApp.Context.CheckSelfPermission(PermissionName(info.Metric)) == Permission.Granted;
+    public bool Allowed(HealthMeasureInfo info) => CanRead(PermissionName(info.Metric));
+
+    private static bool CanRead(string permission)
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(34)) return false;
+        try { return AndroidApp.Context.CheckSelfPermission(permission) == Permission.Granted; }
+        catch (Java.Lang.Exception) { return false; }
+    }
 
     public Task RequestAsync() => RequestTypesAsync(HealthMeasureInfo.Base);
     public Task RequestVitalsAsync() => RequestTypesAsync(HealthMeasureInfo.Vitals);
@@ -244,8 +250,11 @@ internal sealed partial class AndroidHealthConnect : IHealthDataProvider
             using var response = await ReadPageAsync(manager, request, executor, token);
             if (response.Records.Count == 0) return null;
             using var record = ((JObject)response.Records[0]!).JavaCast<T>()!;
-            return new(value(record), [Resolve(record.Metadata.DataOrigin.PackageName)],
-                DateTimeOffset.FromUnixTimeMilliseconds(record.Time.ToEpochMilli()), diastolic?.Invoke(record));
+            var measured = DateTimeOffset.FromUnixTimeMilliseconds(record.Time.ToEpochMilli());
+            string? origin = record.Metadata.DataOrigin.PackageName;
+            if (string.IsNullOrWhiteSpace(origin) || measured < day.Start || measured >= day.End || measured > DateTimeOffset.Now)
+                throw new IOException("Health Connect returned an invalid source or timestamp.");
+            return new(value(record), [Resolve(origin)], measured, diastolic?.Invoke(record));
         }
     }
 

@@ -81,7 +81,13 @@ internal sealed partial class DiaryStore
     internal bool IsProblemFood(string key)
     {
         using var db = Open();
+        return IsProblemFood(db, null, key);
+    }
+
+    private static bool IsProblemFood(SqliteConnection db, SqliteTransaction? transaction, string key)
+    {
         using var command = db.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = $"SELECT EXISTS(SELECT 1 FROM {ProblemFoodsTable} WHERE food_key = $key);";
         command.Parameters.AddWithValue("$key", key);
         return Equals(command.ExecuteScalar(), 1L);

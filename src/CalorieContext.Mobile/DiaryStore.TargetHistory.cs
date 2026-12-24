@@ -7,12 +7,19 @@ namespace CalorieContext.Mobile;
 internal readonly record struct DayPlan([property: System.Text.Json.Serialization.JsonRequired] DiaryTargets Targets, int? Water, MacroSplit? Split = null,
     double? WeightKg = null, WeightGoal? Goal = null, TargetChange Reason = TargetChange.Earlier)
 {
+    // Only a weight change explicitly scheduled by this version can be replaced
+    // before its start date. Older same-day weight changes remain clock-protected.
+    [System.Text.Json.Serialization.JsonInclude]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    internal bool Scheduled { get; init; }
+
     internal bool IsValid => new[] { Targets.Calories, Targets.Protein, Targets.Carbs, Targets.Fat }
         .All(n => n is null || DiaryTargetTransfer.IsValidAmount(n.Value))
         && (Split is null || Split.Value.Calculate(Targets.Calories) == Targets)
         && (Water is null || WaterEntry.IsValidAmount(Water.Value))
         && (WeightKg is null || WeightCheckIn.IsValidAmount(WeightKg.Value, WeightUnit.Kilograms))
-        && (Goal is null || Enum.IsDefined(Goal.Value)) && Enum.IsDefined(Reason);
+        && (Goal is null || Enum.IsDefined(Goal.Value)) && Enum.IsDefined(Reason)
+        && (!Scheduled || Reason is TargetChange.ReviewedWeight or TargetChange.AutomaticWeight);
 }
 
 internal sealed record DatedPlan(DateOnly Start, DayPlan Plan);
@@ -62,9 +69,41 @@ internal sealed partial class DiaryStore
         new(DiaryTargets.Read(db, tx), ReadWaterGoal(db, tx), ReadSplit(db, tx),
             ReadBodySettings(db, tx).TargetKg, ReadPersonalGoals(db, tx).Goal);
 
+    private static (DatedPlan? Active, DatedPlan? Upcoming) LatestPlans(SqliteConnection db, SqliteTransaction tx, DateOnly today)
+    {
+        using var cmd = db.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "SELECT key,value FROM settings WHERE key GLOB 'day_plan_*' ORDER BY key DESC LIMIT 2;";
+        using var rows = cmd.ExecuteReader();
+        if (!rows.Read()) return (null, null);
+        var last = DecodePlan(rows);
+        if (last.Plan.Scheduled && last.Start.DayNumber == today.DayNumber + 1 && rows.Read())
+        {
+            var previous = DecodePlan(rows);
+            if (previous.Start <= today) return (previous, last);
+        }
+        return (last, null);
+    }
+
+    private static DateOnly? UpcomingTargetDay(SqliteConnection db, SqliteTransaction tx, DateOnly today) =>
+        LatestPlans(db, tx, today).Upcoming?.Start;
+
+    internal DateOnly? ReadUpcomingTargetDay()
+    {
+        using var db = Open();
+        using var tx = db.BeginTransaction(deferred: true);
+        return UpcomingTargetDay(db, tx, PlanDay());
+    }
+
+    // The configured default may already be tomorrow's. Keep week and date
+    // overrides separate when comparing a new weight against today's profile.
+    internal static DayPlan CurrentEffectivePlan(SqliteConnection db, SqliteTransaction tx, DateOnly today) =>
+        ScheduleFor(db, tx, today, today)(today).Profile with { Reason = default, Scheduled = false };
+
     // The value and its history are committed together. A Windows transfer carries absolute
     // targets only and cannot silently retain a percentage link to different numbers.
-    private void RecordPlan(SqliteConnection db, SqliteTransaction tx, DayPlan before, TargetChange reason, bool absolute = false)
+    private void RecordPlan(SqliteConnection db, SqliteTransaction tx, DayPlan before, TargetChange reason,
+        bool absolute = false, bool startTomorrow = false)
     {
         var after = CurrentPlan(db, tx);
         if (absolute && before.Targets != after.Targets && after.Split is not null)
@@ -73,7 +112,8 @@ internal sealed partial class DiaryStore
             after = after with { Split = null };
         }
         if (before == after) return;
-        if (before.Targets != after.Targets || before.Split != after.Split)
+        bool nutritionChanged = before.Targets != after.Targets || before.Split != after.Split;
+        if (nutritionChanged)
         {
             WriteNotice(db, tx, null);
             // A new absolute set of values is a manual override, including Windows imports.
@@ -81,10 +121,16 @@ internal sealed partial class DiaryStore
                 WriteNumberSetting(db, tx, AdjustmentKey, (int)TargetAdjustmentMode.Fixed);
         }
         if (!after.IsValid) throw new InvalidOperationException("Review the calorie and macro targets together.");
+        var today = PlanDay();
+        var (active, upcoming) = LatestPlans(db, tx, today);
+        if (active?.Start > today || upcoming != null && (upcoming.Plan with { Reason = default, Scheduled = false }) != before)
+            throw new InvalidOperationException("A later plan already exists. Check your device date before changing targets.");
+        bool schedule = nutritionChanged && startTomorrow &&
+            reason is TargetChange.ReviewedWeight or TargetChange.AutomaticWeight;
+        if (schedule && today == DateOnly.MaxValue)
+            throw new InvalidOperationException("Check your device date before scheduling tomorrow’s targets.");
         using var cmd = db.CreateCommand();
         cmd.Transaction = tx;
-        cmd.CommandText = "SELECT EXISTS(SELECT 1 FROM settings WHERE key GLOB 'day_plan_*');";
-        bool first = (long)cmd.ExecuteScalar()! == 0;
         cmd.CommandText = """
             INSERT INTO settings(key,value) VALUES ($key,$json)
             ON CONFLICT(key) DO UPDATE SET value = excluded.value;
@@ -92,25 +138,33 @@ internal sealed partial class DiaryStore
         var key = cmd.Parameters.Add("$key", SqliteType.Text);
         var json = cmd.Parameters.Add("$json", SqliteType.Text);
         // Pre-history upgrades have no trustworthy original start date.
-        if (first && before != default) Save(DateOnly.MinValue, before);
-        // Avoid removing history if the device clock has moved backwards.
-        var today = PlanDay();
-        using var latest = db.CreateCommand();
-        latest.Transaction = tx;
-        latest.CommandText = "SELECT MAX(key) FROM settings WHERE key GLOB 'day_plan_*';";
-        if (latest.ExecuteScalar() is string last && ReadDayKey(last[PlanPrefix.Length..]) > today)
-            throw new InvalidOperationException("A later plan already exists. Check your device date before changing targets.");
-        // A second change to water or the weight goal must not erase today's calorie change.
-        if (before.Targets == after.Targets && before.Split == after.Split)
+        if (active is null && (before != default || schedule)) Save(DateOnly.MinValue, before);
+        var current = active?.Plan ?? before;
+        bool deferNutrition = schedule || upcoming != null && !nutritionChanged;
+        var immediate = deferNutrition ? after with { Targets = current.Targets, Split = current.Split } : after;
+        if (immediate != (current with { Reason = default, Scheduled = false }))
         {
-            latest.CommandText = "SELECT key,value FROM settings WHERE key = $today;";
-            latest.Parameters.AddWithValue("$today", PlanPrefix + DayKey(today));
-            using var reader = latest.ExecuteReader();
-            if (reader.Read() && DecodePlan(reader).Plan.Reason is var previous &&
-                previous is not (TargetChange.Earlier or TargetChange.Water or TargetChange.Profile))
-                reason = previous;
+            // Water and goal changes apply today and tomorrow, preserving the
+            // source of any calorie change already made today.
+            var cause = schedule ? TargetChange.Profile : reason;
+            if (immediate.Targets == current.Targets && immediate.Split == current.Split &&
+                active?.Start == today && current.Reason is not (TargetChange.Earlier or TargetChange.Water or TargetChange.Profile))
+                cause = current.Reason;
+            Save(today, immediate with { Reason = cause });
         }
-        Save(today, after with { Reason = reason });
+        if (deferNutrition && (after.Targets != current.Targets || after.Split != current.Split))
+        {
+            Save(today.AddDays(1), after with { Reason = schedule ? reason : upcoming!.Plan.Reason, Scheduled = true });
+        }
+        else if (upcoming != null)
+        {
+            // An explicit edit supersedes a pending estimate. Returning to
+            // today's values removes the change without adding a history row.
+            cmd.CommandText = "DELETE FROM settings WHERE key = $key;";
+            cmd.Parameters.Remove(json);
+            key.Value = PlanPrefix + DayKey(upcoming.Start);
+            cmd.ExecuteNonQuery();
+        }
 
         void Save(DateOnly day, DayPlan plan)
         {
@@ -203,16 +257,19 @@ internal sealed partial class DiaryStore
         using var rows = cmd.ExecuteReader();
         int count = 0;
         bool matched = notice is null;
+        bool needsBaseline = false;
         while (rows.Read())
         {
             var item = DecodePlan(rows);
+            needsBaseline = item.Plan.Scheduled;
             if (notice is not null && item.Start == notice.Day && item.Plan.Reason == notice.Reason &&
                 current.Targets == notice.After && current.Split == notice.Split &&
                 item.Plan.Targets == notice.After && item.Plan.Split == notice.Split)
                 matched = true;
-            if (count++ == 0 && (item.Plan with { Reason = default }) != current)
+            if (count++ == 0 && (item.Plan with { Reason = default, Scheduled = false }) != current)
                 throw new InvalidDataException("Target history does not match the saved plan.");
         }
+        if (needsBaseline) throw new InvalidDataException("A scheduled update is missing its earlier plan.");
         if (!matched) throw new InvalidDataException("The automatic target update does not match target history.");
         return count;
     }

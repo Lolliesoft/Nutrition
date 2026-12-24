@@ -23,6 +23,7 @@ internal static class MobileBackupRestoreChecks
         try
         {
             CheckRestore(folder.FullName);
+            CheckDiaryLinks(folder.FullName);
             Console.WriteLine("Android backup restore passed for fresh and existing diaries, recovery files, rejected archives, and transactional rollback.");
         }
         finally
@@ -115,6 +116,17 @@ internal static class MobileBackupRestoreChecks
                 "Simulated restore failure");
             Require(existing.ReadDay(Day).Single().Name == prior.Name && existing.ReadSavedMeals().Single().Name == "Current saved meal"
                 && existing.ReadTargets() == priorTargets, "An interrupted restore rolls back earlier deletes and inserts.");
+
+            Execute(originalPath, """
+                DROP TRIGGER fail_restore;
+                CREATE TRIGGER skip_restore BEFORE INSERT ON entries WHEN NEW.id = 2
+                BEGIN SELECT RAISE(IGNORE); END;
+                """);
+            Reject<InvalidDataException>(() => existing.RestoreAndroidBackup(prepared, cache, stream => stream.CopyTo(Stream.Null)),
+                "records were not restored");
+            Require(existing.ReadDay(Day).Single().Name == prior.Name && existing.ReadDay(Day.AddDays(-1)).Count == 0 &&
+                existing.ReadTargets() == priorTargets && existing.ReadSavedMeals().Single().Name == "Current saved meal",
+                "A silently skipped entry rolls back all restored days, settings, and saved meals.");
         }
 
         using var windowsZip = new MemoryStream();
@@ -150,6 +162,42 @@ internal static class MobileBackupRestoreChecks
         futureVersion.Position = 0;
         Reject<InvalidDataException>(() => DiaryStore.PrepareAndroidBackup(futureVersion, cache), "cannot restore");
         Require(!Directory.EnumerateFileSystemEntries(cache).Any(), "Preview and recovery staging are cleaned up after use or rejection.");
+    }
+
+    private static void CheckDiaryLinks(string root)
+    {
+        string path = Path.Combine(root, "invalid-links.sqlite");
+        var store = new DiaryStore(path);
+        store.Save(Food);
+        store.Save(Food with { Day = Day.AddDays(-1) });
+        foreach (string expression in new[] { "NULL", "hex(zeroblob(16))", "'not-a-guid'" })
+        {
+            Execute(path, $"UPDATE entries SET transfer_id = {expression} WHERE id = 1;");
+            using var archive = new MemoryStream();
+            Reject<InvalidDataException>(() => store.StageVerifiedBackup(archive, root, SavedAt), "transfer ID");
+        }
+        // The unique index is case-sensitive. Both values still map to the same Windows ID.
+        Execute(path, "UPDATE entries SET transfer_id = CASE id WHEN 1 THEN 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' ELSE 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' END;");
+        using var duplicate = new MemoryStream();
+        Reject<InvalidDataException>(() => store.StageVerifiedBackup(duplicate, root, SavedAt), "repeated diary transfer IDs");
+
+        // A schema 18 backup predates transfer IDs entirely. Restoring it must still generate usable IDs.
+        Execute(path, """
+            DROP TRIGGER entries_transfer_identity;
+            DROP INDEX entries_transfer_id;
+            ALTER TABLE entries DROP COLUMN transfer_id;
+            ALTER TABLE entries DROP COLUMN windows_origin;
+            PRAGMA user_version = 18;
+            """);
+        using var legacy = new MemoryStream();
+        using (var snapshot = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            DiaryBackupArchive.WriteAndroid(snapshot, legacy, SavedAt);
+        legacy.Position = 0;
+        using var preview = DiaryStore.PrepareAndroidBackup(legacy, root);
+        var upgraded = new DiaryStore(Path.Combine(root, "restored-legacy.sqlite"));
+        upgraded.RestoreAndroidBackup(preview, root, null);
+        var entries = upgraded.ReadDiaryTransfer(Day.AddDays(-1), Day).Entries;
+        Require(entries.Length == 2 && entries[0].Id != entries[1].Id, "Old archives get distinct IDs on restore.");
     }
 
     private static void RequireRestored(DiaryStore diary, WindowsBackup imported)

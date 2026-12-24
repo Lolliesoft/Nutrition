@@ -87,7 +87,11 @@ internal sealed record GoalBaseline(DiaryNutrient Nutrient, NutrientBalance Bala
         }).ToArray();
 }
 
-internal sealed record GoalFood(DiaryEntry Entry, bool Planned, double? Amount);
+internal sealed record GoalFood(DiaryEntry Entry, bool Planned, double? Amount)
+{
+    // Draft ids can overlap logged ids. Only pass logged portions to the correction editor.
+    internal bool CanCorrect => !Planned && Entry.Id > 0 && Amount == null;
+}
 internal sealed record GoalMeal(string Name, GoalFood[] Foods, NutrientBalance Balance);
 internal sealed record GoalDay(NutrientBalance Balance, GoalMeal[] Meals, DiaryEntry[] Ideas, bool Projected,
     DailyNutrientTarget? DailyTarget);
@@ -108,12 +112,12 @@ internal sealed partial class DiaryStore
         var last = insights.Outlook[^1].Day;
         var drafts = ReadDiaryRange(db, tx, day, last, EntryDestination.Draft).ToLookup(e => e.Day);
         var logged = ReadDiaryRange(db, tx, day, last).ToLookup(e => e.Day);
-        var targets = DiaryTargets.Read(db, tx);
+        var schedule = ScheduleFor(db, tx, day, last);
         using var command = db.CreateCommand();
         command.Transaction = tx;
         var marked = ReadProblemFoods(command).Select(x => x.Key).ToHashSet(StringComparer.Ordinal);
         return (insights, settings, insights.Outlook.ToDictionary(d => d.Day, d =>
-            PlanReview.Create(new(drafts[d.Day].ToArray(), logged[d.Day].ToArray(), targets), settings, marked)));
+            PlanReview.Create(new(drafts[d.Day].ToArray(), logged[d.Day].ToArray(), schedule(d.Day).Effective.Targets), settings, marked)));
     }
 
     internal (AdvisorReview Review, HealthAdvisorSettings Settings) ReadAdvisorReview(DateOnly day)
@@ -127,12 +131,14 @@ internal sealed partial class DiaryStore
 
     internal PersonalGoal[] ReadDailyGoals() => WithReports(storage => storage.ReadGoals());
 
-    internal PersonalGoal[] ReadDisplayGoals()
+    internal PersonalGoal[] ReadDisplayGoals() => ReadNutrientTargets().Select(g => g.Target).ToArray();
+
+    internal DailyNutrientTarget[] ReadNutrientTargets()
     {
         using var db = Open();
         using var tx = db.BeginTransaction(deferred: true);
         return DailyNutrientTarget.Combine(new ReportStorage(db).ReadGoals(tx),
-            GoalBaseline.AdvisorLimits(ReadHealthAdvisorSettings(db, tx))).Select(g => g.Target).ToArray();
+            GoalBaseline.AdvisorLimits(ReadHealthAdvisorSettings(db, tx)));
     }
 
     // One snapshot for the day, its plan and its settings. History is only read on request.

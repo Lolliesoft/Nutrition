@@ -4,7 +4,7 @@ namespace CalorieContext.Mobile;
 
 public partial class ProfileSetupPage : ContentPage
 {
-    private enum Step { About, Measurements, Goal, Weight, Activity, Advisor, Method, Plan, Review }
+    private enum Step { About, Measurements, Goal, Weight, Activity, Connect, Advisor, Method, Plan, Review }
 
     private readonly DiaryStore diary;
     private readonly ProfileSettings original;
@@ -198,7 +198,41 @@ public partial class ProfileSetupPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        if (step == Step.Connect) UpdateConnectionStep();
         if (step == Step.Advisor) UpdateAdvisorAccess();
+    }
+
+    private void UpdateConnectionStep()
+    {
+        // Reuse the same source choices and permissions as Health. Showing
+        // this optional step never requests permission or imports a reading.
+        if (!PremiumAccess.Allows(PremiumFeature.Health))
+        {
+            ConnectionSummary.Text = "Optional · Requires Premium";
+            ContinueButton.Text = "Skip for now";
+            return;
+        }
+        var provider = (Application.Current as App)?.HealthConnection?.Provider;
+        bool available = provider?.Available == true;
+        int allowed = available ? HealthMeasureInfo.All.Count(provider!.Allowed) : 0;
+        ConnectionSummary.Text = !available ? provider?.UnavailableMessage ?? "Unavailable on this device" :
+            allowed == 0 ? "Optional · Read-only" : $"Read access enabled · {allowed} of {HealthMeasureInfo.All.Length} types";
+        SetupConnection.Text = allowed > 0 ? "Review connection" : "Open Health Connect";
+        ContinueButton.Text = allowed > 0 ? "Continue" : "Skip for now";
+    }
+
+    private async void SetupConnectionClicked(object? sender, EventArgs e)
+    {
+        if (busy || step != Step.Connect) return;
+        busy = true;
+        try
+        {
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Health)) return;
+            if ((Application.Current as App)?.HealthConnection is { } connection)
+                await Navigation.PushAsync(new HealthConnectPage(diary, DailyNavigation.Today, connection, duringSetup: true));
+            else ShowError("Open Health Connect under Health after finishing setup.");
+        }
+        finally { busy = false; }
     }
 
     private void UpdateAdvisorAccess()
@@ -250,7 +284,7 @@ public partial class ProfileSetupPage : ContentPage
             ExistingDetail.Text = preview.Targets.Calories != original.Targets.Calories
                 ? $"{original.Targets.Calories:N0} → {preview.Targets.Calories:N0} kcal when you save your profile."
                 : original.Mode == TargetAdjustmentMode.Ask && Body.Current?.Day <= diary.PlanDay() &&
-                    diary.ReviewThreshold.ShouldReview(original.Targets.Calories, options.Estimate?.Targets.Calories)
+                    diary.ReviewThresholdFor(original).ShouldReview(original.Targets.Calories, options.Estimate?.Targets.Calories)
                     ? "After saving, you can review a new estimate before changing your targets."
                     : "Save your profile and keep your current daily targets.";
         }
@@ -488,6 +522,7 @@ public partial class ProfileSetupPage : ContentPage
             Step.Goal => "Your goal",
             Step.Weight => "Target weight",
             Step.Activity => "Activity level",
+            Step.Connect => "Connect a watch or fitness app",
             Step.Advisor => "Health Advisor",
             Step.Method => "Calorie targets",
             Step.Plan => draft.Goals.Method switch
@@ -503,6 +538,7 @@ public partial class ProfileSetupPage : ContentPage
         GoalStep.IsVisible = step == Step.Goal;
         WeightStep.IsVisible = step == Step.Weight;
         ActivityStep.IsVisible = step == Step.Activity;
+        ConnectStep.IsVisible = step == Step.Connect;
         AdvisorStep.IsVisible = step == Step.Advisor;
         MethodStep.IsVisible = step == Step.Method;
         PlanStep.IsVisible = step == Step.Plan;
@@ -534,9 +570,12 @@ public partial class ProfileSetupPage : ContentPage
             Step.Review => "Save profile",
             _ => "Continue"
         };
+        if (step == Step.Connect) UpdateConnectionStep();
+        LaterButton.IsVisible = step != Step.Connect;
         BackButton.IsVisible = step != firstStep;
         Grid.SetColumn(LaterButton, BackButton.IsVisible ? 1 : 0);
         Grid.SetColumnSpan(LaterButton, BackButton.IsVisible ? 1 : 2);
+        Grid.SetColumnSpan(BackButton, LaterButton.IsVisible ? 1 : 2);
         SetupError.IsVisible = false;
     }
 

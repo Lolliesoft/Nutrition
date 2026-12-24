@@ -19,6 +19,7 @@ public partial class FoodSearchPage
         CollectionFilter.Text = (pinnedOnly ? "Pinned" : collection ?? "All favorites") + " ▾";
         OrganizeButton.Text = organizing ? "Done" : "Organize";
         QuickReceipt.IsVisible = receipt?.Day == Day && !comparing && !organizing;
+        EditQuick.IsVisible = receipt?.Added.Length == 1;
         FoodActions.IsVisible = ingredientSelected == null && !comparing && !QuickReceipt.IsVisible;
     }
 
@@ -72,13 +73,14 @@ public partial class FoodSearchPage
     private async void QuickLogClicked(object? sender, EventArgs args)
     {
         if (opening || comparing || organizing || !CanLogHere ||
-            sender is not Button { CommandParameter: FoodSearchResult { QuickPortion: { } food } }) return;
+            sender is not Button { CommandParameter: FoodSearchResult { QuickPortion: { } food } row }) return;
         opening = true;
         try
         {
             if (SearchBox.Handler != null) await SearchBox.HideSoftInputAsync(CancellationToken.None);
             SearchBox.Unfocus();
             if (quickMeal.Length == 0 && !await ChooseMealAsync()) return;
+            if (Navigation.NavigationStack.LastOrDefault() != this) return;
             RememberSearch();
             var entry = new ScanPortion(food).Entry(Day, quickMeal);
             var result = await ReviewAndLogAsync(this, diary, [entry]);
@@ -87,6 +89,7 @@ public partial class FoodSearchPage
                 ShowReceipt(result.Value.Review, result.Value.Receipt);
                 discoveryTask = null;
                 await ReloadRecentAsync();
+                RestorePreview(row);
             }
         }
         catch (Exception ex) when (ex is SqliteException or InvalidDataException)
@@ -98,6 +101,7 @@ public partial class FoodSearchPage
         Page page, DiaryStore store, DiaryEntry[] foods, DiaryEntry[]? originals = null)
     {
         var review = await Task.Run(() => store.ReviewScans(foods, EntryDestination.Diary));
+        if (page.Navigation.NavigationStack.LastOrDefault() != page) return null;
         bool duplicate = DiaryStore.HasDuplicate(foods, review.Existing);
         if (duplicate || review.Checks.Alerts.Count > 0 || originals != null)
         {
@@ -107,6 +111,7 @@ public partial class FoodSearchPage
             if (review.Checks.Alerts.Count != 0) message += "\n\nHealth Advisor\n" + string.Join("\n", review.Checks.Alerts);
             if (!await page.DisplayAlertAsync("Add to diary?", message, "Add", "Cancel")) return null;
         }
+        if (page.Navigation.NavigationStack.LastOrDefault() != page) return null;
         var saved = await Task.Run(() => store.LogReviewedFoods(review, originals));
         if (saved != null) return (review, saved);
         await page.DisplayAlertAsync("Diary changed", "Review the meal again. Nothing was added.", "OK");
@@ -148,6 +153,36 @@ public partial class FoodSearchPage
         RefreshFoodTools();
     }
 
+    private async void EditQuickClicked(object? sender, EventArgs e)
+    {
+        if (opening || receipt is not { Added: [var entry] } last || last.Day != Day) return;
+        opening = true;
+        try
+        {
+            var current = await Task.Run(() => diary.CanEditQuickLog(last));
+            if (receipt != last || last.Day != Day || Navigation.NavigationStack.LastOrDefault() != this) return;
+            if (!current)
+            {
+                DoneQuickClicked(sender, e);
+                await DisplayAlertAsync("Entry changed", "Open the diary to review the current portion.", "OK");
+                return;
+            }
+            await Navigation.PushAsync(new EntryPage(diary, last.Day, original: entry, recipeCatalog: catalog));
+        }
+        catch (Exception ex) when (ex is SqliteException or InvalidDataException)
+        { await DisplayAlertAsync("Cannot open entry", "Try again from the diary. The food is already logged.", "OK"); }
+        finally { opening = false; }
+    }
+
+    private void RestorePreview(FoodSearchResult row)
+    {
+        if (row.AsIngredient() is not { IsValid: true } basis) return;
+        if (row.FavoriteKey is not { } key) { row.PreviewOnce(basis); return; }
+        var saved = foodPreferences.For(key).Portion;
+        var chosen = FoodPreferences.Preferred(basis, saved, recentByKey.GetValueOrDefault(key));
+        row.PreviewOnce(chosen, saved?.Apply(basis) != null ? saved.Label + " · " : "");
+    }
+
     private async void UndoQuickClicked(object? sender, EventArgs e)
     {
         if (opening || receipt is not { } last) return;
@@ -168,28 +203,53 @@ public partial class FoodSearchPage
 
     private async void ChoosePortionClicked(object? sender, EventArgs e)
     {
-        if (opening || sender is not Button { CommandParameter: FoodSearchResult { FavoriteKey: { } key, QuickPortion: { } basis } row }) return;
+        if (opening || sender is not Button { CommandParameter: FoodSearchResult { QuickPortion: { } basis } row }) return;
         opening = true;
         try
         {
-            var pref = foodPreferences.For(key);
+            var pref = foodPreferences.For(row.FavoriteKey);
             var library = pref.Library.ToArray();
             PersonalPortion? edit = null;
             var once = new Dictionary<string, RecipeIngredient>();
             foreach (var (name, factor) in new[] { ("Half", .5), ("Double", 2d) })
                 if (FoodPreferences.ScaleOnce(basis, factor) is { } portionOption)
                     once[$"{name} once · {portionOption.Portion} · {portionOption.Energy}"] = portionOption;
-            if (once.Count > 0)
+            if (row.AsIngredient() is { IsValid: true } original)
             {
+                const string exact = "Enter amount once", reset = "Reset preview";
+                var normal = row.FavoriteKey is { } id
+                    ? FoodPreferences.Preferred(original, pref.Portion, recentByKey.GetValueOrDefault(id)) : original;
+                var options = new List<string> { exact };
+                options.AddRange(once.Keys);
+                if (normal.Amount != basis.Amount || normal.Unit != basis.Unit) options.Add(reset);
                 string manage = library.Length == 0 ? "Save a default portion" : "My default portions";
-                string? pick = await DisplayActionSheetAsync($"{basis.Portion} · {basis.Energy}", "Cancel", null,
-                    [.. once.Keys, manage]);
+                if (row.FavoriteKey != null) options.Add(manage);
+                string? pick = await DisplayActionSheetAsync($"{basis.Portion} · {basis.Energy}", "Cancel", null, options.ToArray());
+                if (pick == exact)
+                {
+                    var title = basis.UsesGrams ? "Grams" : "Servings";
+                    string input = basis.Amount.ToString(System.Globalization.CultureInfo.CurrentCulture);
+                    while (await DisplayPromptAsync(title, $"{row.Name}\nPreview this amount without changing your default.",
+                        "Preview", "Cancel", keyboard: Keyboard.Numeric, initialValue: input) is { } typed)
+                    {
+                        if (FoodPreferences.AmountOnce(basis, typed) is { } exactPortion)
+                        {
+                            row.PreviewOnce(exactPortion);
+                            break;
+                        }
+                        input = typed;
+                        await DisplayAlertAsync("Check amount", "Enter a positive portion.", "OK");
+                    }
+                    return;
+                }
+                if (pick == reset) { RestorePreview(row); return; }
                 if (pick != manage)
                 {
                     if (pick != null && once.TryGetValue(pick, out var preview)) row.PreviewOnce(preview);
                     return;
                 }
             }
+            if (row.FavoriteKey is not { } key) return;
             if (library.Length > 0)
             {
                 var titles = library.Select((p, i) => $"{i + 1}. {p.Label} · {p.Apply(basis)?.Portion ?? "Check label"}" +

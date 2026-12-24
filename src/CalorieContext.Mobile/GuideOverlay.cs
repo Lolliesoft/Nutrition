@@ -40,7 +40,7 @@ internal sealed class GuideOverlay : AbsoluteLayout
 
         focus = new Button { BackgroundColor = Colors.Transparent, MinimumHeightRequest = 0, MinimumWidthRequest = 0,
             Padding = 0, AutomationId = "GuideSpotlight", IsVisible = false };
-        SemanticProperties.SetDescription(focus, lesson.Topic switch
+        SemanticProperties.SetDescription(focus, lesson.Destination switch
         {
             GuideTopic.Nutrients or GuideTopic.TargetBars => "Try the other nutrition tab",
             GuideTopic.Plans => "Try another mode or open meal plan",

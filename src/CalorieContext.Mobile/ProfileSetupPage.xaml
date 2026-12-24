@@ -44,6 +44,23 @@
                     <Label Text="Choose a typical week, including work and exercise." Style="{StaticResource Caption}" />
                     <VerticalStackLayout x:Name="ActivityChoices" Spacing="9" />
                 </VerticalStackLayout>
+                <VerticalStackLayout x:Name="ConnectStep" Spacing="12" IsVisible="False">
+                    <Border StrokeShape="RoundRectangle 16" StrokeThickness="0" Padding="0" Background="{DynamicResource DockBackground}">
+                        <Grid ColumnDefinitions="58*,42*" MinimumHeightRequest="126">
+                            <VerticalStackLayout Padding="16,12,0,12" Spacing="5" VerticalOptions="Center">
+                                <Label Text="Health Connect" TextColor="White" FontSize="18" FontAttributes="Bold" />
+                                <Label x:Name="ConnectionSummary" AutomationId="SetupHealthStatus"
+                                       TextColor="{DynamicResource DockInk}" FontSize="14" />
+                            </VerticalStackLayout>
+                            <local:HealthWatchBanner Grid.Column="1" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
+                        </Grid>
+                    </Border>
+                    <Label Text="Sync your watch in Fitbit, Garmin Connect, Samsung Health or another fitness app. Allow that app to share with Health Connect." />
+                    <Button x:Name="SetupConnection" Text="Open Health Connect" AutomationId="SetupHealthConnect"
+                            LineBreakMode="WordWrap" Clicked="SetupConnectionClicked" Style="{StaticResource SecondaryButton}" />
+                    <Label Text="Choose what CalorieContext may read, then tap Sync now. Use Sources by measurement if several apps share the same reading." />
+                    <Label Text="Optional and read-only. You can change permissions or import weights and workouts later in Health → Health Connect." Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
                 <VerticalStackLayout x:Name="AdvisorStep" Spacing="12" IsVisible="False">
                     <Label x:Name="AdvisorLocked" IsVisible="False" Style="{StaticResource Caption}"
                            Text="Health Advisor settings require Premium. Continue to set your calorie targets. Your saved health checks will stay in place." />

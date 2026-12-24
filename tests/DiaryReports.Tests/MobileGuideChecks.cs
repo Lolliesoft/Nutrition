@@ -70,6 +70,35 @@ internal static class MobileGuideChecks
             guide[(int)GuideTopic.Celebrations].Matches("sleep activity animations") &&
             guide[(int)GuideTopic.Connect].Matches("watch banner"),
             "Help search should find portion edits, dashboard colours, target reviews and goal celebrations.");
+        var practical = DiaryGuide.ExtraFor((int)GuideTopic.QuickPortion);
+        Check(guide.Length == 51 && DiaryGuide.ExtraTours.Length == 5 &&
+            (int)GuideTopic.Celebrations == 42 && edits?.Resume(42) == 42 &&
+            (int)GuideTopic.Recovery == 49 && practical is { Start: 43, Count: 8, Last: GuideTopic.MedicationScan } &&
+            practical.Resume(42) == 43 && practical.Resume(47) == 47,
+            "The troubleshooting tour must not renumber existing lessons or reuse old saved steps.");
+        Check(guide[(int)GuideTopic.QuickPortion].Matches("Enter amount once reset preview") &&
+            guide[(int)GuideTopic.QuickReceipt].Matches("quick log edit undo") &&
+            guide[(int)GuideTopic.LabelServing].Matches("barcode 1 label serving reset portion") &&
+            guide[(int)GuideTopic.NutrientTargets].Matches("sodium after saving projected") &&
+            guide[(int)GuideTopic.MissingValues].Matches("partial missing sodium zero") &&
+            guide[(int)GuideTopic.SyncReadings].Matches("Health Connect partial permissions failed") &&
+            guide[(int)GuideTopic.Recovery].Matches("invalid restore recovery copy"),
+            "Find practical lessons by action, error or feature.");
+        var package = guide[(int)GuideTopic.MedicationScan];
+        Check(package.Matches("medications supplements scan package barcode link") &&
+            package.Matches("NPN DIN NDC printed number") &&
+            package.Matches("consent FDA NIH Health Canada") &&
+            package.Matches("confirm product dose") &&
+            guide[(int)GuideTopic.Connect].Matches("profile setup activity level skip watch Health Connect"),
+            "Find package scanning and optional watch setup by their steps and printed codes.");
+        Check(guide.Skip(43).Select(l => l.Destination).SequenceEqual(new[] { GuideTopic.Portion, GuideTopic.Portion,
+                GuideTopic.Barcode, GuideTopic.Nutrients, GuideTopic.MissingValues, GuideTopic.Connect, GuideTopic.Restore,
+                GuideTopic.MedicationScan }) &&
+            guide.Skip(43).Take(5).All(l => l.RequiredFeature == null) &&
+            guide[(int)GuideTopic.SyncReadings].RequiredFeature == PremiumFeature.Health &&
+            guide[(int)GuideTopic.Recovery].RequiredFeature == PremiumFeature.ImportAndroid &&
+            package.RequiredFeature == null,
+            "Practice actions should open the existing tools with their usual access checks.");
         Check(guide.Single(l => l.Topic == GuideTopic.Barcode).Matches("privacy permissions") &&
             BarcodeLookup.AutomaticKey == "automatic_barcode_online" &&
             BarcodeLookup.UseNetwork(false, BarcodeLookup.AutomaticDefault, false) &&

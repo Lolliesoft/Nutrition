@@ -83,7 +83,7 @@ internal static class ConnectedOverview
 
     internal static async Task<ConnectedTile[]> ReadAsync(DateOnly day, DateTimeOffset now, TimeZoneInfo zone,
         string? source, HealthMeasure[] metrics, IHealthDataProvider provider, CancellationToken token,
-        bool trends = false, bool changes = false, HealthSourcePlan? plan = null)
+        bool trends = false, bool changes = false, HealthSourcePlan? plan = null, TimeSpan? timeBudget = null)
     {
         token.ThrowIfCancellationRequested();
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
@@ -98,6 +98,7 @@ internal static class ConnectedOverview
         SleepInsights? sleep = null;
         HealthValue? latest = null;
         DateOnly? weighed = null;
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
         var current = await ReadDayAsync(day, selected);
         latest = current.FirstOrDefault(r => r.Info == HealthMeasureInfo.Weight)?.Value;
         weighed = latest?.Measured is { } stamp
@@ -136,7 +137,8 @@ internal static class ConnectedOverview
 
         Task<HealthRead[]> ReadDayAsync(DateOnly date, HealthMeasureInfo[] types)
         {
-            return HealthConnectSummary.ReadAsync(HealthDay.For(date, zone), source, provider.Allowed, Read, token, types, plan);
+            return HealthConnectSummary.ReadAsync(HealthDay.For(date, zone), source, provider.Allowed, Read, token, types, plan,
+                (timeBudget ?? HealthConnectSummary.ReadBudget) - elapsed.Elapsed);
 
             async Task<HealthValue?> Read(HealthMeasure metric, HealthDay range, string? id, CancellationToken ct)
             {

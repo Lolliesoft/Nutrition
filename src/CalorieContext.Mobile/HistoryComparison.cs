@@ -116,7 +116,7 @@ internal sealed partial class DiaryStore
         if (!HistoryComparison.Lengths.Contains(length)) throw new ArgumentOutOfRangeException(nameof(length));
         using var db = Open();
         using var tx = db.BeginTransaction(deferred: true);
-        var targets = DiaryTargets.Read(db, tx);
+        var targets = PlanFor(db, tx, end).Targets;
         var advisor = ReadHealthAdvisorSettings(db, tx);
         double? reference = metric.Name switch
         {
@@ -136,6 +136,6 @@ internal sealed partial class DiaryStore
         using var cmd = db.CreateCommand();
         cmd.Transaction = tx;
         var marked = ReadProblemFoods(cmd).Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
-        return AdvisorHistory.Create(entries, ReadHealthAdvisorSettings(db, tx), marked, DiaryTargets.Read(db, tx));
+        return AdvisorHistory.Create(entries, ReadHealthAdvisorSettings(db, tx), marked, PlanFor(db, tx, end).Targets);
     }
 }

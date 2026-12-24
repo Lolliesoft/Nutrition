@@ -52,7 +52,7 @@ public partial class DiaryPage
         var lesson = DiaryGuide.Lessons[index];
         foreach (var child in host.Children.OfType<View>()) AutomationProperties.SetExcludedWithChildren(child, true);
         if (NavigationPage.GetTitleView(this) is View toolbar) toolbar.IsEnabled = false;
-        guideOverlay = new GuideOverlay(index, invitation, single, () => invitation ? null : GuideTarget(lesson.Topic),
+        guideOverlay = new GuideOverlay(index, invitation, single, () => invitation ? null : GuideTarget(lesson.Destination),
             () =>
             {
                 if (single) PauseWalkthrough();
@@ -111,6 +111,7 @@ public partial class DiaryPage
             GuideTopic.Meal => Meals.GetVisualTreeDescendants().OfType<Button>()
                 .FirstOrDefault(b => b.AutomationId == "AddMealFood" && b.CommandParameter is "Breakfast"),
             GuideTopic.Barcode => BarcodeTool.IsVisible ? BarcodeTool : MoreTools,
+            GuideTopic.MedicationScan => Tab("OpenMedicationTracker"),
             GuideTopic.Portion or GuideTopic.Favorites or GuideTopic.History or GuideTopic.Photos => Tab("DailyTabFood"),
             GuideTopic.Water => Progress.GuideWater.IsVisible ? Progress.GuideWater : WaterTool.IsVisible ? WaterTool : MoreTools,
             GuideTopic.Nutrients or GuideTopic.TargetBars => Progress.GuideNutrients,
@@ -133,7 +134,7 @@ public partial class DiaryPage
     private Task TryHighlightAsync(GuideLesson lesson)
     {
         if (opening || !onScreen) return Task.CompletedTask;
-        var tab = lesson.Topic == GuideTopic.TargetBars ? GuideTopic.Nutrients : lesson.Topic;
+        var tab = lesson.Destination == GuideTopic.TargetBars ? GuideTopic.Nutrients : lesson.Destination;
         if (tab is GuideTopic.Nutrients or GuideTopic.Plans && Progress.TryGuideTab(tab))
         {
             guideOverlay?.Place();
@@ -167,7 +168,7 @@ public partial class DiaryPage
     {
         if (guideOverlay is not { } active || opening || !onScreen ||
             Navigation.NavigationStack.LastOrDefault() != this || Navigation.ModalStack.Count != 0) return;
-        var topic = lesson.Topic;
+        var topic = lesson.Destination;
         opening = true;
         try
         {
@@ -208,10 +209,13 @@ public partial class DiaryPage
                 GuideTopic.Calories or GuideTopic.Profile => new ProfilePage(diary),
                 GuideTopic.Meal => new FoodSearchPage(diary, catalog, day, "Breakfast"),
                 GuideTopic.Barcode => new BarcodePage(diary, catalog, day, null, EntryDestination.Diary),
+                GuideTopic.MedicationScan => new MedicationTrackerPage(diary, day),
                 GuideTopic.Portion or GuideTopic.Favorites or GuideTopic.History or GuideTopic.Photos =>
                     new FoodSearchPage(diary, catalog, day),
                 GuideTopic.Water => new WaterPage(diary, day),
                 GuideTopic.Nutrients or GuideTopic.TargetBars => new DiaryNutrientsPage(diary, await Task.Run(diary.ReadDiaryNutrients)),
+                GuideTopic.MissingValues => new NutrientDayPage(diary, catalog, day,
+                    DiaryNutrient.Optional.First(n => n.Id == 1), Progress.Projected),
                 GuideTopic.Plans => new MealPlanWeekPage(diary, catalog, day, mainNavigation.SelectDay),
                 GuideTopic.Recipes or GuideTopic.Kitchen => new RecipeLibraryPage(diary, catalog, day, null, EntryDestination.Diary),
                 GuideTopic.Advisor => new HealthAdvisorPage(diary, await Task.Run(diary.ReadHealthAdvisorSettings)),

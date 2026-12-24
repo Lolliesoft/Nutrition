@@ -54,6 +54,11 @@ internal sealed record FoodPreference
 
 internal sealed record FoodPreferences
 {
+    internal static RecipeIngredient? AmountOnce(RecipeIngredient basis, string? text) =>
+        basis.IsValid && Nutrition.TryParseOptionalAmount(text, basis.Amount, out var input) && input is > 0 &&
+        basis.ForPortion(input.Value, basis.Unit) is { IsValid: true } result && Recipe.HasFiniteAmounts(result.Nutrition)
+            ? result : null;
+
     internal static RecipeIngredient? ScaleOnce(RecipeIngredient basis, double factor) =>
         factor is .5 or 2 && basis.IsValid && basis.ForPortion(basis.Amount * factor, basis.Unit) is { IsValid: true } scaled
             ? scaled : null;
@@ -235,6 +240,10 @@ internal sealed partial class DiaryStore
         CommitFoodLog(tx, review.Day, added.Count);
         return new(review.Day, review.Meal, added.ToArray()) { Generation = generation };
     }
+
+    internal bool CanEditQuickLog(QuickLogReceipt receipt) =>
+        receipt.Added.Length == 1 && receipt.Generation == Volatile.Read(ref swapGeneration) &&
+        receipt.CanUndo(ReadDay(receipt.Day)) && receipt.Generation == Volatile.Read(ref swapGeneration);
 
     internal bool UndoQuickLog(QuickLogReceipt receipt)
     {

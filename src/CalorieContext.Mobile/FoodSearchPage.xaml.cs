@@ -633,15 +633,15 @@ internal sealed record FoodSearchResult(string Name, string Portion, string Ener
     internal FoodFavorite? FavoriteKey { get; set; }
     internal RecipeIngredient? QuickPortion { get; set; }
     public bool CanQuickLog => QuickPortion != null;
-    public bool CanSetPortion => CanQuickLog && FavoriteKey != null;
+    public bool CanSetPortion => CanQuickLog;
     public bool PlainPortion => !CanSetPortion;
     public string PortionHint => $"Choose a portion for {Name}, {PortionText}";
     public string QuickDescription => $"Log {Name}, {QuickPortion?.Portion}";
     public string DisplayEnergy => QuickPortion?.Energy ?? Energy;
-    internal void PreviewOnce(RecipeIngredient portion)
+    internal void PreviewOnce(RecipeIngredient portion, string prefix = "")
     {
         QuickPortion = portion;
-        PortionText = portion.Portion + " ▾";
+        PortionText = prefix + portion.Portion + " ▾";
         foreach (var name in new[] { nameof(PortionText), nameof(DisplayEnergy), nameof(PortionHint), nameof(QuickDescription) })
             PropertyChanged?.Invoke(this, new(name));
     }

@@ -161,7 +161,11 @@ internal sealed class GoalResultPage : ContentPage
         var title = new Label { Text = "Update daily targets?", FontSize = 21, FontAttributes = FontAttributes.Bold };
         SemanticProperties.SetHeadingLevel(title, SemanticHeadingLevel.Level2);
         stack.Add(title);
-        stack.Add(Caption("Your weight is saved. Review the new estimate before changing your daily plan."));
+        stack.Add(Caption(offer.WeightStart is { } start
+            ? $"Your weight is saved. New targets would start tomorrow, {start:MMM d}. Today’s targets stay the same."
+            : "Your weight is saved. Review the new estimate before changing your daily plan."));
+        if (offer.MaintenanceReason is { Length: > 0 } reason)
+            stack.Add(Caption($"{reason} The proposal uses maintenance calories. Your weight goal stays the same."));
         var table = new Grid { ColumnDefinitions = [new(new GridLength(1.4, GridUnitType.Star)),
             new(GridLength.Star), new(GridLength.Star)], RowSpacing = 8, ColumnSpacing = 5 };
         void Row(string caption, string old, string next, bool bold = false)
@@ -179,24 +183,24 @@ internal sealed class GoalResultPage : ContentPage
             }
         }
         static string Number(double? value) => value?.ToString("#,##0.##") ?? "—";
-        EnergyEstimate? Estimate(BodyProfileStatus body) =>
-            EnergyEstimate.Calculate(profile.Goals.WithMethod(TargetMethod.Recommended), body, profile.Advisor, out _);
         if (offer.PreviousBody is { } previous)
         {
-            var prior = Estimate(previous);
-            var next = Estimate(offer.Body);
+            var unit = offer.Body.Unit;
+            var prior = TargetAdjustments.DisplayEstimate(profile, previous);
+            var next = TargetAdjustments.DisplayEstimate(profile, offer.Body);
             Row("Estimates", "Before", "Now", true);
+            Row("Weight", previous.Current?.Format(unit) ?? "—", offer.Body.Current?.Format(unit) ?? "—");
             Row("BMI", previous.Bmi?.ToString("0.0") ?? "—", offer.Body.Bmi?.ToString("0.0") ?? "—");
             Row("BMR (kcal)", Number(prior?.Resting), Number(next?.Resting));
             Row("Maintenance (kcal)", Number(prior?.Maintenance), Number(next?.Maintenance));
         }
-        Row("Daily plan", "Current", "Proposed", true);
+        Row("Daily plan", "Saved", "Proposed", true);
         Row("Calories", Number(before.Calories), Number(after.Calories), true);
         Row("Protein (g)", Number(before.Protein), Number(after.Protein));
         Row("Carbs (g)", Number(before.Carbs), Number(after.Carbs));
         Row("Fat (g)", Number(before.Fat), Number(after.Fat));
         stack.Add(table);
-        stack.Add(Caption("Changes start today. " + (profile.Split != null ? "Your macro percentages stay linked." :
+        stack.Add(Caption((offer.WeightStart.HasValue ? "" : "Changes start today. ") + (profile.Split != null ? "Your macro percentages stay linked." :
             profile.Goals.Method == TargetMethod.Recommended ? "Recommended macros follow the estimate." : "Custom grams stay fixed.")));
         var comparison = Card(stack);
         content.Add(comparison);
@@ -208,7 +212,8 @@ internal sealed class GoalResultPage : ContentPage
             try
             {
                 await Task.Run(() => diary.SaveProfileSettings(undo ? edited : profile, undo ? profile : edited,
-                    estimateBasis: offer.Body, explicitChange: undo ? TargetChange.Manual : offer.Reason));
+                    estimateBasis: offer.Body, explicitChange: offer.WeightStart.HasValue ? TargetChange.ReviewedWeight
+                        : undo ? TargetChange.Manual : offer.Reason, weightStart: offer.WeightStart));
             }
             catch (Exception ex) when (ex is InvalidOperationException or SqliteException or IOException or InvalidDataException)
             {
@@ -219,12 +224,16 @@ internal sealed class GoalResultPage : ContentPage
             if (undo) { await Navigation.PopAsync(); return; }
             comparison.IsVisible = false;
             actions.Clear();
-            actions.Add(new Label { Text = $"Daily targets updated · {after.Calories:N0} kcal", FontAttributes = FontAttributes.Bold,
+            string confirmation = offer.WeightStart is { } day
+                ? $"Daily targets for {day:MMM d} · {after.Calories:N0} kcal"
+                : $"Daily targets updated · {after.Calories:N0} kcal";
+            actions.Add(new Label { Text = confirmation, FontAttributes = FontAttributes.Bold,
                 HorizontalTextAlignment = TextAlignment.Center, AutomationId = "GoalUpdated" });
             actions.Add(Action("Done", "GoalDone", () => Navigation.PopAsync()));
             actions.Add(Action("Undo target update", "UndoGoalTargets", () => ApplyAsync(true), secondary: true));
         }
-        actions.Add(Action("Update daily targets", "ApplyGoalTargets", () => ApplyAsync(false)));
+        actions.Add(Action(offer.WeightStart.HasValue ? "Apply from tomorrow" : "Update daily targets",
+            "ApplyGoalTargets", () => ApplyAsync(false)));
         actions.Add(Action("Review and customize", "CustomizeGoalTargets", async () =>
         {
             Navigation.InsertPageBefore(new DailyTargetsPage(diary, profile, offer), this);

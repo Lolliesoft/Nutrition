@@ -4,12 +4,13 @@ namespace CalorieContext.Mobile;
 
 internal sealed record HealthResultRow(string Name, string Detail, string Amount, AppGlyph Icon, bool Divider)
 {
-    internal static HealthResultRow Create(HealthRead read, WeightUnit unit)
+    internal static HealthResultRow Create(HealthRead read, WeightUnit unit, string? selectedSource = null)
     {
         var metric = read.Info.Metric;
         string detail = read.State switch
         {
             HealthReadState.NoPermission => "Access off",
+            HealthReadState.Empty when selectedSource != null => $"No reading from {selectedSource} for this day",
             HealthReadState.Empty when metric == HealthMeasure.Sleep => "No completed sleep for this wake date",
             HealthReadState.Empty when metric is HealthMeasure.Steps or HealthMeasure.Distance or HealthMeasure.ActiveEnergy
                 => "No total · Check source priority",
@@ -43,11 +44,15 @@ public partial class HealthConnectPage : ContentPage
     private (HealthRead Row, WeightCheckIn Weight)? preview;
     private bool requesting;
     private bool visible;
+    private HashSet<HealthMeasureInfo> permissions = [];
     private CancellationTokenSource? pending;
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
-    internal HealthConnectPage(DiaryStore diary, DateOnly selected, ConnectedHealth connection)
+    private readonly bool duringSetup;
+
+    internal HealthConnectPage(DiaryStore diary, DateOnly selected, ConnectedHealth connection, bool duringSetup = false)
     {
+        this.duringSetup = duringSetup;
         this.diary = diary;
         this.connection = connection;
         day = selected;
@@ -128,14 +133,20 @@ public partial class HealthConnectPage : ContentPage
     private bool UpdateAccess()
     {
         Clear();
-        bool supported = Provider.Available;
-        int count = supported ? HealthMeasureInfo.All.Count(Provider.Allowed) : 0;
+        bool supported = Provider.Available && PremiumAccess.Allows(PremiumFeature.Health);
+        permissions = supported ? HealthMeasureInfo.All.Where(Provider.Allowed).ToHashSet() : [];
+        int count = permissions.Count;
+        if (count == 0) connection.Forget();
+        else
+            foreach (var info in HealthMeasureInfo.All)
+                if (!permissions.Contains(info)) connection.Revoke(info.Metric);
         AccessTitle.Text = !supported ? "Unavailable" : count == 0 ? "Choose access" : "Read access enabled";
-        AccessSummary.Text = !supported ? Provider.UnavailableMessage
+        AccessSummary.Text = !PremiumAccess.Allows(PremiumFeature.Health) ? "Health access requires Premium."
+            : !supported ? Provider.UnavailableMessage
             : count == 0 ? "Read-only access on this phone" : $"{count} of {HealthMeasureInfo.All.Length} types allowed";
         Intro.IsVisible = supported && count == 0;
         Controls.IsVisible = count > 0;
-        MoreViews.IsVisible = supported;
+        MoreViews.IsVisible = supported && !duringSetup;
         VitalOffer.IsVisible = supported && !HealthMeasureInfo.Vitals.All(Provider.Allowed);
         Manage.IsVisible = Help.IsVisible = supported;
         if (count == 0) return false;
@@ -157,6 +168,9 @@ public partial class HealthConnectPage : ContentPage
     }
 
     private HealthSources? discovered;
+
+    private bool SameAccess() => PremiumAccess.Allows(PremiumFeature.Health) && Provider.Available &&
+        HealthMeasureInfo.All.All(info => permissions.Contains(info) == Provider.Allowed(info));
 
     private async void ByMeasureClicked(object? sender, EventArgs e)
     {
@@ -237,7 +251,7 @@ public partial class HealthConnectPage : ContentPage
         var date = day;
         var window = HealthDay.For(date, TimeZoneInfo.Local);
         var plan = connection.Plan;
-        bool CanRead() => PremiumAccess.Allows(PremiumFeature.Health) && Provider.Available
+        bool CanRead() => SameAccess()
             && HealthConnectSummary.InRange(date, Today) && window == HealthDay.For(date, TimeZoneInfo.Local)
             && connection.Plan == plan && sources.HasActivity(Provider.Allowed);
         if (!CanRead()) { UpdateAccess(); return; }
@@ -439,14 +453,16 @@ public partial class HealthConnectPage : ContentPage
                 }
             }
             if (request.IsCancellationRequested || !visible) return;
-            if (rows.All(r => r.State == HealthReadState.NoPermission) ||
-                rows.Any(r => (r.State != HealthReadState.NoPermission) != Provider.Allowed(r.Info)))
+            if (!SameAccess() || rows.Length != HealthMeasureInfo.All.Length ||
+                rows.Any(r => (r.State != HealthReadState.NoPermission) != permissions.Contains(r.Info)))
             {
                 UpdateAccess();
                 return;
             }
-            BindableLayout.SetItemsSource(Readings, rows.Select(row => HealthResultRow.Create(row, unit)).ToArray());
-            if (!weightCheckUnavailable && row != null && HealthConnectSummary.WeightFor(row, date, TimeZoneInfo.Local, unit) is { } weight)
+            BindableLayout.SetItemsSource(Readings, rows.Select(reading => HealthResultRow.Create(reading, unit,
+                reading.State == HealthReadState.Empty && connection.Plan.Id(reading.Info.Metric) is { } id
+                    ? Provider.Resolve(id).Name : null)).ToArray());
+            if (!duringSetup && !weightCheckUnavailable && row != null && HealthConnectSummary.WeightFor(row, date, TimeZoneInfo.Local, unit) is { } weight)
             {
                 preview = (row, weight);
                 ImportPanel.IsVisible = true;
@@ -460,9 +476,7 @@ public partial class HealthConnectPage : ContentPage
             Explanation.Text = "Checked shows when CalorieContext read Health Connect. Your watch may have synced earlier. Sleep uses the longest completed session ending on the selected local date. Only weights and workouts you confirm become check-ins.";
             int values = rows.Count(r => r.Value != null);
             int failed = rows.Count(r => r.State == HealthReadState.Failed);
-            string status = rows.All(r => r.State is HealthReadState.Failed or HealthReadState.NoPermission)
-                ? "Refresh unsuccessful"
-                : $"Checked {checkedAt:t} · {values} {(values == 1 ? "measurement" : "measurements")}";
+            string status = HealthConnectSummary.SyncStatus(rows, checkedAt);
             if (failed > 0) status += "\nSome readings couldn’t load. Check access and try syncing again.";
             else if (values == 0)
                 status += connection.Plan.Overrides.Count > 0
@@ -474,7 +488,7 @@ public partial class HealthConnectPage : ContentPage
             ShowStatus(status);
             var sources = await HealthSources.DiscoverAsync(range, rows, Provider.Allowed, Provider.FindSourcesAsync, request.Token);
             if (request.IsCancellationRequested || !visible) return;
-            if (rows.Any(r => (r.State != HealthReadState.NoPermission) != Provider.Allowed(r.Info)))
+            if (!SameAccess())
             {
                 UpdateAccess();
                 return;
@@ -485,7 +499,7 @@ public partial class HealthConnectPage : ContentPage
             ShowStatus(status);
             if (showAwards)
                 await MovementAwards.CheckAsync(this, diary, date, rows.Where(r => Provider.Allowed(r.Info)),
-                    () => visible && !request.IsCancellationRequested && day == date && Provider.Available);
+                    () => visible && !request.IsCancellationRequested && day == date && SameAccess());
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception error) when (error is SqliteException or IOException or InvalidDataException
@@ -493,6 +507,7 @@ public partial class HealthConnectPage : ContentPage
         {
             if (!request.IsCancellationRequested)
             {
+                if (!SameAccess()) { UpdateAccess(); return; }
                 SourceCount.Text = "Try again";
                 ShowStatus("Couldn’t read the day. Check Health Connect access and try again.");
             }
@@ -512,6 +527,7 @@ public partial class HealthConnectPage : ContentPage
     private async void SaveWeightClicked(object? sender, EventArgs e)
     {
         if (!visible || pending != null || preview is not { } choice) return;
+        if (!SameAccess()) { UpdateAccess(); return; }
         var (row, weight) = choice;
         using var request = new CancellationTokenSource();
         pending = request;
@@ -525,7 +541,7 @@ public partial class HealthConnectPage : ContentPage
 
             var current = (await connection.ReadAsync(weight.Day, [HealthMeasureInfo.Weight], request.Token, force: true)).SingleOrDefault();
             if (request.IsCancellationRequested) return;
-            if (current == null || !HealthConnectSummary.SameWeight(row, current) ||
+            if (!SameAccess() || current == null || !HealthConnectSummary.SameWeight(row, current) ||
                 HealthConnectSummary.WeightFor(current, weight.Day, TimeZoneInfo.Local, weight.Unit) != weight)
             {
                 UpdateAccess();

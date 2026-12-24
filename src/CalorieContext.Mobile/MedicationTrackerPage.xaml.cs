@@ -47,6 +47,15 @@ public partial class MedicationTrackerPage : ContentPage
 
     private async void NewClicked(object? sender, EventArgs e) => await OpenEditorAsync(null);
 
+    private async void ScanClicked(object? sender, EventArgs e)
+    {
+        if (busy) return;
+        busy = true;
+        Status.IsVisible = false;
+        try { await Navigation.PushAsync(new MedicationScanPage(diary)); }
+        finally { busy = false; }
+    }
+
     private async void EditClicked(object? sender, EventArgs e)
     {
         if (sender is Button { CommandParameter: SavedMedication item })
@@ -101,7 +110,7 @@ public partial class MedicationTrackerPage : ContentPage
         if (busy || !ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
             return;
         busy = true;
-        SavedItems.IsEnabled = NewItem.IsEnabled = false;
+        SavedItems.IsEnabled = NewItem.IsEnabled = ScanItem.IsEnabled = false;
         var id = Guid.NewGuid();
         var now = DateTime.Now;
         TimeOnly? time = day == DateOnly.FromDateTime(now) ? TimeOnly.FromDateTime(now) : null;
@@ -119,7 +128,7 @@ public partial class MedicationTrackerPage : ContentPage
         finally
         {
             busy = false;
-            SavedItems.IsEnabled = NewItem.IsEnabled = true;
+            SavedItems.IsEnabled = NewItem.IsEnabled = ScanItem.IsEnabled = true;
         }
     }
 

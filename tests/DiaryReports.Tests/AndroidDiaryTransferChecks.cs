@@ -15,6 +15,8 @@ internal static partial class AndroidDiaryTransferChecks
             CheckCalendarExchange(workspace.FullName);
             CheckTransfer(workspace.FullName);
             CheckReturn(workspace.FullName);
+            CheckLongHistoryRoundTrip(workspace.FullName);
+            CheckBrokenWindowsLinks(workspace.FullName);
             CheckLegacyLink(workspace.FullName);
             CheckWindowsReview(workspace.FullName);
             CheckEncryptedExchange(workspace.FullName);
@@ -34,6 +36,7 @@ internal static partial class AndroidDiaryTransferChecks
         }
         finally { SqliteConnection.ClearAllPools(); workspace.Delete(recursive: true); }
         Console.WriteLine("Android and Windows diary transfer checks passed for edits, duplicate tracking, older links, and backup restoration.");
+        Console.WriteLine("Three-year diary upgrade and restore passed with 4,384 foods, a Windows correction, replay, and damaged-link checks.");
         Console.WriteLine("Encrypted diary transfer passed for both directions, passphrases, file authentication, legacy links, and replays.");
         Console.WriteLine("Shared diary exchange passed for file selection, conflicting edits, and repeat checks.");
         Console.WriteLine("Shared diary inbox passed for pending counts, out-of-order files, independent reviews, and file replacement on both platforms.");
@@ -166,6 +169,80 @@ internal static partial class AndroidDiaryTransferChecks
         Equal(before, Scalar(windows, "SELECT COUNT(*) FROM entries;"), "No part of the failed import survives");
         Execute(windows, "DROP TRIGGER fail_test_import;");
         Equal(2, importer.Apply(newBatch, selection).Added, "All entries can be imported after retry");
+    }
+
+    private static void CheckLongHistoryRoundTrip(string directory)
+    {
+        var first = new DateOnly(2024, 1, 1);
+        var last = new DateOnly(2026, 12, 31);
+        const int count = 1096 * 4;
+        string path = Path.Combine(directory, "long-history.sqlite");
+        // Start before transfer IDs existed. Daily meals repeat, so matching by name or portion would lose data.
+        using (var db = Open(path))
+            Execute(db, """
+                CREATE TABLE entries (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT, meal TEXT, name TEXT,
+                    grams REAL, food_id INTEGER, calories REAL, protein REAL, carbs REAL, fat REAL);
+                WITH RECURSIVE days(n) AS (VALUES (0) UNION ALL SELECT n+1 FROM days WHERE n < 1095),
+                    foods(meal, name, grams, calories, protein) AS (
+                        VALUES ('Breakfast','Oats',40,152,5), ('Lunch','Rice',120,160,3),
+                               ('Dinner','Beans',180,240,14), ('Snacks','Apple',100,52,NULL))
+                INSERT INTO entries(day, meal, name, grams, calories, protein, carbs, fat)
+                SELECT date('2024-01-01','+' || n || ' days'), meal, name, grams, calories, protein, 20, 0
+                FROM days CROSS JOIN foods;
+                """);
+        var upgraded = new DiaryStore(path);
+        var original = upgraded.ReadDiaryTransfer(first, last);
+        Equal(count, Ids(original).Count, "Upgrade assigns distinct IDs even to repeated meals");
+        using var archive = new MemoryStream();
+        upgraded.StageVerifiedBackup(archive, directory, DateTimeOffset.UtcNow);
+        using var prepared = DiaryStore.PrepareAndroidBackup(archive, directory);
+        var restored = new DiaryStore(Path.Combine(directory, "long-history-restored.sqlite"));
+        restored.RestoreAndroidBackup(prepared, directory, null);
+        var transfer = restored.ReadDiaryTransfer(first, last);
+        Check(original.Entries.SequenceEqual(transfer.Entries), "Every portion and transfer ID survives the restore");
+
+        string windowsPath = Path.Combine(directory, "long-history-windows.sqlite");
+        using var windows = Open(windowsPath);
+        CreateWindowsTables(windows);
+        AndroidDiaryImport.CreateTable(windows);
+        var importer = new AndroidDiaryImport(windowsPath);
+        Equal(count, importer.Apply(transfer, Ids(transfer)).Added, "All three years reach Windows");
+        Execute(windows, "UPDATE entries SET calories=180 WHERE day='2024-02-29' AND name='Rice';");
+        using var edited = BackupWindows(windows, directory);
+        var preview = restored.PreviewImport(edited);
+        Equal(count - 1, preview.AlreadyImported, "All unchanged portions still match after the Windows round trip");
+        Equal(0, preview.NewEntries, "The corrected meal is not a new entry");
+        var correction = preview.DiaryChanges.Single();
+        var choices = new Dictionary<Guid, WindowsDiaryChoice> { [correction.TransferId] = new(correction, true) };
+        Equal(1, restored.Import(edited, false, choices: choices).UpdatedEntries, "Only leap day's lunch is corrected");
+        Equal(count, restored.PreviewImport(edited).AlreadyImported, "Replaying the Windows backup needs no further decisions");
+        var after = restored.ReadDiaryTransfer(first, last);
+        Equal(count, after.Entries.Length, "No entries are added or dropped by the correction");
+        var corrected = after.Entries.Single(food => food.Id == correction.TransferId);
+        Check(corrected.Day == new DateOnly(2024, 2, 29) && corrected.Name == "Rice" && corrected.Nutrition.Calories == 180,
+            "The correction keeps the original date, meal identity, and updated calories");
+        Check(original.Entries.Where(food => food.Id != correction.TransferId).SequenceEqual(
+            after.Entries.Where(food => food.Id != correction.TransferId)), "Untouched days and missing values stay intact");
+    }
+
+    private static void CheckBrokenWindowsLinks(string directory)
+    {
+        using var windows = Open(Path.Combine(directory, "damaged-windows-links.sqlite"));
+        CreateWindowsTables(windows);
+        Execute(windows, """
+            INSERT INTO entries (id, day, meal, name, serving, quantity, calories)
+            VALUES (1, '2026-12-10', 'Breakfast', 'Oats', 'g', 40, 150);
+            CREATE TABLE android_diary_imports(transfer_id TEXT, entry_id INTEGER);
+            INSERT INTO android_diary_imports VALUES (lower(hex(randomblob(16))), 1), (lower(hex(randomblob(16))), 1);
+            """);
+        Throws<InvalidDataException>(() => BackupWindows(windows, directory),
+            "Two links on one Windows meal cannot duplicate a portion in the Android diary");
+        Execute(windows, "DELETE FROM android_diary_imports; INSERT INTO android_diary_imports VALUES (NULL, 1);");
+        Throws<InvalidDataException>(() => BackupWindows(windows, directory),
+            "A linked Windows meal without an ID cannot be mistaken for a new entry");
+        Execute(windows, "ALTER TABLE android_diary_imports DROP COLUMN transfer_id;");
+        Throws<InvalidDataException>(() => BackupWindows(windows, directory),
+            "A broken transfer table must not silently fall back to unlinked import");
     }
 
     private static void CheckReturn(string directory)

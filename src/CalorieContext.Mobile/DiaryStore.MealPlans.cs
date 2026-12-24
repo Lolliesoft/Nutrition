@@ -153,10 +153,19 @@ internal sealed partial class DiaryStore
 
     internal IReadOnlyList<DiaryEntry> ReadEntryContext(DateOnly day, EntryDestination destination, long? replacingId = null)
     {
+        using var db = Open();
+        using var tx = db.BeginTransaction(deferred: true);
+        return ReadEntryContext(db, tx, day, destination, replacingId);
+    }
+
+    private static IReadOnlyList<DiaryEntry> ReadEntryContext(SqliteConnection db, SqliteTransaction tx,
+        DateOnly day, EntryDestination destination, long? replacingId)
+    {
+        // Logged and draft ids can overlap. Only replace a row in its own table.
+        var logged = ReadDay(db, day, tx);
         if (destination == EntryDestination.Draft)
-            return ReadMealPlan(day).ProjectedEntries(replacingId);
-        var entries = ReadDay(day);
-        return replacingId.HasValue ? entries.Where(entry => entry.Id != replacingId).ToArray() : entries;
+            return [.. logged, .. ReadDay(db, day, tx, destination).Where(row => row.Id != replacingId)];
+        return replacingId.HasValue ? logged.Where(row => row.Id != replacingId).ToArray() : logged;
     }
 
     internal bool TryMovePlannedMeal(IReadOnlyList<DiaryEntry> reviewed, DateOnly day, string meal)

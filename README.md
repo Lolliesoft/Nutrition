@@ -6,6 +6,14 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.371 · Weight reviews, package scans and watch setup
+
+With **Recommended** and **Ask before updating**, compare the new estimates after a weight check-in and choose whether to apply calorie and macro targets from tomorrow. Profile setup also offers an optional Health Connect step. **Medications & supplements → Scan package** recognizes saved barcodes and offers separate US and Canadian product searches. [Review the changes and test cases](docs/ANDROID_0.7.371.md).
+
+## Android v0.7.370 · Diary and recovery improvements
+
+In Foods, choose a one-time portion and edit it directly after logging. On the Dashboard, review remaining amounts and correct missing values for individual foods. Health Connect refreshes now respect permission changes, and Android restore checks the copied diary before committing. The new **Quick logging & troubleshooting** tour in Help Centre brings the offline guide to 50 lessons. See the [Phase 5 testing guide](docs/ANDROID_0.7.370.md).
+
 ## Android v0.7.361 · Shared daily nutrient limits
 
 An enabled Health Advisor limit now appears on the Dashboard, in Nutrition review, in nutrient details and in Projected totals. Daily targets identifies where the limit comes from, so you can edit it without entering it twice. See the [v0.7.361 testing guide](docs/ANDROID_0.7.361.md).

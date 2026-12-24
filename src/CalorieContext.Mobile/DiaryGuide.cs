@@ -8,7 +8,8 @@ internal enum GuideTopic
     Profile, History, Photos, Notes, Copy, Widgets,
     Activities, Budget, Sources, FoodExercise, Milestones, Insights,
     Premium, Windows, Restore, Reminders, Transfer, Storage, Privacy,
-    EditPortion, TargetBars, ReviewTargets, Celebrations
+    EditPortion, TargetBars, ReviewTargets, Celebrations,
+    QuickPortion, QuickReceipt, LabelServing, NutrientTargets, MissingValues, SyncReadings, Recovery, MedicationScan
 }
 
 internal sealed record GuideLesson(GuideTopic Topic, string Category, string Title, string Summary,
@@ -20,8 +21,19 @@ internal sealed record GuideLesson(GuideTopic Topic, string Category, string Tit
         search.Replace('-', ' ').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).All(word =>
             searchText.Contains(word, StringComparison.OrdinalIgnoreCase));
 
+    // Reuse the same spotlight, navigation and access checks when lessons revisit a tool.
+    internal GuideTopic Destination => Topic switch
+    {
+        GuideTopic.QuickPortion or GuideTopic.QuickReceipt => GuideTopic.Portion,
+        GuideTopic.LabelServing => GuideTopic.Barcode,
+        GuideTopic.NutrientTargets => GuideTopic.Nutrients,
+        GuideTopic.SyncReadings => GuideTopic.Connect,
+        GuideTopic.Recovery => GuideTopic.Restore,
+        _ => Topic
+    };
+
     // Reading a lesson is always available. Opening the tool uses its usual access check.
-    internal PremiumFeature? RequiredFeature => Topic switch
+    internal PremiumFeature? RequiredFeature => Destination switch
     {
         GuideTopic.Plans => PremiumFeature.Meals,
         GuideTopic.Recipes or GuideTopic.Kitchen => PremiumFeature.Recipes,
@@ -52,7 +64,8 @@ internal static class DiaryGuide
         new("Everyday shortcuts", GuideTopic.Profile, GuideTopic.Widgets),
         new("Activity & insights", GuideTopic.Activities, GuideTopic.Insights),
         new("Premium, backups & privacy", GuideTopic.Premium, GuideTopic.Privacy),
-        new("Diary edits & goals", GuideTopic.EditPortion, GuideTopic.Celebrations)
+        new("Diary edits & goals", GuideTopic.EditPortion, GuideTopic.Celebrations),
+        new("Quick logging & troubleshooting", GuideTopic.QuickPortion, GuideTopic.MedicationScan)
     ];
 
     internal static ExtraTour? ExtraFor(int step) => ExtraTours.FirstOrDefault(t => t.Contains(step));
@@ -137,11 +150,11 @@ internal static class DiaryGuide
             "Keep track of weight and other measurements over time. Choose the correct date and unit before you save.",
             "Open check-in", "Quick add → Add check-in, or Health → Check-ins",
             "Check the date. Choose Record weight or Edit weight, select lb or kg, then enter the reading. Tap Save to keep it or Back to exit.",
-            "Use Progress to compare weights. A new weight can change your calorie estimate. If asked, review the suggested daily targets before saving or keep your current targets. For other measurements, choose Quick add → Log biometric."),
+            "With Recommended, you can review updated calorie and macro targets after saving your weight. A future check-in won’t affect today’s estimates. Use Progress to compare weights or Quick add → Log biometric for other measurements."),
         new(GuideTopic.Connect, Health, "Connect a watch or scale",
-            "Sync Fitbit, Garmin or Samsung with its companion app. The watch banner in Health Connect shows your read access. Check the readings below it.",
+            "In Profile setup, Connect a watch or fitness app is optional after Activity level. Tap Open Health Connect or Skip for now. You can return through Health later.",
             "Review Health Connect", "Health → Health Connect → Open",
-            "Allow the companion app to share the reading. Tap Connect & sync or Manage to choose permissions. Select the day and source, then tap Sync now. Only confirmed weights and workouts become check-ins. Saving a connected weight never updates targets automatically.",
+            "Sync Fitbit, Garmin or Samsung with its companion app and allow sharing. The watch banner shows your read access. Tap Connect & sync or Manage to choose permissions. Select the day and source, then tap Sync now. Only confirmed weights and workouts become check-ins. Saving a connected weight never updates targets automatically.",
             "Missing a reading? Check All sources and the date. A dash isn’t zero. Use Check connection for help. Compare activity sources shows which apps supplied a reading."),
         new(GuideTopic.Progress, Reports, "Read your progress",
             "Choose a week to compare calories and weight. Browsing weeks in Overview keeps your dashboard date unchanged.",
@@ -168,7 +181,7 @@ internal static class DiaryGuide
             "Tap the information icon beside body mass index (BMI) in Body measurements. When an estimate is available, Personal goals explains basal metabolic rate (BMR) and maintenance calories too.",
             "Open profile", "Dashboard → profile icon → Choose calorie targets",
             "If you skipped setup, use Set up profile. Review your age, height, weight and activity. Choose Recommended for an estimate, Customize to adjust it or Manual for your own targets. Find past changes in Target history.",
-            "Under Profile → Daily targets → Edit, choose Ask before updating. By default, you’ll be asked when the estimate differs from your saved target by 25 kcal or more. Choose Every change or 50 kcal or more to adjust when you’re asked. Smaller changes add up."),
+            "Under Profile → Daily targets → Edit, Ask before updating defaults to Every change. If you already chose a 25 kcal or 50 kcal threshold, it still applies. Weight check-ins leave Manual targets unchanged."),
         new(GuideTopic.History, Food, "Repeat part of a meal",
             "Meal history lets you choose individual foods from a previous meal. Recent in Foods is a quick way to find just one item.",
             "Open Foods", "Foods → Meal history",
@@ -273,15 +286,56 @@ internal static class DiaryGuide
             "Tap Daily goals and limits to see your personal targets and enabled Health Advisor limits. If two limits differ, the lower one sets the bar. Go back and tap Save nutrients to keep your choices.",
             "Consumed uses logged food. Projected adds remaining planned food, so a bar can turn red there first. Tap a nutrient to see the source, both settings and the foods that contributed. Missing values stay unknown."),
         new(GuideTopic.ReviewTargets, Start, "Review targets after a weight change",
-            "With Ask before updating, a new weight or profile change can prompt a target review. The default difference is 25 kcal from your saved target.",
+            "By default, Recommended asks you to review each weight or profile change that affects your targets. If you approve new calorie and macro targets after a weight check-in, they start tomorrow.",
             "Open daily targets", "Profile → Daily targets → Edit → Daily target updates",
-            "Choose Ask before updating to see the threshold choices. You can also choose Keep targets fixed or Automatically update. Back leaves your settings unchanged. Save targets applies your choices.",
-            "When a weight review appears, compare BMI, BMR, maintenance, calories and macros. Choose Keep current targets, Review and customize or Update daily targets. Undo target update restores the previous targets and keeps your check-in."),
+            "Choose Ask before updating to see Every change, 25 kcal or more and 50 kcal or more. Keep targets fixed and Automatically update are still available. Use Back to leave your settings unchanged.",
+            "When a weight review appears, compare BMI, BMR and maintenance estimates, then check calories, protein, carbs and fat. Choose Keep current targets to leave your plan unchanged. Your check-in stays saved even if you use Undo target update."),
         new(GuideTopic.Celebrations, Health, "Choose your celebrations",
             "Weight progress, activity goals and sleep each have a switch. Turning off a celebration keeps your goals and check-ins. Changes save immediately on this device.",
             "Open celebrations", "Settings → Celebrations",
             "Turn off Animations for still images. When motion is available, tap Replay celebration on a goal card to see it again. For streak badges and confetti, use Settings → Diary streak.",
-            "Set goals in Profile → Activity & sleep goals. Health Connect can supply daily steps, distance, active calories and sleep. Sleep counts on the day you wake up. Weekly minutes, workouts and running distance use saved activities from the last seven days.")
+            "Set goals in Profile → Activity & sleep goals. Health Connect can supply daily steps, distance, active calories and sleep. Sleep counts on the day you wake up. Weekly minutes, workouts and running distance use saved activities from the last seven days."),
+
+        new(GuideTopic.QuickPortion, Food, "Preview a different amount",
+            "Change a quick log portion just once. In Foods, check the date and meal, then find a food with an amount and a small arrow.",
+            "Try a preview", "Foods → amount ▾ → Enter amount once",
+            "Try Half once or Double once, or choose Enter amount once, type a different amount in the unit shown and tap Preview. Check the calories beside the food. Open the amount menu again and tap Reset preview to go back.",
+            "In Recent, compare the last portion and its calories with what you ate today. Previewing leaves your diary unchanged. Tap + only when you want to log the food."),
+        new(GuideTopic.QuickReceipt, Food, "Edit or undo a quick log",
+            "Use the confirmation in Foods to fix a portion just after logging. You can also find the entry later on your Dashboard.",
+            "Open Foods", "Foods → + beside a food → Edit or Undo",
+            "When you log a single food with +, look for Edit on the receipt. Check the serving or grams and the recalculated calories before saving. Back leaves the original entry in place.",
+            "Added the wrong item? Tap Undo on the receipt instead. If the receipt is gone, expand the meal on your Dashboard and tap the food. Editing an entry keeps the saved food unchanged."),
+        new(GuideTopic.LabelServing, Food, "Check the last barcode portion",
+            "A barcode may bring back the portion you last logged. Compare its calories with one serving from the package before adding it again.",
+            "Look up a barcode", "Foods → Barcode → open a label",
+            "If you see Use 1 label serving, tap it to compare one serving with your previous amount. Tap Reset portion to return to the starting amount. Use Back to leave without logging.",
+            "Check the package size and serving unit first. One label serving can be less than the whole package. Changing the amount for this meal keeps the original label."),
+        new(GuideTopic.NutrientTargets, Food, "Check which target applies",
+            "Use the link below a nutrient choice to see its daily goal or limit. When two limits apply, the lower one sets your Dashboard bar.",
+            "Review nutrient choices", "Dashboard → sliders beside Nutrients → target below a choice",
+            "Choose sodium and tap its target or Set daily target. Tap Add personal target if shown. Change the amount to see the After saving preview. Compare your personal setting and any Health Advisor limit. Use Back to discard the edit.",
+            "Save nutrients updates the choices on your Dashboard. Check the amounts left or over in Consumed and Projected. Projected includes remaining planned food. A red bar means the amount is above the active target."),
+        new(GuideTopic.MissingValues, Food, "Find missing nutrient values",
+            "A dash means unknown. For example, 2/3 with data means the subtotal covers two foods. The missing food could change the amount left.",
+            "Inspect sodium", "Dashboard → Nutrients → tap a nutrient",
+            "Inspect sodium for the selected day. Find a logged food marked Missing. If you have the label, use Enter sodium for this portion to record the amount you ate. Otherwise, use Back to leave the value unknown.",
+            "A reported zero counts as data. Partial totals hide the progress bar and meal percentages. Already over limit means the known subtotal alone exceeds the limit. Planned portions appear separately from logged food in Projected."),
+        new(GuideTopic.SyncReadings, Health, "Troubleshoot a missing reading",
+            "Health Connect can show some readings even with partial permissions. Check the message under the missing measurement before changing anything.",
+            "Check Health Connect", "Health → Health Connect → Open",
+            "Use Manage to review access for that measurement. Sync your watch in its companion app. Select the date, choose All sources and tap Sync now. Check the update time for that day.",
+            "Access off means the app lacks permission. No reading shared means no reading was available for the date and source. Couldn’t read means the request failed. Retry the sync before comparing values. A missing reading never counts as zero."),
+        new(GuideTopic.Recovery, Backup, "If an Android restore fails",
+            "Keep the original backup and any recovery copy. Preview the file again before replacing your diary. You can stop at the preview.",
+            "Review Android import", "Settings → Import Android backup → Choose Android backup",
+            "Choose an Android ZIP or .ccbackup and check its date and counts. Use the original password for a protected file. If the backup contains invalid records, try a different verified copy.",
+            "If the recovery copy cannot be verified, check free space and choose a private folder. Check your diary after a failed restore. To undo a completed replacement, preview the before-restore recovery copy first."),
+        new(GuideTopic.MedicationScan, Health, "Scan a medication or supplement",
+            "Always confirm the product name, strength and form against the package. The scanner never guesses or logs a dose.",
+            "Open medications", "Dashboard → + beside Medications & supplements → Scan package",
+            "Tap Scan barcode to check local links or link a barcode to a saved item. For a printed NPN, DIN or NDC, tap Scan printed number or type the code with its letters and dashes and tap Check. The code determines where to search.",
+            "Look up online asks for consent before sending the code to the FDA, NIH or Health Canada. Only tap Send code if you agree. You can enter an item manually instead. Check your amount and diary date before tapping Log.")
     ];
 }
 
