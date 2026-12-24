@@ -90,14 +90,34 @@ internal sealed record Recipe(string Id, string Name, double Servings, double? C
     {
         var portion = ForPortion(batch, amount, unit);
         bool byWeight = unit == PortionUnit.Grams;
+        // The cooked yield belongs to the portion as logged. Later edits must
+        // still work after the user changes or deletes the library recipe.
+        var weight = ServingMeasurements.PositiveAmount(GramsPerServing);
         return new DiaryEntry(0, day, meal, Name, byWeight ? amount : null, null, portion with
         {
-            Details = portion.Details with { RecipeId = Id }
+            Details = portion.Details with
+            {
+                RecipeId = Id,
+                ServingMeasurements = weight.HasValue ? new ServingMeasurements(weight, null) : null
+            }
         })
         {
-            Serving = byWeight ? null : "1 serving",
+            Serving = byWeight && !weight.HasValue ? null : "1 serving",
             Quantity = byWeight ? null : amount
         };
+    }
+
+    internal bool MatchesPortion(DiaryEntry entry, Nutrition batch)
+    {
+        if ((entry.Grams ?? entry.Quantity) is not double amount || entry.Grams.HasValue && !CookedGrams.HasValue)
+            return false;
+        var expected = ForDiary(entry.Day, entry.Meal, batch, amount,
+            entry.Grams.HasValue ? PortionUnit.Grams : PortionUnit.Servings).Nutrition;
+        // Earlier drafts did not save the conversion. Compare their recorded
+        // nutrition as before, without giving old entries a guessed serving size.
+        if (entry.Nutrition.Details.ServingMeasurements == null)
+            expected = expected with { Details = expected.Details with { ServingMeasurements = null } };
+        return entry.Nutrition == expected;
     }
 
     internal DiaryEntry[] IngredientEntries(DateOnly day, string meal, double servings)

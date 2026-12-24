@@ -187,14 +187,22 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
     {
         if (opening || navigation?.CurrentPage is not ContentPage page || page is WelcomePage ||
             destination is not ("today" or "food" or "scan" or "check" or "water")) return;
-        if (navigation.Navigation.ModalStack.Count != 0 || !await PremiumAccess.RequireAsync(page, PremiumFeature.Diary)) return;
-        if (!IsCurrentRoot(page))
+        if (navigation.Navigation.ModalStack.Count != 0) return;
+        if (!IsCurrentRoot(page) || page is DiaryPage { HasOpenDashboardAction: true })
         {
             Android.Widget.Toast.MakeText(Android.App.Application.Context,
                 "Finish the open screen, then tap the widget again.", Android.Widget.ToastLength.Short)?.Show();
             return;
         }
         var today = Today;
+        // Reading today stays available after the editable diary expires. A
+        // previously rendered add/scan shortcut must still pass its access checks.
+        if (destination == "today" && page is DiaryHistoryPage history)
+        {
+            await history.OpenTodayAsync();
+            return;
+        }
+        if (!await PremiumAccess.RequireAsync(page, PremiumFeature.Diary) || !IsCurrentRoot(page)) return;
         if (destination == "today")
         {
             if (page is DiaryPage dashboard)
@@ -319,7 +327,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
             {
                 Text = label,
                 AutomationId = $"DailyTab{tab}",
-                FontSize = 12, FontAttributes = active ? FontAttributes.Bold : FontAttributes.None,
+                FontSize = 12, FontAutoScalingEnabled = false, FontAttributes = active ? FontAttributes.Bold : FontAttributes.None,
                 Padding = new Thickness(0, 34, 0, 4),
                 MinimumHeightRequest = 60, BackgroundColor = Colors.Transparent,
                 MinimumWidthRequest = 0,
@@ -331,7 +339,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
             {
                 if (button.Width <= 0) return;
                 var scale = Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 1;
-                var size = Math.Clamp(Math.Floor((button.Width - 2) / (label.Length * .56 * scale)), 9, 12);
+                var size = DashboardSettings.ActionTextSize(button.Width, scale, 12, label.Length * .58);
                 if (button.FontSize != size) button.FontSize = size;
             };
             SemanticProperties.SetDescription(button, active ? $"{label}, selected" : label);

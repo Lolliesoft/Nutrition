@@ -21,9 +21,9 @@
             BackgroundColor="{DynamicResource CardSurface}">
         <VerticalStackLayout x:Name="SummaryContent" Spacing="5">
             <Grid x:Name="DayModes" ColumnDefinitions="*,*,48" ColumnSpacing="5" IsVisible="False">
-                <Button x:Name="ConsumedButton" Text="Consumed" AutomationId="DashboardConsumed" FontSize="13" MinimumWidthRequest="0"
+                <Button x:Name="ConsumedButton" Text="Consumed" AutomationId="DashboardConsumed" FontSize="13" MinimumWidthRequest="0" FontAutoScalingEnabled="False"
                         MinimumHeightRequest="48" Padding="2,0" LineBreakMode="WordWrap" Clicked="ConsumedClicked" />
-                <Button Grid.Column="1" x:Name="ProjectedButton" Text="Projected" AutomationId="DashboardProjected" FontSize="13"
+                <Button Grid.Column="1" x:Name="ProjectedButton" Text="Projected" AutomationId="DashboardProjected" FontSize="13" FontAutoScalingEnabled="False"
                         MinimumWidthRequest="0" MinimumHeightRequest="48" Padding="2,0" LineBreakMode="WordWrap" Clicked="ProjectedClicked" IsEnabled="False" />
                 <Grid Grid.Column="2" WidthRequest="48" HeightRequest="48">
                     <Button Style="{StaticResource SecondaryButton}" Clicked="ExplainModesClicked" Padding="0"
@@ -38,9 +38,9 @@
                     <Grid x:Name="CalorieRing" HeightRequest="98">
                         <GraphicsView x:Name="RingCanvas" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
                         <VerticalStackLayout x:Name="RingLabels" VerticalOptions="End" Padding="10,0,10,4" Spacing="0">
-                            <Label x:Name="CaloriesRemaining" AutomationId="CaloriesRemaining" HorizontalTextAlignment="Center"
+                            <Label x:Name="CaloriesRemaining" AutomationId="CaloriesRemaining" HorizontalTextAlignment="Center" AutomationProperties.IsInAccessibleTree="False"
                                    FontSize="27" FontAttributes="Bold" />
-                            <Label x:Name="RemainingCaption" Style="{StaticResource MetricNote}" HorizontalTextAlignment="Center" />
+                            <Label x:Name="RemainingCaption" Style="{StaticResource MetricNote}" HorizontalTextAlignment="Center" AutomationProperties.IsInAccessibleTree="False" />
                         </VerticalStackLayout>
                         <Button x:Name="SetTargetButton" AutomationId="SetCalorieTarget" IsVisible="False"
                                 Text="Set target" SemanticProperties.Description="Set calorie target in Profile"
@@ -54,10 +54,10 @@
                     <BoxView x:Name="SummaryDivider" HeightRequest="1" Color="{DynamicResource Divider}" />
                     <Grid x:Name="NutritionTabs" ColumnDefinitions="*,1.2*,44" ColumnSpacing="0" IsVisible="False">
                         <BoxView Grid.ColumnSpan="3" HeightRequest="1" Color="{DynamicResource Divider}" VerticalOptions="End" />
-                        <Button x:Name="MacrosButton" Text="Macros" AutomationId="ShowDiaryMacros" FontSize="12"
+                        <Button x:Name="MacrosButton" Text="Macros" AutomationId="ShowDiaryMacros" FontSize="12" FontAutoScalingEnabled="False"
                                 Style="{StaticResource SecondaryButton}" MinimumWidthRequest="0"
                                 MinimumHeightRequest="48" Padding="0" LineBreakMode="WordWrap" Clicked="MacrosClicked" />
-                        <Button x:Name="NutrientsButton" Grid.Column="1" Text="Nutrients" AutomationId="ShowDiaryNutrients" FontSize="12"
+                        <Button x:Name="NutrientsButton" Grid.Column="1" Text="Nutrients" AutomationId="ShowDiaryNutrients" FontSize="12" FontAutoScalingEnabled="False"
                                 Style="{StaticResource SecondaryButton}" MinimumWidthRequest="0"
                                 MinimumHeightRequest="48" Padding="0" LineBreakMode="WordWrap" Clicked="NutrientsClicked" />
                         <BoxView x:Name="ActiveTab" VerticalOptions="End" HeightRequest="3" CornerRadius="1.5"
@@ -140,7 +140,7 @@
                             </VerticalStackLayout>
                         </Grid>
                     </Grid>
-                    <Label Grid.Column="2" x:Name="WaterPercent" AutomationId="DashboardWaterPercent" FontAttributes="Bold"
+                    <Label Grid.Column="2" x:Name="WaterPercent" AutomationId="DashboardWaterPercent" FontAttributes="Bold" AutomationProperties.IsInAccessibleTree="False"
                            FontSize="17" VerticalOptions="Center" TextColor="{DynamicResource HydrationInk}" />
                     <Button Grid.Column="2" x:Name="WaterGoal" AutomationId="DashboardSetWaterGoal" Text="Set goal"
                             IsVisible="False" Style="{StaticResource SecondaryButton}" FontSize="13" Padding="4,0"

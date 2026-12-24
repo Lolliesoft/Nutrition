@@ -4,6 +4,23 @@ namespace CalorieContext.Mobile;
 
 internal enum HomeWidgetKind { Daily, Quick, Compact }
 internal enum WidgetAction { Food, Water, Scan, Check }
+
+// The launcher can keep an old PendingIntent across a date change or an app upgrade.
+// Bind edits to exactly what was offered, even when two units have the same default volume.
+internal readonly record struct WidgetTap(int Revision, int DayNumber, int Unit, int AmountMl)
+{
+    internal bool Current(int revision, DateOnly day) =>
+        Revision > 0 && Revision == revision && DayNumber == day.DayNumber;
+
+    internal bool CanEdit(int revision, DateOnly day, WaterDay water,
+        WidgetInstance item, WidgetOptions options, PremiumStatus access) =>
+        access.Allows(PremiumFeature.Diary) && Current(revision, day) && water.Day == day &&
+        options.HasWater(item) && Unit == (int)water.Unit && AmountMl == options.Amount(water.Unit);
+
+    internal static bool CanUndo(DashboardWaterChange? change, WaterDay water, PremiumStatus access) =>
+        access.Allows(PremiumFeature.Diary) && change != null && change.Day == water.Day && change.After.Matches(water);
+}
+
 internal sealed record WidgetInstance(int Id, HomeWidgetKind Kind, int Width, int Height)
 {
     internal bool Compact => Kind == HomeWidgetKind.Compact || Kind == HomeWidgetKind.Daily && Width is > 0 and < 238;

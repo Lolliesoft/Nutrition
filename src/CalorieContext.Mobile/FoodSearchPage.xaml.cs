@@ -162,7 +162,7 @@ public partial class FoodSearchPage : ContentPage
             libraryKeys = keys;
             if (pendingReceipt != null && receipt == pendingReceipt && logged != null)
             {
-                if (!pendingReceipt.CanUndo(logged)) receipt = null;
+                if (pendingReceipt.Generation != diary.EntryGeneration || !pendingReceipt.CanUndo(logged)) receipt = null;
                 else UpdateMealTotal(logged, pendingReceipt.Meal);
             }
             foodPreferences = preferences;

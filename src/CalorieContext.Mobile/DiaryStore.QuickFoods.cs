@@ -211,6 +211,7 @@ internal sealed partial class DiaryStore
         if (review.Destination != EntryDestination.Diary || review.Entries.Length == 0) return null;
         using var db = Open();
         using var tx = db.BeginTransaction();
+        if (review.Generation != EntryGeneration) return null;
         if (originals != null)
         {
             if (originals.Length != review.Entries.Length || originals.Select(e => e.Id).Distinct().Count() != originals.Length)

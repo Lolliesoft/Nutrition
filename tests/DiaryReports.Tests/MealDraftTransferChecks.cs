@@ -99,6 +99,20 @@ internal static partial class AndroidDiaryTransferChecks
             restored.HasReviewedSharedFile(windowsFile.Fingerprint) && restored.PreviewImport(fromWindows).MealDraftChanges.Count == 0,
             "Android backup restores completed drafts, diary entries, and review history");
 
+        var portion = carrot with { Id = 0 };
+        restored.Save(portion, EntryDestination.Draft);
+        MealDraftTransfer ExportRestored() => restored.ReadDiaryTransfer(day, day, includeDiary: false,
+            includeMealDrafts: true).MealDrafts.Single();
+        var previous = ExportRestored();
+        var single = restored.ReadMealPlan(day).Draft.Single();
+        Check(restored.TryChangeEntry(single, null, EntryDestination.Draft, restored.EntryGeneration),
+            "Remove the final planned food directly from its portion editor");
+        restored.Save(portion, EntryDestination.Draft);
+        var recreated = ExportRestored();
+        Check(previous.Revision != recreated.Revision && previous.Draft.Foods.SequenceEqual(recreated.Draft.Foods)
+            && restored.ReadDay(day).Count == 2,
+            "Recreating the same draft after removing its last food sends a fresh revision without touching logged foods");
+
         using var windowsCopy = Open(Path.Combine(directory, "meal-draft-windows-restored.sqlite"));
         windows.BackupDatabase(windowsCopy);
         var recovered = new AndroidDiaryImport(windowsCopy.DataSource);

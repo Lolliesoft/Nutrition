@@ -43,6 +43,7 @@ internal static class MobileRecipeChecks
             restored.DeleteRecipe(restoredRecipe);
             Require(restored.ReadRecipes().Count == 0 && restored.ReadDay(Day).Count == 3,
                 "Deleting a recipe removes its library row and retains logged snapshots.");
+            CheckRecipePortionEdits(restored);
 
             oldArchive.Position = 0;
             using var oldBackup = DiaryStore.PrepareAndroidBackup(oldArchive, folder.FullName);
@@ -94,6 +95,17 @@ internal static class MobileRecipeChecks
 
         var weighed = saved.ForDiary(Day, "Lunch", batch, 150, PortionUnit.Grams);
         var halfServing = saved.ForDiary(Day, "Snacks", batch, 0.5, PortionUnit.Servings);
+        var legacy = weighed with
+        {
+            Serving = null,
+            Nutrition = weighed.Nutrition with { Details = weighed.Nutrition.Details with { ServingMeasurements = null } }
+        };
+        Require(saved.MatchesPortion(legacy, batch) && saved.MatchesPortion(weighed, batch)
+            && legacy.WithPortion(2, PortionUnit.Servings) == null
+            && legacy.WithPortion(100, PortionUnit.Grams)?.Nutrition.Calories == 125,
+            "Pre-380 drafts still match their recipe and allow gram edits without inventing a serving conversion.");
+        Require(!(saved with { CookedGrams = 500 }).MatchesPortion(halfServing, batch),
+            "A new cooked yield cannot silently replace the measured yield of a draft.");
         Require(weighed.Grams == 150 && weighed.Nutrition.Calories == 187.5 &&
             weighed.Nutrition.Details is { Fiber: 5.625, VitaminC: 7.5, VitaminB12: 0, TotalFolate: 6, Copper: null, Manganese: 0.5625 }
             && halfServing.Quantity == 0.5 && halfServing.Nutrition.Calories == 62.5 && halfServing.Nutrition.Details.Zinc is null,
@@ -123,8 +135,33 @@ internal static class MobileRecipeChecks
         var revised = diary.ReadRecipes().Single();
         Require(revised.CookedGrams is null && revised.BatchNutrition.Calories == 310 && revised.EnergyPerServing.StartsWith("155"),
             "A recipe can use serving-based yield alone and recomputes totals after an ingredient change.");
+        Require(revised.ForDiary(Day, "Lunch", revised.BatchNutrition, 1, PortionUnit.Servings)
+            .WithPortion(100, PortionUnit.Grams) == null, "Recipes without a cooked weight still use servings alone.");
         Require(priorLogs.SequenceEqual(diary.ReadDay(Day).Skip(1)), "Recipe edits preserve earlier diary entries.");
         return revised;
+    }
+
+    private static void CheckRecipePortionEdits(DiaryStore diary)
+    {
+        var logged = diary.ReadDay(Day);
+        var grams = logged[1];
+        var servings = logged[2];
+        Require(ScanPortion.Ingredient(grams).Measurements.Weight == 100 &&
+            ScanPortion.Ingredient(servings).Measurements.Weight == 100,
+            "Both original portion units keep the cooked yield across a recipe edit, backup, restore and recipe deletion.");
+        var two = grams.WithPortion(2, PortionUnit.Servings)!;
+        var quarter = servings.WithPortion(25, PortionUnit.Grams)!;
+        Require(two is { Quantity: 2, Grams: null, Nutrition.Calories: 250, Nutrition.Details.Fiber: 7.5 }
+            && quarter is { Quantity: null, Grams: 25, Nutrition.Calories: 31.25, Nutrition.Details.VitaminC: 1.25,
+                Nutrition.Details.Zinc: null, Nutrition.Details.VitaminB12: 0 }
+            && two.WithPortion(150, PortionUnit.Grams) == grams,
+            "Switching between grams and servings scales recorded nutrients without replacing known zeros or missing values.");
+        int generation = diary.EntryGeneration;
+        Require(!diary.TryChangeEntry(grams, two with { Day = Day.AddDays(1) }, EntryDestination.Diary, generation)
+            && diary.TryChangeEntry(grams, two, EntryDestination.Diary, generation)
+            && !diary.TryChangeEntry(grams, null, EntryDestination.Diary, generation)
+            && diary.ReadDay(Day).SequenceEqual([logged[0], two, servings]),
+            "A recipe edit affects only the selected row on its original date and invalidates old editors.");
     }
 
     private static void CheckMeasuredIngredients(string directory)

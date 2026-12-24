@@ -8,6 +8,26 @@ internal static partial class MobileMealPlanChecks
         var diary = new DiaryStore(path);
         var day = new DateOnly(2026, 12, 15);
         var start = diary.ReadDailyOverview(day, day);
+        var shortcuts = start.Dashboard with
+        {
+            WaterInShortcutRow = true,
+            Order = [DashboardShortcut.Water, .. start.Dashboard.Order.Where(i => i != DashboardShortcut.Water)]
+        };
+        Require(shortcuts.Visible(296, 2).SequenceEqual([DashboardShortcut.Water])
+            && shortcuts.Visible(296, 1).Length > 1
+            && start.Dashboard.Visible(296, 2).SequenceEqual(start.Dashboard.Visible(296)),
+            "A large-text water total has room in the shortcut row without reducing the compact drop's shortcuts.");
+        foreach (var scale in new[] { 1d, 1.45, 2d })
+        {
+            double size = DashboardSettings.ActionTextSize(108, scale, 13, 5.1);
+            double dock = DashboardSettings.ActionTextSize(71, scale, 12, 9 * .58);
+            Require(size >= 13 && size <= 13 * scale && size * 5.1 <= 103 &&
+                dock >= 12 && dock * 9 * .58 <= 66, "Keep full labels in narrow dashboard buttons.");
+        }
+        Require(DashboardSettings.ActionTextSize(210, 2, 13, 5.1) == 26 &&
+            DiaryMetricLayout.Stack(274, 2) && DiaryMetricLayout.StackWater(274, 2),
+            "Respect enlarged text on wide rows and stack narrow nutrient and water rows.");
+        Console.WriteLine("Android 0.7.379 dashboard labels, large text and water shortcuts passed.");
         Require(start.Dashboard is { RememberMeals: true, RememberNutrition: true, ShowNutrients: false, ExpandedMeals: null }
             && start.Dashboard.ShowWaterByCalories
             && start.Dashboard.Visible(296).SequenceEqual([DashboardShortcut.Barcode, DashboardShortcut.Notes, DashboardShortcut.CheckIn,

@@ -33,6 +33,24 @@ public partial class WaterPage : ContentPage
         Units.ItemsSource = WaterMeasure.Names;
     }
 
+    // Each row has two children. Measure the space inside the card so the amount,
+    // time and controls can reflow independently when the window or text size changes.
+    private void FitWaterRow(object? sender, EventArgs args)
+    {
+        if (sender is not Grid { Width: > 0 } row) return;
+        double scale = Math.Max(1, Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 1);
+        double minimum = row == Presets ? 200 : row == Feedback ? 216 : 264;
+        bool stack = row.Width < minimum * scale;
+        var action = (View)row.Children[1];
+        if (Grid.GetRow(action) == (stack ? 1 : 0)) return;
+
+        Grid.SetColumnSpan((View)row.Children[0], stack ? 2 : 1);
+        Grid.SetColumn(action, stack ? 0 : 1);
+        Grid.SetRow(action, stack ? 1 : 0);
+        Grid.SetColumnSpan(action, stack ? 2 : 1);
+        row.RowSpacing = stack ? 4 : 0;
+    }
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
@@ -71,8 +89,9 @@ public partial class WaterPage : ContentPage
         snapshot = water;
         Units.SelectedIndex = (int)Unit;
         Units.IsEnabled = !editing;
+        SemanticProperties.SetDescription(Units, $"Water unit, {WaterMeasure.Names[(int)Unit]}");
+        // Android uses the placeholder as the edit hint and reads the typed value itself.
         CustomAmount.Placeholder = $"Amount ({Unit.Symbol()})";
-        SemanticProperties.SetDescription(CustomAmount, CustomAmount.Placeholder);
         int first = Unit.QuickAmount();
         int second = first == 237 ? 473 : 500;
         Small.Text = $"+ {Unit.Format(first)}";

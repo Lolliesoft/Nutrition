@@ -77,6 +77,25 @@ def manifest_components(xml):
     return components
 
 
+def check_widgets(xml):
+    """Keep existing home screen placements working across an APK replacement."""
+    receivers = re.findall(r"^( +)E: receiver .*\n((?:\1 .*\n)+)", xml, re.MULTILINE)
+    for name in ("DailyWidget", "QuickWidget", "CompactWidget", "WidgetActions"):
+        matches = [block for _, block in receivers if f'"{APP}.{name}"' in block]
+        require(len(matches) == 1, f"Check registered widget receiver {name}")
+        receiver = matches[0]
+        require(re.search(r"android:exported\([^)]+\)=\(type 0x12\)0x0\b", receiver)
+                and re.search(r"android:enabled\([^)]+\)=\(type 0x12\)0xffffffff\b", receiver),
+                f"Expected an enabled, non-exported receiver for {name}")
+        if name == "WidgetActions":
+            for action in ("MY_PACKAGE_REPLACED", "DATE_CHANGED", "TIME_SET", "TIMEZONE_CHANGED"):
+                require(f'"android.intent.action.{action}"' in receiver, f"Missing widget refresh on {action}")
+        else:
+            require('"android.appwidget.provider"' in receiver
+                    and '"android.appwidget.action.APPWIDGET_UPDATE"' in receiver,
+                    f"Missing widget provider metadata or update handler for {name}")
+
+
 def check_health_privacy(xml, grants):
     """Check the final read-only scopes and the system entry to the in-app privacy notice."""
     disclosed = {"android.permission.health.READ_" + kind for kind in (
@@ -227,6 +246,8 @@ def main():
             check_health_privacy(xml, grants)
         if code >= 372:
             check_health_network(apk, xml, executable("aapt"))
+        if code >= 381:
+            check_widgets(xml)
         require(re.search(r"android:allowBackup\([^)]+\)=\(type 0x12\)0x0\b", xml),
                 "Android system backup must be disabled")
         require(not re.search(r"android:(?:testOnly|debuggable|usesCleartextTraffic)\([^)]+\)="

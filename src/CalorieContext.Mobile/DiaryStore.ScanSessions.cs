@@ -168,9 +168,9 @@ internal sealed partial class DiaryStore
 
     // Always retire the source list inside the destination's transaction, even when
     // sending diary scans to the planner. A separate list there belongs to the user.
-    private static bool FinishScanList(SqliteCommand cmd, ScanReview review)
+    private bool FinishScanList(SqliteCommand cmd, ScanReview review)
     {
-        if (!MatchesQueue(cmd, review.Origin, review.ScanToken)) return false;
+        if (review.Generation != EntryGeneration || !MatchesQueue(cmd, review.Origin, review.ScanToken)) return false;
         cmd.CommandText = "DELETE FROM scan_pending WHERE destination=$dest;";
         cmd.ExecuteNonQuery();
         cmd.Parameters.Clear();

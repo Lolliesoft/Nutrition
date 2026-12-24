@@ -1,4 +1,4 @@
-"""Read the visible Dashboard nutrient controls using Android's accessibility tree."""
+"""Check visible Dashboard controls using Android's accessibility tree."""
 
 import argparse
 import itertools
@@ -7,16 +7,33 @@ import subprocess
 import xml.etree.ElementTree as ET
 
 
-def visible_tiles(xml):
+def dashboard_nodes(xml):
     # Some Android images append a status message after the XML document.
     start, end = xml.find(b"<hierarchy"), xml.find(b"</hierarchy>")
     if start < 0 or end < start:
         raise ValueError("Android did not return a UI hierarchy")
-    controls = {}
     for node in ET.fromstring(xml[start:end + len(b"</hierarchy>")]).iter("node"):
         if node.get("package") != "com.lolliesoft.caloriecontext":
             continue
         name = node.get("resource-id", "").split("/")[-1]
+        if name:
+            yield name, node
+
+
+def check_water_sheet(xml):
+    """No underlying controls should be reachable with the water panel open."""
+    visible = dict(dashboard_nodes(xml))
+    if not any(name.startswith("WaterSheet") for name in visible):
+        raise ValueError("Open the water adjustment panel first.")
+    behind = [name for name, node in visible.items() if not name.startswith("WaterSheet")
+              and (node.get("clickable") == "true" or node.get("focusable") == "true")]
+    if behind:
+        raise ValueError(f"Check actions behind the water panel: {', '.join(behind)}")
+
+
+def visible_tiles(xml):
+    controls = {}
+    for name, node in dashboard_nodes(xml):
         if not re.fullmatch(r"DiaryGoal\d+", name):
             continue
         if name in controls or not node.get("content-desc", "").strip():
@@ -44,12 +61,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--adb", default="adb")
     parser.add_argument("--serial", required=True, help="Explicit Android test device serial")
-    parser.add_argument("--layout", choices=["columns", "stacked"], required=True)
+    parser.add_argument("--layout", choices=["columns", "stacked", "water-sheet"], required=True)
     parser.add_argument("--count", type=int, choices=[2, 3], default=3)
     args = parser.parse_args()
     try:
-        xml = subprocess.check_output(
-            [args.adb, "-s", args.serial, "exec-out", "uiautomator", "dump", "/dev/tty"], timeout=45)
+        # The default dump also includes views excluded from screen-reader traversal.
+        command = [args.adb, "-s", args.serial, "exec-out", "uiautomator", "dump"]
+        if args.layout == "water-sheet":
+            command.append("--compressed")
+        xml = subprocess.check_output([*command, "/dev/tty"], timeout=45)
+        if args.layout == "water-sheet":
+            check_water_sheet(xml)
+            print("Verified water panel isolation in the Android accessibility tree.")
+            return
         verify(visible_tiles(xml), args.layout, args.count)
     except (ValueError, ET.ParseError, OSError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Dashboard check failed. {error}\n")

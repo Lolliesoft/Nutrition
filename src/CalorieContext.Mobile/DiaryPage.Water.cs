@@ -27,8 +27,7 @@ public partial class DiaryPage
         {
             Margin = new Thickness(-12, -2, -12, 0)
         };
-        AttachSheet(host, sheet);
-        SemanticScreenReader.Default.Announce($"Log water for {selected:D}");
+        AttachSheet(host, sheet, sheet.Heading);
     }
 
     private async void WaterGoalClicked(object? sender, EventArgs args)
@@ -94,7 +93,7 @@ public partial class DiaryPage
             DateBar.IsVisible = false;
             WaterUndoPanel.IsVisible = true;
             undoTimer ??= Dispatcher.CreateTimer();
-            undoTimer.Interval = TimeSpan.FromSeconds(7);
+            undoTimer.Interval = WaterUndoTimeout();
             undoTimer.IsRepeating = false;
             undoTimer.Tick += DismissWaterClicked;
             undoTimer.Start();
@@ -107,6 +106,18 @@ public partial class DiaryPage
             await DisplayAlertAsync("Water", "Could not update the water log. Review the amount and try again.", "OK");
         }
         finally { opening = false; }
+    }
+
+    private static TimeSpan WaterUndoTimeout()
+    {
+        const int standard = 7000;
+        var manager = Android.App.Application.Context.GetSystemService(Android.Content.Context.AccessibilityService)
+            as Android.Views.Accessibility.AccessibilityManager;
+        int timeout = manager?.IsTouchExplorationEnabled == true ? 15000 : standard;
+        if (manager != null && OperatingSystem.IsAndroidVersionAtLeast(29))
+            timeout = Math.Max(timeout, manager.GetRecommendedTimeoutMillis(standard,
+                Android.Views.Accessibility.ContentMode.Controls | Android.Views.Accessibility.ContentMode.Text));
+        return TimeSpan.FromMilliseconds(timeout);
     }
 
     private void ClearWaterUndo()

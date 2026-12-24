@@ -55,7 +55,9 @@ internal sealed class WidgetSettingsPage : ContentPage
         var stack = new VerticalStackLayout { Spacing = 7 };
         var card = new Border { Content = stack };
         card.SetDynamicResource(StyleProperty, "ReviewCard");
-        stack.Add(new Label { Text = item.Title + "  ·  #" + item.Id, FontAttributes = FontAttributes.Bold, FontSize = 19 });
+        var title = new Label { Text = item.Title + "  ·  #" + item.Id, FontAttributes = FontAttributes.Bold, FontSize = 19 };
+        SemanticProperties.SetHeadingLevel(title, SemanticHeadingLevel.Level2);
+        stack.Add(title);
         if (item.Width > 0 && item.Height > 0)
             stack.Add(Note($"{item.Width} × {item.Height} dp" + (item.Kind == HomeWidgetKind.Daily && item.Compact ? " · Widen for macros" : "")));
         var actions = saved.Actions.ToList();
@@ -64,7 +66,7 @@ internal sealed class WidgetSettingsPage : ContentPage
             Placeholder = $"Default · {unit.Format(unit.QuickAmount())}", AutomationId = "WidgetAmount" + item.Id };
         SemanticProperties.SetDescription(amount, $"Water per tap in {unit.Symbol()}");
         var drink = new VerticalStackLayout { Spacing = 2, IsVisible = saved.HasWater(item), Children = {
-            Note($"Water per tap ({unit.Symbol()}) · Leave blank to follow your units"), amount } };
+            Note($"Water per tap ({unit.Symbol()}) · Leave blank for {unit.Format(unit.QuickAmount())}. The Dashboard has its own amount."), amount } };
         if (item.Kind == HomeWidgetKind.Quick)
         {
             stack.Add(Note("Choose one to four buttons. Tap ↑ to move an action earlier."));
@@ -83,7 +85,8 @@ internal sealed class WidgetSettingsPage : ContentPage
                         drink.IsVisible = actions.Contains(WidgetAction.Water);
                         Populate();
                     });
-                    var up = new Button { Text = "↑", MinimumWidthRequest = 42, Padding = 2, IsVisible = index > 0 };
+                    var up = new Button { Text = "↑", MinimumWidthRequest = 48, MinimumHeightRequest = 48,
+                        Padding = 2, IsVisible = index > 0 };
                     up.SetDynamicResource(StyleProperty, "SecondaryButton");
                     SemanticProperties.SetDescription(up, "Move " + WidgetOptions.Label(action) + " up");
                     up.Clicked += (_, _) =>
@@ -120,13 +123,15 @@ internal sealed class WidgetSettingsPage : ContentPage
         var message = Note("");
         message.IsVisible = false;
         var save = new Button { Text = "Save widget", AutomationId = "SaveWidget" + item.Id };
+        SemanticProperties.SetDescription(save, $"Save {item.Title} widget {item.Id}");
         save.Clicked += async (_, _) =>
         {
             if (busy) return;
             message.IsVisible = true;
             if (actions.Count == 0) { message.Text = "Choose at least one action."; return; }
-            int? serving = null;
-            if (!string.IsNullOrWhiteSpace(amount.Text))
+            // Hiding the control must not make its validation error impossible to fix.
+            int? serving = drink.IsVisible ? null : saved.DrinkMl;
+            if (drink.IsVisible && !string.IsNullOrWhiteSpace(amount.Text))
             {
                 if (!unit.TryRead(amount.Text, WaterEntry.MaxMillilitres, out var ml))
                 {
@@ -159,7 +164,7 @@ internal sealed class WidgetSettingsPage : ContentPage
     private static Grid Toggle(string text, bool initial, Action<bool> set)
     {
         var row = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto)], ColumnSpacing = 8 };
-        var toggle = new Switch { IsToggled = initial };
+        var toggle = new Switch { IsToggled = initial, MinimumWidthRequest = 48, MinimumHeightRequest = 48 };
         SemanticProperties.SetDescription(toggle, text);
         toggle.Toggled += (_, e) => set(e.Value);
         row.Add(new Label { Text = text, VerticalOptions = LayoutOptions.Center });

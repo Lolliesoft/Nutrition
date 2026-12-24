@@ -61,13 +61,19 @@ internal static class HomeWidgets
         var pending = receiver.GoAsync();
         string? operation = intent?.GetStringExtra("control");
         int id = intent?.GetIntExtra("instance", -1) ?? -1;
-        int stamp = intent?.GetIntExtra("stamp", -1) ?? -1;
+        var tap = new WidgetTap(Extra("stamp"), Extra("day"), Extra("unit"), Extra("amount"));
+        int Extra(string key) => intent?.GetIntExtra(key, -1) ?? -1;
         int deleted = intent?.Action == AppWidgetManager.ActionAppwidgetDeleted
             ? intent.GetIntExtra(AppWidgetManager.ExtraAppwidgetId, -1) : -1;
         _ = CompleteAsync();
         async Task CompleteAsync()
         {
-            try { await RefreshAsync(operation, id, stamp, deleted).ConfigureAwait(false); }
+            try
+            {
+                var update = operation != null || deleted > 0
+                    ? RunUpdateAsync(operation, id, tap, deleted) : RefreshAsync();
+                await update.ConfigureAwait(false);
+            }
             finally { pending?.Finish(); }
         }
     }
@@ -124,7 +130,7 @@ internal static class HomeWidgets
             using var manager = AppWidgetManager.GetInstance(context) ?? throw new InvalidOperationException();
             if (!Instances(context, manager).Any(i => i.Key == item.Key) || Read(item).Encode() != before.Encode()) return false;
             Preferences.Default.Set(item.Key, after.Encode());
-            Update(context, null, -1, -1);
+            Update(context, null, -1, default);
             return true;
         }
     });
@@ -132,9 +138,8 @@ internal static class HomeWidgets
     private static readonly object RefreshGate = new();
     private static Task? scheduled;
 
-    internal static Task RefreshAsync(string? action = null, int id = -1, int stamp = -1, int deleted = -1)
+    internal static Task RefreshAsync()
     {
-        if (action != null || deleted > 0) return RunUpdateAsync(action, id, stamp, deleted);
         // Multiple providers can receive the same system broadcast. Each pending receiver
         // still awaits completion. Never combine a user's tap or an instance deletion.
         lock (RefreshGate) return scheduled ??= RefreshSoonAsync();
@@ -144,10 +149,10 @@ internal static class HomeWidgets
     {
         await Task.Delay(180).ConfigureAwait(false);
         lock (RefreshGate) scheduled = null;
-        await RunUpdateAsync(null, -1, -1, -1).ConfigureAwait(false);
+        await RunUpdateAsync(null, -1, default, -1).ConfigureAwait(false);
     }
 
-    private static Task RunUpdateAsync(string? action, int id, int stamp, int deleted) => Task.Run(() =>
+    private static Task RunUpdateAsync(string? action, int id, WidgetTap tap, int deleted) => Task.Run(() =>
     {
         lock (Gate)
         {
@@ -156,7 +161,7 @@ internal static class HomeWidgets
                 if (deleted > 0)
                     foreach (var kind in Enum.GetValues<HomeWidgetKind>())
                         Preferences.Default.Remove(new WidgetInstance(deleted, kind, 0, 0).Key);
-                Update(NativeApp.Context, action, id, stamp);
+                Update(NativeApp.Context, action, id, tap);
             }
             catch (Exception ex) when (ex is Java.Lang.RuntimeException or InvalidOperationException or ArgumentException or IOException)
             {
@@ -165,7 +170,7 @@ internal static class HomeWidgets
         }
     });
 
-    private static void Update(Context context, string? action, int widgetId, int stamp)
+    private static void Update(Context context, string? action, int widgetId, WidgetTap tap)
     {
         using var manager = AppWidgetManager.GetInstance(context);
         if (manager == null) return;
@@ -173,16 +178,17 @@ internal static class HomeWidgets
         if (installed.Length == 0) { undo = null; return; }
         var selected = Array.FindIndex(installed, pair => pair.Item.Id == widgetId);
         int previous = Preferences.Default.Get("home_widget_revision", 0);
-        if (selected >= 0 && (action == "hide" || action == "show" && stamp == previous))
+        var today = DailyNavigation.Today;
+        if (selected >= 0 && (action == "hide" || action == "show" && tap.Current(previous, today)))
         {
             var (target, settings) = installed[selected];
             var changed = settings with { Totals = action == "show" };
             Preferences.Default.Set(target.Key, changed.Encode());
             installed[selected] = (target, changed);
         }
-        var today = DailyNavigation.Today;
         var diary = App.OpenDiary(context);
         bool ready = diary.DatabaseExists && !Preferences.Default.Get(DailyNavigation.WelcomeKey, false);
+        var access = PremiumAccess.Current;
         var needs = WidgetOptions.Requirements(installed);
         HomeOverview? snapshot = null;
         WaterDay? water = null;
@@ -196,26 +202,28 @@ internal static class HomeWidgets
             {
                 if (needs.Totals) snapshot = diary.ReadHomeOverview(today);
                 water = snapshot?.Water ?? diary.ReadWaterDay(today);
-                if (undo is { } prior && (prior.Day != today || !prior.After.Entries.SequenceEqual(water.Entries))) undo = null;
+                if (!WidgetTap.CanUndo(undo, water, access)) undo = null;
                 if (action is "drink" or "undo")
                 {
-                    if (!PremiumAccess.Allows(PremiumFeature.Diary))
+                    // The read may straddle midnight or the end of the trial.
+                    var now = DateTime.Now;
+                    access = PremiumAccess.Current;
+                    if (!access.Allows(PremiumFeature.Diary))
                     {
                         undo = null;
                         notice = "Diary is read-only. Open CalorieContext to review Premium.";
                     }
-                    else if (selected < 0 || !installed[selected].Options.HasWater(installed[selected].Item) || stamp != previous || Preferences.Default.Get("home_widget_day", -1) != today.DayNumber)
-                        notice = "Refreshed. Tap again to log water.";
+                    else if (selected < 0 || !tap.CanEdit(previous, DateOnly.FromDateTime(now), water,
+                        installed[selected].Item, installed[selected].Options, access))
+                        notice = action == "undo" ? "Refreshed. Review water before undoing." : "Refreshed. Tap again to log water.";
                     else if (action == "undo")
                     {
                         notice = undo != null && diary.UndoWaterStep(undo) ? "Water entry undone" : "Water log changed. Review it in CalorieContext.";
                         undo = null;
                     }
-                    else if (Preferences.Default.Get("home_widget_quick_ml", 0) != water.Unit.QuickAmount())
-                        notice = "Water units changed. Tap again.";
                     else
                     {
-                        undo = diary.StepWater(today, true, TimeOnly.FromDateTime(DateTime.Now), water, installed[selected].Options.Amount(water.Unit));
+                        undo = diary.StepWater(today, true, TimeOnly.FromDateTime(now), water, tap.AmountMl);
                         notice = undo?.Message ?? "Water log changed. Tap again.";
                     }
                     water = diary.ReadWaterDay(today);
@@ -248,9 +256,8 @@ internal static class HomeWidgets
         var track = Argb(dark ? 0xFF405865u : 0xFFDDE8EFu);
         var button = dark ? Resource.Drawable.cc_widget_button_dark : Resource.Drawable.cc_widget_button;
         int surface = dark ? Resource.Drawable.cc_widget_night : Resource.Drawable.cc_widget_day;
-        Preferences.Default.Set("home_widget_day", today.DayNumber);
-        Preferences.Default.Set("home_widget_quick_ml", water?.Unit.QuickAmount() ?? 0);
-        int revision = Preferences.Default.Get("home_widget_revision", 0) + 1;
+        bool readOnly = ready && !access.Allows(PremiumFeature.Diary);
+        int revision = previous is > 0 and < int.MaxValue ? previous + 1 : 1;
         Preferences.Default.Set("home_widget_revision", revision);
         float fontScale = context.Resources?.Configuration?.FontScale ?? 1f;
         foreach (var (item, prefs) in installed)
@@ -261,7 +268,23 @@ internal static class HomeWidgets
                 compact ? Resource.Layout.cc_compact_widget : Resource.Layout.cc_daily_widget;
             using var view = new RemoteViews(context.PackageName, layout);
             view.SetInt(Resource.Id.cc_frame, "setBackgroundResource", surface);
-            if (quick)
+            if (quick && readOnly)
+            {
+                // Keep the widget useful without advertising edits when history is read-only.
+                Show(Resource.Id.cc_food_tile, true);
+                Show(Resource.Id.cc_water_tile, false);
+                Show(Resource.Id.cc_scan_tile, false);
+                Show(Resource.Id.cc_check_tile, false);
+                Show(Resource.Id.cc_undo_tile, false);
+                Show(Resource.Id.cc_food, true);
+                StyleButton(Resource.Id.cc_food, Resource.Id.cc_food_tile);
+                view.SetImageViewResource(Resource.Id.cc_food_icon, Resource.Drawable.cc_w_food);
+                Tint(Resource.Id.cc_food_icon);
+                view.SetTextViewText(Resource.Id.cc_food, "Diary history");
+                view.SetContentDescription(Resource.Id.cc_food_tile, "Open read-only diary history");
+                Launch(Resource.Id.cc_food_tile, "today");
+            }
+            else if (quick)
             {
                 int[] tiles = [Resource.Id.cc_food_tile, Resource.Id.cc_water_tile, Resource.Id.cc_scan_tile, Resource.Id.cc_check_tile];
                 int[] labels = [Resource.Id.cc_food, Resource.Id.cc_water, Resource.Id.cc_scan, Resource.Id.cc_check];
@@ -298,9 +321,11 @@ internal static class HomeWidgets
             else
             {
                 view.SetTextViewText(Resource.Id.cc_title, compact ? $"{today:MMM d}" : $"CalorieContext · {today:MMM d}");
+                view.SetContentDescription(Resource.Id.cc_title, $"Open CalorieContext, {today:D}");
                 view.SetTextColor(Resource.Id.cc_title, accent);
                 Launch(Resource.Id.cc_title, "today");
                 Launch(Resource.Id.cc_body, "today");
+                view.SetContentDescription(Resource.Id.cc_body, totals ? snapshot!.Summary(prefs, compact) : "");
                 Show(Resource.Id.cc_body, totals);
                 Show(Resource.Id.cc_message, !totals);
                 Show(Resource.Id.cc_privacy, totals);
@@ -357,13 +382,16 @@ internal static class HomeWidgets
                 {
                     view.SetImageViewResource(Resource.Id.cc_logo, palette.LogoId);
                     Launch(Resource.Id.cc_logo, "today");
+                    Show(Resource.Id.cc_scan, !readOnly);
+                    view.SetTextViewText(Resource.Id.cc_food, readOnly ? "Diary history" : "+ Log food");
                     StyleButton(Resource.Id.cc_food, Resource.Id.cc_food);
                     StyleButton(Resource.Id.cc_scan, Resource.Id.cc_scan);
-                    Launch(Resource.Id.cc_food, "food");
+                    Launch(Resource.Id.cc_food, readOnly ? "today" : "food");
                     Launch(Resource.Id.cc_scan, "scan");
                 }
-                Show(Resource.Id.cc_water, prefs.Water);
-                if (prefs.Water)
+                bool showWater = prefs.Water && (!readOnly || totals);
+                Show(Resource.Id.cc_water, showWater);
+                if (showWater)
                 {
                     StyleButton(Resource.Id.cc_water, Resource.Id.cc_water);
                     Drink(Resource.Id.cc_water, Resource.Id.cc_water);
@@ -379,7 +407,8 @@ internal static class HomeWidgets
                 view.SetTextColor(value, ink);
                 view.SetTextViewText(value, HomeOverview.Macro(progress));
                 Show(bar, progress.Fraction.HasValue);
-                if (progress.Fraction is double fraction) Meter(view, bar, fraction, Argb(color), track, false);
+                if (progress.Fraction is double fraction)
+                    Meter(view, bar, fraction, Argb(progress.OverTarget ? 0xFFE04454u : color), track, false);
             }
             void Show(int id, bool show) => view.SetViewVisibility(id, show ? Visibility.Visible : Visibility.Gone);
             void Tint(int id) => view.SetInt(id, "setColorFilter", accent.ToArgb());
@@ -390,10 +419,17 @@ internal static class HomeWidgets
             }
             void Drink(int tile, int label)
             {
-                if (water == null) { Launch(tile, "water"); return; }
+                if (water == null || readOnly)
+                {
+                    // RemoteViews can reuse the last visible label, including a private total.
+                    view.SetTextViewText(label, totals ? snapshot!.WaterTotal : "Water");
+                    view.SetContentDescription(tile, totals ? snapshot!.WaterSummary + ". Open diary history" : "Open water log");
+                    Launch(tile, readOnly ? "today" : "water");
+                    return;
+                }
                 var amount = water.Unit.Format(prefs.Amount(water.Unit));
                 view.SetTextViewText(label, totals ? $"{snapshot!.WaterTotal} +" : $"+ {amount}");
-                view.SetContentDescription(tile, (totals ? snapshot!.WaterTotal + ". " : "") + $"Add {amount} of water");
+                view.SetContentDescription(tile, (totals ? snapshot!.WaterSummary + ". " : "") + $"Add {amount} of water");
                 Action(tile, "drink");
             }
             void Launch(int id, string destination)
@@ -412,6 +448,12 @@ internal static class HomeWidgets
                 intent.PutExtra("control", operation);
                 intent.PutExtra("instance", item.Id);
                 intent.PutExtra("stamp", revision);
+                intent.PutExtra("day", today.DayNumber);
+                if (water != null && operation is "drink" or "undo")
+                {
+                    intent.PutExtra("unit", (int)water.Unit);
+                    intent.PutExtra("amount", prefs.Amount(water.Unit));
+                }
                 using var pending = PendingIntent.GetBroadcast(context, id, intent, PendingIntentFlags.Immutable);
                 view.SetOnClickPendingIntent(id, pending);
             }

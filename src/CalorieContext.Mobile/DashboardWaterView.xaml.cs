@@ -12,7 +12,7 @@ public partial class DashboardWaterView : ContentView
         WaterButton.IsEnabled = day is not null;
         WaterTotal.Text = day is { } water
             ? water.Goal is int goal ? $"{water.Unit.DisplayNumber(water.Millilitres)} / {water.Unit.Format(goal)}"
-                : water.Unit.Format(water.Millilitres)
+                : $"{water.Unit.Format(water.Millilitres)} · No goal"
             : "Water";
         WaterMeter.IsVisible = day?.Goal is > 0;
         if (day is { Goal: > 0 } waterWithGoal)

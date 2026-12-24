@@ -69,7 +69,8 @@ public partial class DiaryPage
     private void ArrangeTools()
     {
         if (QuickTools.Width <= 0) return;
-        var visible = display.Visible(QuickTools.Width);
+        var scale = Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 1f;
+        var visible = display.Visible(QuickTools.Width, scale);
         if (MoreTools.IsVisible && visible.SequenceEqual(visibleTools)) return;
         visibleTools = visible;
         View[] tools = [WaterTool, NotesTool, CheckTool, BarcodeTool, FastTool, CopyTool];

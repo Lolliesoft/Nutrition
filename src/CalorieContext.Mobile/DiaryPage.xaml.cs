@@ -95,7 +95,7 @@ public partial class DiaryPage : ContentPage
         AccessCountdown.IsVisible = status.Countdown;
         if (!status.Countdown || status.NextChange is not { } change) return;
         string time = status.DaysLeft == 1 ? "Last day" : $"{status.DaysLeft} days left";
-        AccessCountdown.Text = $"{change.Title} · {time}   ›";
+        AccessCountdown.Text = $"{change.Title} · {time}\u00a0›";
     }
 
     private async void AccessCountdownClicked(object? sender, EventArgs e) =>
@@ -105,6 +105,8 @@ public partial class DiaryPage : ContentPage
     {
         UpdateAccessCountdown();
         HeaderResized(DashboardHeader, e);
+        DateBarResized(DateBar, e);
+        ArrangeTools();
         LinkBarResized(LinkBar, e);
         await RefreshSelectedDayAsync();
     }
@@ -121,7 +123,8 @@ public partial class DiaryPage : ContentPage
         var scale = Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 1f;
         var layout = DashboardSettings.HeaderPresentation(header.Width, scale);
         EditCaption.IsVisible = layout.ShowEditCaption;
-        BrandName.FontSize = layout.BrandSize;
+        BrandName.FontSize = DashboardSettings.ActionTextSize(header.Width - 184 - (layout.ShowEditCaption ? 30 : 0),
+            scale, layout.BrandSize, 7.2);
     }
 
     private async void EditDashboardClicked(object? sender, EventArgs e)
@@ -528,7 +531,7 @@ public partial class DiaryPage : ContentPage
         StreakChip.IsVisible = displayedStreak.HasValue && !TodayButton.IsVisible;
         if (displayedStreak is { } streak)
         {
-            StreakSummary.Text = $"{streak.Current:N0}-day streak";
+            FitDayActions();
             SemanticProperties.SetDescription(StreakSummary,
                 $"Diary streak, current {DiaryStreak.Format(streak.Current)}, longest {DiaryStreak.Format(streak.Longest)}");
         }
@@ -563,6 +566,24 @@ public partial class DiaryPage : ContentPage
         bool isToday = selected == today;
         TodayButton.IsVisible = !isToday;
         StreakChip.IsVisible = isToday && displayedStreak.HasValue;
+    }
+
+    private void DateBarResized(object? sender, EventArgs e) => FitDayActions();
+
+    private void FitDayActions()
+    {
+        if (DateBar.Width <= 0 || StreakSummary == null) return;
+        var scale = Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 1f;
+        // Reserve space for the calendar, the short date and the theme button
+        // before sizing the streak or the return-to-today action.
+        double available = Math.Max(86, DateBar.Width - 56 - (36 + 51 * scale));
+        TodayButton.FontSize = DashboardSettings.ActionTextSize(available - 12, scale, 12, 5.45);
+        if (displayedStreak is not { } streak) return;
+        var full = $"{streak.Current:N0}-day streak";
+        var compact = DiaryStreak.Format(streak.Current);
+        var text = available >= 32 + full.Length * 6.25 * scale ? full : compact;
+        StreakSummary.Text = text;
+        StreakSummary.FontSize = DashboardSettings.ActionTextSize(available - 32, scale, 12, text.Length * .56);
     }
 
     private void DateHostResized(object? sender, EventArgs e)

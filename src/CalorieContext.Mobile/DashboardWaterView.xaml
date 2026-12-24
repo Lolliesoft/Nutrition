@@ -11,7 +11,7 @@
               AutomationProperties.IsInAccessibleTree="False">
             <local:GlyphView Symbol="Water" Tint="{DynamicResource WaterAccent}" WidthRequest="18" HeightRequest="18" VerticalOptions="Center" />
             <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
-                <Label x:Name="WaterTotal" AutomationId="DiaryWaterTotal" FontSize="12" MaxLines="1" LineBreakMode="NoWrap"
+                <Label x:Name="WaterTotal" AutomationId="DiaryWaterTotal" FontSize="12" LineBreakMode="WordWrap"
                        TextColor="{DynamicResource WaterAccent}" FontAttributes="Bold" />
                 <ProgressBar x:Name="WaterMeter" HeightRequest="4" Margin="0,0,2,0" ProgressColor="{DynamicResource WaterAccent}" />
             </VerticalStackLayout>

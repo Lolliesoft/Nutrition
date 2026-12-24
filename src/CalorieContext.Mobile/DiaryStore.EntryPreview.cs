@@ -20,10 +20,13 @@ internal sealed partial class DiaryStore
 
         using var db = Open();
         using var tx = db.BeginTransaction();
-        if (generation != EntryGeneration ||
-            !ReadDay(db, original.Day, tx, destination).Contains(original with { IsProblemFood = false })) return false;
+        if (generation != EntryGeneration) return false;
+        var rows = ReadDay(db, original.Day, tx, destination);
+        if (!rows.Contains(original with { IsProblemFood = false })) return false;
         if (replacement != null) Save(db, tx, replacement, destination);
         else if (!DeleteEntry(db, tx, original, destination)) return false;
+        else if (destination == EntryDestination.Draft && rows.Count == 1)
+            MealDraftSyncStorage.RecordLoggedDraft(tx, original.Day);
         tx.Commit();
         return true;
     }

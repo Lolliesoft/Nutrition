@@ -198,10 +198,9 @@ internal sealed record PrepBatch(string Name, Recipe? Scaled, DiaryEntry[] Meals
                 double total = 0;
                 foreach (var entry in meals)
                 {
-                    var unit = entry.Grams != null ? PortionUnit.Grams : PortionUnit.Servings;
                     var portions = entry.Grams != null ? entry.Grams / recipe.GramsPerServing : entry.Quantity;
                     if (portions is not > 0 || !double.IsFinite(portions.Value) || recipe.Name != entry.Name ||
-                        recipe.ForDiary(entry.Day, entry.Meal, batch, (entry.Grams ?? entry.Quantity)!.Value, unit).Nutrition != entry.Nutrition)
+                        !recipe.MatchesPortion(entry, batch))
                     {
                         total = 0;
                         break;

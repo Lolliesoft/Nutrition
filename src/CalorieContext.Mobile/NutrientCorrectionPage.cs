@@ -147,6 +147,7 @@ internal sealed class NutrientCorrectionPage : ContentPage
         var remember = Template(preview) == null ? null : Option(ReportStorage.RememberHelp);
         Add("Save correction", async () =>
         {
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Diary)) return;
             var ids = choices.Where(x => x.Box.IsChecked).Select(x => x.Id).ToArray();
             var saveRule = remember?.IsChecked == true;
             await Run(session => session.Apply(preview, ids, saveRule), Saved);
@@ -163,10 +164,14 @@ internal sealed class NutrientCorrectionPage : ContentPage
             " You can undo this change until you leave this screen." });
         Add("Done", async () => await Navigation.PopAsync());
         Add("Correct another nutrient", () => { Edit(updated); return Task.CompletedTask; }, true);
-        Add("Undo correction", () => Run(session =>
+        Add("Undo correction", async () =>
         {
-            session.Revert(action);
-            return action.Edits[0].Before;
-        }, Edit), true);
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Diary)) return;
+            await Run(session =>
+            {
+                session.Revert(action);
+                return action.Edits[0].Before;
+            }, Edit);
+        }, true);
     }
 }

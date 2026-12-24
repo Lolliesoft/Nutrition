@@ -52,8 +52,7 @@ public partial class DiaryPage
         GuidePreferences.Save(single || tour != null ? progress : progress.MoveTo(index));
         if (!single && tour != null) GuidePreferences.SaveStep(tour, index);
         var lesson = DiaryGuide.Lessons[index];
-        foreach (var child in host.Children.OfType<View>()) AutomationProperties.SetExcludedWithChildren(child, true);
-        if (NavigationPage.GetTitleView(this) is View toolbar) toolbar.IsEnabled = false;
+        CoverDashboard(host);
         guideOverlay = new GuideOverlay(index, invitation, single, () => invitation ? null : GuideTarget(lesson.Destination),
             () =>
             {
@@ -93,8 +92,7 @@ public partial class DiaryPage
         if (guideOverlay == null || Content is not Grid host) return;
         host.Remove(guideOverlay);
         guideOverlay = null;
-        foreach (var child in host.Children.OfType<View>()) AutomationProperties.SetExcludedWithChildren(child, false);
-        if (NavigationPage.GetTitleView(this) is View toolbar) toolbar.IsEnabled = true;
+        UncoverDashboard();
     }
 
     private View? GuideTarget(GuideTopic topic)

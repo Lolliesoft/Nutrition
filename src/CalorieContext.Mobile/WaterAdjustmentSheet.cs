@@ -6,6 +6,7 @@ namespace CalorieContext.Mobile;
 // The draft stays local to this sheet. Only the confirmation button changes the diary.
 internal sealed class WaterAdjustmentSheet : Grid
 {
+    internal Label Heading { get; } = new() { Text = "Log water", FontAttributes = FontAttributes.Bold, FontSize = 21 };
     private readonly WaterDay water;
     private readonly long logged;
     private readonly string dayLabel;
@@ -41,14 +42,14 @@ internal sealed class WaterAdjustmentSheet : Grid
         logged = water.Millilitres;
         unit = water.Unit;
         bool today = day == DailyNavigation.Today;
-        var title = new Label { Text = "Log water", FontAttributes = FontAttributes.Bold, FontSize = 21 };
-        SemanticProperties.SetHeadingLevel(title, SemanticHeadingLevel.Level2);
+        SemanticProperties.SetHeadingLevel(Heading, SemanticHeadingLevel.Level2);
+        SemanticProperties.SetDescription(Heading, $"Log water for {day:D}");
         dayLabel = today ? "Today" : day.ToString("ddd, MMM d");
         var cancel = new Button { Text = "×", AutomationId = "WaterSheetCancel", Style = StyleFor("DateStep"), CornerRadius = 24 };
         SemanticProperties.SetDescription(cancel, "Cancel water adjustment");
         cancel.Clicked += (_, _) => close();
         var header = new Grid { ColumnDefinitions = [new(GridLength.Star), new(48)] };
-        header.Add(new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Children = { title, current } });
+        header.Add(new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Children = { Heading, current } });
         header.Add(cancel, 1);
 
         var modes = new Grid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Star)], ColumnSpacing = 6 };
@@ -249,7 +250,7 @@ internal sealed class WaterAdjustmentSheet : Grid
     private void UpdatePresets()
     {
         current.Text = $"{dayLabel} · {unit.Format(logged)} logged";
-        SemanticProperties.SetDescription(amount, $"Water amount in {unit.Symbol()}");
+        SemanticProperties.SetHint(amount, $"Water amount in {unit.Symbol()}");
         int[] sizes = unit is WaterUnit.Cups or WaterUnit.FluidOunces ? [118, 237, 473] : [125, 250, 500];
         for (int i = 0; i < presets.Length; i++)
         {

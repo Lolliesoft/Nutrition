@@ -59,6 +59,8 @@ internal sealed class DiaryHistoryPage : ContentPage
         base.OnDisappearing();
     }
 
+    internal Task OpenTodayAsync() => LoadAsync(DailyNavigation.Today);
+
     private Task MoveAsync(int offset) =>
         LoadAsync(DateOnly.FromDayNumber(Math.Clamp(day.DayNumber + offset, 0, DateOnly.MaxValue.DayNumber)));
 

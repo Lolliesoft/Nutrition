@@ -99,7 +99,11 @@ public partial class DiaryProgressView : ContentView
         Grid.SetColumnSpan(NutritionColumn, sideBySide ? 1 : 2);
         EnergyGrid.RowSpacing = sideBySide ? 0 : 6;
         NutritionColumn.Spacing = sideBySide ? 3 : 5;
-        MacrosButton.FontSize = NutrientsButton.FontSize = sideBySide ? 12 : 13;
+        ConsumedButton.FontSize = ProjectedButton.FontSize =
+            DashboardSettings.ActionTextSize((width - 58) / 2, scale, 13, 5.1);
+        double nutritionWidth = sideBySide ? (width - EnergyGrid.ColumnSpacing) * .56 : width;
+        MacrosButton.FontSize = NutrientsButton.FontSize =
+            DashboardSettings.ActionTextSize((nutritionWidth - 44) * 1.2 / 2.2, scale, sideBySide ? 12 : 13, 4.45);
         double arcWidth = sideBySide ? (width - EnergyGrid.ColumnSpacing) * .44 : width;
         CalorieRing.HeightRequest = sideBySide ? Math.Clamp(arcWidth * .56, 75, 115)
             : Math.Max(compact ? 86 : Math.Clamp(width * .32, 86, 115), Math.Min(165, 80 * scale));
@@ -144,6 +148,11 @@ public partial class DiaryProgressView : ContentView
             note.FontSize = sideBySide ? 11 : 12;
             bar.HeightRequest = sideBySide ? 5 : 6;
         }
+    }
+
+    internal void FocusWater()
+    {
+        if (SummaryWater.IsVisible && WaterDetails.IsLoaded) WaterDetails.SetSemanticFocus();
     }
 
     private void GoalClicked(object? sender, EventArgs e) => WaterGoalRequested?.Invoke(this, e);
@@ -242,7 +251,6 @@ public partial class DiaryProgressView : ContentView
             ? total.ToString(projected ? "#,0.##" : "#,0.#") : "—";
         string goal = calories is { HasTarget: true } ? $" / {calories.Value.Target:#,0.##}" : "";
         CaloriesTotal.Text = $"{logged}{goal} kcal" + (partial ? " known" : "");
-        SemanticProperties.SetDescription(CaloriesTotal, (projected ? "Projected " : "Consumed ") + CaloriesTotal.Text);
         SetNote(CaloriesCoverage, CoverageNote(calories));
         var energy = DashboardEnergy.From(calories);
         CalorieRing.IsVisible = calories.HasValue;
@@ -258,6 +266,8 @@ public partial class DiaryProgressView : ContentView
             _ when calories is { HasTarget: true } => "Partial data",
             _ => "No target"
         };
+        var balance = energy.Balance.HasValue ? $"{CaloriesRemaining.Text} {RemainingCaption.Text}" : RemainingCaption.Text;
+        SemanticProperties.SetDescription(CaloriesTotal, $"{(projected ? "Projected" : "Consumed")} {CaloriesTotal.Text}. {balance}.");
         ring.Energy = energy;
         ResizeMeters();
         RingCanvas.Invalidate();

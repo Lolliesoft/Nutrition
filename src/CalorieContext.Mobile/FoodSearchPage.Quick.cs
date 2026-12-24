@@ -75,14 +75,21 @@ public partial class FoodSearchPage
         if (opening || comparing || organizing || !CanLogHere ||
             sender is not Button { CommandParameter: FoodSearchResult { QuickPortion: { } food } row }) return;
         opening = true;
+        var targetDay = Day;
         try
         {
             if (SearchBox.Handler != null) await SearchBox.HideSoftInputAsync(CancellationToken.None);
             SearchBox.Unfocus();
             if (quickMeal.Length == 0 && !await ChooseMealAsync()) return;
             if (Navigation.NavigationStack.LastOrDefault() != this) return;
+            if (targetDay != Day)
+            {
+                ShowLoggingContext();
+                await DisplayAlertAsync("Date changed", "Check the date and tap + again. Nothing was added.", "OK");
+                return;
+            }
             RememberSearch();
-            var entry = new ScanPortion(food).Entry(Day, quickMeal);
+            var entry = new ScanPortion(food).Entry(targetDay, quickMeal);
             var result = await ReviewAndLogAsync(this, diary, [entry]);
             if (result != null)
             {
@@ -168,7 +175,8 @@ public partial class FoodSearchPage
                 await DisplayAlertAsync("Entry changed", "Open the diary to review the current portion.", "OK");
                 return;
             }
-            await Navigation.PushAsync(new EntryPage(diary, last.Day, original: entry, recipeCatalog: catalog));
+            if (await PremiumAccess.RequireAsync(this, PremiumFeature.Diary))
+                await Navigation.PushAsync(new EntryPage(diary, last.Day, original: entry, recipeCatalog: catalog));
         }
         catch (Exception ex) when (ex is SqliteException or InvalidDataException)
         { await DisplayAlertAsync("Cannot open entry", "Try again from the diary. The food is already logged.", "OK"); }
@@ -190,6 +198,13 @@ public partial class FoodSearchPage
         opening = true;
         try
         {
+            if (last.Day != Day)
+            {
+                ShowLoggingContext();
+                await DisplayAlertAsync("Date changed", $"Open the diary for {last.Day:D} to review the food. Nothing was removed.", "OK");
+                return;
+            }
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Diary)) return;
             if (!await Task.Run(() => diary.UndoQuickLog(last)))
                 await DisplayAlertAsync("Entry changed", "Open the diary to review it. Nothing was removed.", "OK");
             DoneQuickClicked(sender, e);

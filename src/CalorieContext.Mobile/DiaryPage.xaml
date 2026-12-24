@@ -10,7 +10,7 @@
                 <Image AutomationId="DashboardBrandLogo" Source="{DynamicResource ToolbarLogo}" Aspect="AspectFit"
                        WidthRequest="40" HeightRequest="40" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
                 <VerticalStackLayout Grid.Column="1" Spacing="0" VerticalOptions="Center">
-                    <Label x:Name="BrandName" Text="CalorieContext" AutomationId="DashboardBrandName"
+                    <Label x:Name="BrandName" Text="CalorieContext" AutomationId="DashboardBrandName" FontAutoScalingEnabled="False"
                            FontSize="21" FontAttributes="Bold" TextColor="{DynamicResource ToolbarText}"
                            MaxLines="1" LineBreakMode="TailTruncation" />
                     <Label x:Name="Greeting" AutomationId="DashboardGreeting" IsVisible="False" FontSize="13"
@@ -85,7 +85,7 @@
 
     <Grid RowDefinitions="Auto,*,Auto" Padding="12,2,12,0" RowSpacing="6">
         <VerticalStackLayout Spacing="4">
-            <Grid x:Name="DateBar" ColumnDefinitions="*,Auto,Auto,44" ColumnSpacing="4">
+            <Grid x:Name="DateBar" ColumnDefinitions="*,Auto,Auto,44" ColumnSpacing="4" SizeChanged="DateBarResized">
                 <Grid x:Name="DateHost" SizeChanged="DateHostResized">
                     <Button x:Name="DateButton" AutomationId="DiaryDate" Clicked="CalendarClicked" Padding="0"
                             MinimumHeightRequest="44" MinimumWidthRequest="0" Style="{StaticResource SecondaryButton}" />
@@ -95,11 +95,11 @@
                         <local:GlyphView Grid.Column="1" Symbol="Streak" Tint="{DynamicResource Accent}" WidthRequest="16" HeightRequest="16" VerticalOptions="Center" />
                     </Grid>
                 </Grid>
-                <Button x:Name="TodayButton" Grid.Column="1" Text="Go to today" AutomationId="OpenToday" FontSize="12"
+                <Button x:Name="TodayButton" Grid.Column="1" Text="Go to today" AutomationId="OpenToday" FontSize="12" FontAutoScalingEnabled="False"
                         Padding="6,0" MinimumWidthRequest="0" MinimumHeightRequest="44" IsVisible="False"
                         Style="{StaticResource SecondaryButton}" Clicked="TodayClicked" />
                 <Grid x:Name="StreakChip" Grid.Column="2" IsVisible="False">
-                    <Button x:Name="StreakSummary" AutomationId="DiaryStreakSummary" Clicked="StreakClicked"
+                    <Button x:Name="StreakSummary" AutomationId="DiaryStreakSummary" Clicked="StreakClicked" FontAutoScalingEnabled="False"
                             Style="{StaticResource SecondaryButton}" BackgroundColor="{DynamicResource AccentSurface}"
                             FontSize="12" Padding="25,0,7,0" MinimumHeightRequest="44" />
                     <local:GlyphView Symbol="Streak" Tint="{DynamicResource Accent}" WidthRequest="15" HeightRequest="15"

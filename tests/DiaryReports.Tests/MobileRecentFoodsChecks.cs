@@ -11,7 +11,7 @@ internal static class MobileRecentFoodsChecks
         {
             CheckRecentFoods(new DiaryStore(Path.Combine(folder.FullName, "diary.sqlite")));
             CheckEntryPreviews(Path.Combine(folder.FullName, "preview.sqlite"));
-            CheckQuickLogs(new DiaryStore(Path.Combine(folder.FullName, "quick-log.sqlite")));
+            CheckQuickLogs(new DiaryStore(Path.Combine(folder.FullName, "quick-log.sqlite")), folder.FullName);
             Console.WriteLine("Android Recent foods checks passed for diary ordering, saved portions, and calorie previews.");
         }
         finally
@@ -154,7 +154,7 @@ internal static class MobileRecentFoodsChecks
         Require(flagged.SequenceEqual(["Egg", "Test food 130"]), "Flags remain accurate across multiple batches of food keys.");
     }
 
-    private static void CheckQuickLogs(DiaryStore store)
+    private static void CheckQuickLogs(DiaryStore store, string directory)
     {
         var day = new DateOnly(2026, 12, 23);
         var label = new SavedProduct("036000291452", "Oats", "1 pack",
@@ -199,6 +199,21 @@ internal static class MobileRecentFoodsChecks
         var batch = store.LogReviewedFoods(store.ReviewScans([food, food with { Name = "Second portion" }], EntryDestination.Diary))!;
         Require(!store.CanEditQuickLog(batch) && store.UndoQuickLog(batch) && store.ReadDay(day).Single() == edited,
             "A batch supports undo without offering a single-food edit.");
+
+        var beforeRestore = store.ReviewScans([food], EntryDestination.Diary);
+        using var archive = new MemoryStream();
+        store.ExportBackup(archive, directory, DateTimeOffset.UtcNow);
+        archive.Position = 0;
+        using var backup = DiaryStore.PrepareAndroidBackup(archive, directory);
+        using var recovery = new MemoryStream();
+        store.RestoreAndroidBackup(backup, directory, stream => stream.CopyTo(recovery));
+        Require(recovery.Length > 0 && store.EntryGeneration != generation && store.ReadDay(day).Single() == edited &&
+            !store.TryChangeEntry(edited, original, EntryDestination.Diary, generation) &&
+            store.LogReviewedFoods(beforeRestore) == null && !store.TrySaveScans(beforeRestore),
+            "An identical backup still invalidates pending portion edits, quick adds and scan reviews.");
+        var current = store.LogReviewedFoods(store.ReviewScans([food], EntryDestination.Diary));
+        Require(current != null && store.CanEditQuickLog(current) && store.UndoQuickLog(current) &&
+            store.ReadDay(day).Single() == edited, "Fresh reviews and undo work immediately after restore.");
     }
 
     private static void Require(bool condition, string description)

@@ -1,11 +1,14 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Maui.Controls.Shapes;
+using AndroidView = Android.Views.View;
+using Accessibility = Android.Views.ImportantForAccessibility;
 
 namespace CalorieContext.Mobile;
 
 public partial class DiaryPage
 {
     private Grid? summarySheet;
+    internal bool HasOpenDashboardAction => opening || summarySheet != null || IsWalkthroughActive || ShowingStreakCelebration;
     internal bool ShowHealthSummaryFirst => display.ShowHealthSummary;
 
     internal async Task ShowSummaryAsync(bool workouts)
@@ -127,8 +130,7 @@ public partial class DiaryPage
                 if (contentHeight > 0)
                     panel.HeightRequest = Math.Min(Math.Ceiling(contentHeight) + 2, sheet.Height);
             };
-            AttachSheet(host, summarySheet);
-            SemanticScreenReader.Default.Announce(title.Text);
+            AttachSheet(host, summarySheet, title);
         }
         finally { opening = false; }
     }
@@ -183,25 +185,62 @@ public partial class DiaryPage
         return border;
     }
 
-    private void AttachSheet(Grid host, Grid sheet)
+    // On Android, setting ExcludedWithChildren on a MAUI layout can still leave its
+    // nested buttons in TalkBack's traversal. Hide the underlying native roots as
+    // a group, preserving their original flags and individual child semantics.
+    private readonly List<(AndroidView Root, Accessibility Previous)> coveredRoots = [];
+
+    private void CoverDashboard(Grid host)
+    {
+        foreach (var child in host.Children.OfType<View>()) Cover(child);
+        if (NavigationPage.GetTitleView(this) is View toolbar)
+        {
+            Cover(toolbar);
+            toolbar.IsEnabled = false;
+        }
+
+        void Cover(View child)
+        {
+            if (child.Handler?.PlatformView is not AndroidView root || root.Handle == IntPtr.Zero) return;
+            coveredRoots.Add((root, root.ImportantForAccessibility));
+            root.ImportantForAccessibility = Accessibility.NoHideDescendants;
+        }
+    }
+
+    private void UncoverDashboard()
+    {
+        foreach (var (root, previous) in coveredRoots)
+            if (root.Handle != IntPtr.Zero) root.ImportantForAccessibility = previous;
+        coveredRoots.Clear();
+        if (NavigationPage.GetTitleView(this) is View toolbar) toolbar.IsEnabled = true;
+    }
+
+    private void AttachSheet(Grid host, Grid sheet, Label heading)
     {
         summarySheet = sheet;
         Grid.SetRowSpan(sheet, host.RowDefinitions.Count);
-        foreach (var child in host.Children.OfType<View>())
-            AutomationProperties.SetExcludedWithChildren(child, true);
-        if (NavigationPage.GetTitleView(this) is View toolbar) toolbar.IsEnabled = false;
+        CoverDashboard(host);
+        heading.Loaded += (_, _) => Dispatcher.Dispatch(() =>
+        {
+            if (heading.IsLoaded && summarySheet == sheet) heading.SetSemanticFocus();
+        });
         host.Add(sheet);
     }
 
     private void CloseSummary()
     {
         if (summarySheet == null || Content is not Grid host) return;
+        bool returnToWater = summarySheet is WaterAdjustmentSheet;
         if (summarySheet is WaterAdjustmentSheet water) water.DismissKeyboard();
         host.Remove(summarySheet);
         summarySheet = null;
-        foreach (var child in host.Children.OfType<View>())
-            AutomationProperties.SetExcludedWithChildren(child, false);
-        if (NavigationPage.GetTitleView(this) is View toolbar) toolbar.IsEnabled = true;
+        UncoverDashboard();
+        if (returnToWater && onScreen)
+            Dispatcher.Dispatch(() =>
+            {
+                if (onScreen && summarySheet == null && guideOverlay == null && Navigation.ModalStack.Count == 0)
+                    Progress.FocusWater();
+            });
     }
 
     protected override bool OnBackButtonPressed()

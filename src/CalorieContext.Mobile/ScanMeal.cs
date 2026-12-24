@@ -106,6 +106,7 @@ internal sealed class ScanMeal(DateOnly day, string? meal, EntryDestination dest
 internal sealed record ScanReview(DiaryEntry[] Entries, IReadOnlyList<DiaryEntry> Existing,
     EntryDestination Destination, PlanReview Checks)
 {
+    internal int Generation { get; init; }
     internal DateOnly Day => Entries[0].Day;
     internal string? ScanToken { get; init; }
     internal EntryDestination Origin { get; init; } = Destination;
@@ -128,7 +129,10 @@ internal sealed partial class DiaryStore
     {
         using var db = Open();
         using var tx = db.BeginTransaction(deferred: true);
-        return ReviewScans(db, tx, entries, destination);
+        // A restored backup can contain identical day rows and pending scan
+        // tokens. Require a fresh review before writing to a different diary.
+        int generation = EntryGeneration;
+        return ReviewScans(db, tx, entries, destination) with { Generation = generation };
     }
 
     private static ScanReview ReviewScans(SqliteConnection db, SqliteTransaction tx, DiaryEntry[] entries,

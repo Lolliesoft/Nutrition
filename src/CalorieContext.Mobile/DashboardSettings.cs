@@ -138,7 +138,12 @@ internal sealed record DashboardSettings
         !ShortcutsCustomized && !WaterInShortcutRow && Hidden.Length == 0 && Order.SequenceEqual(Enum.GetValues<DashboardShortcut>())
             ? this with { Order = new DashboardSettings().Order } : this;
 
-    internal DashboardShortcut[] Visible(double width)
+    // These single-line actions have fixed horizontal slots. Grow their text with
+    // Android's font setting up to the space available, keeping the full label.
+    internal static double ActionTextSize(double width, double scale, double normal, double ems) =>
+        Math.Clamp(Math.Floor((width - 5) / ems), 10, normal * Math.Max(1, scale));
+
+    internal DashboardShortcut[] Visible(double width, double scale = 1)
     {
         // Leave space for More and for the water total with a four-digit goal.
         double available = width - 44;
@@ -146,7 +151,8 @@ internal sealed record DashboardSettings
         foreach (var item in Order.Except(Hidden))
         {
             if (item == DashboardShortcut.Water && !WaterInShortcutRow) continue;
-            double required = (item == DashboardShortcut.Water ? 144 : 44) + 4;
+            double waterSpace = Math.Clamp(144 * scale, 144, Math.Max(144, width - 48));
+            double required = (item == DashboardShortcut.Water ? waterSpace : 44) + 4;
             if (available < required) break;
             result.Add(item);
             available -= required;

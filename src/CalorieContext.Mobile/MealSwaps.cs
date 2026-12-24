@@ -114,8 +114,7 @@ internal sealed record MealSwapMenu(PlannedMeal Original, DateOnly Today, MealPl
             if (!Recipes.TryGetValue(id, out var recipe)) return null;
             double? count = entry.Grams is double grams ? grams / recipe.GramsPerServing : entry.Quantity;
             if (count is not > 0 || !double.IsFinite(count.Value)) return null;
-            if (verifySnapshot && recipe.ForDiary(entry.Day, entry.Meal, recipe.BatchNutrition, entry.Grams ?? count.Value,
-                entry.Grams != null ? PortionUnit.Grams : PortionUnit.Servings).Nutrition != entry.Nutrition) return null;
+            if (verifySnapshot && !recipe.MatchesPortion(entry, recipe.BatchNutrition)) return null;
             parts.AddRange(recipe.IngredientEntries(entry.Day, entry.Meal, count.Value));
         }
         if (parts.Any(Blocked) || Advisor.Labels.Enabled && parts.Any(f =>

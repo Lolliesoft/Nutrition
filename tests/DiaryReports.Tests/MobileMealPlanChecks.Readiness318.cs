@@ -46,6 +46,7 @@ internal static partial class MobileMealPlanChecks
             && WidgetOptions.Requirements([(compact, hidden), (quick, new())]) == (false, true)
             && WidgetOptions.Requirements([(quick, scan), (compact, hidden with { Totals = true })]) == (true, true),
             "Only the data required by installed widget instances is requested.");
+        CheckWidgets380(folder, day);
         Require(ReviewPeriod.Week(new(2027, 1, 1), ReviewWeek.Monday) == new ReviewPeriod(new(2026, 12, 28), new(2027, 1, 3))
             && ReviewPeriod.Week(day, ReviewWeek.Rolling).Last == day, "Jumping between weeks preserves the week boundary.");
 

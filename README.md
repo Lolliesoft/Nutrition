@@ -6,6 +6,10 @@ Open [CalorieContext.sln](CalorieContext.sln) in Visual Studio with the .NET 10 
 
 Flat Plum supplies the Windows app icon. Both approved logo treatments and the reusable heartbeat animation are in [Assets](src/NutritionDiary.Wpf/Assets).
 
+## Android v0.7.379–380 · Dashboard, diary edits and widgets
+
+The Dashboard adapts to larger Android text sizes. Opening the water editor keeps screen-reader focus in the panel, and Undo respects the system setting for extra time. Recipes with a cooked weight now keep the original grams per serving in new diary entries. Home screen widgets check the date and current settings before logging water. [See the update and phone checks](docs/ANDROID_0.7.380.md).
+
 ## Android v0.7.378 · Compact water drop
 
 Tap the water drop or the amount on the Dashboard to add or subtract an exact amount. Pick a preset, drag the slider or type a value, then check the new total before saving. Today’s **Set goal** button starts the filling drop without changing your water entries. [See the water guide](docs/ANDROID_0.7.378.md).
