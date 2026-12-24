@@ -9,7 +9,8 @@ internal enum GuideTopic
     Activities, Budget, Sources, FoodExercise, Milestones, Insights,
     Premium, Windows, Restore, Reminders, Transfer, Storage, Privacy,
     EditPortion, TargetBars, ReviewTargets, Celebrations,
-    QuickPortion, QuickReceipt, LabelServing, NutrientTargets, MissingValues, SyncReadings, Recovery, MedicationScan
+    QuickPortion, QuickReceipt, LabelServing, NutrientTargets, MissingValues, SyncReadings, Recovery, MedicationScan,
+    AccessTimeline, ScannerAccess, FitnessAccess, AccessReminders, DiaryHistory
 }
 
 internal sealed record GuideLesson(GuideTopic Topic, string Category, string Title, string Summary,
@@ -29,6 +30,10 @@ internal sealed record GuideLesson(GuideTopic Topic, string Category, string Tit
         GuideTopic.NutrientTargets => GuideTopic.Nutrients,
         GuideTopic.SyncReadings => GuideTopic.Connect,
         GuideTopic.Recovery => GuideTopic.Restore,
+        GuideTopic.AccessTimeline or GuideTopic.DiaryHistory => GuideTopic.Premium,
+        GuideTopic.ScannerAccess => GuideTopic.Barcode,
+        GuideTopic.FitnessAccess => GuideTopic.Measurements,
+        GuideTopic.AccessReminders => GuideTopic.Reminders,
         _ => Topic
     };
 
@@ -41,6 +46,11 @@ internal sealed record GuideLesson(GuideTopic Topic, string Category, string Tit
         GuideTopic.Backup => PremiumFeature.ExportAndroid,
         GuideTopic.Restore => PremiumFeature.ImportAndroid,
         GuideTopic.Windows => PremiumFeature.RestoreWindows,
+        GuideTopic.Transfer => PremiumFeature.Transfer,
+        GuideTopic.Progress or GuideTopic.FoodExercise or GuideTopic.Milestones => PremiumFeature.Progress,
+        GuideTopic.Barcode => PremiumFeature.Barcode,
+        GuideTopic.MedicationScan => PremiumFeature.MedicationScanner,
+        GuideTopic.Activities => PremiumFeature.Activity,
         _ => null // FastingPage checks access itself so a running timer can still be stopped.
     };
 }
@@ -65,10 +75,15 @@ internal static class DiaryGuide
         new("Activity & insights", GuideTopic.Activities, GuideTopic.Insights),
         new("Premium, backups & privacy", GuideTopic.Premium, GuideTopic.Privacy),
         new("Diary edits & goals", GuideTopic.EditPortion, GuideTopic.Celebrations),
-        new("Quick logging & troubleshooting", GuideTopic.QuickPortion, GuideTopic.MedicationScan)
+        new("Quick logging & troubleshooting", GuideTopic.QuickPortion, GuideTopic.MedicationScan),
+        new("Trial & Premium", GuideTopic.AccessTimeline, GuideTopic.DiaryHistory)
     ];
 
     internal static ExtraTour? ExtraFor(int step) => ExtraTours.FirstOrDefault(t => t.Contains(step));
+
+    internal const string Timeline = "From day 11, Progress, Health, saved meals, meal planning, recipes, pantry, shopping and fasting require Premium. Both barcode scanners follow on day 31 and activity check-ins on day 51.";
+    internal const string HistoryAccess = "On day 101, your diary becomes read-only. You can still browse your history and read Help Centre lessons. Premium is required to add or change entries.";
+    internal const string BackupAccess = "Windows backup restore is included through day 100. Android backup import and export, Export diary to Windows and encrypted transfers in either direction require Premium from day one.";
 
     private const string Start = "Getting started", Food = "Food and nutrition", Cook = "Recipes and meal planning",
         Health = "Health and fitness", Reports = "Reports and progress", Backup = "Backup and synchronization",
@@ -80,7 +95,7 @@ internal static class DiaryGuide
             "Use the bottom bar to switch between Dashboard, Foods, Health and Progress. The diamond + opens Quick add. Check the date before logging.",
             "Open calendar", "Dashboard → date",
             "Tap the date to open the calendar. A dot marks a day with food logged. Choose a date to see its meals. To return, tap Go to today on the Dashboard.",
-            "No account is required. Open the gear in the top right for Settings → Help Centre. Try a single lesson or a short tour on diary edits and goals, workouts, backups or daily shortcuts."),
+            "No account is required. Open the gear for Settings → Help Centre. Try a single lesson or a short tour. Trial & Premium explains when features change and how to set reminders."),
         new(GuideTopic.Calories, Start, "Read your calorie gauge",
             "The arc fills as you log food. It turns yellow at 80% and red above your target. Use Profile to set or review your target.",
             "Review profile", "Dashboard → profile icon → Choose calorie targets",
@@ -92,9 +107,9 @@ internal static class DiaryGuide
             "Foods opens in All. Choose All sources and search for banana. Tap its name, check the portion and meal, then use Back to leave or Add to diary to save.",
             "The + beside a search result can log it immediately. Tap Undo when offered. Recent recalls past portions. Expand a meal on the Dashboard and tap the bookmark to save it."),
         new(GuideTopic.Barcode, Food, "Find a packaged food",
-            "Barcode scanning is always free. Scan a package or type its number. Your saved labels and the offline catalog are checked first. Verify the product and serving.",
+            "Scan a package or type its number. Your saved labels and the offline catalog are checked first. Both barcode scanners are included through day 30, then require Premium.",
             "Open barcode lookup", "Dashboard → barcode, or Foods → Barcode",
-            "Use Scan with camera or Scan several. Review the portions and add them to your diary for free. Local matches work offline. By default, unmatched codes go to Open Food Facts and, with your API key, USDA. If no label matches, tap Enter package label.",
+            "Use Scan with camera or Scan several. Verify the product and serving before logging. Local matches work offline. By default, unmatched codes go to Open Food Facts and, with your API key, USDA. If no label matches, tap Enter package label.",
             "Change Look up unmatched barcodes online in Settings → Privacy and permissions. You can still search online for one code. If a review loses connection, keep using the local label or retry when connected."),
         new(GuideTopic.Portion, Food, "Check Nutrition Facts",
             "Choose a food by name to see Nutrition Facts. Change the portion to recalculate calories and nutrients. Already logged it? Tap the food in the meal on your Dashboard.",
@@ -157,7 +172,7 @@ internal static class DiaryGuide
             "Sync Fitbit, Garmin or Samsung with its companion app and allow sharing. The watch banner shows your read access. Tap Connect & sync or Manage to choose permissions. Select the day and source, then tap Sync now. Only confirmed weights and workouts become check-ins. Saving a connected weight never updates targets automatically.",
             "Missing a reading? Check All sources and the date. A dash isn’t zero. Use Check connection for help. Compare activity sources shows which apps supplied a reading."),
         new(GuideTopic.Progress, Reports, "Read your progress",
-            "Choose a week to compare calories and weight. Browsing weeks in Overview keeps your dashboard date unchanged.",
+            "Choose a week to compare calories and weight. Browsing weeks in Overview keeps your dashboard date unchanged. Progress and its reports require Premium after day 10.",
             "Open Progress", "Progress → Overview → date range",
             "Tap the date range → Choose a date. With at least two weights in the week, drag across the graph to compare them. Try Nutrients to explore intake.",
             "Tap a day on the calorie chart to open that diary. Look for Food & exercise and weight milestones in Overview. Check the selected sections before sharing a Weekly report."),
@@ -172,7 +187,7 @@ internal static class DiaryGuide
             "In Settings → Dashboard, use the arrows to arrange cards and shortcuts. Tap Save changes. Hidden shortcuts are still in the ••• menu.",
             "Add a CalorieContext widget to your Android home screen. Check what others can see in Settings → Home screen widgets."),
         new(GuideTopic.Backup, Backup, "Protect your diary",
-            "Premium includes Android backup and restore. During your 10-day trial you can bring in a Windows backup. Each has its own option in Settings.",
+            "Android backup and restore require Premium from day one. You can bring in a Windows backup through day 100 or with Premium. Each has its own option in Settings.",
             "Open Android export", "Settings → Export Android backup",
             "Turn on Protect with a password for a .ccbackup file. Enter the same 12–256 characters twice. Keep the password separately. It cannot be reset. Choose a private folder and wait for verification.",
             "A standard Android ZIP is unencrypted. Keep a copy off your phone. Find the guided tour for Premium, backups & privacy in Help Centre to try reminders, Windows transfers and recovery."),
@@ -209,7 +224,7 @@ internal static class DiaryGuide
             "Widgets use today’s date. Anyone looking at the home screen can see visible totals. Tap the eye on the widget or turn off Show totals in settings."),
 
         new(GuideTopic.Activities, Health, "Add or repeat an activity",
-            "Search activities by name, star a favorite and check the duration and intensity. Recent & favorites gives you shortcuts for next time.",
+            "Search activities by name, star a favorite and check the duration and intensity. From day 51 activity check-ins require Premium. Weight check-ins remain available through day 100.",
             "Open check-ins", "Quick add → Add check-in → Add activity",
             "Try Walking, then Ice hockey. The picture changes with the sport and your theme. Other activities may show a sports kit. Check the duration and weight, then tap How we estimate calories. Only Save activity records the check-in.",
             "A repeated manual entry needs fresh calories. If the app finds a similar watch workout, review its time and source. Link or use the saved session to avoid counting one workout twice."),
@@ -240,12 +255,12 @@ internal static class DiaryGuide
             "Missing information can affect what you see. Review any conflicting settings in Health Advisor. Reading an observation leaves your targets unchanged."),
 
         new(GuideTopic.Premium, Account, "Understand your 10-day trial",
-            "Open Premium to check your access. The trial includes Health, saved meals, meal planning, recipes, pantry, shopping, fasting and Windows restore.",
+            Timeline,
             "Check my access", "Settings → CalorieContext Premium",
-            "Under My access, check the trial day and end date or review your plan status. Android backup import and export require Premium even during the trial. All Help Centre lessons are free to read.",
-            "The trial ends without an automatic charge. You can still scan barcodes, log food, search Foods and add activity check-ins for free. If you cancel a paid plan, access continues until the paid period ends."),
+            "In My access, check your trial day and review the timeline. Android backups require Premium from day one. Try the Trial & Premium tour for reminders and the day 101 read-only diary.",
+            "The trial ends without an automatic charge. This test build cannot take payments. All Help Centre lessons are free to read. A paid plan with renewal canceled keeps access until the paid period ends."),
         new(GuideTopic.Windows, Backup, "Restore a Windows backup",
-            "Bring your desktop diary to Android during the 10-day trial or with Premium. You can also start from the welcome screen.",
+            "Restore a Windows backup on Android through day 100, including after the 10-day trial, or with Premium. You can also start from the welcome screen. Restoring does not restart the trial.",
             "Open Windows restore", "Settings → Restore Windows backup",
             "On Windows, open Backup and restore → Create backup. Copy the ZIP to the phone. Tap Choose backup ZIP, check the dates, counts and items to import, then review any changes before confirming.",
             "Back leaves the import unapplied. For an Android ZIP or .ccbackup, use Import Android backup instead. Open .ccdiary files with Encrypted diary transfer."),
@@ -260,7 +275,7 @@ internal static class DiaryGuide
             "Allow Android notifications and turn on Notifications in the app. Check the last verified export and choose an interval. Choose Off to stop only the backup reminders.",
             "Expect a reminder around 9 a.m. local time. Android may delay delivery. A verified export restarts the interval. Nothing uploads automatically. Export requires Premium."),
         new(GuideTopic.Transfer, Backup, "Exchange diary changes with Windows",
-            "Encrypted diary transfer lets you review selected changes on each device. For food entries and portions alone, use Export diary to Windows.",
+            "Premium is required from day one to import or export encrypted transfers, use a shared diary folder or export a food diary to Windows. Restore Windows backup is a separate option.",
             "Open diary transfer", "Settings → Encrypted diary transfer",
             "Choose the contents and dates. Diary only includes food, weight, activities, notes and water. Keep the passphrase separate from your .ccdiary file. Review the import on Windows.",
             "To bring changes back, choose Import encrypted diary on Android. Review edits before applying them. Saved watch details and favorite activities stay on Android."),
@@ -335,7 +350,34 @@ internal static class DiaryGuide
             "Always confirm the product name, strength and form against the package. The scanner never guesses or logs a dose.",
             "Open medications", "Dashboard → + beside Medications & supplements → Scan package",
             "Tap Scan barcode to check local links or link a barcode to a saved item. For a printed NPN, DIN or NDC, tap Scan printed number or type the code with its letters and dashes and tap Check. The code determines where to search.",
-            "Look up online asks for consent before sending the code to the FDA, NIH or Health Canada. Only tap Send code if you agree. You can enter an item manually instead. Check your amount and diary date before tapping Log.")
+            "Look up online asks for consent before sending the code to the FDA, NIH or Health Canada. From day 31 scanning requires Premium. You can enter an item manually. Check your amount and diary date before tapping Log."),
+
+        // Append lessons so existing tour bookmarks continue to refer to the same topics.
+        new(GuideTopic.AccessTimeline, Account, "Your access timeline",
+            "The 10-day trial starts the first time you open the app. No account or payment is needed. There is no automatic charge.",
+            "Review my access", "Settings → CalorieContext Premium → My access",
+            "Check which features you can use today. " + Timeline,
+            "Tap Plans to compare the total monthly and annual prices. Purchases are unavailable in this test build. " + BackupAccess),
+        new(GuideTopic.ScannerAccess, Account, "Two scanners, one timeline",
+            "Food and medication barcode scanning are included through day 30. From day 31 both require Premium. You can still search Foods by name and enter a supplement manually through day 100.",
+            "Try food lookup", "Foods → Barcode",
+            "Check a food label, verify its serving and use Back to leave without logging. For supplements use Dashboard → Medications & supplements → Scan package. Try a printed DIN, NPN or NDC if a barcode has no match.",
+            "The two scanners check different sources. Confirm the name, form and strength on your package before saving. A scan never logs a dose."),
+        new(GuideTopic.FitnessAccess, Account, "Weight, activity and your watch",
+            "Health Connect and Progress require Premium after day 10. Add activity is included through day 50. You can still check in your weight through day 100.",
+            "Review check-ins", "Dashboard → Quick add → Add check-in",
+            "Open the weight field and check the unit. Use Back to leave without saving. With Recommended and Ask before updating, you can apply revised targets from tomorrow and keep today’s plan.",
+            "Open Profile → Set up profile to connect Fitbit, Garmin Connect or Samsung Health after Activity level. Skip for now leaves your readings alone. You can review permissions in Settings → Privacy and permissions."),
+        new(GuideTopic.AccessReminders, Account, "Choose your access reminders",
+            "The in-app countdown begins 10 days before each change. Optional phone alerts are off until you enable them. They have their own setting, separate from health reminders.",
+            "Review notifications", "Settings → Notifications → Access reminders",
+            "Allow notifications in Android. Turn on Notifications in CalorieContext, then enable Access reminders. Choose alerts 3 days and 1 day before a change or daily in the last 10 days.",
+            "Tap an alert to review My access. Android may delay delivery. Turn off Access reminders to stop only these alerts. This keeps other reminders as you set them."),
+        new(GuideTopic.DiaryHistory, Account, "Keep your diary history",
+            HistoryAccess,
+            "Check my access", "Settings → CalorieContext Premium → My access",
+            "Check when editing ends. In Diary history, choose a date to read your entries. You can still open Privacy and permissions. Your records stay on this device.",
+            "Read-only access does not include a backup, export or diary transfer. Clearing app storage or uninstalling the app can erase local records. Restoring a Windows backup does not extend access.")
     ];
 }
 

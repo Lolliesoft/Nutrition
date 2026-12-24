@@ -100,7 +100,7 @@ public partial class BarcodePage : ContentPage
 
     private bool IsTopPage => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);
 
-    private PremiumFeature? DestinationFeature => PremiumFeatures.ScanDestination(destination, pantry, ingredientPage != null);
+    internal PremiumFeature? DestinationFeature => PremiumFeatures.ScanDestination(destination, pantry, ingredientPage != null);
 
     private bool IsCurrent(string barcode) =>
         IsTopPage && resolvedBarcode == barcode && GlobalTradeItemNumber.Normalize(BarcodeInput.Text) == barcode;
@@ -128,6 +128,7 @@ public partial class BarcodePage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (DestinationFeature is { } feature && !PremiumAccess.Allows(feature)) return;
         if (Window is { } window) window.Resumed += CheckCameraOnReturn;
         if (CameraSettings.IsVisible && await Permissions.CheckStatusAsync<Permissions.Camera>() == PermissionStatus.Granted)
         {
@@ -339,7 +340,7 @@ public partial class BarcodePage : ContentPage
             }
             CameraSettings.IsVisible = false;
             var permission = await Permissions.RequestAsync<Permissions.Camera>();
-            if (!IsTopPage)
+            if (!IsTopPage || DestinationFeature is { } access && !await PremiumAccess.RequireAsync(this, access))
                 return;
             if (permission != PermissionStatus.Granted)
             {
@@ -459,6 +460,7 @@ public partial class BarcodePage : ContentPage
     {
         if (sender is not Button { CommandParameter: BarcodeMatch { CanLog: true, Product: { } product, Barcode: string barcode } match } button
             || !IsCurrent(barcode) || selecting || (quick && scans == null)) return;
+        if (DestinationFeature is { } feature && !await PremiumAccess.RequireAsync(this, feature)) return;
         selecting = true;
         // A user can choose a local portion while an online review is pending.
         // A delayed response must not open a second portion or add another scan.
@@ -607,6 +609,7 @@ public partial class BarcodePage : ContentPage
     {
         if (opening || !IsTopPage)
             return;
+        if (DestinationFeature is { } feature && !await PremiumAccess.RequireAsync(this, feature)) return;
 
         opening = true;
         try { await Navigation.PushAsync(createPage()); }

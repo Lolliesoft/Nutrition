@@ -16,6 +16,8 @@ public partial class NutritionHistoryPage : ContentPage
     private readonly DiaryStore store;
     private readonly bool daily;
     private readonly ConnectedHealth? connection;
+    internal PremiumFeature RequiredAccess => daily ? PremiumFeature.Diary :
+        connection == null ? PremiumFeature.Progress : PremiumFeature.Health;
     private readonly HealthMeasureInfo? initialReading;
     private readonly int[] lengths;
     private HealthMeasureInfo[] types = [];
@@ -109,6 +111,7 @@ public partial class NutritionHistoryPage : ContentPage
     private async void DetailClicked(object? sender, EventArgs e)
     {
         if (sender is not Button { CommandParameter: DailyMetricRow row } button || !button.IsEnabled) return;
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Progress)) return;
         button.IsEnabled = false;
         try { await Navigation.PushAsync(new NutritionHistoryPage(store, DateOnly.FromDateTime(End.Date ?? DateTime.Today), index: row.Index)); }
         finally { button.IsEnabled = true; }
@@ -117,6 +120,7 @@ public partial class NutritionHistoryPage : ContentPage
     private async void PinClicked(object? sender, EventArgs e)
     {
         if (activePin is not { } choice || !Pin.IsEnabled) return;
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Progress)) return;
         Pin.IsEnabled = false;
         try
         {

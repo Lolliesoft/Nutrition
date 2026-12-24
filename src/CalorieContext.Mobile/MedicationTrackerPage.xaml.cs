@@ -49,7 +49,7 @@ public partial class MedicationTrackerPage : ContentPage
 
     private async void ScanClicked(object? sender, EventArgs e)
     {
-        if (busy) return;
+        if (busy || !await PremiumAccess.RequireAsync(this, PremiumFeature.MedicationScanner)) return;
         busy = true;
         Status.IsVisible = false;
         try { await Navigation.PushAsync(new MedicationScanPage(diary)); }
@@ -109,6 +109,7 @@ public partial class MedicationTrackerPage : ContentPage
     {
         if (busy || !ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
             return;
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Diary)) return;
         busy = true;
         SavedItems.IsEnabled = NewItem.IsEnabled = ScanItem.IsEnabled = false;
         var id = Guid.NewGuid();

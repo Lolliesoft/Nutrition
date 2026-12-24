@@ -2,6 +2,11 @@ namespace CalorieContext.Mobile;
 
 internal static class PremiumAccess
 {
+#if PRIVATE_DEVELOPMENT_APK
+    internal static bool Staged => false;
+#else
+    internal static bool Staged => true;
+#endif
     private const string TrialKey = "premium.local-trial.v1";
     private const string RetiredKey = "development.premium.simulation.v1";
     private static readonly object Sync = new();
@@ -36,7 +41,7 @@ internal static class PremiumAccess
 #else
             lock (Sync)
             {
-                // Background reads before first launch get free access and cannot start a trial.
+                // Background reads before first launch cannot grant access or start a trial.
                 trial ??= LocalTrial.Decode(Preferences.Default.Get(TrialKey, ""));
                 var now = DateTimeOffset.UtcNow;
                 if (trial is { } saved)

@@ -62,6 +62,7 @@ public partial class DiaryPage : ContentPage
     {
         base.OnAppearing();
         onScreen = true;
+        UpdateAccessCountdown();
         if (Window is { } window) window.Resumed += ResumeDashboard;
         await RefreshSelectedDayAsync();
         if (onScreen) RefreshSharedDiaryNotice();
@@ -81,10 +82,27 @@ public partial class DiaryPage : ContentPage
         base.OnDisappearing();
     }
 
-    internal void RefreshSharedDiaryNotice() => _ = sharedDiaryCheck.RefreshAsync();
+    internal void RefreshSharedDiaryNotice()
+    {
+        if (PremiumAccess.Allows(PremiumFeature.Transfer)) _ = sharedDiaryCheck.RefreshAsync();
+        else SharedDiaryNoticeButton.IsVisible = false;
+    }
+
+    internal void UpdateAccessCountdown()
+    {
+        var status = PremiumAccess.Current;
+        AccessCountdown.IsVisible = status.Countdown;
+        if (!status.Countdown || status.NextChange is not { } change) return;
+        string time = status.DaysLeft == 1 ? "Last day" : $"{status.DaysLeft} days left";
+        AccessCountdown.Text = $"{change.Title} · {time}   ›";
+    }
+
+    private async void AccessCountdownClicked(object? sender, EventArgs e) =>
+        await OpenDiaryPageAsync(() => new PremiumPage());
 
     private async void ResumeDashboard(object? sender, EventArgs e)
     {
+        UpdateAccessCountdown();
         HeaderResized(DashboardHeader, e);
         LinkBarResized(LinkBar, e);
         await RefreshSelectedDayAsync();
@@ -116,7 +134,7 @@ public partial class DiaryPage : ContentPage
 
     private void ShowSharedDiaryNotice(SharedDiaryCheckResult result)
     {
-        var notice = result.Notice;
+        var notice = PremiumAccess.Allows(PremiumFeature.Transfer) ? result.Notice : SharedDiaryNotice.None;
         sharedDiaryNotice = notice;
         SharedDiaryNoticeButton.IsVisible = notice != SharedDiaryNotice.None;
         SharedDiaryNoticeButton.Text = notice == SharedDiaryNotice.UpdateAvailable
@@ -127,7 +145,7 @@ public partial class DiaryPage : ContentPage
 
     private async void SharedDiaryNoticeClicked(object? sender, EventArgs e)
     {
-        if (opening || sharedDiaryNotice == SharedDiaryNotice.None)
+        if (opening || sharedDiaryNotice == SharedDiaryNotice.None || !await PremiumAccess.RequireAsync(this, PremiumFeature.Transfer))
             return;
         opening = true;
         var notice = sharedDiaryNotice;
@@ -404,7 +422,7 @@ public partial class DiaryPage : ContentPage
     private async void OpenWeeklyBudget(object? sender, EventArgs args)
     {
         if (BudgetShortcut.BindingContext is WeeklyBalance current)
-            await OpenDiaryPageAsync(() => new TargetBudgetPage(diary, current.Period, mainNavigation));
+            await OpenDiaryPageAsync(() => new TargetBudgetPage(diary, current.Period, mainNavigation), PremiumFeature.Progress);
     }
 
     private void ShowDiary(DailyOverview summary, string? status)

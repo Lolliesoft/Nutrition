@@ -145,6 +145,14 @@ public class MainActivity : MauiAppCompatActivity
             backup.RemoveExtra(BackupReminders.OpenExport);
             await backupApp.OpenBackupAsync();
         }
+        if (Intent is { } access && access.GetBooleanExtra(AccessReminders.OpenPremium, false))
+        {
+            access.RemoveExtra(AccessReminders.OpenPremium);
+            if (PremiumAccess.Staged && Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault()?.Page
+                is NavigationPage navigation && navigation.Navigation.ModalStack.Count == 0 &&
+                navigation.CurrentPage is not PremiumPage)
+                await navigation.PushAsync(new PremiumPage());
+        }
         if (Intent is { } recap && recap.HasExtra(RecapReminders.OpenWeek)
             && Microsoft.Maui.Controls.Application.Current is App owner)
         {

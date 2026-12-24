@@ -69,6 +69,7 @@ public partial class CheckInEditorPage : ContentPage
     }
 
     private string Subject => editingWeight ? "weight" : "activity";
+    internal PremiumFeature RequiredAccess => editingWeight ? PremiumFeature.Diary : PremiumFeature.Activity;
     private bool IsTopPage => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);
 
     private void SetRemoveVisibility(bool editing)
@@ -137,6 +138,7 @@ public partial class CheckInEditorPage : ContentPage
             var warning = original?.Key != null ? $"{DateCaption.Text}\nThis removes the saved workout and its check-in from CalorieContext. Health Connect keeps the original." : DateCaption.Text;
             if (removing && !await DisplayAlertAsync($"Remove this {Subject}?", warning, "Remove", "Cancel"))
                 return;
+            if (!IsTopPage || !await PremiumAccess.RequireAsync(this, RequiredAccess)) return;
             var review = await Task.Run(change);
             if (IsTopPage && savedWeight != null &&
                 GoalResultPage.AfterWeight(diary, savedWeight(), review) is { } result)

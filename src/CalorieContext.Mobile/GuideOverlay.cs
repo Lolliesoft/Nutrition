@@ -27,7 +27,7 @@ internal sealed class GuideOverlay : AbsoluteLayout
         var title = invitation ? (index == 0 ? "Take a guided tour?" : "Continue your guided tour?") : lesson.Title;
         var message = invitation
             ? (index == 0
-                ? "Learn to log food, edit portions, read your calorie gauge and track water. Explore recipes and Health in part two. Find short tours of diary edits, goals and more in Help Centre."
+                ? "Learn to log food, edit portions, read your calorie gauge and track water. Explore recipes and Health in part two. Find the Trial & Premium tour in Help Centre to check your dates and set reminders."
                 : $"Pick up at “{lesson.Title}”. Your progress is saved in Settings → Help Centre.")
             : lesson.Summary;
 

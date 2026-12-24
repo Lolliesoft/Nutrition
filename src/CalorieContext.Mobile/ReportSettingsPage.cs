@@ -249,6 +249,12 @@ internal sealed class ReportSettingsPage : ContentPage
 
     private void Transfer()
     {
+        if (!PremiumAccess.Allows(PremiumFeature.Transfer))
+        {
+            Note("Transferring daily targets and saved corrections between Android and Windows requires Premium.");
+            Add("View Premium", async () => await PremiumAccess.RequireAsync(this, PremiumFeature.Transfer), true);
+            return;
+        }
         Note(ReportStorage.TransferHelp);
         Note(data.Summary());
         var password = new Entry { IsPassword = true, Placeholder = "Passphrase · 12–256 characters",
@@ -263,18 +269,21 @@ internal sealed class ReportSettingsPage : ContentPage
         }
         Add("Export for Windows", async () =>
         {
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Transfer)) return;
             string pass = Passphrase();
             if (Platform.CurrentActivity is not MainActivity activity) throw new IOException();
             if (await AndroidFileDocument.SaveAsync(activity, "CalorieContext-Android" + ReportPreferences.Extension,
-                "application/octet-stream", output => data.Export(output, DiaryTransferSource.Android, pass), verify: true))
+                "application/octet-stream", output => data.Export(output, DiaryTransferSource.Android, pass),
+                verify: true, required: PremiumFeature.Transfer))
                 await DisplayAlertAsync("Saved", "In Windows, open Goals & corrections and choose Android transfer.", "OK");
         }, true);
         Add("Review Windows file", async () =>
         {
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Transfer)) return;
             string pass = Passphrase();
             if (Platform.CurrentActivity is not MainActivity activity) throw new IOException();
             using var uri = await activity.PickDocumentAsync();
-            if (uri == null) return;
+            if (uri == null || !await PremiumAccess.RequireAsync(this, PremiumFeature.Transfer)) return;
             var incoming = await Task.Run(() =>
             {
                 using var input = AndroidFileDocument.OpenRead(uri);
@@ -286,7 +295,8 @@ internal sealed class ReportSettingsPage : ContentPage
             Note(incoming.Describe());
             Add("Replace report settings", async () =>
             {
-                if (await DisplayAlertAsync("Replace report settings?", ReportStorage.ReplaceHelp, "Replace", "Cancel"))
+                if (await DisplayAlertAsync("Replace report settings?", ReportStorage.ReplaceHelp, "Replace", "Cancel") &&
+                    await PremiumAccess.RequireAsync(this, PremiumFeature.Transfer))
                 {
                     await Save(incoming);
                     await DisplayAlertAsync("Imported", data.Summary(), "OK");

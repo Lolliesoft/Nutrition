@@ -61,10 +61,12 @@ internal static class AndroidFileDocument
         DiaryStore.VerifyDelivery(contents, saved);
     }
 
-    internal static Task<bool> SavePdfAsync(MainActivity activity, string fileName, Action<Stream> write) =>
-        SaveAsync(activity, fileName, "application/pdf", write);
+    internal static Task<bool> SavePdfAsync(MainActivity activity, string fileName, Action<Stream> write,
+        PremiumFeature? required = null) =>
+        SaveAsync(activity, fileName, "application/pdf", write, required: required);
 
-    internal static async Task<bool> SaveAsync(MainActivity activity, string fileName, string mimeType, Action<Stream> write, bool verify = false)
+    internal static async Task<bool> SaveAsync(MainActivity activity, string fileName, string mimeType, Action<Stream> write,
+        bool verify = false, PremiumFeature? required = null)
     {
         string cachePath = Path.Combine(FileSystem.CacheDirectory, $"document-{Guid.NewGuid():N}.tmp");
         using var copy = new FileStream(cachePath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
@@ -73,6 +75,12 @@ internal static class AndroidFileDocument
         using var destination = await activity.CreateDocumentAsync(fileName, mimeType);
         if (destination is null)
             return false;
+        // The system picker can stay open across a subscription boundary.
+        if (required is { } feature && !PremiumAccess.Allows(feature))
+        {
+            DiscardNewDocument(destination);
+            return false;
+        }
         await Task.Run(() =>
         {
             if (verify) SaveVerified(destination, copy);

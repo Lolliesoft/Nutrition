@@ -40,5 +40,5 @@ internal static class ReminderPreferences
 
     internal static Task RefreshAllAsync() => Task.WhenAll(
         HealthReminders.RefreshAsync(), FastingReminders.RefreshAsync(), PantryReminders.RefreshAsync(), RecapReminders.RefreshAsync(),
-        BackupReminders.RefreshAsync());
+        BackupReminders.RefreshAsync(), AccessReminders.RefreshAsync());
 }

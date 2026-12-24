@@ -15,7 +15,7 @@ public partial class DiaryPage
         var selected = day;
         try
         {
-            if (!workouts && !await PremiumAccess.RequireAsync(this, PremiumFeature.Health)) return;
+            if (!await PremiumAccess.RequireAsync(this, workouts ? PremiumFeature.Activity : PremiumFeature.Health)) return;
             var body = new VerticalStackLayout { Spacing = 10, Padding = new Thickness(18, 10, 18, 16) };
             var heading = new Grid { ColumnDefinitions = [new(GridLength.Star), new(44)] };
             var title = new Label
@@ -90,7 +90,7 @@ public partial class DiaryPage
             if (workouts)
             {
                 body.Add(SummaryAction("View all workouts", () =>
-                    OpenDiaryPageAsync(() => new WorkoutHistoryPage(diary, mainNavigation.Connection, day, newWorkouts)), true));
+                    OpenDiaryPageAsync(() => new WorkoutHistoryPage(diary, mainNavigation.Connection, day, newWorkouts), PremiumFeature.Activity), true));
                 var hint = Caption("Weekly goals · Insights · Saved activities");
                 hint.HorizontalTextAlignment = TextAlignment.Center;
                 body.Add(hint);

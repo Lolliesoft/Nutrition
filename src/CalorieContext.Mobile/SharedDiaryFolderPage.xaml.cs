@@ -28,7 +28,7 @@ public partial class SharedDiaryFolderPage : ContentPage
     {
         base.OnAppearing();
         Refresh();
-        if (initialNotice == SharedDiaryNotice.None)
+        if (initialNotice == SharedDiaryNotice.None && PremiumAccess.Allows(PremiumFeature.Transfer))
             await CheckAsync();
     }
 
@@ -52,7 +52,7 @@ public partial class SharedDiaryFolderPage : ContentPage
 
     private async Task ChooseAsync()
     {
-        if (busy)
+        if (busy || !await PremiumAccess.RequireAsync(this, PremiumFeature.Transfer))
             return;
         SetBusy(true);
         try
@@ -62,6 +62,7 @@ public partial class SharedDiaryFolderPage : ContentPage
             if (await activity.PickDiaryFolderAsync() is not { } selection)
                 return;
             using var uri = selection.Uri;
+            if (!PremiumAccess.Allows(PremiumFeature.Transfer)) return;
             await Task.Run(() => AndroidSharedDiaryFolder.Connect(uri, selection.Flags));
             Inbox.ItemsSource = null;
             Refresh();
@@ -78,7 +79,7 @@ public partial class SharedDiaryFolderPage : ContentPage
 
     private async void SendClicked(object? sender, EventArgs e)
     {
-        if (busy || folder is not { } current)
+        if (busy || folder is not { } current || !await PremiumAccess.RequireAsync(this, PremiumFeature.Transfer))
             return;
         SetBusy(true);
         try
@@ -97,7 +98,7 @@ public partial class SharedDiaryFolderPage : ContentPage
 
     private async Task CheckAsync()
     {
-        if (busy || folder is not { } current)
+        if (busy || folder is not { } current || !await PremiumAccess.RequireAsync(this, PremiumFeature.Transfer))
             return;
         SetBusy(true);
         ShowStatus("Checking the shared folder…");
@@ -123,7 +124,8 @@ public partial class SharedDiaryFolderPage : ContentPage
 
     private async void ReviewClicked(object? sender, EventArgs e)
     {
-        if (busy || folder is not { } current || sender is not Button { CommandParameter: SharedDiaryInboxItem item })
+        if (busy || folder is not { } current || sender is not Button { CommandParameter: SharedDiaryInboxItem item } ||
+            !await PremiumAccess.RequireAsync(this, PremiumFeature.Transfer))
             return;
         SetBusy(true);
         ShowStatus("Opening the selected diary file…");

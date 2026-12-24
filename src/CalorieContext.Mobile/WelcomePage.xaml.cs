@@ -37,11 +37,12 @@ public partial class WelcomePage : ContentPage
     {
         var status = PremiumAccess.Current;
         AccessHeading.Text = status.Heading;
-        AccessDetail.Text = status.IsTrial
-            ? $"Barcode scanning is always free. Try recipes, Health and Windows restore until {status.TrialEnds?.ToLocalTime():g}. No automatic charge. Android backups require Premium."
-            : status.Allows(PremiumFeature.ImportAndroid)
-                ? "Your access includes all features and both types of backup."
-                : "Keep scanning barcodes and logging food and activities for free. Restoring a backup requires Premium.";
+        AccessDetail.Text = status.FullAccess
+            ? "Your access includes all features and both types of backup."
+            : status.NextChange is { } next
+                ? $"Day {next.LockDay} · {next.Description} " +
+                  "Android backups and transfers require Premium from day one. View my access for all dates. No automatic charge. Purchases are unavailable in this test build."
+                : DiaryGuide.HistoryAccess;
     }
 
     private async void AccessClicked(object? sender, EventArgs e) => await OpenAsync(() => new PremiumPage());
@@ -69,6 +70,7 @@ public partial class WelcomePage : ContentPage
         opening = true;
         try
         {
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Diary)) return;
             var profile = await Task.Run(diary.ReadProfileSettings);
             await Navigation.PushAsync(new ProfileSetupPage(diary, profile, finish));
         }

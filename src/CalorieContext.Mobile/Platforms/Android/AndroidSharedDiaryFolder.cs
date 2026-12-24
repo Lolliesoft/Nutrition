@@ -69,6 +69,7 @@ internal sealed record AndroidSharedDiaryFolder(string Location, string Name)
 
     internal static SharedDiaryCheckResult CheckForUpdates(DiaryStore diary, CancellationToken token)
     {
+        if (!PremiumAccess.Allows(PremiumFeature.Transfer)) return default;
         var folder = Load();
         if (folder is null)
             return default;
@@ -134,6 +135,8 @@ internal sealed record AndroidSharedDiaryFolder(string Location, string Name)
         using var encrypted = new FileStream(cache, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
             bufferSize: 65536, options: FileOptions.DeleteOnClose);
         encrypt(encrypted);
+        if (!PremiumAccess.Allows(PremiumFeature.Transfer))
+            throw new IOException("Sending a diary requires Premium.");
         var sentAt = DateTimeOffset.UtcNow;
         string name = SharedDiaryExchange.CreateFileName(DiaryTransferSource.Android, sentAt);
 
@@ -173,6 +176,8 @@ internal sealed record AndroidSharedDiaryFolder(string Location, string Name)
 
     private AndroidUri OpenTree()
     {
+        if (!PremiumAccess.Allows(PremiumFeature.Transfer))
+            throw new IOException("The shared diary folder requires Premium.");
         if (!HasAccess)
             throw new IOException("The shared folder is unavailable. Choose the folder again.");
         return AndroidUri.Parse(Location) ?? throw new IOException("The shared folder is unavailable.");

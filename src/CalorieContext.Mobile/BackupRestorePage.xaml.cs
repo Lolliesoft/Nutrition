@@ -270,10 +270,12 @@ public partial class BackupRestorePage : ContentPage
                 return;
 
             using var recovery = needsRecovery ? await ChooseRecoveryLocationAsync(recoveryPassword != null) : null;
-            if (!IsTopPage)
+            if (!IsTopPage || !PremiumAccess.Allows(PremiumFeature.ImportAndroid) ||
+                needsRecovery && !PremiumAccess.Allows(PremiumFeature.ExportAndroid))
             {
                 if (recovery is not null)
                     AndroidFileDocument.DiscardNewDocument(recovery);
+                if (IsTopPage) ShowStatus("Restore canceled. Android backups require Premium.");
                 return;
             }
             if (needsRecovery && recovery is null)

@@ -46,14 +46,16 @@ internal static class MobileGuideChecks
             guide[(int)GuideTopic.Premium].Matches("Android backup premium"),
             "Users can discover new measurements, activity, trial and recovery instructions by keyword.");
         Check(guide[(int)GuideTopic.Windows].RequiredFeature == PremiumFeature.RestoreWindows &&
-            guide[(int)GuideTopic.Barcode].RequiredFeature == null &&
-            guide[(int)GuideTopic.Barcode].Matches("free scan several") &&
-            guide[(int)GuideTopic.Premium].Matches("barcodes free") &&
+            guide[(int)GuideTopic.Barcode].RequiredFeature == PremiumFeature.Barcode &&
+            guide[(int)GuideTopic.Barcode].Matches("day 30 scan several") &&
+            guide[(int)GuideTopic.Premium].Matches("barcode scanners day 31") &&
+            guide[(int)GuideTopic.Transfer].RequiredFeature == PremiumFeature.Transfer &&
+            guide[(int)GuideTopic.Progress].RequiredFeature == PremiumFeature.Progress &&
             guide[(int)GuideTopic.Restore].RequiredFeature == PremiumFeature.ImportAndroid &&
             guide[(int)GuideTopic.Backup].RequiredFeature == PremiumFeature.ExportAndroid &&
             guide[(int)GuideTopic.Sources].RequiredFeature == PremiumFeature.Health &&
             guide[(int)GuideTopic.Insights].RequiredFeature == PremiumFeature.Health &&
-            guide[(int)GuideTopic.Activities].RequiredFeature == null &&
+            guide[(int)GuideTopic.Activities].RequiredFeature == PremiumFeature.Activity &&
             guide[(int)GuideTopic.Storage].RequiredFeature == null,
             "Help shortcuts must follow the same access rules as Settings and the Dashboard.");
         var edits = DiaryGuide.ExtraFor((int)GuideTopic.EditPortion);
@@ -71,7 +73,7 @@ internal static class MobileGuideChecks
             guide[(int)GuideTopic.Connect].Matches("watch banner"),
             "Help search should find portion edits, dashboard colours, target reviews and goal celebrations.");
         var practical = DiaryGuide.ExtraFor((int)GuideTopic.QuickPortion);
-        Check(guide.Length == 51 && DiaryGuide.ExtraTours.Length == 5 &&
+        Check(guide.Length == 56 && DiaryGuide.ExtraTours.Length == 6 &&
             (int)GuideTopic.Celebrations == 42 && edits?.Resume(42) == 42 &&
             (int)GuideTopic.Recovery == 49 && practical is { Start: 43, Count: 8, Last: GuideTopic.MedicationScan } &&
             practical.Resume(42) == 43 && practical.Resume(47) == 47,
@@ -91,14 +93,27 @@ internal static class MobileGuideChecks
             package.Matches("confirm product dose") &&
             guide[(int)GuideTopic.Connect].Matches("profile setup activity level skip watch Health Connect"),
             "Find package scanning and optional watch setup by their steps and printed codes.");
-        Check(guide.Skip(43).Select(l => l.Destination).SequenceEqual(new[] { GuideTopic.Portion, GuideTopic.Portion,
+        Check(guide.Skip(43).Take(8).Select(l => l.Destination).SequenceEqual(new[] { GuideTopic.Portion, GuideTopic.Portion,
                 GuideTopic.Barcode, GuideTopic.Nutrients, GuideTopic.MissingValues, GuideTopic.Connect, GuideTopic.Restore,
                 GuideTopic.MedicationScan }) &&
-            guide.Skip(43).Take(5).All(l => l.RequiredFeature == null) &&
+            guide.Skip(43).Take(5).All(l => l.RequiredFeature ==
+                (l.Topic == GuideTopic.LabelServing ? PremiumFeature.Barcode : (PremiumFeature?)null)) &&
             guide[(int)GuideTopic.SyncReadings].RequiredFeature == PremiumFeature.Health &&
             guide[(int)GuideTopic.Recovery].RequiredFeature == PremiumFeature.ImportAndroid &&
-            package.RequiredFeature == null,
+            package.RequiredFeature == PremiumFeature.MedicationScanner,
             "Practice actions should open the existing tools with their usual access checks.");
+        Check(DiaryGuide.ExtraFor(51) is { First: GuideTopic.AccessTimeline, Count: 5, Last: GuideTopic.DiaryHistory } &&
+            guide.Skip(51).Select(l => l.Destination).SequenceEqual(new[] { GuideTopic.Premium, GuideTopic.Barcode,
+                GuideTopic.Measurements, GuideTopic.Reminders, GuideTopic.Premium }) &&
+            guide.Skip(51).Where(l => l.RequiredFeature != null).Single() is
+                { Topic: GuideTopic.ScannerAccess, RequiredFeature: PremiumFeature.Barcode },
+            "The access tour preserves old steps and keeps check-ins and notification settings reachable.");
+        Check(guide[(int)GuideTopic.AccessTimeline].Matches("day 11 progress 31 51 Windows 100 Android transfers") &&
+            guide[(int)GuideTopic.ScannerAccess].Matches("food medication barcode day 30") &&
+            guide[(int)GuideTopic.FitnessAccess].Matches("weight 100 activity 50 Recommended tomorrow") &&
+            guide[(int)GuideTopic.AccessReminders].Matches("notifications 3 1 daily 10 off") &&
+            guide[(int)GuideTopic.DiaryHistory].Matches("day 101 history read-only backup export"),
+            "Users can search the access milestones, reminders and history limits.");
         Check(guide.Single(l => l.Topic == GuideTopic.Barcode).Matches("privacy permissions") &&
             BarcodeLookup.AutomaticKey == "automatic_barcode_online" &&
             BarcodeLookup.UseNetwork(false, BarcodeLookup.AutomaticDefault, false) &&

@@ -52,7 +52,7 @@ public partial class ProductLabelPage : ContentPage
 
     private async void SaveClicked(object? sender, EventArgs e)
     {
-        if (busy || LabelScan.IsReading)
+        if (busy || LabelScan.IsReading || !await PremiumAccess.RequireAsync(this, PremiumFeature.Barcode))
             return;
         var name = NameInput.Text?.Trim();
         var serving = ServingInput.Text?.Trim();
@@ -144,6 +144,7 @@ public partial class ProductLabelPage : ContentPage
         {
             if (!await DisplayAlertAsync("Remove saved product?", original.Name, "Remove", "Cancel"))
                 return;
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Barcode)) return;
             await Task.Run(() => diary.DeleteProduct(barcode));
             await CloseAsync();
         }

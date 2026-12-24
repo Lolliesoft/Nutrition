@@ -168,6 +168,10 @@
                             Clicked="DismissFoodUndoClicked" />
                 </Grid>
             </Border>
+            <Button x:Name="AccessCountdown" AutomationId="DashboardAccessCountdown" IsVisible="False"
+                    Style="{StaticResource SecondaryButton}" FontSize="13" MinimumHeightRequest="44"
+                    Padding="9,4" LineBreakMode="WordWrap" Clicked="AccessCountdownClicked"
+                    SemanticProperties.Hint="Review upcoming access changes and Premium plans" />
             <Button x:Name="SharedDiaryNoticeButton" AutomationId="OpenSharedDiaryNotice" IsVisible="False"
                     Style="{StaticResource SecondaryButton}" FontSize="14" MinimumHeightRequest="44"
                     Padding="8,0" Clicked="SharedDiaryNoticeClicked" />

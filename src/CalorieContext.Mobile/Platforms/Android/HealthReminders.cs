@@ -44,7 +44,7 @@ internal static class HealthReminders
         if (!ReminderPreferences.Enabled || !ReminderPreferences.Health || !await RequestAppAccessAsync())
             return false;
         await Task.WhenAll(FastingReminders.RefreshAsync(), PantryReminders.RefreshAsync(), RecapReminders.RefreshAsync(),
-            BackupReminders.RefreshAsync());
+            BackupReminders.RefreshAsync(), AccessReminders.RefreshAsync());
         return Allowed;
     }
 

@@ -34,6 +34,8 @@ public partial class EntryPage : ContentPage
     private readonly bool measured;
     private readonly Uri? providerUri;
     private bool Planning => destination == EntryDestination.Draft;
+    private PremiumFeature WriteAccess => Planning ? PremiumFeature.Meals :
+        fromScanner || scanPortion != null ? PremiumFeature.Barcode : PremiumFeature.Diary;
     private bool IsLibraryPortion => product is not null || custom is not null || servingMeasurements.HasValues;
     private bool UsesServings => portionUnit == PortionUnit.Servings;
     private double? GramsPerServing => recipe?.GramsPerServing ?? servingMeasurements.Weight;
@@ -620,6 +622,7 @@ public partial class EntryPage : ContentPage
     private async void ReviewBarcodeClicked(object? sender, EventArgs e)
     {
         if (saving || product?.Barcode is not string code || !ReviewBarcodeButton.IsEnabled) return;
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Barcode)) return;
         ReviewBarcodeButton.IsEnabled = false;
         try
         {
@@ -968,6 +971,7 @@ public partial class EntryPage : ContentPage
     {
         if (saving || finished || !previewReady || LabelScan.IsReading || (!customEditor && MealPicker.SelectedItem is not string))
             return;
+        if (!await PremiumAccess.RequireAsync(this, WriteAccess)) return;
 
         string meal = MealPicker.SelectedItem as string ?? DiaryEntry.Meals[0];
         var id = original?.Id ?? 0;
@@ -1077,7 +1081,8 @@ public partial class EntryPage : ContentPage
                     string.Join("\n\n", fixes.Select(f => f.Description)), "Use corrections", "Keep original"))
                     entry = DiaryStore.WithCorrections(entry, fixes);
             }
-            if (Navigation.NavigationStack.LastOrDefault() != this) return;
+            if (Navigation.NavigationStack.LastOrDefault() != this ||
+                !await PremiumAccess.RequireAsync(this, WriteAccess)) return;
             bool committed = await Task.Run(() =>
             {
                 if (original != null)
@@ -1136,6 +1141,7 @@ public partial class EntryPage : ContentPage
             {
                 if (await DisplayAlertAsync("Delete custom food?", custom.Name, "Delete", "Cancel"))
                 {
+                    if (!await PremiumAccess.RequireAsync(this, WriteAccess)) return;
                     await Task.Run(() => diary.DeleteCustomFood(custom));
                     finished = true;
                     if (Navigation.NavigationStack.LastOrDefault() == this) await ReturnToFoodLibraryAsync();
@@ -1146,6 +1152,7 @@ public partial class EntryPage : ContentPage
                 Planning ? "Remove" : "Delete", "Cancel"))
             {
                 if (Navigation.NavigationStack.LastOrDefault() != this) return;
+                if (!await PremiumAccess.RequireAsync(this, WriteAccess)) return;
                 if (!await Task.Run(() => diary.TryChangeEntry(original!, null, destination, entryGeneration)))
                 {
                     await CloseChangedEntryAsync();

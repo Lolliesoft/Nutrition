@@ -78,7 +78,8 @@ public partial class App : Application
     internal async Task OpenHealthScheduleAsync()
     {
         // A notification about an existing event must always open its schedule. Editing is gated there.
-        if (Windows.FirstOrDefault()?.Page is NavigationPage navigation && navigation.Navigation.ModalStack.Count == 0
+        if (PremiumAccess.Allows(PremiumFeature.Diary) &&
+            Windows.FirstOrDefault()?.Page is NavigationPage navigation && navigation.Navigation.ModalStack.Count == 0
             && navigation.CurrentPage is not HealthSchedulePage)
             await navigation.PushAsync(new HealthSchedulePage(diary));
     }
@@ -119,10 +120,12 @@ public partial class App : Application
         if (Windows.FirstOrDefault()?.Page is not NavigationPage window || daily == null ||
             window.Navigation.ModalStack.Count > 0 || window.CurrentPage is WelcomePage) return;
         var page = window.CurrentPage;
+        if (!await PremiumAccess.RequireAsync(page, PremiumFeature.Progress)) return;
         try
         {
             var report = await Task.Run(() => diary.ReadRecapWeek(end, completed: true));
-            if (window.CurrentPage == page && window.Navigation.ModalStack.Count == 0)
+            if (window.CurrentPage == page && window.Navigation.ModalStack.Count == 0 &&
+                PremiumAccess.Allows(PremiumFeature.Progress))
                 await window.PushAsync(new WeeklyReportPage(report, diary, daily));
         }
         catch (Exception error) when (error is Microsoft.Data.Sqlite.SqliteException or InvalidDataException or IOException)

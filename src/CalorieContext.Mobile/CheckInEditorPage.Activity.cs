@@ -141,7 +141,7 @@ public partial class CheckInEditorPage
 
     private async void BrowseActivities(object? sender, EventArgs args)
     {
-        if (working || !IsTopPage || UsingWatch) return;
+        if (working || !IsTopPage || UsingWatch || !await PremiumAccess.RequireAsync(this, PremiumFeature.Activity)) return;
         working = true;
         try
         {

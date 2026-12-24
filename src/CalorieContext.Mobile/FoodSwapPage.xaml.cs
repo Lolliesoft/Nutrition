@@ -151,6 +151,12 @@ public partial class FoodSwapPage : ContentPage
                 Status.Text = "Enter at least two letters to search on this device.";
                 return;
             }
+            var labels = new LabelSearch(term);
+            if (labels.Barcode != null && !PremiumAccess.Allows(PremiumFeature.Barcode))
+            {
+                Status.Text = "Barcode lookup requires Premium. Search by name or brand.";
+                return;
+            }
             Status.Text = branded ? "Looking through offline labels…" : "Finding alternatives…";
             if (delay) await Task.Delay(320, token);
             var options = await Task.Run(async () =>
@@ -158,7 +164,6 @@ public partial class FoodSwapPage : ContentPage
                 var favorites = diary.ReadFoodFavorites();
                 var foods = new List<FoodChoice>();
                 var words = FoodCatalog.SearchWords(term);
-                var labels = new LabelSearch(term);
                 if (branded)
                 {
                     var packed = await DeviceBranded.OpenAsync(token);

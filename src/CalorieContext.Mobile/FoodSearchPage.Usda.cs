@@ -38,6 +38,8 @@ public partial class FoodSearchPage
         }
         if (Query.Length == 0)
             return;
+        if (new LabelSearch(Query).Barcode != null && !await PremiumAccess.RequireAsync(this, PremiumFeature.Barcode))
+            return;
         await LookupUsdaAsync("Searching USDA Branded Foods…", async (key, token) =>
         {
             string query = Query;

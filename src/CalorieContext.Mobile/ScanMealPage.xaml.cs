@@ -7,6 +7,8 @@ public partial class ScanMealPage : ContentPage
     private readonly DiaryStore diary;
     private readonly FoodCatalog catalog;
     private readonly ScanMeal list;
+    internal PremiumFeature? RequiredAccess => list.Editing != null
+        ? PremiumFeature.Meals : PremiumFeatures.ScanDestination(list.Destination);
     private ScanReview? review;
     private bool saving;
     private bool editing;
@@ -16,7 +18,7 @@ public partial class ScanMealPage : ContentPage
         string? meal = null, EntryDestination destination = EntryDestination.Diary, bool resume = false,
         SavedMeal? saved = null, bool edit = false, bool recipe = false, bool duplicate = false)
     {
-        // A diary reminder can belong to free "Scan several". Starting Meal Builder,
+        // A diary reminder can belong to "Scan several". Starting Meal Builder,
         // opening a saved meal or resuming a meal plan still needs meal access.
         if (PremiumFeatures.OpenMeal(destination, resume, saved != null) is { } required &&
             !await PremiumAccess.RequireAsync(host, required)) return;
@@ -137,6 +139,7 @@ public partial class ScanMealPage : ContentPage
 
     private async Task UpdateListAsync(ScanPortion[] items, string? meal = null, DateOnly? day = null)
     {
+        if (RequiredAccess is { } feature && !await PremiumAccess.RequireAsync(this, feature)) return;
         try
         {
             diary.UpdateScans(list, items, meal, day);
@@ -215,6 +218,8 @@ public partial class ScanMealPage : ContentPage
     private async void MoreClicked(object? sender, EventArgs e)
     {
         if (saving || editing) return;
+        if (PremiumFeatures.ScanDestination(list.Destination) is { } feature &&
+            !await PremiumAccess.RequireAsync(this, feature)) return;
         if (Navigation.NavigationStack.Count > 1 && Navigation.NavigationStack[^2] is BarcodePage)
             await Navigation.PopAsync();
         else
@@ -311,6 +316,7 @@ public partial class ScanMealPage : ContentPage
                 await RefreshAsync("Enter a name to save this meal.");
                 return;
             }
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Meals)) return;
             await Task.Run(() => diary.SaveScannedMeal(pending, name, editingMeal));
             Finish();
             await DisplayAlertAsync("Meal saved", $"Find {name.Trim()} in Saved meals. No foods were logged.", "Done");
@@ -347,6 +353,8 @@ public partial class ScanMealPage : ContentPage
             string undo = planning ? "Undo in the meal planner’s Barcode lookup." : "Undo in Barcode lookup.";
             string message = $"{pending.Meal} · {pending.Day:ddd, MMM d, yyyy}\n{Count.Text} · {Energy.Text}\n{projection} · {pending.ProjectedEnergy}";
             if (!await DisplayAlertAsync(title, message + pending.Checks.BeforeLogging + "\n\n" + undo, "Confirm", "Cancel")) return;
+            if (RequiredAccess is { } access && !await PremiumAccess.RequireAsync(this, access)) return;
+            if (planning && !await PremiumAccess.RequireAsync(this, PremiumFeature.Meals)) return;
             if (!await Task.Run(() => diary.TrySaveScans(pending)))
             {
                 await RefreshAsync("Your diary, meal or checks changed. Review again before saving.");

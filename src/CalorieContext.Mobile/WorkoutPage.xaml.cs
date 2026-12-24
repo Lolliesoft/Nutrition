@@ -276,6 +276,8 @@ public partial class WorkoutPage : ContentPage
             if (!visible || source != SourceId || zone.Id != TimeZoneInfo.Local.Id ||
                 items.Any(i => !current.Contains(i.Workout) || !i.Details.StillAllowed(Provider)))
                 throw new InvalidDataException();
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Health) ||
+                !await PremiumAccess.RequireAsync(this, PremiumFeature.Activity)) return;
             await Task.Run(() => diary.ImportWorkouts(items, source, zone, now, request.Token), request.Token);
             if (!request.IsCancellationRequested) await LoadAsync($"Saved {items.Count} in Workouts.");
         }
@@ -348,6 +350,8 @@ public partial class WorkoutPage : ContentPage
                 await LoadAsync("Workout or access changed. Review the latest details.");
                 return;
             }
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Health) ||
+                !await PremiumAccess.RequireAsync(this, PremiumFeature.Activity)) return;
             bool added = await Task.Run(() => diary.TryImportWorkout(date, row.Workout, source, zone, now,
                 details, link, allowSeparate: row.Matches.Length > 0 && link == null, detailsOnly: row.Enrich,
                 reviewed: row.Choice), request.Token);

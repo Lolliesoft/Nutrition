@@ -199,7 +199,12 @@ internal static class HomeWidgets
                 if (undo is { } prior && (prior.Day != today || !prior.After.Entries.SequenceEqual(water.Entries))) undo = null;
                 if (action is "drink" or "undo")
                 {
-                    if (selected < 0 || !installed[selected].Options.HasWater(installed[selected].Item) || stamp != previous || Preferences.Default.Get("home_widget_day", -1) != today.DayNumber)
+                    if (!PremiumAccess.Allows(PremiumFeature.Diary))
+                    {
+                        undo = null;
+                        notice = "Diary is read-only. Open CalorieContext to review Premium.";
+                    }
+                    else if (selected < 0 || !installed[selected].Options.HasWater(installed[selected].Item) || stamp != previous || Preferences.Default.Get("home_widget_day", -1) != today.DayNumber)
                         notice = "Refreshed. Tap again to log water.";
                     else if (action == "undo")
                     {

@@ -47,7 +47,7 @@ internal static class RecapReminders
         using var intent = new Intent(context, typeof(HealthReminderReceiver));
         using var alarm = PendingIntent.GetBroadcast(context, AlarmId, intent, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
         if (alarm == null) return;
-        if (!Enabled || !Allowed)
+        if (!Enabled || !Allowed || !PremiumAccess.Allows(PremiumFeature.Progress))
         {
             alarms.Cancel(alarm);
             manager.Cancel(NoticeId);
@@ -79,7 +79,7 @@ internal static class RecapReminders
 
     private static bool Post(NotificationManager manager, DateOnly end, bool test)
     {
-        if (!Enabled || !Allowed) return false;
+        if (!Enabled || !Allowed || !PremiumAccess.Allows(PremiumFeature.Progress)) return false;
         int id = test ? TestId : NoticeId;
         var context = AndroidApp.Context;
         using var launch = new Intent(context, typeof(LauncherActivity)).AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);

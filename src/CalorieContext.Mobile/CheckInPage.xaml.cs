@@ -125,24 +125,26 @@ public partial class CheckInPage : ContentPage
     private async void AddActivityClicked(object? sender, EventArgs e)
     {
         if (snapshot is { } checkIns)
-            await OpenAsync(() => new CheckInEditorPage(diary, day, checkIns, null, key => reusedWorkout = key));
+            await OpenAsync(() => new CheckInEditorPage(diary, day, checkIns, null, key => reusedWorkout = key),
+                PremiumFeature.Activity);
     }
 
     private async void EditActivityClicked(object? sender, EventArgs e)
     {
         if (snapshot is { } checkIns && sender is Button { CommandParameter: WorkoutEntry workout } &&
             workout.Activity.Day == day && checkIns.Workouts.Contains(workout))
-            await OpenAsync(() => new CheckInEditorPage(diary, day, checkIns, workout));
+            await OpenAsync(() => new CheckInEditorPage(diary, day, checkIns, workout), PremiumFeature.Activity);
     }
 
-    private async Task OpenAsync(Func<ContentPage> createPage)
+    private async Task OpenAsync(Func<ContentPage> createPage, PremiumFeature access = PremiumFeature.Diary)
     {
         if (opening)
             return;
         opening = true;
         try
         {
-            await Navigation.PushAsync(createPage());
+            if (await PremiumAccess.RequireAsync(this, access))
+                await Navigation.PushAsync(createPage());
         }
         finally
         {

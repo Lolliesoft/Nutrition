@@ -111,7 +111,8 @@ public partial class FoodSearchPage
             if (review.Checks.Alerts.Count != 0) message += "\n\nHealth Advisor\n" + string.Join("\n", review.Checks.Alerts);
             if (!await page.DisplayAlertAsync("Add to diary?", message, "Add", "Cancel")) return null;
         }
-        if (page.Navigation.NavigationStack.LastOrDefault() != page) return null;
+        if (page.Navigation.NavigationStack.LastOrDefault() != page ||
+            !await PremiumAccess.RequireAsync(page, PremiumFeature.Diary)) return null;
         var saved = await Task.Run(() => store.LogReviewedFoods(review, originals));
         if (saved != null) return (review, saved);
         await page.DisplayAlertAsync("Diary changed", "Review the meal again. Nothing was added.", "OK");

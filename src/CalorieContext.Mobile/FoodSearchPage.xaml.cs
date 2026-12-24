@@ -303,6 +303,15 @@ public partial class FoodSearchPage : ContentPage
         RefreshFoodTools();
         if (scope != FoodScope.All || string.IsNullOrEmpty(query) || comparing) UpdateShortcuts([]);
         RecentOrder.IsVisible = scope == FoodScope.Recent;
+        // Pasting a UPC into All also searches the offline barcode index. Avoid
+        // interrupting a person mid-keystroke with an automatic Premium page.
+        var search = new LabelSearch(query);
+        if (scope == FoodScope.All && search.Barcode != null &&
+            !PremiumAccess.Allows(PremiumFeature.Barcode))
+        {
+            ShowResults([], "Barcode lookup requires Premium. Search by name or brand, or tap Barcode to see plans.");
+            return;
+        }
         // Share the first library read across keystrokes, but never carry it across
         // appearances. A saved label may have been edited on the previous page.
         int sourceIndex = FoodSourcePicker.SelectedIndex;
@@ -361,7 +370,6 @@ public partial class FoodSearchPage : ContentPage
             return;
         }
 
-        var search = new LabelSearch(query);
         bool settling = typing && query.Length != 0 && !search.IsCode;
         if (settling && scope != FoodScope.Custom)
         {
@@ -593,7 +601,8 @@ public partial class FoodSearchPage : ContentPage
 
     private async void BarcodeClicked(object? sender, EventArgs e) =>
         await OpenPageAsync(() => new BarcodePage(diary, catalog, Day, ChosenMeal, destination,
-            ingredientSelected is null || builder != null ? null : product => CreateIngredientPage(product.ForRecipe()), builder: builder));
+            ingredientSelected is null || builder != null ? null : product => CreateIngredientPage(product.ForRecipe()), builder: builder),
+            PremiumFeatures.ScanDestination(destination, ingredient: ingredientSelected != null && builder == null));
 
     private Task OpenEntryAsync(CatalogFood? food, DiaryEntry? recent = null, SavedProduct? product = null, CustomFood? custom = null, RecipeIngredient? portion = null) =>
         OpenPageAsync(() => new EntryPage(diary, Day, food, recent: recent, meal: ChosenMeal, product: product, destination: destination, custom: custom, preferredPortion: portion));
@@ -607,7 +616,7 @@ public partial class FoodSearchPage : ContentPage
         SearchBox.Unfocus();
         try
         {
-            if (feature is null || await PremiumAccess.RequireAsync(this, feature.Value))
+            if (await PremiumAccess.RequireAsync(this, feature ?? PremiumFeature.Diary))
                 await Navigation.PushAsync(createPage());
         }
         finally

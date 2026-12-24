@@ -11,6 +11,8 @@ public partial class DiaryPage
     private async Task StartWalkthroughAsync(int index, bool single)
     {
         if (requestedGuide != null || !Navigation.NavigationStack.Contains(this)) return;
+        if (Navigation.NavigationStack.LastOrDefault() is not Page current ||
+            !await PremiumAccess.RequireAsync(current, PremiumFeature.Diary)) return;
         requestedGuide = (index, single);
         // Help and About contain no unsaved editors. Leave this dashboard, including
         // its date, underneath the real feature pages used for each practice step.
@@ -135,7 +137,8 @@ public partial class DiaryPage
     {
         if (opening || !onScreen) return Task.CompletedTask;
         var tab = lesson.Destination == GuideTopic.TargetBars ? GuideTopic.Nutrients : lesson.Destination;
-        if (tab is GuideTopic.Nutrients or GuideTopic.Plans && Progress.TryGuideTab(tab))
+        if (tab is GuideTopic.Nutrients or GuideTopic.Plans && PremiumAccess.Allows(PremiumFeature.Diary) &&
+            (lesson.RequiredFeature is not { } feature || PremiumAccess.Allows(feature)) && Progress.TryGuideTab(tab))
         {
             guideOverlay?.Place();
             return Task.CompletedTask;
@@ -172,6 +175,7 @@ public partial class DiaryPage
         opening = true;
         try
         {
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Diary)) return;
             if (lesson.RequiredFeature is { } required && !await PremiumAccess.RequireAsync(this, required)) return;
             if (topic == GuideTopic.QuickAdd)
             {

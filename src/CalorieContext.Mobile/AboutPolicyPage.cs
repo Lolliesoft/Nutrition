@@ -54,7 +54,7 @@ internal sealed class AboutPolicyPage : ContentPage
         });
         Section("Premium access", PremiumAccess.Current.Mode == PremiumMode.Unlocked
             ? "This edition includes all features. It does not start a trial or collect payment details."
-            : "CalorieContext stores the trial start time and the furthest trial day reached on this device to determine your access. The trial is separate from your diary, so restoring a diary does not restore or extend trial access. This version does not collect payment details.");
+            : "CalorieContext stores the start time and the furthest day reached on this device to determine your access. Restoring a diary does not reset these dates. This version does not collect payment details.");
         Section("Camera and photos",
             "Use your camera, choose an individual image with the Android file picker or type a barcode. Barcode decoding, label recognition and food photo suggestions run on your device. Photos you save with recipes can be included in backups.",
             "For label recognition, Google ML Kit sends diagnostics and usage metrics to Google over HTTPS. Examples include an installation identifier, device model, app version, image dimensions, processing time and errors. Google uses these to maintain and improve ML Kit and detect misuse. The label image and recognized text stay on your device during recognition.");
@@ -76,13 +76,14 @@ internal sealed class AboutPolicyPage : ContentPage
         Section("Health Connect", HealthPrivacyActivity.Policy);
         Section("Notifications and widgets",
             "You decide whether to enable reminders and home screen widgets. Other people may see reminders on a locked phone or values shown in a widget. Change notification settings or hide widget totals to limit what is visible.",
+            "Access reminders are optional and off by default. Choose the frequency or turn them off in Notifications → Access reminders. The app uses the access dates on this device to schedule these alerts.",
             "Android lets the app reschedule reminders after a restart. Optional precise alarms help time fasting reminders. Backup reminders use the date of your last verified export on this device. They do not create or upload backups.");
         Section("Backups and sharing",
             "Android backups can include your diary, health records, documents and photos. Choose a private location. Standard ZIPs are unencrypted. Protected backups (.ccbackup) need the original password. It cannot be reset. A recovery copy made before replacing your Android diary uses the same protection as the backup you open.",
             "Export diary to Windows creates an unencrypted food diary (.json). Encrypted diary transfer (.ccdiary) uses a passphrase and can also include notes, check-ins and other selected data. Check a file or report before sending it.",
             "Storage providers and other apps you choose may keep or sync copies. If you connect a shared diary folder, CalorieContext remembers the folder and can check it for incoming updates. You choose what to import.");
         Section("Keeping and removing data",
-            "Your local diary stays on this device when the trial ends. You can delete individual entries. Clearing app storage in Android settings or uninstalling CalorieContext removes the local diary and app preferences. Save any records you want to keep first.",
+            "Your diary stays on this device when access changes. While editing is available you can delete individual entries. Read-only access excludes backup and export. Clearing app storage in Android settings or uninstalling CalorieContext removes the local diary and app preferences.",
             "Removing the app leaves original records in Health Connect, other apps and photos in your gallery. Delete exported files, backups and any copies held by storage providers separately. Contact the relevant service about its own data retention.");
         Section("Privacy questions",
             "Contact Chunky Corduroy Studios Inc. through the developer contact where you obtained CalorieContext. For a test build, contact the person who provided it. Please keep health information, backups, passphrases and API keys out of your message.");
@@ -97,16 +98,16 @@ internal sealed class AboutPolicyPage : ContentPage
         if (PremiumAccess.Current.Mode == PremiumMode.Unlocked)
             Section("Included features", "This edition includes all features without a trial or payment.");
         else
-            Section("Trial and free access",
-                $"Your {LocalTrial.Days}-day trial begins when you first open the app. No payment details are required and there is no automatic charge. You can check the end time under Settings → CalorieContext Premium.",
-                "The trial includes Health, saved meals, meal plans, recipes, pantry, shopping lists, fasting and Windows backup restore. These features require Premium after the trial ends. Importing or exporting a full Android backup requires Premium from day one.",
-                "Your diary stays on this device. Barcode scanning, food search, basic food logging and activity check-ins stay free. Purchases are unavailable in this version.");
+            Section("Trial and Premium",
+                $"Your {LocalTrial.Days}-day trial begins when you first open the app. No payment details are required and there is no automatic charge. Check your dates under Settings → CalorieContext Premium → My access.",
+                DiaryGuide.Timeline, DiaryGuide.BackupAccess, DiaryGuide.HistoryAccess,
+                "Prices under Plans are examples. Purchases are unavailable in this test build.");
         Section("Your records",
             "Review servings, targets, scanned values and imported information before relying on them. Keep your device, API keys, backups and transfer passphrases private. Check what a file contains before sharing it or replacing your diary.");
         Section("Health decisions",
             "Food estimates and reminders can be incomplete or inaccurate. Follow your healthcare professional’s guidance. Read the health disclaimer before using targets, fasting, medication reminders or Health Advisor checks.");
         Section("Third-party services",
-            "Online food databases, websites, connected fitness apps and storage providers have their own terms and privacy practices. Their availability, compatibility and content can change. You can continue logging manually without online services.");
+            "Online food databases, websites, connected fitness apps and storage providers have their own terms and privacy practices. Their availability, compatibility and content can change. Manual food logging works offline while diary editing is available.");
         Section("Content and licenses",
             "The app and its branding belong to their respective owners. Third-party software and data remain subject to their own licenses. If you redistribute material, keep the attribution and follow the terms that apply to it.");
         AddAction("Health disclaimer", "TermsHealth", () => Navigation.PushAsync(new AboutPolicyPage(AboutTopic.Disclaimer)));

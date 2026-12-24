@@ -505,6 +505,7 @@ public partial class MonthlyNutritionPage : ContentPage
     private async void SaveClicked(object? sender, EventArgs e)
     {
         if (saving || report == null || Platform.CurrentActivity is not MainActivity activity) return;
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Progress)) return;
         saving = true;
         NavigationPage.SetHasBackButton(this, false);
         Save.IsEnabled = Scroll.IsEnabled = Earlier.IsEnabled = Later.IsEnabled = false;
@@ -512,7 +513,8 @@ public partial class MonthlyNutritionPage : ContentPage
         {
             var document = ReviewDocument.Monthly(report, preferences.Goals);
             string name = report.Window.FileName;
-            if (await AndroidFileDocument.SavePdfAsync(activity, name, stream => WeeklyReportPdf.Write(document, stream)))
+            if (await AndroidFileDocument.SavePdfAsync(activity, name, stream => WeeklyReportPdf.Write(document, stream),
+                PremiumFeature.Progress))
                 await DisplayAlertAsync("PDF saved", "All sections were saved. Food names are omitted.", "OK");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException

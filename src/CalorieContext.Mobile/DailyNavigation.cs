@@ -16,6 +16,39 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
     internal ConnectedHealth Connection => connection.Value;
     internal FoodCatalog Catalog => catalog;
 
+    private static PremiumFeature TabAccess(DailyTab tab) => tab switch
+    {
+        DailyTab.Health => PremiumFeature.Health,
+        DailyTab.Trends => PremiumFeature.Progress,
+        _ => PremiumFeature.Diary
+    };
+
+    // Inspect the whole route. For example a camera, editor or calendar can cover
+    // a scanner or report when the phone is put to sleep just before a cutoff.
+    private static PremiumFeature? PageAccess(Page page) => page switch
+    {
+        HealthPage or HealthConnectPage or HealthAdvisorPage or HealthRecordsPage or MeasurementsPage or
+            BiometricEditorPage or WorkoutPage or AdvisorInsightsPage => PremiumFeature.Health,
+        TrendsPage or WeeklyReportPage or MonthlyNutritionPage or TargetTrendsPage or TargetBudgetPage or
+            GoalCalendarPage or TrainingPage or WorkoutInsightsPage => PremiumFeature.Progress,
+        NutritionHistoryPage nutrition => nutrition.RequiredAccess,
+        MealPlanPage or MealPlanWeekPage or SavedMealsPage => PremiumFeature.Meals,
+        RecipeLibraryPage or RecipeEditorPage or RecipeImportPage => PremiumFeature.Recipes,
+        PantryPage or KitchenPage => PremiumFeature.Pantry,
+        ShoppingListPage => PremiumFeature.Shopping,
+        FastingPage => PremiumFeature.Fasting,
+        BarcodePage scan => scan.DestinationFeature,
+        ScanMealPage list => list.RequiredAccess,
+        MedicationScanPage => PremiumFeature.MedicationScanner,
+        CheckInEditorPage editor => editor.RequiredAccess,
+        ActivityPage or ActivityLibraryPage or WorkoutHistoryPage => PremiumFeature.Activity,
+        BackupExportPage => PremiumFeature.ExportAndroid,
+        BackupRestorePage => PremiumFeature.ImportAndroid,
+        BackupImportPage import => import.RequiredAccess,
+        DiaryTransferPage or SharedDiaryFolderPage => PremiumFeature.Transfer,
+        _ => null
+    };
+
     internal Window CreateWindow()
     {
         // Start on first foreground use, never from a widget, reminder or broadcast receiver.
@@ -26,9 +59,27 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         bool welcome = firstVisit ? !diary.DatabaseExists : Preferences.Default.Get(WelcomeKey, false);
         if (firstVisit) Preferences.Default.Set(WelcomeKey, welcome);
         if (!welcome) GuidePreferences.Visit();
-        if (location.Tab == DailyTab.Health && !PremiumAccess.Allows(PremiumFeature.Health))
+        var access = PremiumAccess.Current;
+        if (!access.Allows(TabAccess(location.Tab)))
             location = location with { Tab = DailyTab.Diary };
-        SetRoot(welcome ? new WelcomePage(diary, SelectDay, RestoreCompleted, FinishWelcome) : CreatePage(location.Tab, launching: true));
+        SetRoot(welcome && access.Allows(PremiumFeature.Diary)
+            ? new WelcomePage(diary, SelectDay, RestoreCompleted, FinishWelcome)
+            : CreatePage(location.Tab, launching: true));
+        if (PremiumAccess.Staged)
+        {
+            var timer = window.Dispatcher.CreateTimer();
+            timer.Interval = TimeSpan.FromSeconds(30);
+            timer.Tick += RefreshAccess;
+            timer.Start();
+            window.Resumed += (sender, args) =>
+            {
+                RefreshAccess(sender, args);
+                timer.Start();
+            };
+            window.Stopped += (_, _) => timer.Stop();
+            window.Destroying += (_, _) => timer.Stop();
+            window.ModalPopped += (_, _) => window.Dispatcher.Dispatch(() => RefreshAccess(window, EventArgs.Empty));
+        }
         window.Resumed += ResumeVisibleDay;
         window.Stopped += (_, _) =>
         {
@@ -37,6 +88,32 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
             (navigation?.CurrentPage as DiaryPage)?.CancelSharedDiaryCheck();
         };
         return window;
+
+        void RefreshAccess(object? sender, EventArgs args)
+        {
+            var current = PremiumAccess.Current;
+            if (navigation == null) return;
+            if (current.TrialDay != access.TrialDay || current.AccessStage != access.AccessStage)
+                (navigation.CurrentPage as DiaryPage)?.UpdateAccessCountdown();
+            if (current.AccessStage == access.AccessStage)
+            {
+                access = current;
+                return;
+            }
+            // Never replace the root mid-transition or dismiss an open subscription
+            // page or modal. Check again once it closes, before normal use resumes.
+            if (opening || navigation.CurrentPage is PremiumPage || navigation.Navigation.ModalStack.Count > 0)
+                return;
+            bool history = navigation.Navigation.NavigationStack.FirstOrDefault() is DiaryHistoryPage;
+            bool restricted = current.AccessStage > access.AccessStage &&
+                navigation.Navigation.NavigationStack.Any(page => PageAccess(page) is { } feature && !current.Allows(feature));
+            access = current;
+            bool readOnly = !current.Allows(PremiumFeature.Diary);
+            if (history == readOnly && !restricted) return;
+            location = location with { Tab = DailyTab.Diary };
+            Preferences.Default.Set(TabKey, DailyTab.Diary.ToString());
+            SetRoot(CreatePage(DailyTab.Diary));
+        }
 
         void MarkComplete() => Preferences.Default.Set(WelcomeKey, false);
         void FinishWelcome()
@@ -68,6 +145,8 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         void SetRoot(ContentPage root)
         {
             navigation = new NavigationPage(root);
+            if (PremiumAccess.Staged)
+                navigation.Popped += (_, _) => window.Dispatcher.Dispatch(() => RefreshAccess(window, EventArgs.Empty));
             navigation.SetDynamicResource(NavigationPage.BarBackgroundColorProperty, "ToolbarBackground");
             navigation.SetDynamicResource(NavigationPage.BarTextColorProperty, "ToolbarText");
             window.Page = navigation;
@@ -108,6 +187,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
     {
         if (opening || navigation?.CurrentPage is not ContentPage page || page is WelcomePage ||
             destination is not ("today" or "food" or "scan" or "check" or "water")) return;
+        if (navigation.Navigation.ModalStack.Count != 0 || !await PremiumAccess.RequireAsync(page, PremiumFeature.Diary)) return;
         if (!IsCurrentRoot(page))
         {
             Android.Widget.Toast.MakeText(Android.App.Application.Context,
@@ -148,7 +228,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         opening = true;
         try
         {
-            if (tab == DailyTab.Health && !await PremiumAccess.RequireAsync(from, PremiumFeature.Health)) return;
+            if (!await PremiumAccess.RequireAsync(from, TabAccess(tab))) return;
             if (day is DateOnly selected)
                 SelectDay(selected);
             await navigation!.PushAsync(CreatePage(tab, nutrient, targets: targets), animated: false);
@@ -164,6 +244,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
 
     private ContentPage CreatePage(DailyTab tab, AdvisorNutrient? nutrient = null, bool launching = false, bool targets = false)
     {
+        if (!PremiumAccess.Allows(PremiumFeature.Diary)) return new DiaryHistoryPage(diary, Day);
         ContentPage page = tab switch
         {
             DailyTab.Food => new FoodSearchPage(diary, catalog, Day, mainNavigation: this),
@@ -313,6 +394,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
         opening = true;
         try
         {
+            if (!await PremiumAccess.RequireAsync(from, PremiumFeature.Diary)) return;
             var day = Day;
             var choice = await new QuickAddPage(day).ChooseAsync(from.Navigation);
             if (choice is QuickAddAction selected && IsCurrentRoot(from))
@@ -326,7 +408,13 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
 
     private async Task OpenQuickChoiceAsync(ContentPage from, DateOnly day, QuickAddAction choice)
     {
-        if (choice == QuickAddAction.Biometric && !await PremiumAccess.RequireAsync(from, PremiumFeature.Health)) return;
+        var feature = choice switch
+        {
+            QuickAddAction.Biometric => PremiumFeature.Health,
+            QuickAddAction.Barcode => PremiumFeature.Barcode,
+            _ => PremiumFeature.Diary
+        };
+        if (!await PremiumAccess.RequireAsync(from, feature)) return;
         if (choice == QuickAddAction.BuildMeal)
         {
             await ScanMealPage.OpenAsync(from, diary, catalog, day);
@@ -352,12 +440,7 @@ internal sealed class DailyNavigation(DiaryStore diary, FoodCatalog catalog)
     private async void ResumeVisibleDay(object? sender, EventArgs e)
     {
         GuidePreferences.Visit();
-        // The trial or paid term can end in the background, even on the same calendar day.
-        if (navigation?.CurrentPage is HealthPage hub && IsCurrentRoot(hub) && !PremiumAccess.Allows(PremiumFeature.Health))
-        {
-            await OpenDiaryAsync(hub, Day);
-            return;
-        }
+        if (navigation?.CurrentPage is DiaryHistoryPage || !PremiumAccess.Allows(TabAccess(location.Tab))) return;
         if (navigation?.CurrentPage is DiaryPage visible && navigation.Navigation.ModalStack.Count == 0)
             visible.RefreshSharedDiaryNotice();
         var today = Today;

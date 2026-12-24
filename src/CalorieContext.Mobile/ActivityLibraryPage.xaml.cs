@@ -106,6 +106,7 @@ public partial class ActivityLibraryPage : ContentPage
     private async void ToggleFavorite(object? sender, EventArgs args)
     {
         if (working || !IsCurrent || library == null || sender is not Button { CommandParameter: ActivityChoice row }) return;
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Activity)) return;
         working = true;
         try
         {

@@ -24,7 +24,7 @@ internal static class GuidePreferences
 
 internal sealed class HelpCentrePage : ContentPage
 {
-    private readonly Func<int, bool, Task> start;
+    private readonly Func<int, bool, Task>? start;
     private readonly SearchBar search = new() { Placeholder = "Search topics, e.g. Fitbit", AutomationId = "SearchHelp" };
     private readonly VerticalStackLayout topics = new() { Spacing = 8 };
     private readonly VerticalStackLayout intro = new() { Spacing = 8 };
@@ -32,11 +32,37 @@ internal sealed class HelpCentrePage : ContentPage
     private readonly Label noResults = Caption("No matching lessons. Try a shorter word or clear the search to see every topic.");
     private bool opening;
 
-    internal HelpCentrePage(Func<int, bool, Task> start)
+    internal HelpCentrePage(Func<int, bool, Task>? start = null)
     {
         this.start = start;
         Title = "Help Centre";
         HideSoftInputOnTapped = true;
+        if (start != null) BuildTours();
+        else
+        {
+            intro.Add(Heading("Reading your diary", 21));
+            intro.Add(Caption("Choose a date in Diary history to see your entries. All lessons are available here. Practice steps use the editable Dashboard."));
+            intro.Add(Link("View my access", "HelpMyAccess", async () =>
+            {
+                if (opening) return;
+                opening = true;
+                try { await Navigation.PushAsync(new PremiumPage()); }
+                finally { opening = false; }
+            }));
+        }
+        intro.Add(Heading($"Browse all {DiaryGuide.Lessons.Length} lessons", 20));
+        BuildTopics();
+        search.TextChanged += (_, _) => FilterTopics();
+        var layout = new Grid { RowDefinitions = [new(GridLength.Auto), new(GridLength.Star)], Padding = new Thickness(14, 4, 14, 0) };
+        layout.Add(search);
+        layout.Add(new ScrollView { Content = new VerticalStackLayout { Spacing = 10, Padding = new Thickness(0, 6, 0, 24),
+            Children = { intro, topics } } }, 0, 1);
+        Content = layout;
+        FilterTopics();
+    }
+
+    private void BuildTours()
+    {
         var progress = GuidePreferences.Visit();
         var resume = progress.Step > 0 && !progress.Finished;
         var buttons = new VerticalStackLayout { Spacing = 4 };
@@ -64,28 +90,22 @@ internal sealed class HelpCentrePage : ContentPage
         intro.Add(Card(buttons));
         var paths = new VerticalStackLayout { Spacing = 6 };
         paths.Add(Heading("Short tours", 18));
-        paths.Add(Caption("Each saves your place separately. Try a step, then use Back to return. For help with missing readings, nutrient totals or restoring a backup, choose Quick logging & troubleshooting."));
-        foreach (var tour in DiaryGuide.ExtraTours)
+        paths.Add(Caption("Each tour saves your place. Try a step, then use Back to return. Read every lesson even when the tool requires Premium."));
+        paths.Add(Caption(PremiumAccess.Staged
+            ? "Choose Trial & Premium to review dates, scanners, check-ins, reminders and diary history."
+            : "This edition includes every tool. Trial limits described in these lessons do not apply."));
+        foreach (var tour in DiaryGuide.ExtraTours.OrderByDescending(t => t.First == GuideTopic.AccessTimeline))
         {
             int step = GuidePreferences.ReadStep(tour);
             string position = step == tour.Start ? $"{tour.Count} steps" : $"Resume {step - tour.Start + 1} of {tour.Count}";
             paths.Add(Link($"{tour.Name} · {position}", $"Tour{tour.First}", () => Start(step, false), true));
         }
         intro.Add(Card(paths));
-        intro.Add(Heading($"Browse all {DiaryGuide.Lessons.Length} lessons", 20));
-        BuildTopics();
-        search.TextChanged += (_, _) => FilterTopics();
-        var layout = new Grid { RowDefinitions = [new(GridLength.Auto), new(GridLength.Star)], Padding = new Thickness(14, 4, 14, 0) };
-        layout.Add(search);
-        layout.Add(new ScrollView { Content = new VerticalStackLayout { Spacing = 10, Padding = new Thickness(0, 6, 0, 24),
-            Children = { intro, topics } } }, 0, 1);
-        Content = layout;
-        FilterTopics();
     }
 
     private async Task Start(int index, bool single)
     {
-        if (opening) return;
+        if (opening || start == null) return;
         opening = true;
         try { await start(index, single); }
         finally { opening = false; }
@@ -162,8 +182,12 @@ internal sealed class HelpCentrePage : ContentPage
         steps.Add(Card(example));
         steps.Add(Heading("Good to know", 17));
         steps.Add(new Label { Text = lesson.Tip });
-        steps.Add(Link("Show me on the dashboard", "ShowGuideStep", () => Start(index, true)));
-        steps.Add(Caption("Try this step in your own diary. Your place in each tour stays saved."));
+        if (start != null && PremiumAccess.Allows(PremiumFeature.Diary))
+        {
+            steps.Add(Link("Show me on the dashboard", "ShowGuideStep", () => Start(index, true)));
+            steps.Add(Caption("Try this step in your own diary. Your place in each tour stays saved."));
+        }
+        else steps.Add(Caption("Your diary is read-only. Practice steps are unavailable."));
         return new ContentPage { Title = "Help Centre", Content = new ScrollView { Content = steps } };
     }
 

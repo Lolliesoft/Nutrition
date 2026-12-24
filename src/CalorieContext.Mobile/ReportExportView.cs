@@ -100,6 +100,7 @@ internal sealed class ReportExportView : ContentView
         var sections = choices.Where(pair => pair.Value.IsToggled).Aggregate((RecapSections)0, (all, pair) => all | pair.Key);
         if (sections == 0) { Notice("Choose at least one section."); return; }
         var owner = Window?.Page is NavigationPage nav ? nav.CurrentPage : null;
+        if (owner == null || !await PremiumAccess.RequireAsync(owner, PremiumFeature.Progress)) return;
         Saving = true;
         options.IsEnabled = save.IsEnabled = false;
         if (owner != null) NavigationPage.SetHasBackButton(owner, false);
@@ -107,7 +108,8 @@ internal sealed class ReportExportView : ContentView
         try
         {
             var document = Create(sections);
-            if (await AndroidFileDocument.SavePdfAsync(activity, Filename, stream => WeeklyReportPdf.Write(document, stream)))
+            if (await AndroidFileDocument.SavePdfAsync(activity, Filename, stream => WeeklyReportPdf.Write(document, stream),
+                PremiumFeature.Progress))
             {
                 Toggle(false);
                 Notice("PDF saved.");

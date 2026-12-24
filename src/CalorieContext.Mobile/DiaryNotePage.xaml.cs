@@ -66,6 +66,12 @@ public partial class DiaryNotePage : ContentPage
             if (original.Length > 0 && DiaryNoteTransfer.Normalize(note).Length == 0 &&
                 !await DisplayAlertAsync("Clear this note?", $"Remove the saved note for {day:D}?", "Clear", "Keep editing"))
                 return;
+            if (!PremiumAccess.Allows(PremiumFeature.Diary))
+            {
+                Status.Text = "Your diary is now read-only. Copy any unsaved text before closing this note.";
+                Status.IsVisible = true;
+                return;
+            }
             NoteInput.IsReadOnly = true;
             await Task.Run(() => diary.SaveDiaryNote(day, note));
             NoteInput.Unfocus();

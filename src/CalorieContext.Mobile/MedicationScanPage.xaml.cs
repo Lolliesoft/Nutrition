@@ -34,7 +34,7 @@ public partial class MedicationScanPage : ContentPage
 
     private async Task RunAsync(Func<Task> work)
     {
-        if (busy || !Active) return;
+        if (busy || !Active || !await PremiumAccess.RequireAsync(this, PremiumFeature.MedicationScanner)) return;
         busy = true;
         CodeInput.Unfocus();
         Inputs.IsEnabled = Choices.IsEnabled = ClearBarcode.IsEnabled = false;
@@ -104,7 +104,7 @@ public partial class MedicationScanPage : ContentPage
         CameraSettings.IsVisible = false;
         if (await Permissions.RequestAsync<Permissions.Camera>() != PermissionStatus.Granted)
             throw new PermissionException("Camera access is off.");
-        if (Active)
+        if (Active && await PremiumAccess.RequireAsync(this, PremiumFeature.MedicationScanner))
             await Navigation.PushAsync(new BarcodeCameraPage(value =>
                 RunAsync(() => CheckAsync(MedicationPackageCode.Barcode(value)))));
     });
@@ -176,6 +176,7 @@ public partial class MedicationScanPage : ContentPage
 
     private async Task CheckAsync(MedicationPackageCode? code)
     {
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.MedicationScanner)) return;
         if (code == null)
         {
             Show("Check the digits on your package. Enter a barcode, DIN, NPN or NDC.");
@@ -225,6 +226,7 @@ public partial class MedicationScanPage : ContentPage
         var disclosure = $"Send {CodeLabel(code)} to {Sources(code.Kind)}?\n\nThis number can identify the product. " +
             "Only the product code is sent. Photos, profile information and diary entries stay on your device.";
         if (!await DisplayAlertAsync("Look up online?", disclosure, "Send code", "Cancel") || !Active) return;
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.MedicationScanner)) return;
         Results.Clear();
         Results.IsVisible = false;
         Show("Checking public product records…");
@@ -304,6 +306,7 @@ public partial class MedicationScanPage : ContentPage
             : $"Replace barcode {MedicationPackageCode.RetailDigits(previous)} with {digits} for {item.Name}?";
         if (!Active || !await DisplayAlertAsync("Confirm package", message + "\n\nThis won’t log a dose.", "Link barcode", "Cancel") || !Active)
             return;
+        if (!await PremiumAccess.RequireAsync(this, PremiumFeature.MedicationScanner)) return;
         await Task.Run(() => diary.LinkMedicationBarcode(item, code, previous));
         if (Active) await Navigation.PopAsync();
     }

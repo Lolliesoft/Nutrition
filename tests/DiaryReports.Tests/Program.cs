@@ -342,6 +342,7 @@ MobileBiometricChecks.Run();
 await MobileHealthConnectChecks.RunAsync();
 MobileGuideChecks.Run();
 MobilePremiumChecks.Run();
+MobileAccessReminderChecks.Run();
 MobileFastingAccessChecks.Run();
 MobileActivityCaloriesChecks.Run();
 MobileActivityLibraryChecks.Run();

@@ -13,8 +13,8 @@
     <ApplicationId>com.lolliesoft.caloriecontext</ApplicationId>
     <AndroidLaunchActivity>com.lolliesoft.caloriecontext.MainActivity</AndroidLaunchActivity>
     <RunActivity>$(AndroidLaunchActivity)</RunActivity>
-    <ApplicationDisplayVersion>0.7.371</ApplicationDisplayVersion>
-    <ApplicationVersion>372</ApplicationVersion>
+    <ApplicationDisplayVersion>0.7.377</ApplicationDisplayVersion>
+    <ApplicationVersion>378</ApplicationVersion>
     <!-- Keep the seekable, already compressed USDA blocks in the APK. -->
     <AndroidStoreUncompressedFileExtensions>$(AndroidStoreUncompressedFileExtensions);.ccb</AndroidStoreUncompressedFileExtensions>
   </PropertyGroup>
@@ -29,6 +29,11 @@
   <Target Name="RejectPrivateStoreBuild" BeforeTargets="PrepareForBuild"
           Condition="'$(PrivateDevelopmentApk)' == 'true' and '$(AndroidPackageFormats)' != 'apk'">
     <Error Text="Private access is only available when building an APK." />
+  </Target>
+  <!-- The local staged trial has no store purchase provider yet. -->
+  <Target Name="WarnUnconnectedStoreBundle" BeforeTargets="Publish"
+          Condition="'$(AndroidPackageFormats)' != 'apk'">
+    <Warning Text="Subscriptions are previews. Connect purchasing and purchase restoration before public distribution." />
   </Target>
   <ItemGroup>
     <Compile Include="../NutritionDiary.Wpf/HealthSchedule/HealthSchedule.cs" Link="Shared/HealthSchedule.cs" />

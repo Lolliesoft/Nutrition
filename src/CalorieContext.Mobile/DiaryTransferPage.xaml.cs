@@ -98,7 +98,7 @@ public partial class DiaryTransferPage : ContentPage
 
     private async void SaveClicked(object? sender, EventArgs e)
     {
-        if (busy || opening)
+        if (busy || opening || !await PremiumAccess.RequireAsync(this, PremiumFeature.Transfer))
             return;
 
         var selection = ContentToSend;
@@ -157,7 +157,7 @@ public partial class DiaryTransferPage : ContentPage
                 includeMealDrafts: passphrase is not null && selection.IncludeMealDrafts,
                 includeCalendar: passphrase is not null && selection.IncludeCalendar,
                 includeTemplates: passphrase is not null && selection.IncludeTemplates));
-            if (!IsTopPage)
+            if (!IsTopPage || !await PremiumAccess.RequireAsync(this, PremiumFeature.Transfer))
                 return;
             if (!file.HasContents)
             {
@@ -186,7 +186,8 @@ public partial class DiaryTransferPage : ContentPage
                 ? FormattableString.Invariant($"CalorieContext-Android-Diary-{file.Start:yyyy-MM-dd}-to-{file.End:yyyy-MM-dd}.json")
                 : "CalorieContext-Android" + EncryptedDiaryFile.Extension;
             if (await AndroidFileDocument.SaveAsync(activity, name,
-                    passphrase is null ? "application/json" : "application/octet-stream", write, verify: true))
+                    passphrase is null ? "application/json" : "application/octet-stream", write,
+                    verify: true, required: PremiumFeature.Transfer))
                 ShowStatus($"Saved {file.DescribeContents()}. " +
                     (passphrase is null ? "On your PC, open File → Import Android diary."
                         : "On your PC, open File → Encrypted diary transfer → Import encrypted diary."));
@@ -217,7 +218,7 @@ public partial class DiaryTransferPage : ContentPage
 
     private async void SharedFolderClicked(object? sender, EventArgs e)
     {
-        if (busy || opening || selectDay is null)
+        if (busy || opening || selectDay is null || !await PremiumAccess.RequireAsync(this, PremiumFeature.Transfer))
             return;
 
         opening = true;
@@ -231,7 +232,7 @@ public partial class DiaryTransferPage : ContentPage
 
     private async void ImportClicked(object? sender, EventArgs e)
     {
-        if (busy || opening || selectDay is null)
+        if (busy || opening || selectDay is null || !await PremiumAccess.RequireAsync(this, PremiumFeature.Transfer))
             return;
 
         opening = true;

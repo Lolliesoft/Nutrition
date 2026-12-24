@@ -10,6 +10,7 @@ public partial class NotificationSettingsPage : ContentPage
     {
         InitializeComponent();
         BackupInterval.ItemsSource = new[] { "Off", "Every 7 days", "Every 30 days" };
+        AccessFrequency.ItemsSource = new[] { "3 days and 1 day before", "Daily in the last 10 days" };
         RecapDay.ItemsSource = Enum.GetNames<DayOfWeek>();
         var schedule = RecapReminders.Current;
         RecapDay.SelectedIndex = (int)schedule.Day;
@@ -46,12 +47,30 @@ public partial class NotificationSettingsPage : ContentPage
         Pantry.IsToggled = PantryReminders.Enabled;
         bool pantryAccess = PremiumAccess.Allows(PremiumFeature.Pantry);
         bool fastingAccess = PremiumAccess.Allows(PremiumFeature.Fasting);
+        bool progressAccess = PremiumAccess.Allows(PremiumFeature.Progress);
         PausedFeatures.IsVisible = Master.IsToggled && !pantryAccess && !fastingAccess;
+        PausedFeatures.Text = "New fasts and pantry reminders are paused. " +
+            (progressAccess ? "" : "Weekly recaps are paused. ") +
+            "Your settings are saved. End alerts for a fast already in progress can still arrive.";
+        var frequency = AccessReminders.Frequency;
+        bool accessOn = frequency != AccessReminderFrequency.Off;
+        bool upcoming = PremiumAccess.Current.NextChange != null;
+        AccessPanel.IsVisible = PremiumAccess.Staged && (accessOn || upcoming);
+        AccessEnabled.IsToggled = accessOn;
+        AccessEnabled.IsEnabled = accessOn || Master.IsToggled && upcoming;
+        AccessFrequency.SelectedIndex = frequency == AccessReminderFrequency.Daily ? 1 : 0;
+        AccessFrequency.IsVisible = accessOn;
+        AccessFrequency.IsEnabled = Master.IsToggled && upcoming;
+        AccessStatus.Text = !upcoming ? "No upcoming access changes."
+            : !Master.IsToggled ? "Turn on Notifications above to receive reminders."
+            : !accessOn ? "Off · Turn on for reminders 3 days and 1 day before each change."
+            : !AccessReminders.Allowed ? "Access reminders are blocked in Android settings."
+            : "Around 10 a.m. local time. Android may delay delivery. Tap a reminder to review your access.";
         Recap.IsToggled = RecapReminders.Enabled;
         BackupInterval.SelectedIndex = BackupReminders.Days switch { 7 => 1, 30 => 2, _ => 0 };
         BackupInterval.IsEnabled = Master.IsToggled || BackupReminders.Days != 0;
         BackupStatus.Text = BackupReminders.Status;
-        RecapOptions.IsVisible = Master.IsToggled && Recap.IsToggled;
+        RecapOptions.IsVisible = Master.IsToggled && Recap.IsToggled && progressAccess;
         var recap = RecapReminders.Current;
         RecapStatus.Text = $"Saved · {recap.Day} at {recap.Time:t} local time";
         Categories.IsEnabled = PantryOptions.IsVisible = Master.IsToggled;
@@ -59,7 +78,9 @@ public partial class NotificationSettingsPage : ContentPage
         bool blocked = Master.IsToggled && ((Health.IsToggled && !HealthReminders.Allowed)
             || (BackupReminders.Days != 0 && !BackupReminders.Allowed)
             || ((Starts.IsToggled || Advance.IsToggled || Ends.IsToggled) && !FastingReminders.Allowed)
-            || (pantryAccess && Pantry.IsToggled && !PantryReminders.Allowed) || (Recap.IsToggled && !RecapReminders.Allowed));
+            || (pantryAccess && Pantry.IsToggled && !PantryReminders.Allowed)
+            || (AccessPanel.IsVisible && accessOn && upcoming && !AccessReminders.Allowed)
+            || (progressAccess && Recap.IsToggled && !RecapReminders.Allowed));
         Status.Text = !allowed ? "Android notifications are off. Allow them on this device to receive reminders."
             : !Master.IsToggled ? "Reminders paused · choices saved"
             : blocked ? "Some reminders are blocked in Android notification settings."
@@ -86,6 +107,7 @@ public partial class NotificationSettingsPage : ContentPage
             // available even when no new fast or pantry alert may be started.
             if (e.Value && sender == Pantry && !await PremiumAccess.RequireAsync(this, PremiumFeature.Pantry)) return;
             if (e.Value && sender == Starts && !await PremiumAccess.RequireAsync(this, PremiumFeature.Fasting)) return;
+            if (e.Value && sender == Recap && !await PremiumAccess.RequireAsync(this, PremiumFeature.Progress)) return;
             if (sender == Master)
             {
                 if (e.Value && !await HealthReminders.RequestAppAccessAsync()) return;
@@ -124,6 +146,35 @@ public partial class NotificationSettingsPage : ContentPage
         }
     }
 
+    private async void AccessChanged(object? sender, ToggledEventArgs e)
+    {
+        if (updating) return;
+        await UpdateAccessAsync(e.Value ? AccessReminderFrequency.TwoAlerts : AccessReminderFrequency.Off);
+    }
+
+    private async void AccessFrequencyChanged(object? sender, EventArgs e)
+    {
+        if (updating || !AccessEnabled.IsToggled || AccessFrequency.SelectedIndex < 0) return;
+        await UpdateAccessAsync(AccessFrequency.SelectedIndex == 1 ? AccessReminderFrequency.Daily : AccessReminderFrequency.TwoAlerts);
+    }
+
+    private async Task UpdateAccessAsync(AccessReminderFrequency frequency)
+    {
+        if (!PremiumAccess.Staged || frequency == AccessReminders.Frequency) return;
+        updating = true;
+        AccessPanel.IsEnabled = false;
+        try { await AccessReminders.SetAsync(frequency); }
+        catch (Java.Lang.RuntimeException)
+        {
+            await DisplayAlertAsync("Access reminders", "Check Android notification access and try again.", "OK");
+        }
+        finally
+        {
+            AccessPanel.IsEnabled = true;
+            LoadSwitches();
+        }
+    }
+
     private async void BackupChanged(object? sender, EventArgs e)
     {
         if (updating || BackupInterval.SelectedIndex < 0) return;
@@ -150,6 +201,7 @@ public partial class NotificationSettingsPage : ContentPage
         Content.IsEnabled = false;
         try
         {
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Progress)) return;
             await RecapReminders.SetAsync(true, new((DayOfWeek)RecapDay.SelectedIndex, TimeOnly.FromTimeSpan(time)));
         }
         catch (Java.Lang.RuntimeException)

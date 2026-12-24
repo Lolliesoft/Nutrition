@@ -8,6 +8,7 @@ public partial class MedicationEditorPage : ContentPage
     private readonly Action? remove;
     private readonly DiaryStore? store;
     private readonly SavedMedication? existing;
+    private readonly PremiumFeature requiredAccess = PremiumFeature.Diary;
     private string? linkedBarcode;
     private bool busy;
 
@@ -30,6 +31,7 @@ public partial class MedicationEditorPage : ContentPage
                 else diary.SaveMedication(item, false);
             }, null)
     {
+        requiredAccess = PremiumFeature.MedicationScanner;
         if (match != null)
         {
             MatchCard.IsVisible = true;
@@ -154,6 +156,7 @@ public partial class MedicationEditorPage : ContentPage
     {
         if (busy)
             return;
+        if (!await PremiumAccess.RequireAsync(this, requiredAccess)) return;
         busy = true;
         SaveButton.IsEnabled = RemoveButton.IsEnabled = false;
         try

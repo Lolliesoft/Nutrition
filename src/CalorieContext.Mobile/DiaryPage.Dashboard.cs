@@ -202,16 +202,17 @@ public partial class DiaryPage
             case DashboardLink.Shopping: await OpenDiaryPageAsync(() => new ShoppingListPage(diary, catalog, day), PremiumFeature.Shopping); break;
             case DashboardLink.Pantry: await OpenDiaryPageAsync(() => new PantryPage(diary, catalog, day), PremiumFeature.Pantry); break;
             case DashboardLink.NewRecipe: await OpenDiaryPageAsync(() => new RecipeEditorPage(diary, catalog), PremiumFeature.Recipes); break;
-            case DashboardLink.Goals: await OpenDiaryPageAsync(() => new GoalCalendarPage(diary, mainNavigation, day)); break;
+            case DashboardLink.Goals: await OpenDiaryPageAsync(() => new GoalCalendarPage(diary, mainNavigation, day), PremiumFeature.Progress); break;
             case DashboardLink.Kitchen: await OpenDiaryPageAsync(() => new KitchenPage(diary, catalog, day, dates: false), PremiumFeature.Pantry); break;
             case DashboardLink.Recap:
-                if (opening) return;
+                if (opening || !await PremiumAccess.RequireAsync(this, PremiumFeature.Progress)) return;
                 opening = true;
                 try
                 {
                     var selected = day;
                     var report = await Task.Run(() => diary.ReadRecapWeek(selected));
-                    if (selected == day && Navigation.NavigationStack.LastOrDefault() == this)
+                    if (selected == day && Navigation.NavigationStack.LastOrDefault() == this &&
+                        PremiumAccess.Allows(PremiumFeature.Progress))
                         await Navigation.PushAsync(new WeeklyReportPage(report, diary, mainNavigation));
                 }
                 catch (Exception error) when (error is SqliteException or InvalidDataException)

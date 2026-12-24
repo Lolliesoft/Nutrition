@@ -16,7 +16,7 @@ internal sealed class PrivacyPage : ContentPage
         var intro = new Label { Text = "Your diary lives on this device", FontSize = 23, FontAttributes = FontAttributes.Bold };
         SemanticProperties.SetHeadingLevel(intro, SemanticHeadingLevel.Level1);
         body.Add(intro);
-        body.Add(new Label { Text = "No account needed. You can log food manually with all optional permissions off. Opening this page grants no access." });
+        body.Add(new Label { Text = "No account needed. Manual food logging requires no optional permissions while diary editing is available. Opening this page grants no access." });
         var policy = new Button { Text = "Read privacy policy", AutomationId = "ReadPrivacyPolicy", LineBreakMode = LineBreakMode.WordWrap };
         policy.Clicked += async (_, _) =>
         {
@@ -69,9 +69,10 @@ internal sealed class PrivacyPage : ContentPage
         };
 
         var reminders = Section("Notifications and widgets",
-            "Reminders can appear on your lock screen. Android can reschedule them after a restart. Precise alarms are optional for fasting. Tap the eye on a widget to hide totals from anyone viewing your home screen.", notificationStatus);
+            "Reminders can appear on your lock screen. Access reminders are off by default. Android can reschedule reminders after a restart. Precise alarms are optional for fasting. Tap the eye on a widget to hide totals from anyone viewing your home screen.", notificationStatus);
         reminders.Add(Open("Notification settings", "PrivacyNotifications", () => new NotificationSettingsPage()));
         Section("Backups and sharing",
+            (PremiumAccess.Staged ? DiaryGuide.BackupAccess + " " : "") +
             "Android backups may include health records, documents and photos. Standard ZIPs and Windows diary exports (.json) are unencrypted. For protection choose a password for Android backups (.ccbackup) or use Encrypted diary transfer for Windows (.ccdiary). Backup reminders never upload files.");
         Content = new ScrollView { Content = body };
 

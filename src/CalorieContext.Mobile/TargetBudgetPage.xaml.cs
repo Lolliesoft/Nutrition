@@ -77,7 +77,7 @@ public partial class TargetBudgetPage : ContentPage
 
     private async void OpenTrends(object? sender, EventArgs args)
     {
-        if (opening) return;
+        if (opening || !await PremiumAccess.RequireAsync(this, PremiumFeature.Progress)) return;
         opening = true;
         try { await Navigation.PushAsync(new TargetTrendsPage(diary, period.Last, navigation)); }
         finally { opening = false; }

@@ -7,6 +7,7 @@ public partial class BarcodePage
     private async void MultipleClicked(object? sender, EventArgs e)
     {
         if (selecting || opening || discarding) return;
+        if (DestinationFeature is { } feature && !await PremiumAccess.RequireAsync(this, feature)) return;
         if (fromBuilder)
         {
             StopContinuous();
@@ -134,6 +135,11 @@ public partial class BarcodePage
     // quick adds. Pause decoding on a hit until the user accepts or skips it.
     private void StartContinuous()
     {
+        if (DestinationFeature is { } feature && !PremiumAccess.Allows(feature))
+        {
+            StopContinuous();
+            return;
+        }
         CameraButton.Text = "Stop camera";
         NumberPanel.IsVisible = false;
         CameraHost.IsVisible = ContinuousControls.IsVisible = true;

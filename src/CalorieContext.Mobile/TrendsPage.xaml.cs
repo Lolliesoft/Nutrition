@@ -140,7 +140,7 @@ public partial class TrendsPage : ContentPage
 
     private async void ReportsClicked(object? sender, EventArgs e)
     {
-        if (closing) return;
+        if (closing || !await PremiumAccess.RequireAsync(this, PremiumFeature.Progress)) return;
         closing = true;
         try { await Navigation.PushAsync(new MonthlyNutritionPage(diary, mainNavigation.Catalog, anchor)); }
         finally { closing = false; }
@@ -305,7 +305,7 @@ public partial class TrendsPage : ContentPage
 
     private async void WeeklyReportClicked(object? sender, EventArgs e)
     {
-        if (closing || !OverviewRange.IsVisible)
+        if (closing || !OverviewRange.IsVisible || !await PremiumAccess.RequireAsync(this, PremiumFeature.Progress))
             return;
         closing = true;
         WeeklyReportButton.IsEnabled = false;

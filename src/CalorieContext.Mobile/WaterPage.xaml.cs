@@ -168,6 +168,7 @@ public partial class WaterPage : ContentPage
                     ShowStatus(help);
                     return;
                 }
+                if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Diary)) return;
                 await Task.Run(() => diary.SaveWater(entry with { Millilitres = amount }));
                 await RefreshAsync("Water entry updated.");
             });
@@ -182,6 +183,7 @@ public partial class WaterPage : ContentPage
             {
                 if (!await DisplayAlertAsync("Remove water entry?", $"Remove {entry.Amount} from {day:D}?", "Remove", "Cancel"))
                     return;
+                if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Diary)) return;
                 await Task.Run(() => diary.DeleteWater(entry));
                 await RefreshAsync("Water entry removed.");
             });
@@ -206,6 +208,7 @@ public partial class WaterPage : ContentPage
                 }
                 goal = amount;
             }
+            if (!await PremiumAccess.RequireAsync(this, PremiumFeature.Diary)) return;
             await Task.Run(() => diary.SaveWaterGoal(goal));
             await RefreshAsync(goal.HasValue ? "Daily water goal saved." : "Daily water goal cleared.");
         });
@@ -217,7 +220,7 @@ public partial class WaterPage : ContentPage
 
     private async Task EditAsync(Func<Task> edit)
     {
-        if (editing || snapshot is null)
+        if (editing || snapshot is null || !await PremiumAccess.RequireAsync(this, PremiumFeature.Diary))
             return;
         editing = true;
         Units.IsEnabled = false;

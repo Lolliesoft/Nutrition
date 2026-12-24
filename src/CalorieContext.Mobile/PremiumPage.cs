@@ -1,4 +1,5 @@
 using Microsoft.Maui.Controls.Shapes;
+using static CalorieContext.Mobile.PremiumPricing;
 
 namespace CalorieContext.Mobile;
 
@@ -111,10 +112,8 @@ internal sealed class PremiumPage : ContentPage
             PremiumMode.Canceled => ("Renewal is off", $"You keep all features until {LocalDate(current.PaidUntil)}."),
             PremiumMode.Trial => ("Your 10-day trial", TrialEnd(current)),
             PremiumMode.LastDay => ("Last day of your trial", TrialEnd(current)),
-            PremiumMode.Expired => ("Your membership has ended", $"Premium ended {LocalDate(current.PaidUntil)}. " + FreeAccess),
-            _ => current.TrialEnds.HasValue
-                ? ("Your trial has ended", $"Your trial ended {LocalDate(current.TrialEnds)}. " + FreeAccess)
-                : ("Free access", FreeAccess)
+            PremiumMode.Expired => ("Membership ended", $"Your paid period ended {LocalDate(current.PaidUntil)}. " + RemainingAccess(current)),
+            _ => (current.Allows(PremiumFeature.Diary) ? "Your trial has ended" : "Your history is still here", RemainingAccess(current))
         };
         Intro(title, detail);
         if (current.IsTrial)
@@ -130,15 +129,46 @@ internal sealed class PremiumPage : ContentPage
             AutomationProperties.SetExcludedWithChildren(days, true);
             body.Add(days);
         }
+        if (!current.FullAccess && current.TrialEnds.HasValue)
+        {
+            var timeline = new VerticalStackLayout { Padding = new Thickness(0, 10), Spacing = 6 };
+            foreach (var change in AccessChange.All)
+            {
+                bool past = current.TrialDay >= change.LockDay;
+                bool next = current.NextChange == change;
+                string when = past ? "Premium now" : LocalDate(current.ChangeTime(change));
+                var label = Text($"Day {change.LockDay} · {change.Title}", 15, true);
+                if (next) label.SetDynamicResource(Label.TextColorProperty, "Accent");
+                if (timeline.Children.Count > 0) label.Margin = new Thickness(0, 7, 0, 0);
+                timeline.Add(label);
+                timeline.Add(Caption(when));
+                if (next) timeline.Add(Text(change.Description, 14));
+            }
+            body.Add(Card(timeline));
+        }
+        if (current.Mode != PremiumMode.Unlocked)
+            body.Add(Link(current.IsPaid ? "Membership details" : "See Premium plans", "PremiumSeePlans", () => Show(Panel.Plans)));
+        if (current.NextChange != null)
+        {
+            var reminders = Link("Access reminders", "PremiumReminders", secondary: true);
+            reminders.Clicked += async (_, _) =>
+            {
+                if (Navigation.NavigationStack.LastOrDefault() == this)
+                    await Navigation.PushAsync(new NotificationSettingsPage());
+            };
+            body.Add(reminders);
+        }
         var list = new VerticalStackLayout();
-        Row(Icon(AppGlyph.Diary), "Basic diary & food search");
-        Row(Icon(AppGlyph.Barcode), "Barcode scanner");
-        Row(Icon(AppGlyph.Steps), "Activity check-ins");
+        Row(Icon(AppGlyph.Diary), "Read diary history");
         foreach (var item in Enum.GetValues<PremiumFeature>())
         {
             View icon = item switch
             {
                 PremiumFeature.Health => Icon(AppGlyph.Health),
+                PremiumFeature.Diary => Icon(AppGlyph.Diary),
+                PremiumFeature.Barcode or PremiumFeature.MedicationScanner => Icon(AppGlyph.Barcode),
+                PremiumFeature.Activity => Icon(AppGlyph.Steps),
+                PremiumFeature.Transfer => Icon(AppGlyph.Copy),
                 PremiumFeature.Meals => Icon(AppGlyph.Bookmark),
                 PremiumFeature.Recipes => Icon(AppGlyph.Recipes),
                 PremiumFeature.Pantry => Icon(AppGlyph.Pantry),
@@ -152,13 +182,12 @@ internal sealed class PremiumPage : ContentPage
             Row(icon, item.Name(), item);
         }
         body.Add(Card(list));
-        if (current.Mode != PremiumMode.Unlocked)
-            body.Add(Link(current.IsPaid ? "Membership details" : "See Premium plans", "PremiumSeePlans", () => Show(Panel.Plans)));
 
         void Row(View glyph, string text, PremiumFeature? item = null)
         {
             bool locked = item.HasValue && !current.Allows(item.Value);
-            string tag = locked ? "Premium" : item.HasValue && current.IsTrial ? "Trial" : "Included";
+            string tag = locked ? "Premium" : item.HasValue && !current.FullAccess
+                ? $"Through day {item.Value.LockDay() - 1}" : "Included";
             var row = new Grid
             {
                 MinimumHeightRequest = 50, ColumnSpacing = 8,
@@ -181,13 +210,22 @@ internal sealed class PremiumPage : ContentPage
         }
     }
 
-    private const string FreeAccess = "Your entries stay saved. Barcode scanning, food search, diary logging and activity check-ins stay free.";
+    private static string RemainingAccess(PremiumStatus current) =>
+        current.Allows(PremiumFeature.Diary)
+            ? "You can log food and restore Windows backups through day 100. Backups and transfers from Android require Premium."
+            : "Read your saved diary entries here. Editing, backups, exports and transfers require Premium.";
 
     private static string TrialEnd(PremiumStatus current) =>
-        $"Ends {LocalDate(current.TrialEnds)} with no automatic charge. Windows restore is included. Android backup import and export require Premium.";
+        $"Ends {LocalDate(current.TrialEnds)}. No automatic charge. You can restore Windows backups through day 100. Android backups and transfers require Premium from day one.";
 
     private static string FeatureDescription(PremiumFeature item) => item switch
     {
+        PremiumFeature.Progress => "Explore your charts, goals, weekly reviews and reports.",
+        PremiumFeature.Barcode => "Scan food barcodes or enter a package code for lookup.",
+        PremiumFeature.MedicationScanner => "Look up a medication or supplement from its package.",
+        PremiumFeature.Activity => "Record workouts and add activities to your check-ins.",
+        PremiumFeature.Diary => "Keep adding to your diary and editing entries. Your history stays available to read.",
+        PremiumFeature.Transfer => "Export diary entries to Windows or exchange data between devices.",
         PremiumFeature.Health => "Use Health Advisor, record measurements and review Health Connect readings.",
         PremiumFeature.Meals => "Save a meal to use again or plan your week before logging it.",
         PremiumFeature.Recipes => "Create or import recipes and see nutrition per serving.",
@@ -211,16 +249,15 @@ internal sealed class PremiumPage : ContentPage
         else
         {
             Intro("Premium plans", current.IsTrial ? TrialEnd(current) : current.Mode == PremiumMode.Unlocked
-                ? "This edition already includes every Premium feature." : FreeAccess);
+                ? "This edition already includes every Premium feature." : RemainingAccess(current));
         }
 
-        Benefit(AppGlyph.Copy, "Android backups and Windows restore");
-        Benefit(AppGlyph.Health, "Health tools and intermittent fasting");
+        if (!current.FullAccess) ComparePlans(current.MonthlyOffer);
+        Benefit(AppGlyph.Copy, "Backups, restores and transfers");
+        Benefit(AppGlyph.Health, "Progress, Health, activities and fasting");
+        Benefit(AppGlyph.Barcode, "Food and medication barcode scanning");
         Benefit(AppGlyph.Recipes, "Meal planning, recipes, pantry and shopping");
 
-        // Until the store provides localized offers, never present a purchase or restore action.
-        body.Add(Details(("Annual", "$49.99 / year"), ("Monthly", "$8.99 / month")));
-        body.Add(Caption("Planned prices. Subscriptions are not available yet. Google Play will show the price in your currency before purchase."));
         var leave = Link(feature.HasValue ? "Go back" : "View my access", "PremiumKeepAccess");
         leave.Clicked += async (_, _) =>
         {
@@ -232,6 +269,46 @@ internal sealed class PremiumPage : ContentPage
         };
         body.Add(leave);
         PolicyLinks();
+    }
+
+    // Compare the planned terms without granting access or initiating a transaction.
+    private void ComparePlans(bool offer)
+    {
+        decimal monthly = offer ? Offer : Regular;
+        var annualChoice = Link($"Annual · {Usd(Annual)} / year\nSave {Saving(Annual, Regular * 12)}% vs. regular monthly", "CompareAnnual");
+        string monthlyText = offer
+            ? $"Monthly offer · {Usd(Offer)} / month\nSave {Saving(Offer, Regular)}% vs. {Usd(Regular)}"
+            : $"Monthly · {Usd(Regular)} / month";
+        var monthlyChoice = Link(monthlyText, "CompareMonthly");
+        var total = Text("", 16, true);
+        var terms = Caption("");
+        var details = new VerticalStackLayout { Spacing = 6, Padding = new Thickness(0, 10), Children = { total, terms } };
+        annualChoice.Clicked += (_, _) => Choose(true);
+        monthlyChoice.Clicked += (_, _) => Choose(false);
+        body.Add(Caption("Compare planned prices in USD. Purchases are unavailable in this build."));
+        body.Add(annualChoice);
+        body.Add(monthlyChoice);
+        body.Add(Card(details));
+        body.Add(Caption($"Annual saves {Usd(Regular * 12 - Annual)} vs. 12 months at {Usd(Regular)}." +
+            (offer ? $" That’s {Saving(Annual, Offer * 12)}% less than 12 months at {Usd(Offer)}." : "")));
+        Choose(true);
+
+        void Choose(bool annual)
+        {
+            Select(annualChoice, annual);
+            Select(monthlyChoice, !annual);
+            total.Text = annual ? $"Annual · {Usd(Annual)} billed yearly" : $"Monthly · {Usd(monthly)} billed monthly";
+            terms.Text = (annual ? $"About {Usd(Annual / 12)} per month. " :
+                offer ? $"Keep the {Usd(Offer)} rate while subscribed. " : "") +
+                "The plan would renew automatically until canceled through Google Play.";
+        }
+
+        static void Select(Button choice, bool selected)
+        {
+            choice.SetDynamicResource(BackgroundColorProperty, selected ? "Accent" : "AccentSurface");
+            choice.SetDynamicResource(Button.TextColorProperty, selected ? "AccentText" : "Accent");
+            SemanticProperties.SetDescription(choice, selected ? choice.Text + ", selected" : choice.Text);
+        }
     }
 
     private void Membership(PremiumStatus current)

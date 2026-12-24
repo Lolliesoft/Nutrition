@@ -20,11 +20,6 @@
                    SemanticProperties.HeadingLevel="Level2" FontAttributes="Bold" />
             <Label Text="Choose estimated targets or enter your own. You can review them before saving and change them later in Profile."
                    HorizontalTextAlignment="Center" />
-            <Button Text="Set up my profile" AutomationId="WelcomeStart" Clicked="StartClicked" />
-            <Button Text="Skip to Dashboard" AutomationId="WelcomeSkip" Clicked="SkipClicked"
-                    Style="{StaticResource SecondaryButton}" />
-            <Label Text="An optional guided tour is waiting on the Dashboard. Replay it anytime in Settings → Help Centre."
-                   Style="{StaticResource Caption}" HorizontalTextAlignment="Center"/>
             <Border BackgroundColor="{DynamicResource WaterSurface}" Padding="14,12" StrokeThickness="0"
                     StrokeShape="RoundRectangle 16">
                 <VerticalStackLayout Spacing="5">
@@ -35,6 +30,11 @@
                             Style="{StaticResource SecondaryButton}" Margin="0,4,0,0" />
                 </VerticalStackLayout>
             </Border>
+            <Button Text="Set up my profile" AutomationId="WelcomeStart" Clicked="StartClicked" />
+            <Button Text="Skip to Dashboard" AutomationId="WelcomeSkip" Clicked="SkipClicked"
+                    Style="{StaticResource SecondaryButton}" />
+            <Label Text="Try the guided tour on the Dashboard. Find short tours and searchable lessons in Settings → Help Centre."
+                   Style="{StaticResource Caption}" HorizontalTextAlignment="Center"/>
             <Label Text="Already have a diary?" FontAttributes="Bold" Margin="0,4,0,0"
                    SemanticProperties.HeadingLevel="Level2"/>
             <Button Text="Restore Windows backup" AutomationId="WelcomeRestore" Clicked="RestoreClicked"

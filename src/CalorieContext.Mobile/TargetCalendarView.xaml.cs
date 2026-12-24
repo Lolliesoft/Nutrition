@@ -199,6 +199,7 @@ public partial class TargetCalendarView : ContentView
     private async void MonthlyClicked(object? sender, EventArgs e)
     {
         if (opening || selected is not DateOnly date) return;
+        if (!await PremiumAccess.RequireAsync(owner, PremiumFeature.Progress)) return;
         opening = true;
         try { await owner.Navigation.PushAsync(new MonthlyNutritionPage(diary, navigation.Catalog, date)); }
         finally { opening = false; }
@@ -206,7 +207,7 @@ public partial class TargetCalendarView : ContentView
 
     private async void TrendsClicked(object? sender, EventArgs e)
     {
-        if (opening) return;
+        if (opening || !await PremiumAccess.RequireAsync(owner, PremiumFeature.Progress)) return;
         opening = true;
         try { await owner.Navigation.PushAsync(new TargetTrendsPage(diary, review.Last, navigation)); }
         finally { opening = false; }

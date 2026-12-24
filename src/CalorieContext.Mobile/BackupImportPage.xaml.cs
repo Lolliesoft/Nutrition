@@ -54,6 +54,7 @@ public partial class BackupImportPage : ContentPage
     }
 
     private bool IsTopPage => ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this);
+    internal PremiumFeature RequiredAccess => encryptedDiary ? PremiumFeature.Transfer : PremiumFeature.RestoreWindows;
     private string? SharedFingerprint => sharedDocument?.Contents.Fingerprint;
 
     protected override bool OnBackButtonPressed() => busy || base.OnBackButtonPressed();
@@ -73,7 +74,7 @@ public partial class BackupImportPage : ContentPage
         if (busy)
             return;
 
-        if (!encryptedDiary && !await PremiumAccess.RequireAsync(this, PremiumFeature.RestoreWindows)) return;
+        if (!await PremiumAccess.RequireAsync(this, RequiredAccess)) return;
         SetBusy(true);
         AndroidUri? document = null;
         try
@@ -81,7 +82,7 @@ public partial class BackupImportPage : ContentPage
             if (Platform.CurrentActivity is not MainActivity activity)
                 throw new IOException("Could not open the Android file picker.");
             document = await (encryptedDiary ? activity.PickDocumentAsync() : activity.PickBackupAsync());
-            if (document is null || !IsTopPage)
+            if (document is null || !IsTopPage || !await PremiumAccess.RequireAsync(this, RequiredAccess))
                 return;
 
             ResetPreview();
@@ -146,6 +147,7 @@ public partial class BackupImportPage : ContentPage
     {
         if (busy || !UnlockSection.IsVisible || (lockedDocument is null && sharedDocument is null))
             return;
+        if (!await PremiumAccess.RequireAsync(this, RequiredAccess)) return;
         string passphrase = UnlockPassphrase.Text ?? "";
         if (!EncryptedDiaryFile.CanUnlock(passphrase))
         {
@@ -689,7 +691,7 @@ public partial class BackupImportPage : ContentPage
 
         if (backup is not { } selected || preview is not { } summary)
             return;
-        if (!encryptedDiary && !await PremiumAccess.RequireAsync(this, PremiumFeature.RestoreWindows)) return;
+        if (!await PremiumAccess.RequireAsync(this, RequiredAccess)) return;
 
         bool useTargets = IncludeTargets;
         var sections = SelectedSections;

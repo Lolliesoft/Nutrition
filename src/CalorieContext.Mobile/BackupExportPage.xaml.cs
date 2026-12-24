@@ -100,6 +100,12 @@ public partial class BackupExportPage : ContentPage
                 return;
             }
 
+            if (!IsTopPage || !PremiumAccess.Allows(PremiumFeature.ExportAndroid))
+            {
+                AndroidFileDocument.DiscardNewDocument(document);
+                ShowStatus("Backup canceled. Exporting a backup requires Premium.");
+                return;
+            }
             ShowStatus("Saving and checking the backup…");
             await Task.Run(() => AndroidFileDocument.SaveVerified(document, archive));
             await BackupReminders.VerifiedAsync(protect);

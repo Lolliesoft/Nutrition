@@ -190,7 +190,7 @@ public partial class PantryPage : ContentPage
 
     private async void ScanClicked(object? sender, EventArgs e)
     {
-        if (busy) return;
+        if (busy || !await PremiumAccess.RequireAsync(this, PremiumFeature.Pantry)) return;
         busy = true;
         Query.Text = "";
         feedback = null;
